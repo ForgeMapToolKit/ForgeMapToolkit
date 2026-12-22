@@ -16,6 +16,7 @@ const fs    = require('fs');
 const { app, ipcMain, dialog } = require('electron');
 const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
+const { backupBeforeOverwrite } = require('./backup');
 const scmapUtils = require('../infra/scmap-files');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 
@@ -312,6 +313,7 @@ ipcMain.handle('scmap-pack', withPathGuard(
     fs.mkdirSync(path.dirname(dest), { recursive: true });
 
     const buf = scmapUtils.writeDatastream(inputFolder);
+    backupBeforeOverwrite(dest);
     fs.writeFileSync(dest, buf);
 
     log.info(`[scmap] Pack complete → ${dest} (${buf.length} bytes)`);
@@ -336,6 +338,7 @@ ipcMain.handle('scmap-pack', withPathGuard(
     }
 
     if (originalPath) {
+      backupBeforeOverwrite(originalPath, dest);
       fs.copyFileSync(dest, originalPath);
       log.info(`[scmap] Copied back → ${originalPath}`);
     } else {
@@ -368,6 +371,7 @@ ipcMain.handle('scmap-pack-folder', withPathGuard(
     fs.mkdirSync(path.dirname(dest), { recursive: true });
 
     const buf = scmapUtils.writeDatastream(folderPath);
+    backupBeforeOverwrite(dest);
     fs.writeFileSync(dest, buf);
 
     log.info(`[scmap] pack-folder complete → ${dest} (${buf.length} bytes)`);

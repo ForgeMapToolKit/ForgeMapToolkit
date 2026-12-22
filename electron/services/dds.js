@@ -535,6 +535,7 @@ function register() {
     async (event, { filePath, levels, format = 'RGBA' }) => {
       try {
         fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        require('./backup').backupBeforeOverwrite(filePath);
         const info = writeDDS(filePath, levels, format);
         log.info(`[dds] wrote ${filePath} — ${info.mipCount} mips, ${info.format}, ${info.bytes} bytes`);
         return { success: true, ...info, path: filePath };

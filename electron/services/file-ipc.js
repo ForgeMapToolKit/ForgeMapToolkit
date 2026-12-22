@@ -23,6 +23,7 @@ const { log }                                                        = require('
 const { withPathGuard: _withPathGuardBase }                          = require('../infra/security');
 const { readSettings, CIVILIANS_FILE, GITHUB_REPO, getGamedataPaths } = require('./settings');
 const scmapUtils                                                     = require('../infra/scmap-files');
+const { backupBeforeOverwrite, backupContent }                       = require('./backup');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -131,40 +132,7 @@ ipcMain.handle('load-config', async () => {
 // IPC — BACKUP
 // ═══════════════════════════════════════════════════════════════════════════════
 
-ipcMain.handle('backup-file', async (event, { sourcePath, content }) => {
-  try {
-    const settings = readSettings();
-    if (!settings.backupEnabled || !settings.backupFolder) {
-      log.debug('Backup skipped — disabled or no folder set');
-      return { success: false, reason: 'disabled' };
-    }
-
-    const ts       = new Date().toISOString().replace(/[:.]/g, '-');
-    const baseName = sourcePath ? path.basename(sourcePath, path.extname(sourcePath)) : 'backup';
-    const ext      = sourcePath ? path.extname(sourcePath) : '.lua';
-    const dest     = path.join(settings.backupFolder, `${baseName}_${ts}${ext}`);
-
-    fs.mkdirSync(settings.backupFolder, { recursive: true });
-    fs.writeFileSync(dest, content);
-    log.info('Backup created:', dest);
-
-    if (settings.maxBackups > 0) {
-      const files = fs.readdirSync(settings.backupFolder)
-        .filter(f => f.startsWith(baseName))
-        .sort();
-      while (files.length > settings.maxBackups) {
-        const removed = files.shift();
-        fs.unlinkSync(path.join(settings.backupFolder, removed));
-        log.debug('Old backup removed:', removed);
-      }
-    }
-
-    return { success: true, path: dest };
-  } catch (e) {
-    log.error('backup-file failed:', e);
-    return { success: false, error: e.message };
-  }
-});
+ipcMain.handle('backup-file', async (event, { sourcePath, content }) => backupContent(sourcePath, content));
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // IPC — CIVILIANS PRESETS
@@ -320,6 +288,7 @@ ipcMain.handle('write-file', withPathGuard(
   ({ filePath }) => [filePath],
   async (event, { filePath, content }) => {
     try {
+      backupBeforeOverwrite(filePath);
       fs.writeFileSync(filePath, content, 'utf8');
       log.debug('File written:', filePath);
       return { success: true };
@@ -712,6 +681,7 @@ ipcMain.handle('copy-file', withPathGuard(
   ({ src, dest }) => [src, dest],
   async (event, { src, dest }) => {
     try {
+      backupBeforeOverwrite(dest, src);
       fs.copyFileSync(src, dest);
       log.debug('File copied:', src, '→', dest);
       return { success: true };
@@ -726,6 +696,7 @@ ipcMain.handle('delete-file', withPathGuard(
   ({ filePath }) => [filePath],
   async (event, { filePath }) => {
     try {
+      backupBeforeOverwrite(filePath);
       fs.unlinkSync(filePath);
       log.debug('File deleted:', filePath);
       return { success: true };

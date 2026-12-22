@@ -20,6 +20,7 @@ const path  = require('path');
 const fs    = require('fs');
 const { log, yieldTick } = require('../infra/logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
+const { backupMapLua } = require('./backup');
 const scmapUtils = require('../domain/scmap');
 
 // Electron-Deps nur laden wenn verfügbar
@@ -1049,12 +1050,12 @@ function register() {
 
   _ipcMain.handle('mr-scale-save-lua', withPathGuard(
     ({ mapFolder }) => [mapFolder],
-    async (event, args) => scaleSaveLua(args)
+    async (event, args) => { backupMapLua(args?.mapFolder); return scaleSaveLua(args); }
   ));
 
   _ipcMain.handle('mr-update-scenario-lua', withPathGuard(
     ({ mapFolder }) => [mapFolder],
-    async (event, args) => updateScenarioLua(args)
+    async (event, args) => { backupMapLua(args?.mapFolder); return updateScenarioLua(args); }
   ));
 
   // 'settings-pick-file' is NOT registered here — settings.js already owns

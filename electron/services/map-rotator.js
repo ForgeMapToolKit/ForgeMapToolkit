@@ -61,6 +61,7 @@ const path = require('path');
 const fs   = require('fs');
 const { log } = require('../infra/logger');
 const { readSettings } = require('./settings');
+const { backupMapLua } = require('./backup');
 const scmapUtils = require('../domain/scmap');
 
 // Electron-Deps nur laden wenn verfügbar
@@ -895,7 +896,7 @@ function register() {
 
   _ipcMain.handle('mrot-rotate-save-lua', withPathGuard(
     ({ mapFolder }) => [mapFolder],
-    async (event, args) => rotateSaveLua(args)
+    async (event, args) => { backupMapLua(args?.mapFolder); return rotateSaveLua(args); }
   ));
 }
 
