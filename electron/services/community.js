@@ -1017,7 +1017,7 @@ ipcMain.handle('open-tool-window', async (event, { tool }) => {
         minWidth: 380, minHeight: 440,
         resizable: true,
         backgroundColor: '#0a0a0a',
-        icon: path.join(__dirname, '../public/assets/icons/App/icon.ico'),
+        icon: path.join(__dirname, '../../public/assets/icons/App/icon.ico'),
         webPreferences: {
           nodeIntegration: false,
           contextIsolation: true,
@@ -1050,7 +1050,7 @@ ipcMain.handle('open-tool-window', async (event, { tool }) => {
       width, height,
       minWidth: 900, minHeight: 600,
       backgroundColor: '#0a0a0a',
-      icon: path.join(__dirname, '../public/assets/icons/App/icon.ico'),
+      icon: path.join(__dirname, '../../public/assets/icons/App/icon.ico'),
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
