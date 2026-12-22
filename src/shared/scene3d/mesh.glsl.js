@@ -22,8 +22,8 @@
  * Unit alpha is glow for the bloom pass, not coverage, so units draw opaque.
  *
  * Props are not team coloured (vertex colour white) and fully built
- * (material.g = 1); there is no shadow map (ComputeShadow = 1) and no
- * dissolve. Lighting comes from a map, or from Seton's Clutch without one.
+ * (material.g = 1); without SUN_SHADOW there is no shadow map
+ * (ComputeShadow = 1), and there is no dissolve. Lighting comes from a map, or from Seton's Clutch without one.
  * The objects stand on the viewer's floor, not on the map, so the water
  * colouring stays off (surfaceElevation 0, as on a map without water).
  *
@@ -32,7 +32,9 @@
  * instanceMatrix, in game coordinates, and GAME_SPACE mirrors z only for
  * the projection, because that scene stores the map with z negated. The
  * lighting stays in game space, where the map's sun direction is given.
+ * There SUN_SHADOW also reads the props' shadow map (sunShadow.js).
  */
+import { SUN_SHADOW_GLSL } from './sunShadow.js';
 
 /** Blueprint ShaderName → the ported technique, or null for the studio look. */
 export function meshTechniqueFor(shaderName) {
@@ -98,6 +100,10 @@ varying vec3 vBinormal;
 varying vec4 vTexcoord0;     // xy uv0, zw uv1
 varying vec3 vViewDirection;
 varying float vDepth;
+#ifdef SUN_SHADOW
+uniform float ShadowOffset;   // world units along the normal, against self-shadowing
+varying vec3 vScenePos;
+#endif
 void main() {
 #ifdef USE_INSTANCING
   mat4 placed = modelMatrix * instanceMatrix;
@@ -118,6 +124,14 @@ void main() {
 #endif
   vTangent = rotationMatrix * tangent3;
   vBinormal = rotationMatrix * binormal3;
+#ifdef SUN_SHADOW
+  vec3 lifted = world.xyz + normalize(vNormal) * ShadowOffset;
+#ifdef GAME_SPACE
+  vScenePos = vec3(lifted.x, lifted.y, -lifted.z);
+#else
+  vScenePos = lifted;
+#endif
+#endif
 #ifdef GAME_SPACE
   gl_Position = projectionMatrix * viewMatrix * vec4(world.x, world.y, -world.z, 1.0);
 #else
@@ -148,6 +162,18 @@ varying vec3 vBinormal;
 varying vec4 vTexcoord0;
 varying vec3 vViewDirection;
 varying float vDepth;
+#ifdef SUN_SHADOW
+varying vec3 vScenePos;
+#endif
+${SUN_SHADOW_GLSL}
+// mesh.fx ComputeShadow: the sun's share; 1 without a shadow map
+float sunShadow() {
+#ifdef SUN_SHADOW
+  return sunShadowAt(vScenePos);
+#else
+  return 1.0;
+#endif
+}
 
 const vec3 NormalMappedPhongCoeff = vec3(0.6, 0.80, 0.90);
 const vec3 AeonPhongCoeff = vec3(0.8, 0.85, 1.10);
@@ -205,7 +231,7 @@ void main() {
   float phongAmount = clamp(dot(reflect(sunDirection, normal), -vViewDirection), 0.0, 1.0);
   vec3 phongAdditive = NormalMappedPhongCoeff * pow(phongAmount, 2.0) * specular.g;
   vec3 phongMultiplicative = vec3(2.0 * environment * specular.r);
-  vec3 light = ComputeLight(dotLightNormal, 1.0);
+  vec3 light = ComputeLight(dotLightNormal, sunShadow());
   float emissive = glowMultiplier * specular.b;
   color = albedo.rgb * (emissive + light + phongMultiplicative) + phongAdditive;
   color = ApplyWaterColor(vDepth, vViewDirection, color, vec3(0.0));
@@ -221,12 +247,12 @@ void main() {
   albedo.rgb = mix(teamColor, albedo.rgb, 1.0 - specular.a);
   vec3 phongAdditive = NormalMappedPhongCoeff * pow(phongAmount, 2.0) * specular.g;
   vec3 phongMultiplicative = vec3(2.0 * environment * specular.r);
-  color = albedo.rgb * (emissive + ComputeLight(dotLightNormal, 1.0) + phongMultiplicative) + phongAdditive;
+  color = albedo.rgb * (emissive + ComputeLight(dotLightNormal, sunShadow()) + phongMultiplicative) + phongAdditive;
 #elif defined(UNIT_AEON)
   albedo.rgb = mix(teamColor, albedo.rgb, 1.0 - specular.a);
   vec3 phongAdditive = AeonPhongCoeff * pow(phongAmount, 3.0) * specular.g;
   vec3 phongMultiplicative = specular.r * environment;
-  vec3 light = sunDiffuse * clamp(dotLightNormal, 0.0, 1.0) + sunAmbient;
+  vec3 light = sunDiffuse * clamp(dotLightNormal, 0.0, 1.0) * sunShadow() + sunAmbient;
   light = 0.6 * lightMultiplier * light + (1.0 - light) * shadowFill;
   color = albedo.rgb * (emissive + light + phongMultiplicative) + phongAdditive;
 #elif defined(UNIT_INSECT)
@@ -234,7 +260,7 @@ void main() {
   // insectSampler at (reflection . view, light . normal): a soft highlight
   vec3 anisoAmount = vec3(pow(phongAmount, 4.0) * clamp(dotLightNormal, 0.0, 1.0));
   vec3 phongAdditive = (anisoAmount * specular.g + 0.05 * specular.r * environment) * (1.0 - specular.a);
-  vec3 light = 2.0 * sunDiffuse * clamp(dotLightNormal, 0.0, 1.0) + sunAmbient;
+  vec3 light = 2.0 * sunDiffuse * clamp(dotLightNormal, 0.0, 1.0) * sunShadow() + sunAmbient;
   light = lightMultiplier * light + (1.0 - light) * shadowFill;
   color = albedo.rgb * (emissive + light) + phongAdditive;
 #else
@@ -250,7 +276,7 @@ void main() {
   alpha = 1.0;
 #elif defined(VERTEX_NORMAL)
   float dotLightNormal = dot(sunDirection, vNormal);
-  vec3 light = ComputeLight(dotLightNormal, 1.0);
+  vec3 light = ComputeLight(dotLightNormal, sunShadow());
   alpha = albedo.a;
   color = albedo.rgb * light;
   color = ApplyWaterColor(vDepth, vViewDirection, color, vec3(0.0));
@@ -258,7 +284,7 @@ void main() {
   // ClutterPS
   vec3 normal = ComputeNormal(vTexcoord0.zw);
   float dotLightNormal = dot(sunDirection, normal);
-  vec3 light = ComputeLight(dotLightNormal, 1.0);
+  vec3 light = ComputeLight(dotLightNormal, sunShadow());
   alpha = albedo.a;   // dissolve 1
   color = albedo.rgb * light;
 #endif

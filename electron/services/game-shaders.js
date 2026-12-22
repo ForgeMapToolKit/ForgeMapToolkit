@@ -124,6 +124,40 @@ async function loadSlot(slot, settings, mapName, mapFolder, missing, maxSize = 0
 const blobImage = (blob) => (blob?.data?.length ? decodeDDSToRGBA(blob.data) : null);
 const img = (i) => i && { width: i.width, height: i.height, data: i.data };
 
+// The decals the 3D view draws (src/shared/terrain3d/decals.js): albedo (1),
+// normals (2) and normals with alpha (7); water and glow decals are not drawn.
+// Every texture once, in one array at a common size.
+const DECAL_KINDS = { 1: 'albedo', 2: 'normal', 7: 'normal' };
+const DECAL_LAYER_CAP = 512;
+
+async function loadDecals(list, settings, mapName, mapFolder, missing) {
+  const paths = [], layerOf = new Map();
+  const layer = (p) => {
+    const key = String(p || '').trim().toLowerCase();
+    if (!key) return -1;
+    if (!layerOf.has(key)) { layerOf.set(key, paths.length); paths.push(String(p).trim()); }
+    return layerOf.get(key);
+  };
+  const picked = [];
+  for (const d of list || []) {
+    const kind = DECAL_KINDS[d.type];
+    if (!kind) continue;
+    const tex = layer(d.textures?.[0]);
+    if (tex < 0) continue;
+    picked.push({
+      kind, tex, spec: kind === 'albedo' ? layer(d.textures?.[1]) : -1,
+      position: d.position, rotation: d.rotation?.[1] || 0, scale: [d.scale[0], d.scale[2]], cutoff: d.LODCutoff,
+    });
+  }
+  if (!picked.length) return null;
+  const images = [];
+  for (const p of paths) images.push(await loadSlot({ path: p }, settings, mapName, mapFolder, missing, DECAL_LAYER_CAP));
+  const found = picked.filter((d) => images[d.tex]).map((d) => (d.spec >= 0 && !images[d.spec] ? { ...d, spec: -1 } : d));
+  if (!found.length) return null;
+  const size = terrainPreview.layerSize(images, DECAL_LAYER_CAP);
+  return { list: found, array: { size, layers: images.length, data: terrainPreview.packLayers(images, size, terrainPreview.EMPTY_ALBEDO) } };
+}
+
 /** Everything the terrain shaders read, from the .scmap and the textures it names. */
 async function loadTerrain(mapFolder, mapName) {
   const settings = readSettings();
@@ -171,9 +205,11 @@ async function loadTerrain(mapFolder, mapName) {
     sky = { ...sb, albedoImage: img(albedoImage), cirrusImage: img(cirrusImage), glowImage: img(glowImage) };
   }
 
+  const decals = await loadDecals(data.decals, settings, mapName, mapFolder, missing);
+
   const shaders = await checkShaders(['terrain.fx', 'frame.fx', 'water2.fx', 'sky.fx']);
   log.info(`[game-shaders] terrain preview for ${scmap}: ${w}x${h} ${data.shaderPath}, albedo ${albedoSize}, normal ${normalSize}, ` +
-    `${missing.length} missing, ` + shaders.map((s) => `${s.file} ${s.state}`).join(', '));
+    `${decals ? decals.list.length : 0} decals, ${missing.length} missing, ` + shaders.map((s) => `${s.file} ${s.state}`).join(', '));
   return {
     success: true,
     scmap,
@@ -195,6 +231,7 @@ async function loadTerrain(mapFolder, mapName) {
     waves: waves.map(img),
     sky,
     props: mapProps(data.props),
+    decals,
     missing,
     shaders,
   };

@@ -49,7 +49,7 @@ export function MapTerrainStage({ terrain, props, hidden }) {
       <div className="v3-viewport-actions">
         <button className="ctrl-btn-meta" onClick={terrain.frame} title="Fit the view to the whole map">Frame</button>
       </div>
-      <div className="v3-disclaimer" data-props-drawn={props?.drawn?.drawn ?? ''}>Game shaders · no shadows or decals</div>
+      <div className="v3-disclaimer" data-props-drawn={props?.drawn?.drawn ?? ''}>Game shaders · decals · sun shadows of the props</div>
     </div>
   );
 }
@@ -109,6 +109,7 @@ export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists 
           {props?.onMap > 0 ? (
             <>
               <Switch value={terrain.showProps} onChange={terrain.setShowProps} label="Show the map's props" />
+              <Switch value={terrain.shadows} onChange={terrain.setShadows} label="Sun shadows" />
               <div className="v3-note" title={props.missing.length ? `Not found: ${props.missing.join(', ')}` : undefined}>
                 {!terrain.showProps ? `${props.onMap.toLocaleString()} props on the map, hidden.`
                   : props.loading ? 'Loading the prop models…'
@@ -116,6 +117,25 @@ export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists 
               </div>
             </>
           ) : <div className="v3-note">This map has no props.</div>}
+          {props?.onMap > 0 && (
+            <div className="v3-note" data-shadows>
+              The props cast the sun&apos;s shadow on the ground and on each other, as in the game; props
+              with a NoShadow shader cast none. Shadows reach as far as the view is zoomed out and fade
+              beyond. The terrain casts none in the game either: its shading is baked into the map.
+            </div>
+          )}
+
+          <div className="ctrl-subtitle">Decals</div>
+          {status.decals && (status.decals.normal + status.decals.albedo) > 0 ? (
+            <>
+              <Switch value={terrain.decals} onChange={terrain.setDecals} label="Show the decals" />
+              <div className="v3-note" data-decals>
+                {status.decals.normal.toLocaleString()} normal and {status.decals.albedo.toLocaleString()} albedo
+                decals, drawn with terrain.fx&apos;s decal shaders in the map&apos;s order. Water and glow
+                decals are not drawn.
+              </div>
+            </>
+          ) : <div className="v3-note">This map has no decals the view draws.</div>}
 
           <div className="ctrl-subtitle">Game shaders</div>
           <ul className="v3-shader-list">

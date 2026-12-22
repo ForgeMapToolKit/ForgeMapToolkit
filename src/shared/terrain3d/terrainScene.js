@@ -22,6 +22,8 @@ import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js
 import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR } from '../scene3d/mesh.glsl.js';
 import { createSky } from './sky.js';
 import { createBloom, COVER_MATERIAL } from './bloom.js';
+import { buildDecals } from './decals.js';
+import { createSunShadow, SHADOW_CASTER_FRAGMENT } from '../scene3d/sunShadow.js';
 import { isAppActive, onAppActivity, createFrameScheduler } from '../appActivity.js';
 
 // Water, clouds and an auto-turning camera are drawn at most this often; the
@@ -149,6 +151,12 @@ export function createTerrainScene(mount) {
   let terrain = null;
   let water = null;
   let bloom = null;      // the game's bloom, once a sky with glow is shown
+  let showDecals = true;
+  let showShadows = true;
+  let mapHeightSpan = 0;
+  const sunShadow = createSunShadow();
+  const shadowOffset = { value: 0.1 };
+  let decalCounts = { normal: 0, albedo: 0 };
   let sky = null;
   let mapSky = null;        // the sky the .scmap names (setMap)
   let skyOverride = null;   // a sky the Skybox tab is editing (setSky)
@@ -181,14 +189,20 @@ export function createTerrainScene(mount) {
   // per blueprint. propEnv is what setMap read for them.
   let propGroups = [];
   let propMeshes = [];
+  let casters = [];          // the props that cast a shadow (not the NoShadow shaders)
+  let propVersion = 0;       // changes whenever the props do, for the shadow map
+  let propSpan = 0;          // the tallest prop, for the shadow camera's depth
   const propOwned = [];
   let propEnv = null;
   const propCam = new THREE.Vector3();
   let propStats = { drawn: 0, skipped: [] };
 
   function dropProps() {
-    propMeshes.forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); });
+    propMeshes.forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); m.userData.shadowMaterial?.dispose(); });
     propMeshes = [];
+    casters = [];
+    propSpan = 0;
+    propVersion++;
     propOwned.forEach((t) => t.dispose());
     propOwned.length = 0;
   }
@@ -236,10 +250,12 @@ export function createTerrainScene(mount) {
       const mat = new THREE.ShaderMaterial({
         vertexShader: MESH_VERTEX,
         fragmentShader: MESH_FRAGMENT,
-        defines: { [tech.mode]: 1, GAME_SPACE: 1 },
+        defines: { [tech.mode]: 1, GAME_SPACE: 1, SUN_SHADOW: 1 },
         transparent: !!tech.blend,
         side: THREE.DoubleSide,
         uniforms: {
+          ...sunShadow.uniforms,
+          ShadowOffset: shadowOffset,
           albedoSampler: { value: tex(g.texture) || white },
           normalsSampler: { value: tex(g.normalTexture) || flatNormal },
           specularSampler: { value: tex(g.specTexture) || black },
@@ -281,6 +297,25 @@ export function createTerrainScene(mount) {
       });
       inst.instanceMatrix.needsUpdate = true;
       propMeshes.push(inst);
+      // mesh.fx's shadow pass: every prop but the NoShadow shaders
+      if (!/NoShadow/i.test(g.shaderName || '')) {
+        inst.userData.shadowMaterial = new THREE.ShaderMaterial({
+          vertexShader: MESH_VERTEX,
+          fragmentShader: SHADOW_CASTER_FRAGMENT,
+          defines: { GAME_SPACE: 1 },
+          side: THREE.DoubleSide,
+          uniforms: {
+            albedoSampler: mat.uniforms.albedoSampler,
+            alphaRef: { value: tech.blend ? Math.max(tech.alphaRef, 0x80) : tech.alphaRef },
+            surfaceElevation: mat.uniforms.surfaceElevation,
+            cameraPos: mat.uniforms.cameraPos,
+          },
+        });
+        casters.push(inst);
+        geo.computeBoundingSphere();
+        const r = geo.boundingSphere?.radius || 0;
+        if (Number.isFinite(r)) propSpan = Math.max(propSpan, r * 2 * (Number.isFinite(g.scale) ? g.scale : 1));
+      }
       propStats.drawn += g.instances.length;
       scene.add(inst);
     }
@@ -359,6 +394,20 @@ export function createTerrainScene(mount) {
     const fa = new THREE.Vector3(p.x, p.y, -p.z);
     terrainMat.uniforms.CameraPosition.value.copy(fa);
     propCam.copy(fa);
+    // the props' shadow map, around the point the camera turns about
+    if (showShadows && casters.length) {
+      const [w, h] = mapSize;
+      const radius = Math.min(Math.max(orbit.distance * 0.9, 24), Math.max(w, h) * 0.75);
+      sunShadow.update(renderer, scene, casters, {
+        center: orbit.target,
+        radius,
+        span: (mapHeightSpan || 100) + propSpan + 50,
+        sun: terrainMat.uniforms.SunDirection.value.toArray(),
+        version: propVersion,
+      });
+      // one and a half texels along the normal keeps a prop from shading itself
+      shadowOffset.value = 1.5 * sunShadow.uniforms.ShadowTexel.value * 2 * radius;
+    } else sunShadow.off();
     const withWater = showWater && water;
     if (withWater) {
       waterMat.uniforms.ViewPosition.value.copy(fa);
@@ -492,12 +541,19 @@ export function createTerrainScene(mount) {
       const ws = { ...SHADER_DEFAULTS, ...(res.water || {}) };
       const elevation = ws.elevation;
       const hasWater = !!res.water?.waterPresent;
+      const decals = buildDecals(res.decals, res.size);
+      if (decals) owned.push(...decals.textures);
+      decalCounts = decals ? decals.counts : { normal: 0, albedo: 0 };
+      const decalDefines = decals ? { DECALS: 1, ...(tech.family === 'TTERRAINXP' ? { DECALS_XP: 1 } : {}) } : {};
+      mapHeightSpan = maxY - minY;
 
       terrainMat = new THREE.ShaderMaterial({
         vertexShader: TERRAIN_VERTEX,
         fragmentShader: terrainFragment(tech.family),
-        defines: { MACRO: 0, ...tech.defines },
+        defines: { MACRO: 0, ...tech.defines, ...decalDefines, SUN_SHADOW: 1 },
         uniforms: {
+          ...(decals ? decals.uniforms : {}),
+          ...sunShadow.uniforms,
           AlbedoArray: { value: albedo },
           NormalArray: { value: normal },
           UtilitySamplerA: { value: maskA },
@@ -593,7 +649,8 @@ export function createTerrainScene(mount) {
       buildPins();
       buildProps();
       settle();
-      return { technique: res.technique, family: tech.family, exact: tech.exact, hasWater, sky: sky?.stats || null };
+      if (terrainMat.uniforms.DecalsOn) terrainMat.uniforms.DecalsOn.value = showDecals;
+      return { technique: res.technique, family: tech.family, exact: tech.exact, hasWater, sky: sky?.stats || null, decals: decalCounts };
     },
 
     /** Props on the ground, one entry per blueprint: [{ mesh, texture,
@@ -628,6 +685,13 @@ export function createTerrainScene(mount) {
       return sky?.stats || null;
     },
     setWaterVisible(on) { touch(); showWater = !!on; },
+    /** The props' sun shadows on or off. */
+    setShadowsVisible(on) { showShadows = !!on; touch(); },
+    /** The map's terrain decals on or off. */
+    setDecalsVisible(on) {
+      showDecals = !!on;
+      if (terrainMat?.uniforms.DecalsOn) { terrainMat.uniforms.DecalsOn.value = showDecals; touch(); }
+    },
     /** The clock of the water and clouds: 0 stops it, 1 is the game's. */
     setSpeed(s) { speed = s; touch(); },
     /** Turn the camera around the map, radians a second; 0 stops. */
@@ -645,6 +709,7 @@ export function createTerrainScene(mount) {
       clearMap();
       refraction.dispose();
       bloom?.dispose();
+      sunShadow.dispose();
       renderer.dispose();
       // Give the GL context back now: Chromium keeps ~16 and drops the
       // oldest (the navbar haze) when a new one would pass the limit.

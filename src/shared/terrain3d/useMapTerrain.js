@@ -19,6 +19,8 @@ export function useMapTerrain({ active, mapFolder, mapName }) {
   const [speed, setSpeed] = useState(1);
   const [mapProps, setMapProps] = useState(NO_PROPS);   // the props already on the map
   const [showProps, setShowProps] = useState(true);
+  const [decals, setDecals] = useState(true);
+  const [shadows, setShadows] = useState(true);
 
   useEffect(() => { if (active) setStarted(true); }, [active]);
 
@@ -43,6 +45,7 @@ export function useMapTerrain({ active, mapFolder, mapName }) {
         setStatus({
           scmap: res.scmap, technique: res.technique, size: res.size,
           family: shown?.family, exact: shown?.exact, hasWater: shown?.hasWater, sky: shown?.sky || null,
+          decals: shown?.decals || null,
           shaders: res.shaders || [], missing: res.missing || [],
         });
       })
@@ -52,10 +55,12 @@ export function useMapTerrain({ active, mapFolder, mapName }) {
 
   useEffect(() => { sceneRef.current?.setWaterVisible(water); }, [water, status]);
   useEffect(() => { sceneRef.current?.setSpeed(speed); }, [speed, status]);
+  useEffect(() => { sceneRef.current?.setDecalsVisible(decals); }, [decals, status]);
+  useEffect(() => { sceneRef.current?.setShadowsVisible(shadows); }, [shadows, status]);
 
   const frame = useCallback(() => sceneRef.current?.frame({ reset: true }), []);
 
-  return { mountRef, sceneRef, started, failed, status, water, setWater, speed, setSpeed, frame, mapProps, showProps, setShowProps };
+  return { mountRef, sceneRef, started, failed, status, water, setWater, speed, setSpeed, frame, mapProps, showProps, setShowProps, decals, setDecals, shadows, setShadows };
 }
 
 /**

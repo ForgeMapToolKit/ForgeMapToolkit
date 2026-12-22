@@ -26,8 +26,12 @@
  *    every layer at one common size. The sampling is unchanged.
  *  - Space: the scene stores FA's left-handed world with z negated; the vertex
  *    shader turns it back, so mTexWT is the engine's (x, z, height).
- *  - No shadow map (ShadowsEnabled = 0) and no decals.
+ *  - The shadow map holds the props only, as the game's holds the meshes
+ *    (scene3d/sunShadow.js). The terrain decals run inside this
+ *    shader rather than as patches of their own (decals.js).
  */
+import { DECALS_GLSL } from './decals.js';
+import { SUN_SHADOW_GLSL } from '../scene3d/sunShadow.js';
 
 // ── shared declarations and helpers ─────────────────────────────────────────
 const PRELUDE = /* glsl */ `
@@ -57,6 +61,9 @@ uniform bool  refractionPass;        // under-water parts get alpha 0 (see terra
 
 varying vec3 vFa;                    // FA world position
 varying vec3 vGeoNormal;             // FA space, from the heightmap
+${SUN_SHADOW_GLSL}
+// ComputeShadow: the props' shadow map where the view draws one (sunShadow.js)
+float sunShadow() { return sunShadowAt(vec3(vFa.x, vFa.y, -vFa.z)); }
 
 #define LOWER 0
 #define UPPER 9
@@ -98,7 +105,7 @@ vec3 ApplyWaterColor(vec3 viewDirection, float terrainHeight, float waterDepth, 
 // legacy lighting (TTerrain)
 vec4 CalculateLighting(vec3 inNormal, vec3 worldTerrain, vec3 inAlbedo, float specAmount, float waterDepth) {
   vec4 color = vec4(0.0);
-  float shadow = 1.0;
+  float shadow = sunShadow();
   float ambientOcclusion = 1.0;
   if (ShaderUsesTerrainInfoTexture()) {
     vec3 position = TerrainScale * worldTerrain;
@@ -144,7 +151,7 @@ float GeometrySmith(vec3 n, float nDotV, vec3 l, float roughness) {
 vec3 viewDir() { return normalize(vFa - CameraPosition); }   // inV.mViewDirection
 
 vec3 PBR(vec3 albedo, vec3 n, float roughness, float waterDepth) {
-  float shadow = 1.0;
+  float shadow = sunShadow();
   float ambientOcclusion = 1.0;
   if (ShaderUsesTerrainInfoTexture()) {
     vec4 terrainInfo = ALB(8, TerrainScale * vFa.xz);
@@ -357,7 +364,7 @@ vec4 albedoPS(vec3 normal) {
   vec3 r = reflect(viewDir(), normal);
   vec3 specular = pow(saturate(dot(r, SunDirection)), 80.0) * albedo.aaa * SpecularColor.a * SpecularColor.rgb;
   float dotSunNormal = dot(SunDirection, normal);
-  float shadow = 1.0;
+  float shadow = sunShadow();
   vec3 light = SunColor * saturate(dotSunNormal) * shadow + SunAmbience;
   light = LightingMultiplier * light + ShadowFillColor * (1.0 - light);
   albedo.rgb = light * (albedo.rgb + specular.rgb);
@@ -622,7 +629,7 @@ float sampleHeight_old(vec2 position, float nearScale, float farScale, vec2 offs
   return (heightNear + heightFar) / 2.0;
 }
 vec3 PBR_old(vec3 albedo, vec3 n, float roughness, float waterDepth) {
-  float shadow = 1.0;
+  float shadow = sunShadow();
   float terrainShadow = ALB(9, TerrainScale * vFa.xz).w;
   shadow *= terrainShadow;
   float facingSpecular = 0.04;
@@ -729,8 +736,15 @@ vec3 basisPS(vec2 tangentXY) {
 }
 
 void main() {
-  vec3 normal = basisPS(normalsPS().xy);
+  vec2 tangent = normalsPS().xy;
+#ifdef DECALS
+  tangent = normalDecals(tangent);      // TDecalsNormals, into the normal buffer
+#endif
+  vec3 normal = basisPS(tangent);
   vec4 color = albedoPS(normal);
+#ifdef DECALS
+  color.rgb = albedoDecals(color.rgb, normal);   // TDecals, over the terrain
+#endif
   float alpha = refractionPass ? (vFa.y > WaterElevation ? 0.01 : 0.0) : 1.0;
   gl_FragColor = vec4(color.rgb, alpha);
 }
@@ -778,5 +792,5 @@ export function techniqueFor(name) {
 }
 
 export function terrainFragment(family) {
-  return PRELUDE + FAMILIES[family] + MAIN;
+  return PRELUDE + FAMILIES[family] + DECALS_GLSL + MAIN;
 }
