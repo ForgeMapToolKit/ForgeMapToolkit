@@ -1,13 +1,14 @@
 import { OutputChecklist } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 export default function EmitterExport({
-  ready, handleGenerate,
+  ready, handleGenerate, isGenerating,
   generateReadme, setGenerateReadme, exportRawLua, setExportRawLua,
 }) {
   return (
     <OutputChecklist
       ready={ready}
       onCommit={handleGenerate}
+      busy={isGenerating}
       commitLabel="Generate Files"
       commitAriaLabel="Generate emitter files"
       items={[

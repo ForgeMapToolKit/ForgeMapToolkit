@@ -759,7 +759,7 @@ TypeClass = ${pairName}`;
 
   const exportProps = {
     ready: emitterCards.some(c => c.coordinates.some(coord => coord.x && coord.z)),
-    handleGenerate,
+    handleGenerate, isGenerating,
     generateReadme, setGenerateReadme, exportRawLua, setExportRawLua,
   };
 
@@ -833,7 +833,6 @@ TypeClass = ${pairName}`;
             onToggleLegend={() => setLegendCollapsed(c => !c)}
             selectedLegendId={emitterCards[selectedCard]?.id}
             onLegendSelect={(id, idx) => setSelectedCard(idx)}
-            hint={`Click canvas to place · ${mirrorMode !== 'none' ? `${mirrorMode} mirror active` : 'no mirror'}`}
           />
         }
       >

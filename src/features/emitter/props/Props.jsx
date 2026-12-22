@@ -1156,7 +1156,6 @@ TypeClass = ${instanceName}`;
             onToggleLegend={() => setLegendCollapsed(c => !c)}
             selectedLegendId={props[selectedProp]?.id}
             onLegendSelect={(id, idx) => setSelectedProp(idx)}
-            hint={`Click canvas to place · ${mirrorMode !== 'none' ? `${mirrorMode} mirror active` : 'no mirror'}`}
           />
         }
         ghostLabel="PROPS"

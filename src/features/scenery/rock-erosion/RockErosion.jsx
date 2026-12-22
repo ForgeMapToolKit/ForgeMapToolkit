@@ -508,7 +508,9 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
 
   const exportProps = {
     isReady: rules.some(r => r.blueprintPaths.some(p => p.trim())),
-    generateFiles,
+    generateFiles, isGenerating,
+    progressText: generationProgress.total ? `${generationProgress.current}/${generationProgress.total} · ${generationProgress.file}` : 'Generating…',
+    notes: placementWarnings,
     generateReadme, setGenerateReadme, exportRawLua, setExportRawLua,
   };
 
@@ -552,10 +554,6 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       onToggleLegend={() => setLegendCollapsed(c => !c)}
       selectedLegendId={rules[selectedRule]?.id}
       onLegendSelect={(id, idx) => setSelectedRule(idx)}
-      hint={isGenerating
-        ? `${generationProgress.file} (${generationProgress.current}/${generationProgress.total})`
-        : `${rockMarkers.length} rocks · ${mirrorMode !== 'none' ? `${mirrorMode} mirror active` : 'no mirror'}`
-          + (placementWarnings.length ? ` · ${placementWarnings.join(' · ')}` : '')}
     />
   );
 

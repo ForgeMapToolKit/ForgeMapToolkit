@@ -163,7 +163,23 @@ export const OutputChecklist = ({
   commitAriaLabel,
   optionsLabel = 'Generate Options',
   filesLabel = 'Generate Files',
-}) => (
+  /* While a run is going the button is locked and busyText (progress) stands
+     in for the ready state, so a second click cannot start a second run. The
+     lock also holds by itself while the promise onCommit returns is pending,
+     so a tab that keeps no running state of its own is covered too. */
+  busy = false,
+  busyText = 'Generating…',
+  /* Lines the user should read before generating, such as placement warnings. */
+  notes = [],
+}) => {
+  const [running, setRunning] = useState(false);
+  const locked = busy || running;
+  const commit = async () => {
+    if (locked) return;
+    setRunning(true);
+    try { await onCommit?.(); } finally { setRunning(false); }
+  };
+  return (
   <div className="ctrl-col">
 
     {/* ── Block 1: Generate Options ── */}
@@ -195,20 +211,23 @@ export const OutputChecklist = ({
       <div className="ctrl-content">
         <button
           className="commit-button"
-          disabled={!ready}
-          onClick={ready ? onCommit : undefined}
+          disabled={!ready || locked}
+          aria-busy={locked || undefined}
+          onClick={ready && !locked ? commit : undefined}
           aria-label={commitAriaLabel}
         >
           <span className="commit-button-label">{commitLabel}</span>
-          <span className="commit-button-status">{ready ? readyText : notReadyText}</span>
+          <span className="commit-button-status">{locked ? busyText : ready ? readyText : notReadyText}</span>
           <span className="commit-button-bloom" aria-hidden="true" />
           <span className="commit-button-line" aria-hidden="true" />
         </button>
+        {notes.map((n, i) => <span key={i} className="field-hint" role="note">{n}</span>)}
       </div>
     </div>
 
   </div>
-);
+  );
+};
 
 /* ── LegendRail — collapsible legend anchored to the canvas edge ──────
    A spine tab (always reachable) + a panel of collapsed unit cards that

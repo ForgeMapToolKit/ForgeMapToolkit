@@ -1070,7 +1070,8 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
   const exportProps = {
     isReady: propCards.some(c => c.blueprintPaths.some(p => p.trim())),
-    generateFiles,
+    generateFiles, isGenerating,
+    progressText: generationProgress.total ? `${generationProgress.current}/${generationProgress.total} · ${generationProgress.file}` : 'Generating…',
     generateReadme, setGenerateReadme, exportRawLua, setExportRawLua,
   };
 
@@ -1109,9 +1110,6 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       onToggleLegend={() => setLegendCollapsed(c => !c)}
       selectedLegendId={propCards[selectedProp]?.id}
       onLegendSelect={(id, idx) => setSelectedProp(idx)}
-      hint={isGenerating
-        ? `${generationProgress.file} (${generationProgress.current}/${generationProgress.total})`
-        : `${propMarkers.length} props · ${mirrorMode !== 'none' ? `${mirrorMode} mirror active` : 'no mirror'}`}
     />
   );
 
