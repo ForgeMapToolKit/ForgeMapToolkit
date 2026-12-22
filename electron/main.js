@@ -291,7 +291,7 @@ function installCSP() {
   const CSP = [
     "default-src 'none'",
     scriptSrc,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: file: https://raw.githubusercontent.com https://avatars.githubusercontent.com",
     "media-src 'self' data:",
     `connect-src 'self'${devExtra}`,
@@ -300,7 +300,7 @@ function installCSP() {
     // explicit worker-src this falls back to default-src 'none' and the worker
     // never starts. 'self' only: no blob:, no remote origins.
     `worker-src 'self'${isDev ? ` ${DEV_ORIGIN}` : ''}`,
-    "font-src 'self' https://fonts.gstatic.com",
+    "font-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'none'",

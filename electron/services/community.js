@@ -1030,12 +1030,12 @@ ipcMain.handle('open-tool-window', async (event, { tool }) => {
         autoHideMenuBar: true,
       });
 
-      // Load from dist/ in production, src/ in dev
+      // Dev: through the Vite server, which serves public/fonts as the build
+      // does. Build: Vite keeps an HTML entry at its source path under dist/.
       const isDev = !app.isPackaged;
-      const htmlPath = isDev
-        ? path.join(app.getAppPath(), 'src', 'components', 'tabs', 'MapTools', 'Scmap', 'PopOut', 'scmapPopout.html')
-        : path.join(app.getAppPath(), 'dist', 'scmap-popout.html');
-      win.loadFile(htmlPath);
+      const POPOUT = 'src/features/map-tools/scmap/pop-out/scmapPopout.html';
+      if (isDev) win.loadURL(`${require('../dev-server').DEV_ORIGIN}/${POPOUT}`);
+      else win.loadFile(path.join(app.getAppPath(), 'dist', ...POPOUT.split('/')));
       bridgeRendererConsole(win);
       log.info('[tool-window] Opened scmap popout window');
       return { success: true };
