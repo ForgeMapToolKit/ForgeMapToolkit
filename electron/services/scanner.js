@@ -634,6 +634,8 @@ async function scanNomadsFolder() {
     }
   }));
 
+  // The fetches finish in network order; sort so every scan lists them alike.
+  result.units.sort((a, b) => (a.gamePath < b.gamePath ? -1 : a.gamePath > b.gamePath ? 1 : 0));
   log.info(`Nomads GitHub scan complete: ${result.units.length} units`);
   return result;
 }
