@@ -18,7 +18,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     target: 'esnext',
-    minify: false,
+    minify: true,
     rollupOptions: {
       input: {
         main:        path.resolve(__dirname, 'index.html'),

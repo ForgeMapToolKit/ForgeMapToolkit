@@ -1,30 +1,76 @@
-import React from 'react';
-import Wreckage          from '../features/emitter/wreckage/Wreckage.jsx';
-import Props             from '../features/emitter/props/Props.jsx';
-import Emitter           from '../features/emitter/emitter/Emitter.jsx';
-import CustomProps       from '../features/scenery/custom-props/CustomProps.jsx';
-import Trees             from '../features/scenery/trees/Trees.jsx';
-import RockErosion       from '../features/scenery/rock-erosion/RockErosion.jsx';
-import WaveNormals       from '../features/textures/wave-normals/WaveNormals.jsx';
-import TerrainType        from '../features/emitter/terrain-type/TerrainType.jsx';
-import Stars             from '../features/skybox/stars/Stars.jsx';
-import SkyboxGenerator   from '../features/skybox/skybox-generator/SkyboxGenerator.jsx';
-import TextureEditor     from '../features/textures/texture-editor/TextureEditor.jsx';
-import Viewer3D          from '../features/textures/viewer3d/Viewer3D.jsx';
-import Contributions     from '../features/community/contributions/Contributions.jsx';
-import Settings          from '../features/system/settings/Settings.jsx';
-import ScmapTool         from '../features/map-tools/scmap/Scmap.jsx';
-import AdaptiveMapHelper from '../features/map-tools/adaptive-map-helper/AdaptiveMapHelper.jsx';
-import HistoryTab        from '../features/system/history/History.jsx';
-import MapResizerTab     from '../features/map-tools/map-resizer/MapResizer.jsx';
-import MapRotatorTab     from '../features/map-tools/map-rotator/MapRotator.jsx';
-import VersionConverter  from '../features/map-tools/version-converter/VersionConverter.jsx';
-import PreviewImageTab   from '../features/map-tools/preview-image/PreviewImage.jsx';
-import BiomeChangerTab   from '../features/map-tools/biome-changer/BiomeChanger.jsx';
-import SymmetryChecker   from '../features/map-tools/symmetry-checker/SymmetryChecker.jsx';
-import FloatingTrees     from '../features/map-tools/floating-trees/FloatingTrees.jsx';
-import CliTerminalTab    from '../features/system/cli-terminal/CliTerminal.jsx';
-import FooterArticleTab  from './footer/article-tab/FooterArticleTab.jsx';
+import React, { Suspense, lazy, useState } from 'react';
+
+// Every tab is its own chunk, loaded when it is first opened: the start
+// screen no longer parses all 26 tabs. preloadTabs() loads the rest once the
+// app is idle, so a tab switch does not wait for its chunk.
+const LOADERS = {
+  Wreckage:           () => import('../features/emitter/wreckage/Wreckage.jsx'),
+  Props:              () => import('../features/emitter/props/Props.jsx'),
+  Emitter:            () => import('../features/emitter/emitter/Emitter.jsx'),
+  CustomProps:        () => import('../features/scenery/custom-props/CustomProps.jsx'),
+  Trees:              () => import('../features/scenery/trees/Trees.jsx'),
+  RockErosion:        () => import('../features/scenery/rock-erosion/RockErosion.jsx'),
+  WaveNormals:        () => import('../features/textures/wave-normals/WaveNormals.jsx'),
+  TerrainType:        () => import('../features/emitter/terrain-type/TerrainType.jsx'),
+  Stars:              () => import('../features/skybox/stars/Stars.jsx'),
+  SkyboxGenerator:    () => import('../features/skybox/skybox-generator/SkyboxGenerator.jsx'),
+  TextureEditor:      () => import('../features/textures/texture-editor/TextureEditor.jsx'),
+  Viewer3D:           () => import('../features/textures/viewer3d/Viewer3D.jsx'),
+  Contributions:      () => import('../features/community/contributions/Contributions.jsx'),
+  Settings:           () => import('../features/system/settings/Settings.jsx'),
+  ScmapTool:          () => import('../features/map-tools/scmap/Scmap.jsx'),
+  AdaptiveMapHelper:  () => import('../features/map-tools/adaptive-map-helper/AdaptiveMapHelper.jsx'),
+  HistoryTab:         () => import('../features/system/history/History.jsx'),
+  MapResizerTab:      () => import('../features/map-tools/map-resizer/MapResizer.jsx'),
+  MapRotatorTab:      () => import('../features/map-tools/map-rotator/MapRotator.jsx'),
+  VersionConverter:   () => import('../features/map-tools/version-converter/VersionConverter.jsx'),
+  PreviewImageTab:    () => import('../features/map-tools/preview-image/PreviewImage.jsx'),
+  BiomeChangerTab:    () => import('../features/map-tools/biome-changer/BiomeChanger.jsx'),
+  SymmetryChecker:    () => import('../features/map-tools/symmetry-checker/SymmetryChecker.jsx'),
+  FloatingTrees:      () => import('../features/map-tools/floating-trees/FloatingTrees.jsx'),
+  CliTerminalTab:     () => import('../features/system/cli-terminal/CliTerminal.jsx'),
+  FooterArticleTab:   () => import('./footer/article-tab/FooterArticleTab.jsx'),
+};
+const {
+  Wreckage, Props, Emitter, CustomProps, Trees, RockErosion,
+  WaveNormals, TerrainType, Stars, SkyboxGenerator, TextureEditor, Viewer3D,
+  Contributions, Settings, ScmapTool, AdaptiveMapHelper, HistoryTab, MapResizerTab,
+  MapRotatorTab, VersionConverter, PreviewImageTab, BiomeChangerTab, SymmetryChecker, FloatingTrees,
+  CliTerminalTab, FooterArticleTab,
+} = Object.fromEntries(
+  Object.entries(LOADERS).map(([name, load]) => [name, lazyTab(load)]),
+);
+
+/**
+ * React.lazy, except that once its chunk is loaded the tab renders at once.
+ * Plain lazy() suspends on first render even when the chunk is already there,
+ * which shows the empty fallback frame on every first visit to a tab. Which of
+ * the two a mount uses is fixed for its lifetime: switching component type
+ * later would remount the tab and lose its state.
+ */
+function lazyTab(load) {
+  let mod = null;
+  const loadOnce = () => load().then((m) => { mod = m; return m; });
+  const Lazy = lazy(loadOnce);
+  function Tab(props) {
+    const [Impl] = useState(() => (mod ? mod.default : Lazy));
+    return <Impl {...props} />;
+  }
+  Tab.load = loadOnce;
+  return Tab;
+}
+
+let preloaded = false;
+/** Fetch every tab chunk in the background; safe to call more than once. */
+export function preloadTabs() {
+  if (preloaded) return;
+  preloaded = true;
+  for (const C of [Wreckage, Props, Emitter, CustomProps, Trees, RockErosion,
+    WaveNormals, TerrainType, Stars, SkyboxGenerator, TextureEditor, Viewer3D,
+    Contributions, Settings, ScmapTool, AdaptiveMapHelper, HistoryTab, MapResizerTab,
+    MapRotatorTab, VersionConverter, PreviewImageTab, BiomeChangerTab, SymmetryChecker, FloatingTrees,
+    CliTerminalTab, FooterArticleTab]) C.load().catch(() => {});
+}
 
 /**
  * tabRoutes — single render registry for the suite's tabs.
@@ -101,10 +147,28 @@ export const CHROMELESS_SECTIONS = new Set(['settings', 'guides']);
 // which looks up its own title/teaser from the registry by slug.
 const FOOTER_PREFIX = 'footer:';
 
+/**
+ * Load the chunk of one section, so the start tab mounts as it did before the
+ * tabs were split (see lazyTab). Resolves at once for ids without a chunk.
+ * Building the element renders nothing; it only names the component.
+ */
+const STUB_CTX = { tabProps: {}, settings: null, setSettings: () => {}, sharedState: {} };
+export function loadTab(id) {
+  const type = typeof id === 'string' && id.startsWith(FOOTER_PREFIX)
+    ? FooterArticleTab
+    : TAB_ROUTES[id]?.(STUB_CTX)?.type;
+  return type?.load ? type.load().catch(() => {}) : Promise.resolve();
+}
+
 export const renderTab = (id, ctx) => {
+  let element;
   if (typeof id === 'string' && id.startsWith(FOOTER_PREFIX)) {
     const slug = id.slice(FOOTER_PREFIX.length);
-    return <FooterArticleTab slug={slug} {...ctx.tabProps} />;
+    element = <FooterArticleTab slug={slug} {...ctx.tabProps} />;
+  } else {
+    element = TAB_ROUTES[id]?.(ctx) ?? null;
   }
-  return TAB_ROUTES[id]?.(ctx) ?? null;
+  // The fallback keeps the tab's box: an empty frame for the few
+  // milliseconds a chunk needs, never a layout jump.
+  return element && <Suspense fallback={<div className="tab-loading" />}>{element}</Suspense>;
 };

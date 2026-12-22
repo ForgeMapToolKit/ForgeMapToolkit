@@ -8,7 +8,7 @@ import MegaNavbar from './navbar/Navbar.jsx';
 import FirstRunModal from './chrome/FirstRunModal.jsx';
 import UpdateModal from './chrome/UpdateModal.jsx';
 import ScanProgressBanner from './chrome/ScanProgressBanner.jsx';
-import { renderTab, CHROMELESS_SECTIONS } from './tabRoutes.jsx';
+import { renderTab, preloadTabs, loadTab, CHROMELESS_SECTIONS } from './tabRoutes.jsx';
 import { loadPersistedShared, persistShared, projectMapName } from './sharedState.js';
 import Footer from './footer/Footer.jsx';
 import './ForgeMapToolkit.css';
@@ -70,6 +70,14 @@ const ForgeMapToolkit = () => {
     electronAPI().invoke('settings-get-version').then(v => setAppVersion(v)).catch(() => {});
   }, []);
 
+  // Tabs are separate chunks; load them once the start screen has settled.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const handle = idle(() => preloadTabs(), { timeout: 3000 });
+    return () => cancel(handle);
+  }, []);
+
   // Interface theme — single source of truth lives on <html data-theme>, read
   // by tokens-light.css. Re-asserted whenever settings load or a Settings-tab
   // commit lands (onSave → setSettings), so it's correct from first paint and
@@ -82,7 +90,8 @@ const ForgeMapToolkit = () => {
     electronAPI().invoke('settings-load').then(s => {
       setSettings(s);
       if (s.firstRun) setShowFirstRun(true);
-      else if (s.startTab) setActiveSection(s.startTab);
+      // The start tab's chunk first, so it mounts in one go (see loadTab).
+      else if (s.startTab) loadTab(s.startTab).then(() => setActiveSection(s.startTab));
     });
 
     electronAPI().invoke('library-load').then(data => {

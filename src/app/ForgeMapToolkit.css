@@ -96,6 +96,11 @@ body {
 }
 
 /* ── Tab content well ───────────────────────────────────────────────── */
+/* Suspense fallback while a tab's chunk loads: holds the tab's place. */
+.tab-loading {
+  min-height: 60vh;
+}
+
 .tab-content {
   flex: 1;
   padding: var(--space-2xl) var(--space-xl);
