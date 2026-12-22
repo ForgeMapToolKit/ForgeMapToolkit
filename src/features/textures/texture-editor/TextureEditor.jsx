@@ -8,6 +8,7 @@ import { createTextureStore } from '../../../shared/texture-graph/engine/texture
 import { allNodeDefs, getNodeDef, hasNodeDef, categoryColor, CATEGORY_ORDER } from '../../../shared/texture-graph/engine/registry.js';
 import { addNode, removeNode, removeNodes, setNodeParams, setNodePos, setNodePositions, setNodeLabel, setNodeBypass, connect, disconnect, findOutput } from '../../../shared/texture-graph/engine/graph.js';
 import { MODES, MODE_LIST, DEFAULT_MODE } from '../../../shared/texture-graph/engine/modes.js';
+import { TextureEditorHelp, TextureEditorHelpButton } from './Help.jsx';
 import { exportGraphToDds } from '../../../shared/texture-graph/engine/exportDds.js';
 
 import Viewport from '../../../shared/texture-graph/ui/Viewport.jsx';
@@ -95,6 +96,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   // it instead. Tab-scoped like selection/undo: a node id from a different
   // document makes no sense, so it resets on switch.
   const [frozenId, setFrozenId] = useState(null);
+  const [showHelp, setShowHelp] = useState(false);
   const [status, setStatus] = useState('');
   const [glError, setGlError] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -515,6 +517,9 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   // ── Global keyboard: Tab search, Delete, Undo/Redo ────────────────────────
   useEffect(() => {
     const onKey = (e) => {
+      // While the help is open its keys are its own: Delete or B must not
+      // edit the graph behind it.
+      if (showHelp) return;
       const t = e.target;
       const inField = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 
@@ -560,7 +565,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedIds, selectedId, selectedEdge, searchOpen, onDisconnect, onRemoveNodes, undo, redo, toggleFreeze, toggleCompare, toggleBypass]);
+  }, [showHelp, selectedIds, selectedId, selectedEdge, searchOpen, onDisconnect, onRemoveNodes, undo, redo, toggleFreeze, toggleCompare, toggleBypass]);
 
   // ── Persistence ────────────────────────────────────────────────────────
   // In a project: Save/Save All write straight to disk (node-editor-save-graph).
@@ -848,6 +853,13 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
           <Inspector graph={graph} selectedId={selectedId} selectedCount={selectedIds.size} onParams={onParams} />
         </div>
       </div>
+
+      <TextureEditorHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
+      <TextureEditorHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        mapContext={(settings?.mapName || '').trim() || null}
+      />
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import '../../../design-system/index.css';
 import './Settings.css';
+import { SettingsHelp, SettingsHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -1117,6 +1118,7 @@ const SettingsTab = ({ onSave, compact = false }) => {
   const [version, setVersion]             = useState('');
   const [updateInfo, setUpdateInfo]       = useState(null);
   const [activeSection, setActiveSection] = useState(null);
+  const [showHelp, setShowHelp]           = useState(false);
   const [booting, setBooting]             = useState(true);
   const [railPinned, setRailPinned]       = useState(() => {
     try { return localStorage.getItem(RAIL_PIN_KEY) === '1'; } catch { return false; }
@@ -1258,6 +1260,9 @@ const SettingsTab = ({ onSave, compact = false }) => {
 
       {/* Film grain — the same surface as banner and home screen */}
       <div className="stc-grain" aria-hidden="true" />
+
+      <SettingsHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
+      <SettingsHelp open={showHelp} onClose={() => setShowHelp(false)} section={activeSection} />
 
     </div>
   );

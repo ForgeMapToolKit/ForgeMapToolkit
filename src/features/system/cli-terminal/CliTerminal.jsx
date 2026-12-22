@@ -11,6 +11,7 @@ import {
 //   doesn't sit exactly one folder below where History.jsx resolves the
 //   ScmapHistoryTracker import from.
 import './CliTerminal.css';
+import { CliTerminalHelp, CliTerminalHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
 
 /**
@@ -205,7 +206,13 @@ const CliTerminalTab = ({ settings }) => {
   }, [lines]);
 
   const addLine = (type, text) => setLines(prev => [...prev, { type, text }]);
-  const focusInput = () => inputRef.current?.focus();
+  const [showHelp, setShowHelp] = useState(false);
+  // A click anywhere in the terminal focuses the prompt, except inside the
+  // help console, which renders in this tree and has its own controls.
+  const focusInput = (e) => {
+    if (e?.target?.closest?.('.hc-overlay, .help-tab')) return;
+    inputRef.current?.focus();
+  };
 
   const closePicker = () => { setPickerSessions(null); setPickerIndex(0); };
 
@@ -391,6 +398,9 @@ style={{
           {running && <span className="cli-term-busy">running… (Ctrl+C to abort)</span>}
         </div>
       </div>
+
+      <CliTerminalHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
+      <CliTerminalHelp open={showHelp} onClose={() => setShowHelp(false)} />
     </div>
   );
 };
