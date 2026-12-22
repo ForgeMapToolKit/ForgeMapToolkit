@@ -37,7 +37,7 @@ const path = require('path');
 const fs   = require('fs');
 const { log } = require('../infra/logger');
 const { readSettings } = require('./settings');
-const scmapUtils = require('../domain/scmap');
+const scmapUtils = require('../infra/scmap-files');
 
 let _ipcMain = null;
 try { _ipcMain = require('electron').ipcMain; } catch (_) { /* headless */ }

@@ -16,7 +16,7 @@ const fs    = require('fs');
 const { app, ipcMain, dialog } = require('electron');
 const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
-const scmapUtils = require('../domain/scmap');
+const scmapUtils = require('../infra/scmap-files');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 
 const { decodeImageBuffer } = require('../infra/images');

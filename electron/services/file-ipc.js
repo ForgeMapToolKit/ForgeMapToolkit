@@ -22,7 +22,7 @@ const { openArchive } = require('../infra/archives');
 const { log }                                                        = require('../infra/logger');
 const { withPathGuard: _withPathGuardBase }                          = require('../infra/security');
 const { readSettings, CIVILIANS_FILE, GITHUB_REPO, getGamedataPaths } = require('./settings');
-const scmapUtils                                                     = require('../domain/scmap');
+const scmapUtils                                                     = require('../infra/scmap-files');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);

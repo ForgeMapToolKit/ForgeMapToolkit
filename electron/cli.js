@@ -31,7 +31,7 @@ const fs        = require('fs');
 const readline  = require('readline');
 const { execFile, spawn } = require('child_process');
 
-const scmapUtils = require('./domain/scmap');
+const scmapUtils = require('./infra/scmap-files');
 const {
   findScmap,
   duplicateMapVersion,

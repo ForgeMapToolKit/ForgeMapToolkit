@@ -28,7 +28,7 @@ const path = require('path');
 const fs   = require('fs');
 const { log } = require('../infra/logger');
 const { readSettings } = require('./settings');
-const scmapUtils   = require('../domain/scmap');
+const scmapUtils   = require('../infra/scmap-files');
 const scmapVersion = require('../domain/scmap-version');
 
 // Electron-Deps nur laden wenn verfügbar

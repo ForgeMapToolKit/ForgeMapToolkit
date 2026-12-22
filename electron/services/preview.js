@@ -14,7 +14,7 @@ const fs    = require('fs');
 const { app, ipcMain, dialog } = require('electron');
 const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
-const scmapUtils = require('../domain/scmap');
+const scmapUtils = require('../infra/scmap-files');
 const { execFile, execFileSync } = require('child_process');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 function withPathGuard(pathExtractor, handler) {
