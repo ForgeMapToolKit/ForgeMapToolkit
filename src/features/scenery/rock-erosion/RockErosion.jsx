@@ -8,7 +8,8 @@ import { generateReadme as buildReadme, writeReadme } from '../../../shared/read
 import PropsLibraryOverlay from '../../../shared/libraries/props-library/PropsLibrary';
 import { RockErosionHelp, RockErosionHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
-import { MapPreview, MirrorDropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { MapPreview, MirrorDropdown, Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { buildOverlay, CHANNEL_LABELS } from './overlay.js';
 import {
   ensureDir, writeFile, propsStartIndex, kmLabel,
   usePersistentState, useMapInfo, useScmapPreview,
@@ -162,6 +163,24 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
 
   const handleRandomize = () => setSeed(Date.now());
 
+  // ─── OVERLAY ─────────────────────────────────────────────────────────────────
+  // What the rules read, over the 2D preview: a loaded Gaea channel, or the
+  // ground the selected rockfall rule counts as cliff at its angle.
+  const [overlay, setOverlay] = useState('none');
+  const cliffRule = rules[selectedRule]?.style !== 'scatter' ? rules[selectedRule] : rules.find((r) => r.style !== 'scatter');
+  const ruleAngle = parseFloat(cliffRule?.cliffAngle);   // as placement.js reads it
+  const cliffAngle = Number.isFinite(ruleAngle) ? ruleAngle : RULE_DEFAULTS.cliffAngle;
+  const overlayOptions = [
+    { value: 'none', label: 'No overlay' },
+    ...(terrainSampler ? [{ value: 'cliffs', label: `Cliffs ≥ ${cliffAngle}°` }] : []),
+    ...Object.keys(CHANNEL_LABELS).filter((k) => channels[k]).map((k) => ({ value: k, label: `${CHANNEL_LABELS[k]} mask` })),
+  ];
+  const overlayColor = overlay === 'cliffs' ? (cliffRule?.color || '#ff5a36') : '#ffffff';
+  const overlayCanvas = useMemo(() => buildOverlay(overlay, {
+    channels, terrainSampler, size: parseFloat(mapSize) || 1024, offsetX: mapOffsetX, offsetY: mapOffsetY,
+    angle: cliffAngle, color: overlayColor,
+  }), [overlay, channels, terrainSampler, mapSize, mapOffsetX, mapOffsetY, cliffAngle, overlayColor]);
+
   // ─── CHANNEL UPLOADS ─────────────────────────────────────────────────────────
 
   const onChannelUpload = async (key, file) => {
@@ -300,6 +319,8 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       getColor: () => '', getCoords: () => [],
     });
 
+    if (overlayCanvas) ctx.drawImage(overlayCanvas, 0, 0, canvas.width, canvas.height);
+
     rockMarkers.forEach(marker => {
       const x = ((marker.x - mapOffsetX) / mapSizeNum) * canvas.width;
       const z = ((marker.z - mapOffsetY) / mapSizeNum) * canvas.height;
@@ -308,7 +329,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       ctx.fillStyle = marker.color;
       ctx.fill();
     });
-  }, [rockMarkers, previewImage, mapSize, mirrorMode, mapOffsetX, mapOffsetY]);
+  }, [rockMarkers, previewImage, mapSize, mirrorMode, mapOffsetX, mapOffsetY, overlayCanvas]);
 
   // ─── LUA BUILDER ─────────────────────────────────────────────────────────────
 
@@ -526,7 +547,10 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       onUploadClick={() => fileInputRef.current?.click()}
       fileInputRef={fileInputRef}
       onImageUpload={handleImageUpload}
-      controls={<MirrorDropdown value={mirrorMode} onChange={setMirrorMode} triggerRef={mirrorModeRef} />}
+      controls={<>
+        <Dropdown options={overlayOptions} value={overlay} onChange={setOverlay} ariaLabel="Map overlay" />
+        <MirrorDropdown value={mirrorMode} onChange={setMirrorMode} triggerRef={mirrorModeRef} />
+      </>}
       subtitle="Map Preview"
       canvasRef={canvasRef}
       containerRef={canvasContainerRef}

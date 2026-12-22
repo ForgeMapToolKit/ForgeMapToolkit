@@ -315,6 +315,7 @@ function SectionPreview() {
           ['Dots',        'One per rock, in its rule’s colour. Updates whenever a rule, mask, map value or the seed changes.'],
           ['Rule Legend', 'Rock count per rule, plus total reclaim mass and energy when known. Click a row to select that rule; the rail collapses.'],
           ['Hint line',   'Rock count · mirror state · any warning a rule raised (no terrain, no cliffs, not enough room).'],
+          ['Overlay',     'The dropdown next to the mirror lays what the rules read over the 2D map. Cliffs ≥ N° marks the ground the selected rockfall rule counts as cliff, in its colour, from the same heightmap slope the placement tests: change the Cliff Angle and the band follows. Each loaded Gaea channel (Slope, Flow, Curvature, Deposition) shows as it is read, invert applied.'],
         ]} />
       </Block>
       <Block title="Mirror Modes">
