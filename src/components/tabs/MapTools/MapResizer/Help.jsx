@@ -144,7 +144,7 @@ function SectionScmap() {
       <Block title="Terrain Rasters — Always">
         <KV rows={[
           ['heightmap.raw',   <>Bilinear, <Tag>(current+1)²</Tag> → <Tag>(target+1)²</Tag>. Each height is then multiplied by the factor and clamped at the 16-bit maximum.</>],
-          ['DDS layers',      <><Tag>textureMaskLow</Tag> and <Tag>textureMaskHigh</Tag> at map size, <Tag>normalMap</Tag> and <Tag>waterMap</Tag> at half size — resampled with sharp (Lanczos) and written back as uncompressed 32-bit DDS.</>],
+          ['DDS layers',      <><Tag>textureMaskLow</Tag> and <Tag>textureMaskHigh</Tag> at map size, <Tag>normalMap</Tag> and <Tag>waterMap</Tag> at half size — resampled bilinearly and written back in their own format: uncompressed layers as 32-bit DDS, compressed ones (the normal map is usually DXT5) re-encoded as DXT5, with a new mip chain where the original had one.</>],
           ['Water masks',     <><Tag>waterFoamMask</Tag>, <Tag>waterFlatness</Tag>, <Tag>waterDepthBiasMask</Tag> — bilinear, at half size.</>],
           ['terrainType.raw', 'Nearest-neighbour, so terrain-type ids are copied, never blended into ids that do not exist.'],
         ]} />
@@ -304,7 +304,6 @@ function SectionProblems() {
       </Block>
       <Block title="Other Symptoms">
         <KV rows={[
-          ['Blocky normal map',  'sharp could not be loaded. Uncompressed DDS layers are then resampled in plain JS, but compressed ones only get new header dimensions — the pixels stay wrong.'],
           ['Resize fails mid-way','A file in the map folder is locked — usually by the map editor. Close it and try again on a fresh version.'],
           ['Markers in one corner','Scale Markers was off. Start again from the original version with it on.'],
         ]} />

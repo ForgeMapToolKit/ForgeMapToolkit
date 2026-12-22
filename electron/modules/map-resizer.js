@@ -804,32 +804,6 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
     }
 
     // ── DDS-Files ─────────────────────────────────────────────────────────────
-    function buildUncompressedDDSHeader(w, h) {
-      const hdr = Buffer.alloc(128, 0);
-      hdr.write('DDS ', 0, 'ascii');
-      hdr.writeUInt32LE(124,            4);
-      hdr.writeUInt32LE(0x1|0x2|0x4|0x1000, 8);
-      hdr.writeUInt32LE(h,             12);
-      hdr.writeUInt32LE(w,             16);
-      hdr.writeUInt32LE(w * 4,         20);
-      hdr.writeUInt32LE(0,             24);
-      hdr.writeUInt32LE(0,             28);
-      hdr.writeUInt32LE(32,            76);
-      hdr.writeUInt32LE(0x41,          80);
-      hdr.writeUInt32LE(0,             84);
-      hdr.writeUInt32LE(32,            88);
-      hdr.writeUInt32LE(0x00ff0000,    92);
-      hdr.writeUInt32LE(0x0000ff00,    96);
-      hdr.writeUInt32LE(0x000000ff,   100);
-      hdr.writeUInt32LE(0xff000000,   104);
-      hdr.writeUInt32LE(0x1000,       108);
-      return hdr;
-    }
-
-    let sharp, sharpAvailable = false;
-    try { sharp = require('sharp'); sharpAvailable = true; }
-    catch (_) { log.warn('[mr] sharp not available — install sharp for clean DDS resampling'); }
-
     const ddsFiles = [
       { name: 'textureMaskLow.dds',  srcW: fromSize,   srcH: fromSize,   dstW: toSize,   dstH: toSize   },
       { name: 'textureMaskHigh.dds', srcW: fromSize,   srcH: fromSize,   dstW: toSize,   dstH: toSize   },
@@ -847,34 +821,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
       const actualH = buf.readUInt32LE(12);
       const actualW = buf.readUInt32LE(16);
 
-      if (sharpAvailable) {
-        try {
-          const { data: rawPixels, info } = await sharp(buf)
-            .resize(dstW, dstH, { kernel: 'lanczos3' })
-            .raw()
-            .toBuffer({ resolveWithObject: true });
-
-          const channels = info.channels;
-          let outData = rawPixels;
-          if (channels !== 4) {
-            outData = Buffer.alloc(dstW * dstH * 4);
-            for (let i = 0; i < dstW * dstH; i++) {
-              const s = i * channels, d = i * 4;
-              outData[d]   = rawPixels[s];
-              outData[d+1] = channels >= 2 ? rawPixels[s+1] : rawPixels[s];
-              outData[d+2] = channels >= 3 ? rawPixels[s+2] : rawPixels[s];
-              outData[d+3] = channels === 4 ? rawPixels[s+3] : 255;
-            }
-          }
-          fs.writeFileSync(ddsp, Buffer.concat([buildUncompressedDDSHeader(dstW, dstH), outData]));
-          log.info(`[mr] ${name} resampled via sharp: ${actualW}×${actualH} → ${dstW}×${dstH}`);
-        } catch (e) {
-          log.warn(`[mr] ${name} sharp failed (${e.message}) — JS fallback`);
-          _ddsJsFallback(ddsp, buf, actualW, actualH, dstW, dstH, name, resampleRaw);
-        }
-      } else {
-        _ddsJsFallback(ddsp, buf, actualW, actualH, dstW, dstH, name, resampleRaw);
-      }
+      _ddsJsFallback(ddsp, buf, actualW, actualH, dstW, dstH, name, resampleRaw);
     }
 
     // ── Fog of War ────────────────────────────────────────────────────────────
@@ -919,7 +866,25 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
   }
 }
 
-// Hilfsfunktion: JS-Fallback für DDS-Resampling (kein sharp)
+// Box-filters RGBA8 down by two; odd sizes keep their last row/column.
+function _halveRgba(src, w, h) {
+  const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1);
+  const out = Buffer.alloc(nw * nh * 4);
+  for (let y = 0; y < nh; y++) {
+    const y0 = Math.min(h - 1, y * 2), y1 = Math.min(h - 1, y * 2 + 1);
+    for (let x = 0; x < nw; x++) {
+      const x0 = Math.min(w - 1, x * 2), x1 = Math.min(w - 1, x * 2 + 1);
+      for (let c = 0; c < 4; c++) {
+        out[(y * nw + x) * 4 + c] = (src[(y0 * w + x0) * 4 + c] + src[(y0 * w + x1) * 4 + c]
+          + src[(y1 * w + x0) * 4 + c] + src[(y1 * w + x1) * 4 + c] + 2) >> 2;
+      }
+    }
+  }
+  return { width: nw, height: nh, data: out };
+}
+
+// DDS resampling for the scale step. (sharp used to be tried first, but
+// libvips has no DDS loader, so this was always the path that ran.)
 function _ddsJsFallback(ddsp, buf, actualW, actualH, dstW, dstH, name, resampleRaw) {
   try {
     const pixData = buf.slice(128);
@@ -927,11 +892,27 @@ function _ddsJsFallback(ddsp, buf, actualW, actualH, dstW, dstH, name, resampleR
     if (totalPx === 0) { log.warn(`[mr] ${name} zero pixels — skipping`); return; }
     const bpp = pixData.length / totalPx;
     const ch  = Math.round(bpp);
-    if (ch < 1 || ch > 4 || Math.abs(bpp - ch) > 0.01) {
-      log.warn(`[mr] ${name} block-compressed + no sharp — header-only patch (artefacts likely)`);
-      const b2 = Buffer.from(buf);
-      b2.writeUInt32LE(dstH, 12); b2.writeUInt32LE(dstW, 16);
-      fs.writeFileSync(ddsp, b2);
+    // A fourCC means block-compressed: DXT5 is exactly one byte per pixel, so
+    // the size test alone would take it for a one-channel raw image.
+    const blockCompressed = buf.readUInt32LE(84) !== 0;
+    if (blockCompressed || ch < 1 || ch > 4 || Math.abs(bpp - ch) > 0.01) {
+      // Block-compressed (the normal map usually is DXT5) or carrying a mip
+      // chain: decode level 0, resample it, and write it back in the same
+      // family with a fresh mip chain. This used to patch only the header
+      // dimensions, which left the pixels unreadable.
+      const { decodeDDSToRGBA } = require('./dds-decode');
+      const { encodeDDS } = require('./dds');
+      const img = decodeDDSToRGBA(buf);
+      if (!img?.data) throw new Error('unsupported DDS format');
+      const compressed = blockCompressed;
+      const hadMips = (buf.readUInt32LE(8) & 0x20000) !== 0 && buf.readUInt32LE(28) > 1;
+      const levels = [{ width: dstW, height: dstH, data: resampleRaw(img.data, img.width, img.height, dstW, dstH, 4, false) }];
+      while (hadMips && (levels.at(-1).width > 1 || levels.at(-1).height > 1)) {
+        const last = levels.at(-1);
+        levels.push(_halveRgba(last.data, last.width, last.height));
+      }
+      fs.writeFileSync(ddsp, encodeDDS(levels, compressed ? 'DXT5' : 'RGBA'));
+      log.info(`[mr] ${name} decoded + resampled: ${actualW}×${actualH} → ${dstW}×${dstH} (${compressed ? 'DXT5' : 'A8R8G8B8'}, ${levels.length} level(s))`);
     } else {
       const resampled = resampleRaw(pixData, actualW, actualH, dstW, dstH, ch, false);
       const newBuf    = Buffer.alloc(128 + resampled.length);
