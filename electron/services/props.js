@@ -182,10 +182,14 @@ ipcMain.handle('dds-to-dataurl', withPathGuard(
 }));
 
 // ── dds-url-to-dataurl — fetch a remote DDS and convert to PNG data URL ───────
-const _ddsUrlCache = {}; // in-memory cache, cleared on restart
+// The last 64 previews, as data URLs: without a bound, browsing the library
+// kept every PNG it had shown in memory for the whole session.
+const _ddsUrlCache = new Map();
+const DDS_URL_KEEP = 64;
 ipcMain.handle('dds-url-to-dataurl', async (event, { url }) => {
   try {
-    if (_ddsUrlCache[url]) return { success: true, dataUrl: _ddsUrlCache[url] };
+    const hit = _ddsUrlCache.get(url);
+    if (hit) { _ddsUrlCache.delete(url); _ddsUrlCache.set(url, hit); return { success: true, dataUrl: hit }; }
     log.debug(`[dds-url-to-dataurl] fetching: ${url}`);
     const ddsBuf = await new Promise((resolve, reject) => {
       const https = require('https');
@@ -199,7 +203,8 @@ ipcMain.handle('dds-url-to-dataurl', async (event, { url }) => {
     const pngBuf = await decodeDDSToPNG(ddsBuf);
     if (!pngBuf) return { success: false, error: 'Unsupported DDS format' };
     const dataUrl = 'data:image/png;base64,' + pngBuf.toString('base64');
-    _ddsUrlCache[url] = dataUrl;
+    _ddsUrlCache.set(url, dataUrl);
+    while (_ddsUrlCache.size > DDS_URL_KEEP) _ddsUrlCache.delete(_ddsUrlCache.keys().next().value);
     return { success: true, dataUrl };
   } catch (err) {
     log.warn(`[dds-url-to-dataurl] failed: ${err.message}`);

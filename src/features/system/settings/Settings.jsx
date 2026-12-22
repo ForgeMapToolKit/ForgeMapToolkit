@@ -321,6 +321,7 @@ const NumericInput = ({ value, onChange, min, max, step, className }) => {
       value={raw}
       onChange={e => setRaw(e.target.value)}
       onBlur={commit}
+      onKeyDown={e => { if (e.key === 'Enter') commit(); }}
     />
   );
 };

@@ -24,14 +24,14 @@
  *   texture-library-load  → { scanned, scannedAt?, textures }
  *   texture-library-scan  → { success, count } | { success:false, error }
  *   texture-extract       → { success, dataUrl } | { success:false, error }
- *                           (needs modules/dds.js to gain a buffer-based
- *                            decode path — see note at bottom of file)
  */
 
 const path  = require('path');
 const fs    = require('fs');
 const { app, ipcMain } = require('electron');
 const { openArchive } = require('../infra/archives');
+const { decodeDDSToRGBA } = require('../domain/dds-decode');
+const pngCodec = require('../domain/png');
 const { log, yieldTick } = require('../infra/logger');
 const { readSettings, getGamedataPaths } = require('./settings');
 
@@ -137,12 +137,9 @@ ipcMain.handle('texture-library-scan', async () => {
   }
 });
 
-// NEEDS modules/dds.js: 'dds-to-dataurl' currently only accepts a filesystem
-// path (see PropPreviewImg.jsx / TextureEditor.jsx usage), but gamedata
-// textures live *inside* the .scd/.zip archives, not as loose files. This
-// handler re-opens the archive, extracts the entry to a Buffer, and needs a
-// decode-from-buffer path from modules/dds.js (its current export surface
-// isn't in front of me — flagging rather than guessing at its API).
+// A gamedata texture as a PNG data URL. It lives inside a .scd archive, not
+// as a loose file, so 'dds-to-dataurl' cannot reach it: the entry is read
+// into a Buffer and decoded there (domain/dds-decode.js), at most 1024 px.
 ipcMain.handle('texture-extract', async (event, { source, gamePath }) => {
   try {
     const settings = readSettings();
@@ -155,14 +152,10 @@ ipcMain.handle('texture-extract', async (event, { source, gamePath }) => {
       const entry = zip.get(entryPath);
       if (!entry) continue;
       const ddsBuf = await zip.read(entry);
-      // TODO: replace with real decode once modules/dds.js exposes a
-      // buffer-based function, e.g. decodeDdsBufferToDataUrl(ddsBuf).
-      const { decodeDdsBufferToDataUrl } = require('./dds');
-      if (typeof decodeDdsBufferToDataUrl !== 'function') {
-        return { success: false, error: 'modules/dds.js has no buffer-decode export yet' };
-      }
-      const dataUrl = await decodeDdsBufferToDataUrl(ddsBuf);
-      return { success: true, dataUrl };
+      const img = decodeDDSToRGBA(ddsBuf, { maxSize: 1024 });
+      if (!img) return { success: false, error: `unsupported DDS format: ${source}${gamePath}` };
+      const png = await pngCodec.encode(img.data, img.width, img.height);
+      return { success: true, dataUrl: 'data:image/png;base64,' + Buffer.from(png).toString('base64') };
     }
     return { success: false, error: `texture not found: ${source}${gamePath}` };
   } catch (e) {

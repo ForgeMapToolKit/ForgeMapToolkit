@@ -22,10 +22,6 @@ import './FooterArticleTab.css';
 // while a footer article is open, so the app-wide --current-accent layer
 // (mega navbar indicator etc.) stays in sync with this component's local
 // --tab-color instead of idling on the default theme.
-//
-// NOT YET WIRED -- later steps in the plan:
-//  - The "Copy URL" share-link's color param and the "Open in Browser"
-//    button are Step 3's job (FooterContentViewer.jsx itself).
 // ═══════════════════════════════════════════════════════════════════════════════
 
 function FooterArticleTab({ slug, onNavigateBack, lastRealTool }) {

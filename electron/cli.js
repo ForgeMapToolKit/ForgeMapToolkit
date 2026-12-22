@@ -82,7 +82,10 @@ function resolveMap(mapName) {
 
   // A path to a map folder or its .scmap works as well as a name.
   let mapFolder;
-  if (path.isAbsolute(mapName) && fs.existsSync(mapName)) {
+  if (path.isAbsolute(mapName)) {
+    // A path is taken as it is: joined onto the maps folder and given a
+    // .v0001 it only made the error name a path nobody typed.
+    if (!fs.existsSync(mapName)) throw new Error(`Map not found: ${mapName}`);
     mapFolder = /\.scmap$/i.test(mapName) ? path.dirname(mapName) : mapName;
   } else {
     if (!mapsFolder) throw new Error('mapsFolder not configured. Set it in FMT Settings → Game Paths.');
