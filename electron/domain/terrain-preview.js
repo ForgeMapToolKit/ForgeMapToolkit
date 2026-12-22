@@ -8,7 +8,10 @@
  */
 
 /** The layer edge: the largest slot, rounded up to a power of two, at most `cap`. */
-function layerSize(images, cap = 1024) {
+/** The largest stratum layer the preview packs; bigger textures are shrunk. */
+const LAYER_CAP = 1024;
+
+function layerSize(images, cap = LAYER_CAP) {
   let max = 4;
   for (const img of images) if (img) max = Math.max(max, img.width, img.height);
   let s = 4;
@@ -82,4 +85,4 @@ function tiles(slots, mapWidth) {
   return slots.map((s) => (s && s.scale > 0 ? mapWidth / s.scale : 1e6));
 }
 
-module.exports = { layerSize, resampleRGBA, packLayers, tiles, EMPTY_ALBEDO, EMPTY_NORMAL };
+module.exports = { LAYER_CAP, layerSize, resampleRGBA, packLayers, tiles, EMPTY_ALBEDO, EMPTY_NORMAL };

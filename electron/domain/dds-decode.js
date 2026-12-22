@@ -9,7 +9,7 @@
  * (DXT1/BC1, DXT3/BC2, DXT5/BC3, ATI2/BC5, uncompressed A8R8G8B8) lifted out and
  * returned as a flat RGBA Buffer.
  *
- * Exports: decodeDDSToRGBA(buffer) -> { width, height, data: Buffer } | null
+ * Exports: decodeDDSToRGBA(buffer, { maxSize }) -> { width, height, data: Buffer } | null
  *          decodeDDSCube(buffer)   -> { size, faces: [Buffer x6] } | null
  *            (faces in DDS order +X -X +Y -Y +Z -Z, which is also GL's)
  */
@@ -44,19 +44,24 @@ function decodeDXT3Block(src, offset, rgba, bx, by, w) {
   }
 }
 
+// The 48 index bits of a BC3/BC4 block as two 24-bit halves: texels 0-7
+// sit in bytes 0-2, texels 8-15 in bytes 3-5, three bits each. Plain
+// integers; a BigInt per block made an 8192² normal map take seconds.
+function bc4Index(src, off, i) {
+  const half = i < 8 ? src[off] | src[off+1] << 8 | src[off+2] << 16
+                     : src[off+3] | src[off+4] << 8 | src[off+5] << 16;
+  return (half >> ((i & 7) * 3)) & 7;
+}
+
 function decodeDXT5Block(src, offset, rgba, bx, by, w) {
   const a0=src[offset], a1=src[offset+1];
-  const ab=Buffer.from([src[offset+2],src[offset+3],src[offset+4],src[offset+5],src[offset+6],src[offset+7]]);
   const at=[a0,a1,0,0,0,0,0,0];
   if (a0>a1){for(let i=2;i<8;i++)at[i]=((8-i)*a0+(i-1)*a1)/7|0;}
   else{for(let i=2;i<6;i++)at[i]=((6-i)*a0+(i-1)*a1)/5|0;at[6]=0;at[7]=255;}
   decodeDXT1Block(src, offset+8, rgba, bx, by, w);
-  let bits=0n;
-  for(let i=5;i>=0;i--) bits=(bits<<8n)|BigInt(ab[i]);
   for(let py=0;py<4;py++) for(let px=0;px<4;px++){
     const x=bx+px, y=by+py; if(x>=w) continue;
-    const i=py*4+px;
-    rgba[(y*w+x)*4+3]=at[Number((bits>>(BigInt(i)*3n))&7n)];
+    rgba[(y*w+x)*4+3]=at[bc4Index(src, offset+2, py*4+px)];
   }
 }
 
@@ -64,10 +69,23 @@ function decodeDXT5Block(src, offset, rgba, bx, by, w) {
  * Decode a DDS buffer to a flat RGBA Buffer (width*height*4 bytes).
  * Returns null for an unrecognised header / unsupported fourCC.
  */
-function decodeDDSToRGBA(ddsBuffer) {
+function decodeDDSToRGBA(ddsBuffer, { maxSize = 0 } = {}) {
   if (!Buffer.isBuffer(ddsBuffer)) ddsBuffer = Buffer.from(ddsBuffer);
   if (ddsBuffer.length < 128 || ddsBuffer.toString('ascii', 0, 4) !== 'DDS ') return null;
-  return decodeSurface(ddsBuffer, 128, ddsBuffer.readUInt32LE(16), ddsBuffer.readUInt32LE(12));
+  let w = ddsBuffer.readUInt32LE(16), h = ddsBuffer.readUInt32LE(12), base = 128;
+  // maxSize: start at the file's first mip level no larger than that, so a
+  // caller that shrinks the image anyway skips decoding the big levels. The
+  // level is the file's own, the image the game samples at that size.
+  if (maxSize > 0) {
+    const mips = Math.max(1, ddsBuffer.readUInt32LE(28));
+    for (let m = 1; m < mips && Math.max(w, h) > maxSize; m++) {
+      const bytes = levelBytes(ddsBuffer, w, h);
+      const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1);
+      if (!bytes || base + bytes + levelBytes(ddsBuffer, nw, nh) > ddsBuffer.length) break;
+      base += bytes; w = nw; h = nh;
+    }
+  }
+  return decodeSurface(ddsBuffer, base, w, h);
 }
 
 /** Bytes of one mip level of the file's format, or 0 when the format is unknown. */
@@ -138,22 +156,18 @@ function decodeSurface(ddsBuffer, base, width, height) {
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++) {
       const off=base+(by*bw+bx)*16;
       const r0=ddsBuffer[off],r1=ddsBuffer[off+1];
-      const rb=ddsBuffer.slice(off+2,off+8);
       const rt=[r0,r1,0,0,0,0,0,0];
       if(r0>r1){for(let i=2;i<8;i++)rt[i]=((8-i)*r0+(i-1)*r1)/7|0;}
       else{for(let i=2;i<6;i++)rt[i]=((6-i)*r0+(i-1)*r1)/5|0;rt[6]=0;rt[7]=255;}
       const g0=ddsBuffer[off+8],g1=ddsBuffer[off+9];
-      const gb=ddsBuffer.slice(off+10,off+16);
       const gt=[g0,g1,0,0,0,0,0,0];
       if(g0>g1){for(let i=2;i<8;i++)gt[i]=((8-i)*g0+(i-1)*g1)/7|0;}
       else{for(let i=2;i<6;i++)gt[i]=((6-i)*g0+(i-1)*g1)/5|0;gt[6]=0;gt[7]=255;}
-      let rbits=0n; for(let i=5;i>=0;i--) rbits=(rbits<<8n)|BigInt(rb[i]);
-      let gbits=0n; for(let i=5;i>=0;i--) gbits=(gbits<<8n)|BigInt(gb[i]);
       for(let py=0;py<4;py++) for(let px=0;px<4;px++){
         const x=bx+px,y=by+py; if(x>=width) continue;
         const i=py*4+px, p=(y*width+x)*4;
-        rgba[p]  =rt[Number((rbits>>(BigInt(i)*3n))&7n)];
-        rgba[p+1]=gt[Number((gbits>>(BigInt(i)*3n))&7n)];
+        rgba[p]  =rt[bc4Index(ddsBuffer, off+2, i)];
+        rgba[p+1]=gt[bc4Index(ddsBuffer, off+10, i)];
         rgba[p+2]=128; rgba[p+3]=255;
       }
     }

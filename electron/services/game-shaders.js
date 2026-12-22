@@ -108,11 +108,15 @@ async function loadTexture(gamePath, settings, mapName, mapFolder = null) {
   return resolveGameFile(gamePath, settings, mapName, { prefer: ['textures.', 'env.'] });
 }
 
-/** One stratum slot as RGBA, or null when it is empty or unreadable. */
-async function loadSlot(slot, settings, mapName, mapFolder, missing) {
+/**
+ * One stratum slot as RGBA, or null when it is empty or unreadable.
+ * maxSize: decode from the first mip level that fits, for an image that is
+ * shrunk to that size anyway (an 8192² map-wide albedo took 6 s in full).
+ */
+async function loadSlot(slot, settings, mapName, mapFolder, missing, maxSize = 0) {
   if (!slot?.path) return null;
   const buf = await loadTexture(slot.path, settings, mapName, mapFolder).catch(() => null);
-  const img = buf && decodeDDSToRGBA(buf);
+  const img = buf && decodeDDSToRGBA(buf, { maxSize });
   if (!img) { missing.push(slot.path); return null; }
   return img;
 }
@@ -133,9 +137,9 @@ async function loadTerrain(mapFolder, mapName) {
   const albedoSlots = Array.from({ length: 10 }, (_, i) => data.textures[i] || null);
   const normalSlots = Array.from({ length: 9 }, (_, i) => data.normals[i] || null);
   const albedoImgs = [];
-  for (const s of albedoSlots) albedoImgs.push(await loadSlot(s, settings, mapName, mapFolder, missing));
+  for (const s of albedoSlots) albedoImgs.push(await loadSlot(s, settings, mapName, mapFolder, missing, terrainPreview.LAYER_CAP));
   const normalImgs = [];
-  for (const s of normalSlots) normalImgs.push(await loadSlot(s, settings, mapName, mapFolder, missing));
+  for (const s of normalSlots) normalImgs.push(await loadSlot(s, settings, mapName, mapFolder, missing, terrainPreview.LAYER_CAP));
   const albedoSize = terrainPreview.layerSize(albedoImgs);
   const normalSize = terrainPreview.layerSize(normalImgs);
 
@@ -193,6 +197,42 @@ async function loadTerrain(mapFolder, mapName) {
   };
 }
 
+// The last terrain loaded, kept for a minute. The 3D view loads it again on
+// every 2D/3D switch and every tab that shows it; the map and its textures
+// rarely change in between. The fingerprint is the .scmap's and every
+// map-local texture's size and time, plus the archives read, so a save from
+// the editor or a repainted stratum loads afresh.
+const TERRAIN_KEEP_MS = 60_000;
+let lastTerrain = null;   // { folder, mapName, fp, result, timer }
+
+function terrainFingerprint(mapFolder, result) {
+  const stamp = (p) => { try { const st = fs.statSync(p); return `${st.size}:${st.mtimeMs}`; } catch { return '-'; } };
+  const folder = path.basename(mapFolder).toLowerCase();
+  const paths = [
+    ...(result.slots?.albedo || []), ...(result.slots?.normal || []),
+    result.water?.texPathCubeMap, result.water?.texPathWaterRamp,
+    ...(result.water?.waveTextures || []).map((t) => t?.path),
+    result.sky?.albedo, result.sky?.cirrusTexture,
+  ];
+  const local = paths.map((p) => /^\/maps\/([^/]+)\/(.+)$/i.exec(String(p || '').replace(/\\/g, '/')))
+    .filter((m) => m && m[1].toLowerCase() === folder)
+    .map((m) => stamp(path.join(mapFolder, ...m[2].split('/'))));
+  return [stamp(path.join(mapFolder, result.scmap)), ...local, JSON.stringify(effectsArchives(readSettings()))].join('|');
+}
+
+async function loadTerrainCached(mapFolder, mapName) {
+  const hit = lastTerrain;
+  if (hit && hit.folder === mapFolder && hit.mapName === mapName && terrainFingerprint(mapFolder, hit.result) === hit.fp) return hit.result;
+  const result = await loadTerrain(mapFolder, mapName);
+  if (lastTerrain) clearTimeout(lastTerrain.timer);
+  lastTerrain = null;
+  if (!result.success) return result;
+  const timer = setTimeout(() => { lastTerrain = null; }, TERRAIN_KEEP_MS);
+  timer.unref?.();
+  lastTerrain = { folder: mapFolder, mapName, fp: terrainFingerprint(mapFolder, result), result, timer };
+  return result;
+}
+
 function register() {
   ipcMain.handle('game-shaders-check', async () => {
     try { return await checkShaders(); }
@@ -248,7 +288,7 @@ function register() {
   ipcMain.handle('terrain-preview-load', guard(
     ({ mapFolder }) => [mapFolder],
     async (_event, { mapFolder, mapName = null } = {}) => {
-      try { return await loadTerrain(mapFolder, mapName); }
+      try { return await loadTerrainCached(mapFolder, mapName); }
       catch (e) {
         log.error('[game-shaders] terrain-preview-load failed:', e.message);
         return { success: false, error: e.message };
