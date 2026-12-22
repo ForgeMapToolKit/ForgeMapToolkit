@@ -21,7 +21,7 @@ import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
 import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
 import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR } from '../scene3d/mesh.glsl.js';
 import { createSky } from './sky.js';
-import { isAppActive, onAppActivity } from '../appActivity.js';
+import { isAppActive, onAppActivity, createFrameScheduler } from '../appActivity.js';
 
 // Water, clouds and an auto-turning camera are drawn at most this often; the
 // screen's 60 or 144 Hz buys nothing here and costs a frame's GPU and CPU each.
@@ -160,7 +160,7 @@ export function createTerrainScene(mount) {
   let speed = 1;
   let time = 0;
   let last = null;
-  let frame = 0;
+  const frames = createFrameScheduler((now) => tick(now));
   let visible = true;
   // Nothing moves on a map without water and clouds: draw only when the
   // camera or what is shown changes. `dirty` is that change; the last
@@ -392,14 +392,14 @@ export function createTerrainScene(mount) {
     && (!!turnRate || (speed > 0 && ((showWater && water) || sky?.stats?.cirrus > 0)));
 
   // The loop runs only while something changes: a still view costs nothing,
-  // not even a callback a frame. kick() restarts it.
+  // not even a callback a frame, and an animation only wakes the page for the
+  // frames it draws. kick() restarts it.
   function tick(now) {
-    frame = 0;
     if (!visible || document.hidden) { last = null; return; }
     camera.updateMatrixWorld();
     const animated = animating();
     const moved = !lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix);
-    if (moved || dirty || (animated && now - lastDraw >= 1000 / ANIMATION_FPS - 2)) {
+    if (moved || dirty || (animated && now - lastDraw >= 800 / ANIMATION_FPS)) {
       dirty = false;
       draw(now);
       camera.updateMatrixWorld();
@@ -408,9 +408,11 @@ export function createTerrainScene(mount) {
     } else if (!animated) {
       last = null;   // the water clock does not jump when it moves again
     }
-    if (animated || moved) frame = requestAnimationFrame(tick);
+    // a camera on the move draws on the next frame; water and clouds after a pause
+    if (moved) frames.now();
+    else if (animated) frames.after(lastDraw + 1000 / ANIMATION_FPS - performance.now() - 2);
   }
-  function kick() { if (!frame) frame = requestAnimationFrame(tick); }
+  function kick() { frames.now(); }
   kick();
 
   // The first frames after new textures and shaders come out empty while the
@@ -605,7 +607,7 @@ export function createTerrainScene(mount) {
     frame: (opts) => { touch(); frameMap(opts); },
 
     dispose() {
-      cancelAnimationFrame(frame);
+      frames.cancel();
       clearTimeout(settleTimer);
       visible = false;
       ro.disconnect();

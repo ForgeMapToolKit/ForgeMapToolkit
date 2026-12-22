@@ -144,8 +144,9 @@ export function createOrbit(element, camera, onChange) {
       if (at != null) elevation = Math.min(MAX_ELEVATION, Math.max(MIN_ELEVATION, at));
       apply();
     },
-    /** Turn around the target by `da` radians (an auto-turning view). */
-    turn(da) { azimuth += da; apply(); },
+    /** Turn around the target by `da` radians: an auto-turning view, whose
+     *  own loop calls this, so it does not notify. */
+    turn(da) { azimuth += da; apply(false); },
     get distance() { return distance; },
     get target() { return target; },
     dispose() {

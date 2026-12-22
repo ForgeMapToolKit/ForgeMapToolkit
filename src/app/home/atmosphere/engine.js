@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HAZE_VERT, HAZE_FRAG } from './haze.glsl.js';
-import { isAppActive, onAppActivity } from '../../../shared/appActivity.js';
+import { isAppActive, onAppActivity, createFrameScheduler } from '../../../shared/appActivity.js';
 
 /**
  * createAtmosphereEngine — the imperative core behind AtmosphereLayer.
@@ -34,6 +34,34 @@ const FRONT_INTENSITY = 0.55;
 // uTime advances in real seconds; the drift/churn speeds are tuned inside
 // the shader. Kept slow so the motion reads as a subtle, living haze.
 const TIME_SCALE = 1.0;
+// The moving haze's resolution, a fraction of the window's CSS pixels.
+const HAZE_SCALE = 0.5;
+
+/**
+ * One clock for every moving haze layer (the home screen has two): they draw
+ * in the same frame, so the window is composed 30 times a second, not once
+ * per layer per frame. A pause between frames, not a request on every screen
+ * refresh: at 165 Hz that woke the page 165 times a second per layer to draw
+ * 30. The drift is slow; 30 frames a second look the same as the screen's
+ * rate. Behind another window, or idle, it stops (shared/appActivity.js).
+ */
+const HAZE_FRAME_MS = 1000 / 30;
+const hazeClock = (() => {
+  const layers = new Set();
+  let last = 0;
+  const frames = createFrameScheduler((now) => {
+    if (!layers.size || !isAppActive()) { last = 0; return; }
+    const dt = last ? Math.min((now - last) / 1000, 0.05) : 0; // clamp tab-switch spikes
+    last = now;
+    layers.forEach((l) => l.draw(dt));
+    frames.after(now + HAZE_FRAME_MS - performance.now() - 1);
+  });
+  onAppActivity((on) => { if (on && layers.size) frames.now(); });
+  return {
+    add(l) { layers.add(l); frames.now(); },
+    remove(l) { layers.delete(l); if (!layers.size) frames.cancel(); },
+  };
+})();
 
 export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back', rightBias = 0, diagShift = 0, detailScale = 1, warp = 1, lean = 0 } = {}) {
   const isFront = layer === 'front';
@@ -99,13 +127,17 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
   const quad   = new THREE.Mesh(geometry, material);
   scene.add(quad);
 
-  let dprCap = quality === 'performant' ? 1.5 : 1;
+  // The moving haze is drawn at half the window's resolution and stretched:
+  // it is soft fog, where a quarter of the pixels looks the same and costs a
+  // quarter of the GPU work (at 1.5x display scaling, a ninth). The still
+  // navbar haze is drawn once, at full size.
+  const pixelRatio = () => (isStatic ? Math.min(window.devicePixelRatio || 1, 1) : HAZE_SCALE);
 
   const resize = () => {
     const w = mount.clientWidth;
     const h = mount.clientHeight;
     if (w === 0 || h === 0) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(w, h, false);
     uniforms.uResolution.value.set(w, h);
     if (isStatic) renderer.render(scene, camera); // re-paint the on-demand frame
@@ -120,13 +152,7 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
   // neutral, or the focused tool's hue).
   const targetColor = new THREE.Vector3(...STANDBY_COLOR);
 
-  let raf = 0;
-  let last = performance.now();
-  let lastDraw = 0;
   let running = true;
-  // The drift is slow; 30 frames a second look the same as the screen's
-  // 60–144 and cost a third to a fifth. Behind another window it stops.
-  const FRAME_MS = 1000 / 30;
 
   const renderFrame = (dt) => {
     if (!isStatic) uniforms.uTime.value += dt * TIME_SCALE;
@@ -135,26 +161,11 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
     renderer.render(scene, camera);
   };
 
-  const frame = (now) => {
-    if (!running) return;
-    if (!isAppActive()) { raf = 0; return; }   // onAppActivity restarts it
-    if (now - lastDraw >= FRAME_MS - 1) {
-      const dt = Math.min((now - last) / 1000, 0.05); // clamp tab-switch spikes
-      last = now;
-      lastDraw = now;
-      renderFrame(dt);
-    }
-    raf = requestAnimationFrame(frame);
-  };
-
-  let offActivity = null;
+  const hazeLayer = { draw: renderFrame };
   if (isStatic) {
     renderFrame(0); // single frame; no continuous loop
   } else {
-    raf = requestAnimationFrame(frame);
-    offActivity = onAppActivity((on) => {
-      if (on && running && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
-    });
+    hazeClock.add(hazeLayer);
   }
 
   // three rebuilds its state after a restored context; a static haze also
@@ -175,8 +186,7 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
       }
     },
 
-    setQuality(q) {
-      dprCap = q === 'performant' ? 1.5 : 1;
+    setQuality() {
       resize();
     },
 
@@ -217,8 +227,7 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
 
     dispose() {
       running = false;
-      cancelAnimationFrame(raf);
-      offActivity?.();
+      hazeClock.remove(hazeLayer);
       ro.disconnect();
       geometry.dispose();
       material.dispose();

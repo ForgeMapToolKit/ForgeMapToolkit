@@ -132,16 +132,41 @@ let verboseIpc = false;
 function setVerboseIpc(on) { verboseIpc = !!on; }
 
 // Binary payloads (DDS mip chains, image data) are replaced by their size in
-// both modes: stringified element by element they can pass V8's string limit
-// and throw inside the handler wrapper (Wave Normals' four layers did).
-function ipcText(value) {
-  const text = JSON.stringify(value, (_k, v) => {
-    if (v && v.type === 'Buffer' && Array.isArray(v.data)) return `<${v.data.length} bytes>`;
-    if (ArrayBuffer.isView(v)) return `<${v.byteLength} bytes>`;
-    if (v instanceof ArrayBuffer) return `<${v.byteLength} bytes>`;
+// both modes. They are taken out before JSON.stringify sees them: it calls a
+// Buffer's toJSON first, which copies every byte into an array of numbers, and
+// a map's sea-floor texture that way ran the main process out of memory
+// ("invalid table size") before a replacer could step in. Outside verbose
+// mode only the first 300 characters are kept, so only the start of long
+// lists and objects is copied: the library's 2700 emitters were stringified
+// in full on every load to log 300 characters of them.
+const LOG_ITEMS = 24;
+function loggable(v, depth) {
+  if (v === null || typeof v !== 'object') {
     if (typeof v === 'string' && v.length > 2000 && v.startsWith('data:')) return `<data URL, ${v.length} chars>`;
-    return v;
-  });
+    return typeof v === 'string' && !verboseIpc && v.length > 300 ? v.slice(0, 300) : v;
+  }
+  if (ArrayBuffer.isView(v)) return `<${v.byteLength} bytes>`;
+  if (v instanceof ArrayBuffer) return `<${v.byteLength} bytes>`;
+  if (v instanceof Date) return v.toISOString();
+  if (depth > (verboseIpc ? 24 : 6)) return '…';
+  if (Array.isArray(v)) {
+    const n = verboseIpc ? v.length : Math.min(v.length, LOG_ITEMS);
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(loggable(v[i], depth + 1));
+    if (n < v.length) out.push(`… ${v.length - n} more`);
+    return out;
+  }
+  const out = {};
+  const keys = Object.keys(v);
+  const n = verboseIpc ? keys.length : Math.min(keys.length, LOG_ITEMS);
+  for (let i = 0; i < n; i++) out[keys[i]] = loggable(v[keys[i]], depth + 1);
+  if (n < keys.length) out['…'] = `${keys.length - n} more`;
+  return out;
+}
+function ipcText(value) {
+  let text;
+  try { text = JSON.stringify(loggable(value, 0)); }
+  catch (e) { text = `<not loggable: ${e.message}>`; }
   if (text === undefined) return String(value);
   return verboseIpc ? text : text.slice(0, 300);
 }

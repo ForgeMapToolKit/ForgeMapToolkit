@@ -376,7 +376,8 @@
   background: var(--tab-color);
   box-shadow: 0 0 8px var(--tab-glow);
   opacity: 0.4;
-  animation: ec-placeholder-breathe 2.6s var(--trace-decay) infinite;
+  /* a few breaths, then still: an endless one kept the window redrawing */
+  animation: ec-placeholder-breathe 2.6s var(--trace-decay) 4;
 }
 @keyframes ec-placeholder-breathe {
   0%, 100% { opacity: 0.25; transform: scaleX(0.7); }

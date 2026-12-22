@@ -650,18 +650,28 @@ html[data-theme="light"] .section-desc {
   text-transform: uppercase;
 }
 
+/* Blinks on the grain clock (shared/appActivity.js), not a CSS animation:
+   one kept the compositor redrawing the whole window every frame. */
 .standby-cursor {
   display: inline-block;
   width: 8px;
   height: 14px;
   background: var(--tab-color);
   box-shadow: 0 0 8px var(--tab-glow);
-  animation: standby-blink 1.1s step-start infinite;
 }
 
-@keyframes standby-blink {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0; }
+html[data-grain="2"] .standby-cursor,
+html[data-grain="3"] .standby-cursor { visibility: hidden; }
+
+/* Idle or behind another window (data-still, shared/appActivity.js): the
+   decorative loops stop where they are. Spinners keep turning: they say
+   that work is going on. */
+html[data-still] .ec-canvas-placeholder::after,
+html[data-still] .ec-marker--focus,
+html[data-still] .ec-drop-slot-scan,
+html[data-still] .help-adv-fake-button,
+html[data-still] .stc-grain {
+  animation-play-state: paused;
 }
 
 /* ── Layout Z — Full Width + Internal Grid ───────────────────────── */

@@ -19,7 +19,10 @@
 
 import * as THREE from 'three';
 import { createOrbit } from '../scene3d/orbit.js';
-import { isAppActive, onAppActivity } from '../appActivity.js';
+import { isAppActive, onAppActivity, createFrameScheduler } from '../appActivity.js';
+
+// The waves move slowly: 30 frames a second look the same as the screen's rate.
+const ANIMATION_FPS = 30;
 import { WATER_VERTEX, WATER_FRAGMENT, FLOOR_VERTEX, FLOOR_FRAGMENT } from './water2.glsl.js';
 
 /** Edge of the water and floor planes, in world units: past the horizon of any view. */
@@ -159,7 +162,8 @@ export function createWaterScene(mount) {
   let speed = 1;
   let time = 0;
   let last = null;
-  let frame = 0;
+  let lastDraw = 0;
+  const frames = createFrameScheduler((now) => tick(now));
   let visible = true;
   let cubeTex = null;
   let rampTex = null;
@@ -172,7 +176,8 @@ export function createWaterScene(mount) {
     floor.position.y = elevation - depth * Math.max(1, elevation - abyss);
   }
 
-  const orbit = createOrbit(renderer.domElement, camera, () => {});
+  // a camera move draws on the next frame instead of waiting for the wave clock
+  const orbit = createOrbit(renderer.domElement, camera, () => loop());
   orbit.frame(new THREE.Vector3(0, elevation, 0), 70, { reset: true });
 
   function resize() {
@@ -189,7 +194,7 @@ export function createWaterScene(mount) {
   resize();
 
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) loop(); });
-  const offActivity = onAppActivity((on) => { if (on && visible && !frame) loop(); });
+  const offActivity = onAppActivity((on) => { if (on && visible) loop(); });
   io.observe(mount);
 
   function draw(now) {
@@ -220,17 +225,15 @@ export function createWaterScene(mount) {
     renderer.render(scene, camera);
   }
 
-  function loop() {
-    cancelAnimationFrame(frame);
-    const tick = (now) => {
-      if (!visible || document.hidden) { last = null; return; }
-      draw(now);
-      // behind another window the last frame stays; onAppActivity resumes
-      if (!isAppActive()) { last = null; frame = 0; return; }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
+  function tick(now) {
+    if (!visible || document.hidden) { last = null; return; }
+    draw(now);
+    lastDraw = now;
+    // behind another window, or idle, the last frame stays; onAppActivity resumes
+    if (!isAppActive()) { last = null; return; }
+    frames.after(lastDraw + 1000 / ANIMATION_FPS - performance.now() - 2);
   }
+  function loop() { frames.now(); }
   loop();
 
   return {
@@ -325,7 +328,7 @@ export function createWaterScene(mount) {
     setSpeed(s) { speed = s; },
 
     dispose() {
-      cancelAnimationFrame(frame);
+      frames.cancel();
       offActivity();
       visible = false;
       ro.disconnect();

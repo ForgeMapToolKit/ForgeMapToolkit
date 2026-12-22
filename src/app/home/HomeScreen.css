@@ -264,18 +264,18 @@ html[data-grain="3"] .hs-grain { transform: translate(-0.8%, -0.5%); }
   border-right: none;
 }
 
-/* Block cursor — the one thing that moves at idle. The machine is on. */
+/* Block cursor — the one thing that moves at idle. The machine is on.
+   It blinks on the grain clock (shared/appActivity.js): an infinite CSS
+   animation kept the compositor redrawing the whole window every frame. */
 .hs-standby-cursor {
   display: inline-block;
   width: 7px;
   height: 11px;
   background: var(--ink-28);
-  animation: hs-cursor-blink 1.2s step-end infinite;
 }
 
-@keyframes hs-cursor-blink {
-  50% { opacity: 0; }
-}
+html[data-grain="2"] .hs-standby-cursor,
+html[data-grain="3"] .hs-standby-cursor { visibility: hidden; }
 
 /* ── Tool projection — printed by the carriage pass ──────────────
    The card is keyed in React: each engage/switch remounts it, so the

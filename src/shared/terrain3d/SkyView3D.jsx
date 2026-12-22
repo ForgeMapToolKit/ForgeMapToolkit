@@ -27,7 +27,7 @@ import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { createSky } from './sky.js';
 import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
-import { isAppActive, onAppActivity } from '../appActivity.js';
+import { isAppActive, onAppActivity, createFrameScheduler } from '../appActivity.js';
 import { electronAPI } from '../../ipc';
 import './SkyView3D.css';
 
@@ -173,7 +173,7 @@ function BareSky({ sky, speed, turn, onInfo }) {
     mount.appendChild(renderer.domElement);
     const camera = new THREE.PerspectiveCamera(70, 1, 1, 10);
     camera.rotation.order = 'YXZ';
-    const c = { renderer, camera, sky: null, yaw: 0, pitch: 0.18, time: 0, last: null, lastDraw: 0, dirty: true, frame: 0, visible: true, speed: 1, turn: 0 };
+    const c = { renderer, camera, sky: null, yaw: 0, pitch: 0.18, time: 0, last: null, lastDraw: 0, dirty: true, visible: true, speed: 1, turn: 0 };
     ctx.current = c;
 
     const animating = () => isAppActive() && (!!c.turn || (c.speed > 0 && !!c.sky?.stats.cirrus));
@@ -191,14 +191,14 @@ function BareSky({ sky, speed, turn, onInfo }) {
       else { renderer.setClearColor(0x0b0e12, 1); renderer.clear(); }
     };
     const tick = (now) => {
-      c.frame = 0;
       if (!c.visible || document.hidden) { c.last = null; return; }
       const animated = animating();
-      if (c.dirty || (animated && now - c.lastDraw >= 1000 / ANIMATION_FPS - 2)) { c.dirty = false; draw(now); }
+      if (c.dirty || (animated && now - c.lastDraw >= 800 / ANIMATION_FPS)) { c.dirty = false; draw(now); }
       else if (!animated) c.last = null;
-      if (animated) c.frame = requestAnimationFrame(tick);
+      if (animated) frames.after(c.lastDraw + 1000 / ANIMATION_FPS - performance.now() - 2);
     };
-    c.kick = () => { c.dirty = true; if (!c.frame) c.frame = requestAnimationFrame(tick); };
+    const frames = createFrameScheduler(tick);
+    c.kick = () => { c.dirty = true; frames.now(); };
 
     const resize = () => {
       const w = Math.max(1, mount.clientWidth), h = Math.max(1, mount.clientHeight);
@@ -238,7 +238,7 @@ function BareSky({ sky, speed, turn, onInfo }) {
     resize();
 
     return () => {
-      cancelAnimationFrame(c.frame);
+      frames.cancel();
       offActivity();
       ro.disconnect();
       io.disconnect();

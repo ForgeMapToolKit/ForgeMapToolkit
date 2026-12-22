@@ -3,15 +3,35 @@
  * setProps() wants them: one group per blueprint, with its mesh, textures and
  * UniformScale, and every placement of it.
  *
- * Each blueprint is loaded once per map (scene3d/load.js) and kept for the
- * session, so a regenerated layout only re-places the copies. A blueprint
- * that cannot be found is reported in `missing` and left out.
+ * Each blueprint is loaded once per map (scene3d/load.js) and kept while a
+ * view shows it, so a regenerated layout only re-places the copies. A minute
+ * after the last view closes the models are let go, as the main process lets
+ * go of the terrain (services/game-shaders.js): coming back at once is quick,
+ * an app left on another tab holds nothing. A blueprint that cannot be found
+ * is reported in `missing` and left out.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { loadAsset } from '../scene3d/load.js';
 
 const cache = new Map();   // `${mapName}|${bp}` → Promise<asset | null>
 let cachedMap = null;
+const KEEP_MS = 60_000;
+let users = 0;
+let releaseTimer = 0;
+
+function retain() {
+  users += 1;
+  clearTimeout(releaseTimer);
+  releaseTimer = 0;
+  return () => {
+    users -= 1;
+    if (users > 0) return;
+    releaseTimer = setTimeout(() => {
+      releaseTimer = 0;
+      if (users === 0) { cache.clear(); cachedMap = null; }
+    }, KEEP_MS);
+  };
+}
 
 function assetFor(bp, mapName) {
   // Only the map in view keeps its models: another map drops the last one's,
@@ -42,6 +62,7 @@ export function usePropModels(markers, mapName) {
   }, [markers]);
 
   const [state, setState] = useState({ groups: [], missing: [], loading: false });
+  useEffect(() => retain(), []);
   useEffect(() => {
     let live = true;
     const bps = [...byBp.keys()];
