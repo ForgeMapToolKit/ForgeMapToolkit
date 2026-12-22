@@ -278,7 +278,7 @@ const adaptUnitsToLibrary = (units = []) => {
       factory_land: 'Land Factory', factory_air: 'Air Factory', factory_naval: 'Naval Factory',
       structure: 'Structure', experimental: 'Experimental', unknown: '',
     }[unitType] || '';
-    const subLabel = [techLabel, typeLabel].filter(Boolean).join(' � ');
+    const subLabel = [techLabel, typeLabel].filter(Boolean).join(' · ');
 
     const baseName    = u.unitName || u.name || u.id;
     const cats        = u.bpCategories || [];
@@ -380,7 +380,7 @@ const loadUnitLibrary = loadLibrariesFromIPC;
 
     for (const emitter of selectedEmitters) {
       if (emitter.source === 'toolkit' && emitter.publicPath) {
-        // Custom file from public/emitter � build the in-game map path right away
+        // Custom file from public/emitter — build the in-game map path right away
         const fileName    = (emitter.publicPath.replace(/\\/g, '/')).split('/').pop();
         const mapGamePath = `/maps/${finalMapName}/env/props/emitter/${fileName}`;
         newEmitterPaths.push(mapGamePath);
@@ -404,7 +404,7 @@ const loadUnitLibrary = loadLibrariesFromIPC;
       return next;
     });
 
-    // Resolve vanilla _prop.bp paths ? their matching _emit.bp
+    // Resolve vanilla _prop.bp paths → their matching _emit.bp
     newEmitterPaths.forEach((p) => {
       if (p.trim().toLowerCase().endsWith('_prop.bp')) {
         electronAPI().invoke('resolve-prop-to-emit', { propGamePath: p.trim() }).then(res => {
@@ -543,7 +543,7 @@ const WR_SECTIONS = [
 
   {
     id:     'output',
-    index:  '04',
+    index:  '03',
     label:  'Output',
     desc:   'Configure export options before generating the Lua files.',
     done:   false,
@@ -1048,9 +1048,9 @@ const handleImageUpload = async (e) => {
       let filesCreated = 0;
       let emittersCopied = 0;
       let emittersFailed = [];
-      const propsLuaEntries = []; // { path, x, z } f�r SCMAP props.lua
+      const propsLuaEntries = []; // { path, x, z } für SCMAP props.lua
 
-      // -- Copy toolkit emitters (public/emitter/) ? map/env/props/emitter/ ----
+      // -- Copy toolkit emitters (public/emitter/) → map/env/props/emitter/ ----
       // blueprintPublicPaths may be empty after app restart (not persisted).
       // Rebuild missing entries on-the-fly from the current emitterLibrary scan.
       const resolvedPublicPaths = { ...blueprintPublicPaths };
@@ -1255,7 +1255,7 @@ TypeClass = ${instanceName}`;
         const outputSummaryLines = [];
         outputSummaryLines.push(`  Total placements : ${propsLuaEntries.length}`);
         if (exportRawLua && propsLuaFileName)
-          outputSummaryLines.push(`  Raw props.lua    : ${propsLuaFileName}  ? next to .scmap in map folder`);
+          outputSummaryLines.push(`  Raw props.lua    : ${propsLuaFileName}  ← next to .scmap in map folder`);
         outputSummaryLines.push(`  Output dir       : env\\props\\emitter\\wreckages\\`);
         if (emittersCopied > 0) outputSummaryLines.push(`  Emitters copied  : ${emittersCopied}`);
         if (emittersFailed.length > 0) outputSummaryLines.push(`  Emitters failed  : ${emittersFailed.join(', ')}`);
@@ -1263,7 +1263,7 @@ TypeClass = ${instanceName}`;
         const validEmitterPaths2 = blueprintPaths.filter(e => e.trim());
         const emitterLines = validEmitterPaths2.length === 0
           ? ['  (none configured)']
-          : validEmitterPaths2.map(e => `  � ${e}`);
+          : validEmitterPaths2.map(e => `  • ${e}`);
 
         const unitCardLines = [];
         units.forEach((unit, idx) => {
@@ -1278,23 +1278,23 @@ TypeClass = ${instanceName}`;
           unitCardLines.push(`       Coordinates : ${validCoords.length}`);
           if (bpPaths.length > 0) {
             unitCardLines.push(`       Blueprint paths (${bpPaths.length}):`);
-            bpPaths.forEach(p => unitCardLines.push(`         � ${p}`));
+            bpPaths.forEach(p => unitCardLines.push(`         • ${p}`));
           }
           const rand = unit.randomness?.maxDeviation > 0 ? unit.randomness : null;
-          if (rand) unitCardLines.push(`       Randomness  : �${rand.maxDeviation} (X), �${rand.maxDeviation} (Z)`);
+          if (rand) unitCardLines.push(`       Randomness  : ±${rand.maxDeviation} (X), ±${rand.maxDeviation} (Z)`);
         });
 
         const howToUseLines = exportRawLua ? [
           `  1. ${propsLuaFileName} has been written to the map root folder.`,
           '     Copy it into the unpacked .scmap folder and repack with BrewMapTool',
           '     or use the SCMAP tab in ForgeMapToolkit to inject it.',
-          '  2. Re-generating is always safe � each run writes a new numbered',
+          '  2. Re-generating is always safe — each run writes a new numbered',
           '     props.lua without overwriting existing ones.',
           '  3. Wreckage prop/script files are in the output folder.',
         ] : [
           '  1. The .scmap has been repacked with the new props.lua chunk.',
           '     No manual work required. To undo or modify this, check the History tab.',
-          '  2. Re-generating is always safe � each run adds a new numbered',
+          '  2. Re-generating is always safe — each run adds a new numbered',
           '     props.lua chunk without touching existing ones.',
           '  3. Wreckage prop/script files are in the output folder.',
         ];
@@ -1302,7 +1302,7 @@ TypeClass = ${instanceName}`;
         const readmeContent = buildReadme({
           tool:    'Wreckage Tab',
           mapName: finalMapName,
-          mapSize: `${mapSize} � ${mapSize} (${kmStr} km)`,
+          mapSize: `${mapSize} × ${mapSize} (${kmStr} km)`,
           sections: [
             { title: 'MAP SETTINGS (extra)',  entries: [['Mirror Mode', mirrorMode]] },
             { title: 'OUTPUT SUMMARY',        lines: outputSummaryLines },
@@ -1311,8 +1311,8 @@ TypeClass = ${instanceName}`;
             { title: 'HOW TO USE',            lines: howToUseLines },
           ],
           footer: [
-            'Generated by ForgeMapToolkit � Seraphim-Noob',
-            'SCMAP-Tool � original foundation by The-Balthazar (https://github.com/The-Balthazar)',
+            'Generated by ForgeMapToolkit · Seraphim-Noob',
+            'SCMAP-Tool — original foundation by The-Balthazar (https://github.com/The-Balthazar)',
             'Translation & implementation by Seraphim-Noob',
           ],
         });
@@ -1324,15 +1324,15 @@ TypeClass = ${instanceName}`;
         await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
       }
 
-      let successMessage = `? ${propsLuaEntries.length} wreckage placements generated!\n\n`;
+      let successMessage = `✓ ${propsLuaEntries.length} wreckage placements generated!\n\n`;
       successMessage += `Prop/script files:\n${wreckagesDirPath}\\\n`;
-      if (exportRawLua && propsLuaFileName) successMessage += `\n? props.lua saved: ${mapFolderPath}\\${propsLuaFileName}`;
-      if (emittersCopied > 0) successMessage += `\n? Copied ${emittersCopied} emitter file(s)`;
+      if (exportRawLua && propsLuaFileName) successMessage += `\n✓ props.lua saved: ${mapFolderPath}\\${propsLuaFileName}`;
+      if (emittersCopied > 0) successMessage += `\n✓ Copied ${emittersCopied} emitter file(s)`;
       if (emittersFailed.length > 0) {
-        successMessage += `\n? Failed to copy ${emittersFailed.length} emitter file(s):\n`;
+        successMessage += `\n⚠ Failed to copy ${emittersFailed.length} emitter file(s):\n`;
         emittersFailed.forEach(f => { successMessage += `  - ${f}\n`; });
       }
-      if (generateReadme) successMessage += '\n? README written to map folder';
+      if (generateReadme) successMessage += '\n✓ README written to map folder';
       await luxuryAlert(successMessage, 'Generation Complete', 'success');
 
     } catch (error) {
@@ -1362,10 +1362,10 @@ TypeClass = ${instanceName}`;
     if (!confirmed) return;
 
     try {
-      // { unitType ? Set<"x,y,z"> }
+      // { unitType → Set<"x,y,z"> }
       const coordsByUnit = {};
 
-      // -- 1. _script.lua lesen � CreateWreck(CreateUnitHPR(...)) ------------
+      // -- 1. _script.lua lesen → CreateWreck(CreateUnitHPR(...)) ------------
       const scriptName = finalMapName.replace(/\.v\d{4}$/, '') + '_script.lua';
       const scriptPath = `${mapFolderPath}\\${scriptName}`;
       const scriptRes  = await electronAPI().invoke('read-file', { path: scriptPath });
@@ -1382,7 +1382,7 @@ TypeClass = ${instanceName}`;
         }
       }
 
-      // -- 2. _save.lua lesen � UNIT_XXXX Bl�cke ----------------------------
+      // -- 2. _save.lua lesen → UNIT_XXXX Blöcke ----------------------------
       const saveName = finalMapName.replace(/\.v\d{4}$/, '') + '_save.lua';
       const savePath = `${mapFolderPath}\\${saveName}`;
       const saveRes  = await electronAPI().invoke('read-file', { path: savePath });
@@ -1429,7 +1429,7 @@ TypeClass = ${instanceName}`;
 
           const existingIdx = next.findIndex(u => u.unitType.toLowerCase() === unitType);
           if (existingIdx !== -1) {
-            // Karte existiert bereits � nur neue Koordinaten anf�gen
+            // Karte existiert bereits — nur neue Koordinaten anfügen
             const existingKeys = new Set(
               next[existingIdx].coordinates.map(c => `${c.x},${c.y},${c.z}`)
             );
@@ -1458,7 +1458,7 @@ TypeClass = ${instanceName}`;
 
       const totalCoords = Object.values(coordsByUnit).reduce((sum, m) => sum + m.size, 0);
       await luxuryAlert(
-        `? Import complete!\n\n${unitTypes.length} unit type(s), ${totalCoords} coordinate(s) imported.`,
+        `✓ Import complete!\n\n${unitTypes.length} unit type(s), ${totalCoords} coordinate(s) imported.`,
         'Import Successful', 'success'
       );
     } catch (err) {
@@ -1470,7 +1470,7 @@ TypeClass = ${instanceName}`;
   const wrTotalPoints  = units.reduce((s, u) => s + u.coordinates.filter(c => c.x && c.z).length, 0);
   const wrEmitterCount = blueprintPaths.filter(p => p.trim()).length;
 
-  // Live coordinate readout � written straight to the DOM (no re-render per
+  // Live coordinate readout — written straight to the DOM (no re-render per
   // mousemove; the readout is an instrument needle, not React state)
   const handleCanvasMove = (e) => {
     const canvas = canvasRef.current;
@@ -1486,7 +1486,7 @@ TypeClass = ${instanceName}`;
     if (coordReadoutRef.current) coordReadoutRef.current.textContent = 'X  -  Z';
   };
 
-  // -- Section content map � each section's JSX --------------------------------
+  // -- Section content map — each section's JSX --------------------------------
 
   const configProps = {
     mapName, setMapName, mapInfo,
@@ -1522,7 +1522,7 @@ TypeClass = ${instanceName}`;
     output:   <WreckageExport {...exportProps} />,
   };
 
-  // -- Preview slot � map canvas, markers, legend, hint -------------------------
+  // -- Preview slot — map canvas, markers, legend, hint -------------------------
 
   const mirrorControls = (
     <MirrorDropdown
@@ -1621,7 +1621,7 @@ TypeClass = ${instanceName}`;
 )}
 
 
-      {/* -- Console shell � generic gold-standard layout ---------------- */}
+      {/* -- Console shell — generic gold-standard layout ---------------- */}
       <TabLayout
         sections={WR_SECTIONS}
         activeSection={activeSection}
