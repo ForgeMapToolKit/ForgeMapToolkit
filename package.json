@@ -10,7 +10,7 @@
     "preinstall": "node scripts/require-pnpm.mjs",
     "dev": "vite",
     "electron:dev": "node scripts/dev.mjs",
-    "build": "node utils/generate-csp-hashes.js && vite build",
+    "build": "node scripts/generate-csp-hashes.cjs && vite build",
     "dist": "pnpm run build && electron-builder",
     "lint": "eslint .",
     "lint:design": "node scripts/design-lint.mjs",
@@ -46,8 +46,7 @@
       "dist/**/*",
       "electron/**/*",
       "public/**/*",
-      "data/**/*",
-      "utils/**/*"
+      "data/**/*"
     ],
     "directories": {
       "buildResources": "assets"

@@ -1,5 +1,5 @@
 
-@import './styles/base.css';
+@import './design-system/base.css';
 
 /* Optional: Custom scrollbar für besseres Aussehen */
 ::-webkit-scrollbar {

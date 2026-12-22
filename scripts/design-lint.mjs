@@ -65,12 +65,9 @@ const rel = f => relative(ROOT, f).split(sep).join('/');
  */
 function ownerOf(file) {
   const r = rel(file);
-  if (/\/(DesignSystem|Ui|Libraries)\//i.test(r) || /\/Shared\/[^/]+\.css$/i.test(r)) return '*';
-  const m = r.match(/src\/components\/[Tt]abs\/[^/]+\/([^/]+)\//);
+  const m = r.match(/^src\/features\/[^/]+\/([^/]+)\//);
   if (m) return m[1];
-  const h = r.match(/src\/components\/(core|Core|Shared|shared)\//);
-  if (h) return '*';
-  return '*';
+  return '*'; // app/, design-system/, shared/ are global
 }
 
 // ── Collect defined classes ──────────────────────────────────────────────────
@@ -215,7 +212,9 @@ for (const [cls, sites] of used) {
   }
 }
 
-const pass = f => !filter || f.includes(filter);
+// The filter may name a tab the old way (WaveNormals) or by its folder (wave-normals).
+const kebabFilter = filter && filter.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
+const pass = f => !filter || f.includes(filter) || f.includes(kebabFilter);
 const F = {
   orphans: orphans.filter(o => o.sites.some(s => pass(s.file))),
   foreign: foreign.filter(x => pass(x.site.file)),

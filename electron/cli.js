@@ -31,15 +31,15 @@ const fs        = require('fs');
 const readline  = require('readline');
 const { execFile, spawn } = require('child_process');
 
-const scmapUtils = require('../utils/scmap');
+const scmapUtils = require('./domain/scmap');
 const {
   findScmap,
   duplicateMapVersion,
   scaleScmap,
   scaleSaveLua,
   updateScenarioLua,
-} = require('./modules/map-resizer');
-const { SCMAP_DIR, readSettings } = require('./modules/settings');
+} = require('./services/map-resizer');
+const { SCMAP_DIR, readSettings } = require('./services/settings');
 
 // ── Version ───────────────────────────────────────────────────────────────────
 let _version = '0.1.0';

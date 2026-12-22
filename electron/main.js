@@ -7,7 +7,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, MenuItem, safeStorage, shell 
 const path = require('path');
 const fs   = require('fs');
 const https  = require('https');
-const scmapUtils = require('../utils/scmap');
+const scmapUtils = require('./domain/scmap');
 
 // Dev-server address — one constant, shared with vite.config.js and the dev CSP.
 const { DEV_ORIGIN, DEV_WS } = require('./dev-server');
@@ -17,7 +17,7 @@ const {
   log, LOG_FILE, LOG_LEVELS, logBuffer, yieldTick, instrumentIpc, bridgeRendererConsole,
   registerIpc: registerLoggerIpc,
   setLogLevel,
-} = require('./modules/logger');
+} = require('./infra/logger');
 
 // ── instrumentIpc VOR allen anderen require() aufrufen ────────────────────────
 // Alle Side-Effect-Module rufen ipcMain.handle/on beim require() auf.
@@ -26,38 +26,38 @@ const {
 instrumentIpc(ipcMain);
 
 // ── Restliche Module ──────────────────────────────────────────────────────────
-const { isPathAllowed, withPathGuard: _withPathGuardBase } = require('./modules/security');
+const { isPathAllowed, withPathGuard: _withPathGuardBase } = require('./infra/security');
 
 const {
   SETTINGS_FILE, LIBRARIES_FILE, CIVILIANS_FILE, SCMAP_DIR, GITHUB_REPO,
   readSettings, writeSettings, scheduleAutosave,
   copyDirSync, getRunnerPath, getNodeExe, getGamedataPaths,
   register: registerSettingsIpc,
-} = require('./modules/settings');
+} = require('./services/settings');
 
-const { readLibraries, writeLibraries, runFullScan, notifyRenderer } = require('./modules/scanner');
-const { readSkyboxCache, writeSkyboxCache, parseSkyboxFile }         = require('./modules/skybox');
+const { readLibraries, writeLibraries, runFullScan, notifyRenderer } = require('./services/scanner');
+const { readSkyboxCache, writeSkyboxCache, parseSkyboxFile }         = require('./services/skybox');
 
 // Side-effect modules — registrieren IPC-Handler beim require()
-require('./modules/file-ipc');
-require('./modules/props');
-require('./modules/community');
-require('./modules/scmap');
-require('./modules/node-editor');
-require('./modules/mesh');
-require('./modules/terraintype');
-require('./modules/symmetry');
-require('./modules/floating-props');
-require('./modules/map-resizer').register();
-require('./modules/map-rotator').register();
-require('./modules/scmap-convert').register();
-require('./modules/biome').register();
-require('./modules/preview');
-require('./modules/cli-runner');
-require('./modules/cli-session-store');
-require('./modules/editor-bridge').register();
-require('./modules/dds').register();
-require('./modules/texture-scanner');
+require('./services/file-ipc');
+require('./services/props');
+require('./services/community');
+require('./services/scmap');
+require('./services/node-editor');
+require('./services/mesh');
+require('./services/terraintype');
+require('./services/symmetry');
+require('./services/floating-props');
+require('./services/map-resizer').register();
+require('./services/map-rotator').register();
+require('./services/scmap-convert').register();
+require('./services/biome').register();
+require('./services/preview');
+require('./services/cli-runner');
+require('./services/cli-session-store');
+require('./services/editor-bridge').register();
+require('./services/dds').register();
+require('./services/texture-scanner');
 registerSettingsIpc();
 
 // ── withPathGuard: inject readSettings + log ──────────────────────────────────

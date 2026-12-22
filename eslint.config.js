@@ -70,10 +70,7 @@ module.exports = [
   {
     files: [
       'electron/**/*.js',
-      'utils/scmap.js',
-      'utils/autosave-runner.js',
-      'utils/generate-csp-hashes.js',
-      'utils/generate-terraintypes.js',
+      'scripts/**/*.cjs',
       'eslint.config.js',
     ],
     languageOptions: {
@@ -84,26 +81,6 @@ module.exports = [
     rules: {
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-empty': ['warn', { allowEmptyCatch: true }],
-    },
-  },
-
-  // ── Shared utils consumed only from the Vite renderer bundle (ESM) ────────
-  // Despite living under top-level utils/, these are imported by src/**/*.jsx
-  // (Wreckage.jsx, History.jsx, CliTerminal.jsx, etc.), never require()'d from
-  // electron/ — so they're ESM, not CommonJS like their utils/ siblings above.
-  {
-    files: [
-      'utils/CliSessionStore.js',
-      'utils/ScmapHistoryTracker.js',
-      'utils/readmeGenerator.js',
-    ],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: 'module',
-      globals: { ...globals.browser },
-    },
-    rules: {
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
 
