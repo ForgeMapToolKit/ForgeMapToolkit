@@ -4,7 +4,7 @@
  * Rein präsentational — keine Hooks, kein IPC, kein State (außer lokale UI-Toggles).
  * Enthält auch FullscreenDome und DomePreview (weil sie nur hier gebraucht werden).
  *
- * Neu (Editor Live-Bridge): EditorBridgeBadge-Komponente + Bridge-Props in
+ * Neu (Editor Live-Bridge): der Badge lebt in shared/editor-bridge; Bridge-Props in
  * Configuration. Keine IPC-Aufrufe hier — Handler kommen als Props vom Parent.
  */
 import React, { useState, useEffect, useRef } from 'react';
@@ -177,74 +177,6 @@ export const FullscreenDome = ({
 
 // ColorPicker now lives in Shared/Ui/ColorPicker — imported above. Kept as
 // ColorPicker + SKYBOX_PRESET_COLORS (this tab's sky/water swatch row).
-
-// ── EditorBridgeBadge ─────────────────────────────────────────────
-// Rein präsentational. Props vom Parent, kein IPC hier.
-const BRIDGE_LABEL = {
-  disconnected: 'Show in Editor',
-  connecting:   'Connecting…',
-  waiting:      'Waiting for Editor',
-  mismatch:     'Map Mismatch',
-  live:         'Live',
-};
-
-const BRIDGE_BADGE_VARIANT = {
-  disconnected: '',
-  connecting:   'ctrl-badge--warn',
-  waiting:      'ctrl-badge--warn',
-  mismatch:     'ctrl-badge--warn',
-  live:         'ctrl-badge--ok',
-};
-
-export const EditorBridgeBadge = ({ bridgeState, bridgeLoadedMap, mapName, onBridgeConnect, onBridgeDisconnect }) => {
-  const isLive         = bridgeState === 'live';
-  const isMismatch     = bridgeState === 'mismatch';
-  const isWaiting      = bridgeState === 'waiting';
-  const isDisconnected = bridgeState === 'disconnected';
-  const noMapName      = !mapName?.trim();
-
-  return (
-    <div className="ctrl-action-row">
-      {!isDisconnected && (
-        <span className={`ctrl-badge ${BRIDGE_BADGE_VARIANT[bridgeState] ?? ''}`.trim()}>
-          {BRIDGE_LABEL[bridgeState]}
-        </span>
-      )}
-      {isMismatch && (
-        <span className="sb-field-help">
-          {bridgeLoadedMap ? <>Editor has: {bridgeLoadedMap}</> : 'No map open in the Editor'}
-        </span>
-      )}
-      {isWaiting && (
-        <span className="sb-field-help">Start the FAF Map Editor — retrying</span>
-      )}
-
-      {/* Action button. The bridge follows the Editor on its own (a map
-          loaded there turns Mismatch into Live), so Retry is only needed
-          after the Map Name was changed. */}
-      {isDisconnected ? (
-        <button
-          className="btn-library"
-          onClick={onBridgeConnect}
-          disabled={noMapName}
-          title={noMapName ? 'Set a Map Name first' : 'Connect to running FAF Map Editor'}
-        >
-          ⇄ Connect
-        </button>
-      ) : (
-        <>
-          {isMismatch && (
-            <button className="btn-library" onClick={onBridgeConnect} disabled={noMapName}
-              title="Connect again with the current Map Name">↺ Retry</button>
-          )}
-          <button className="ctrl-btn-add" onClick={onBridgeDisconnect}>
-            {isLive ? 'Disconnect' : 'Cancel'}
-          </button>
-        </>
-      )}
-    </div>
-  );
-};
 
 // ── Haupt-Sektions-Komponente ─────────────────────────────────────
 // Sky Colors, Editor Sync (→ Aside) und Decal Textures (→ Planets) leben

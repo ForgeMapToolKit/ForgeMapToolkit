@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Field, Slider, Select, Readout, Toggle } from './Fields.jsx';
 import { nearestEngineTexture } from '../../../shared/ocean/faWater.js';
 import { electronAPI } from '../../../ipc';
+import EditorBridgeBadge from '../../../shared/editor-bridge/EditorBridgeBadge';
 
 const FORMATS = [
   { value: 'RGBA', label: 'A8R8G8B8 — lossless (recommended)' },
@@ -27,6 +28,7 @@ export default function WaveExport({
   writeSlots = [], toggleWriteSlot = () => {},
   writeScmap = true, setWriteScmap = () => {}, liftSun = false, setLiftSun = () => {},
   onWrite, writing, written,
+  bridge, bridgeSent,
 }) {
   const isSelected = i => writeSlots[i] !== false;
   const [copied, setCopied] = useState(false);
@@ -182,6 +184,23 @@ export default function WaveExport({
             `layer ${r.index} · scale ${r.scale.toFixed(0)}`,
             `speed ${r.speed.toFixed(3)} · ${r.angle.toFixed(0)}°`,
           ])} />
+        </div>
+      </div>
+
+      {/* ── Editor live bridge ── */}
+      <div className="ctrl-block">
+        <div className="ctrl-subtitle">Show in Editor</div>
+        <div className="ctrl-content">
+          <EditorBridgeBadge bridge={bridge} mapName={mapName} />
+          <span className="ctrl-path-hint">
+            {bridge.live
+              ? (bridgeSent?.error
+                ? `Not sent: ${bridgeSent.error}`
+                : bridgeSent
+                  ? `On the Editor's water: ${bridgeSent.layers} layer${bridgeSent.layers === 1 ? '' : 's'} with this tab's motion. A preview — Write Set puts it in the map.`
+                  : (layers?.length ? 'Sending…' : 'Bake the layers to see them in the Editor.'))
+              : 'Needs an Editor build with the ForgeMapToolkit bridge and this map open there. Nothing is written to the map.'}
+          </span>
         </div>
       </div>
 

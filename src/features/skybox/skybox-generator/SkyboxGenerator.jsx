@@ -24,7 +24,9 @@ import { luxuryAlert }                       from '../../../design-system/compon
 import { generateReadme as buildReadme, writeReadme } from '../../../shared/readmeGenerator';
 
 // ── Sektions-Komponenten ──────────────────────────────────────────────────────
-import Configuration, { FullscreenDome, DomePreview, EditorBridgeBadge } from './Configuration.jsx';
+import Configuration, { FullscreenDome, DomePreview } from './Configuration.jsx';
+import useEditorBridge from '../../../shared/editor-bridge/useEditorBridge';
+import EditorBridgeBadge from '../../../shared/editor-bridge/EditorBridgeBadge';
 import Cirrus, { CirrusLayerDiagram }    from './Cirrus.jsx';
 import Planets                           from './Planets.jsx';
 import Stars, { StarsAside }             from './Stars.jsx';
@@ -231,22 +233,12 @@ const SkyboxGeneratorTab = ({
 
 
   // ── Editor Live-Bridge ────────────────────────────────────────
-  const [bridgeState,     setBridgeState]     = useState('disconnected');
-  const [bridgeLoadedMap, setBridgeLoadedMap] = useState('');
-
-  // Abonniere State-Updates vom Main Process
-  useEffect(() => {
-    const unsub = electronAPI().on('bridge-state-changed', ({ state, loadedMap }) => {
-      setBridgeState(state);
-      setBridgeLoadedMap(loadedMap ?? '');
-    });
-    return unsub;
-  }, []);
+  const bridge = useEditorBridge(mapName);
 
   // Schicke Snapshot bei jeder Atmosphere-Wertänderung, solange live — und
   // einmal beim Wechsel auf live, damit der Editor sofort den aktuellen
   // Himmel zeigt und nicht erst nach der nächsten Änderung.
-  const bridgeLive = bridgeState === 'live';
+  const bridgeLive = bridge.live;
   useEffect(() => {
     if (!bridgeLive) return;
     const [hr, hg, hb] = [
@@ -274,15 +266,6 @@ const SkyboxGeneratorTab = ({
   }, [bridgeLive, subtractHeight, subdivAxis, subdivHeight,
       horizonHeight, zenithHeight, horizonColor, zenithColor, mapName]);
 
-  // Handler
-  const onBridgeConnect = useCallback(() => {
-    if (!mapName?.trim()) return;
-    electronAPI().invoke('bridge-connect', { mapName: mapName.trim() }).catch(() => {});
-  }, [mapName]);
-
-  const onBridgeDisconnect = useCallback(() => {
-    electronAPI().invoke('bridge-disconnect').catch(() => {});
-  }, []);
  
 
 
@@ -735,13 +718,7 @@ const configProps = {
 
         <div className="ctrl-block">
           <div className="mp-subtitle">Editor Sync</div>
-          <EditorBridgeBadge
-            bridgeState={bridgeState}
-            bridgeLoadedMap={bridgeLoadedMap}
-            mapName={mapName}
-            onBridgeConnect={onBridgeConnect}
-            onBridgeDisconnect={onBridgeDisconnect}
-          />
+          <EditorBridgeBadge bridge={bridge} mapName={mapName} />
         </div>
       </>
     ),

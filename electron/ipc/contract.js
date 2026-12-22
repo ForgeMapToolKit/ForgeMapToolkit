@@ -45,7 +45,9 @@ module.exports = {
     // editor-bridge
     'bridge-connect',
     'bridge-disconnect',
+    'bridge-get-state',
     'bridge-send-snapshot',
+    'bridge-send-water',
     // file-ipc
     'check-update',
     'copy-file',

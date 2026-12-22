@@ -131,8 +131,10 @@ function yieldTick(yieldEvery = 50) {
 let verboseIpc = false;
 function setVerboseIpc(on) { verboseIpc = !!on; }
 
+// Binary payloads (DDS mip chains, image data) are replaced by their size in
+// both modes: stringified element by element they can pass V8's string limit
+// and throw inside the handler wrapper (Wave Normals' four layers did).
 function ipcText(value) {
-  if (!verboseIpc) return JSON.stringify(value).slice(0, 300);
   const text = JSON.stringify(value, (_k, v) => {
     if (v && v.type === 'Buffer' && Array.isArray(v.data)) return `<${v.data.length} bytes>`;
     if (ArrayBuffer.isView(v)) return `<${v.byteLength} bytes>`;
@@ -140,7 +142,8 @@ function ipcText(value) {
     if (typeof v === 'string' && v.length > 2000 && v.startsWith('data:')) return `<data URL, ${v.length} chars>`;
     return v;
   });
-  return text ?? String(value);
+  if (text === undefined) return String(value);
+  return verboseIpc ? text : text.slice(0, 300);
 }
 const ipcLog = (...a) => (verboseIpc ? log.info : log.debug)(...a);
 

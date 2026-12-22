@@ -255,6 +255,23 @@ function SectionExport() {
         </p>
       </Block>
 
+      <Block title="Show in Editor — Live Bridge">
+        <p>
+          Connect links the tab to a running FAF Map Editor that has the same map open. Every
+          bake then appears on the Editor's water, and a change of flow speed, angle spread or
+          the slot selection follows within a moment — motion alone sends no new textures. Only
+          the Editor's water material changes: nothing is written to the map, and saving there
+          keeps the map's own water. Write Set is what puts the set in the map.
+        </p>
+        <p>
+          The layers travel as files under the toolkit's data folder (four layers are far too
+          big for a bridge message); they are replaced on every bake and removed on Disconnect,
+          and the Editor goes back to the map's own wave textures when the toolkit disconnects.
+          It needs an Editor build with the ForgeMapToolkit bridge; the same bridge serves the
+          Skybox Generator, so one Connect covers both tabs.
+        </p>
+      </Block>
+
       <Block title="Lifting the sun">
         <p>
           The stock water sun points ~74° below the horizon, which routes

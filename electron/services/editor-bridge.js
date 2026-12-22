@@ -21,10 +21,15 @@
 //   INVOKE  'bridge-connect'          { mapName } → void   (start / restart)
 //   INVOKE  'bridge-disconnect'       ()          → void
 //   INVOKE  'bridge-send-snapshot'    { payload } → void
+//   INVOKE  'bridge-send-water'       { mapName, waves: [{ index, levels? | keep?, format, movement, repeat }] }
+//                                       → { success, paths }
+//   INVOKE  'bridge-get-state'        ()          → { state, loadedMap }
 //   LISTEN  'bridge-state-changed'    { state, loadedMap? }
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const net      = require('net');
+const fs       = require('fs');
+const path     = require('path');
 const { ipcMain } = require('electron');
 const { broadcast } = require('../infra/events');
 const { log } = require('../infra/logger');
@@ -45,6 +50,8 @@ let reconnTimer  = null;        // setTimeout handle for reconnect loop
 let intentional  = false;       // true when bridge-disconnect was called
 let rehandshake  = null;        // setInterval handle while connected
 let lastError    = '';          // last socket error code, to log a repeat only once
+let waterSeq     = 0;           // numbers each water.snapshot's file set
+let waterFiles   = {};          // slot -> .dds file of the last water.snapshot
 let attempts     = 0;           // connect attempts since the last success
 
 // Framing state
@@ -262,6 +269,62 @@ function register() {
     log.debug('[EditorBridge] bridge-disconnect IPC received');
     intentional = true;
     cleanup(true);
+    // The Editor drops the water preview when the pipe closes; its files go too.
+    try {
+      const { USER_DATA } = require('./settings');
+      fs.rmSync(path.join(USER_DATA, 'editor-bridge', 'water'), { recursive: true, force: true });
+    } catch { /* nothing was sent */ }
+    waterFiles = {};
+  });
+
+  // A tab opened while the bridge is already up asks once: changes alone
+  // would leave it showing "disconnected" until the next one.
+  ipcMain.handle('bridge-get-state', () => ({ state, loadedMap }));
+
+  // Wave Normals: show a bake on the Editor's water. The four layers are far
+  // over the 1 MB message cap, so they go to disk and the message names the
+  // files. A layer with `levels` is written under a new name (the Editor
+  // caches textures by path); `keep` resends the file of the last send, so a
+  // change of motion alone writes nothing. Files no longer named are removed.
+  ipcMain.handle('bridge-send-water', (_event, { mapName, waves } = {}) => {
+    if (state !== 'live') return { success: false, error: 'bridge not live' };
+    if (!Array.isArray(waves) || !waves.length) return { success: false, error: 'no layers' };
+    try {
+      const { USER_DATA } = require('./settings');
+      const { writeDDS } = require('./dds');
+      const dir = path.join(USER_DATA, 'editor-bridge', 'water');
+      fs.mkdirSync(dir, { recursive: true });
+      if (waves.some((w) => w.levels)) waterSeq += 1;
+      const files = {};
+      const sent = waves.map((w) => {
+        const slot = Number(w.index);
+        let file = '';
+        if (w.levels) {
+          file = path.join(dir, `wave_${waterSeq}_${slot}.dds`);
+          writeDDS(file, w.levels, w.format || 'RGBA');
+        } else if (w.keep && waterFiles[slot] && fs.existsSync(waterFiles[slot])) {
+          file = waterFiles[slot];
+        }
+        if (file) files[slot] = file;
+        return {
+          slot,
+          path: file,
+          movement: [Number(w.movement?.[0] ?? 0), Number(w.movement?.[1] ?? 0)],
+          repeat: Number(w.repeat ?? 0),
+        };
+      });
+      waterFiles = files;
+      const named = new Set(Object.values(files).map((f) => path.basename(f)));
+      for (const old of fs.readdirSync(dir)) {
+        if (!named.has(old)) fs.rmSync(path.join(dir, old), { force: true });
+      }
+      send({ type: 'water.snapshot', mapName, payload: { waves: sent } });
+      log.info(`[EditorBridge] water.snapshot #${waterSeq} — ${sent.length} layers`);
+      return { success: true, paths: sent.map((w) => w.path) };
+    } catch (e) {
+      log.error('[EditorBridge] bridge-send-water failed:', e.message);
+      return { success: false, error: e.message };
+    }
   });
 
   // Push a skybox snapshot to the Editor (only when live)
