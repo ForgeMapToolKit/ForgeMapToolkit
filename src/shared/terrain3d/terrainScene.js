@@ -109,7 +109,7 @@ export function buildTerrainGeometry(heightBytes, [w, h], heightScale) {
   g.setAttribute('geoNormal', new THREE.BufferAttribute(nrm, 3));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
-  return { geometry: g, minY, maxY, step };
+  return { geometry: g, minY, maxY, step, height };
 }
 
 const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -148,8 +148,44 @@ export function createTerrainScene(mount) {
   let last = null;
   let frame = 0;
   let visible = true;
+  // Points a tab has placed, drawn as pins on the ground (setPins), and the
+  // height lookup they stand on.
+  let heightAt = () => 0;
+  let pins = [];
+  let pinMesh = null;
+  const ray = new THREE.Raycaster();
+
+  function dropPins() {
+    if (!pinMesh) return;
+    scene.remove(pinMesh);
+    pinMesh.geometry.dispose();
+    pinMesh.material.dispose();
+    pinMesh = null;
+  }
+
+  function buildPins() {
+    dropPins();
+    if (!pins.length || !terrain) return;
+    const r = Math.max(mapSize[0], mapSize[1]) / 220;
+    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial(), pins.length);
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    pins.forEach((p, i) => {
+      const k = p.selected ? 1.5 : 1;
+      m.makeScale(k, k, k);
+      m.setPosition(p.x, heightAt(Math.round(p.x), Math.round(p.z)) + r * k, -p.z);
+      inst.setMatrixAt(i, m);
+      // The frame is written linear, untouched: take the CSS colour as is.
+      try { c.setStyle(p.color || '#ffffff', THREE.LinearSRGBColorSpace); } catch { c.set(0xffffff); }
+      inst.setColorAt(i, c);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    pinMesh = inst;
+    scene.add(inst);
+  }
 
   function clearMap() {
+    dropPins();
     if (terrain) scene.remove(terrain);
     if (water) scene.remove(water);
     terrainMat?.dispose(); waterMat?.dispose();
@@ -224,7 +260,8 @@ export function createTerrainScene(mount) {
       const [w, h] = res.size;
       mapSize = [w, h];
       const tech = techniqueFor(res.technique);
-      const { geometry, minY, maxY } = buildTerrainGeometry(res.heightmap, res.size, res.heightmapScale);
+      const { geometry, minY, maxY, height } = buildTerrainGeometry(res.heightmap, res.size, res.heightmapScale);
+      heightAt = height;
       owned.push(geometry);
 
       const albedo = arrayTexture(res.albedo);
@@ -334,7 +371,22 @@ export function createTerrainScene(mount) {
       camera.near = Math.max(0.5, Math.max(w, h) / 20000);
       camera.updateProjectionMatrix();
       frameMap({ reset: true });
+      buildPins();
       return { technique: res.technique, family: tech.family, exact: tech.exact, hasWater };
+    },
+
+    /** Pins on the ground: [{ x, z, color, selected }] in map units. */
+    setPins(list) { pins = Array.isArray(list) ? list : []; buildPins(); },
+
+    /** The map point under a screen point, { x, z } in map units, or null. */
+    pick(clientX, clientY) {
+      if (!terrain) return null;
+      const r = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+      camera.updateMatrixWorld();
+      ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObject(terrain, false)[0];
+      return hit ? { x: hit.point.x, z: -hit.point.z } : null;
     },
 
     setWaterVisible(on) { showWater = !!on; },

@@ -28,6 +28,7 @@ import SymmetryConfiguration from './Configuration.jsx';
 import SymmetryFindings from './Findings.jsx';
 import SymmetryReport from './Report.jsx';
 import { electronAPI } from '../../../ipc';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 const api = () => electronAPI();
 
@@ -88,6 +89,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
   // ── Persistent state ────────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'sy_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'sy_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings });
   const [mode,           setMode]           = usePersistentState(s, 'sy_mode', 'point', onSharedChange);
   const [autoMode,       setAutoMode]       = usePersistentState(s, 'sy_autoMode', true, onSharedChange);
   const [heightTolerance, setHeightTolerance] = usePersistentState(s, 'sy_heightTolerance', 0.05, onSharedChange);
@@ -549,6 +551,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
 
   const previewSlot = (
     <MapPreview
+      render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}
       fileInputRef={fileInputRef}

@@ -34,6 +34,7 @@ import EmitterEmitters      from './Emitters.jsx';
 import EmitterExport        from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 // ── Defaults ──────────────────────────────────────────────────────────────────
 
@@ -169,6 +170,7 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('em_mapSize', v),
   });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
 
   // ── Settings Sync ─────────────────────────────────────────────────────────────
 
@@ -799,6 +801,7 @@ TypeClass = ${pairName}`;
 
         asideSlot={
           <MapPreview
+            render3d={render3d}
             previewLoading={previewLoading}
             previewImageData={previewImageData}
             onUploadClick={() => fileInputRef.current?.click()}

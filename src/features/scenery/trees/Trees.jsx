@@ -23,6 +23,7 @@ import TreesExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 import { KEEP_AWAY_DEFAULTS, useKeepAwayZones, isKeptAway } from '../../../shared/map-logic/keepAway.js';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DEFAULT CARD CONSTANTS
@@ -107,6 +108,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('tm_mapSize', v),
   });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
   const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
   // Starts, mass points and the map's own props, kept clear of trees.
@@ -1101,6 +1103,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
   const previewSlot = (
     <MapPreview
+      render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}
       onUploadClick={() => fileInputRef.current?.click()}

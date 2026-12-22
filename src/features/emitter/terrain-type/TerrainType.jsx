@@ -22,6 +22,7 @@ import TerrainTypeConfiguration from './Configuration.jsx';
 import TerrainTypeLayers from './Layers.jsx';
 import TerrainTypeExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 const api = () => electronAPI();
 
@@ -47,6 +48,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
 
   const [mapName,        setMapName]        = usePersistentState(s, 'tt_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'tt_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings });
   const [slotToId,       setSlotToId]       = usePersistentState(s, 'tt_slotToId', {}, onSharedChange);
   const [threshold,      setThreshold]      = usePersistentState(s, 'tt_threshold', 0.5, onSharedChange);
   const [halfRange,      setHalfRange]      = usePersistentState(s, 'tt_halfRange', true, onSharedChange);
@@ -345,6 +347,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
 
   const previewSlot = (
     <MapPreview
+      render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}
       fileInputRef={fileInputRef}

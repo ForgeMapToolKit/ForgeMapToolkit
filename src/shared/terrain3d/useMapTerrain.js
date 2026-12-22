@@ -3,8 +3,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createTerrainScene } from '../../../shared/terrain3d/terrainScene.js';
-import { electronAPI } from '../../../ipc';
+import { createTerrainScene } from './terrainScene.js';
+import { electronAPI } from '../../ipc';
 
 export function useMapTerrain({ active, mapFolder, mapName }) {
   const mountRef = useRef(null);
@@ -49,5 +49,5 @@ export function useMapTerrain({ active, mapFolder, mapName }) {
 
   const frame = useCallback(() => sceneRef.current?.frame({ reset: true }), []);
 
-  return { mountRef, started, failed, status, water, setWater, speed, setSpeed, frame };
+  return { mountRef, sceneRef, started, failed, status, water, setWater, speed, setSpeed, frame };
 }

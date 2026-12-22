@@ -1,0 +1,50 @@
+/* MapView3D — the 3D face of a map preview. */
+.mv3d {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-deep);
+}
+
+.mv3d-mount {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.mv3d-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  color: var(--ink-50);
+  pointer-events: none;
+}
+
+.mv3d-bar {
+  position: absolute;
+  left: var(--space-xs);
+  right: var(--space-xs);
+  bottom: var(--space-xs);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-2xs);
+  color: var(--ink-50);
+  pointer-events: none;
+}
+
+.mv3d-tech { margin-right: auto; }
+
+.mv3d-btn {
+  pointer-events: auto;
+  background: var(--surface-deep);
+  border: 1px solid var(--ink-22);
+  color: var(--ink-80);
+  font: inherit;
+  padding: var(--space-3xs) var(--space-xs);
+  cursor: pointer;
+}
+
+.mv3d-btn:hover { border-color: var(--ink-50); }

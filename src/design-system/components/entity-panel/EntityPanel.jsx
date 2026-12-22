@@ -522,6 +522,11 @@ export const MapPreview = ({
   onToggleLegend,
   selectedLegendId,
   onLegendSelect,
+  /* Optional. A 3D face for the preview: render3d({ pins, onPick }) returns
+     the view (shared/terrain3d/MapView3D). pins are the markers as
+     fractions { u, v } of the preview; onPick({ u, v }) places through the
+     host's own onCanvasClick, as a click on the flat preview would. */
+  render3d,
 }) => {
   /* The rail must escape .preview-panel-body, whose overflow-y:auto forces
      its overflow-x to clip — anything in normal flow is trapped. We portal
@@ -587,6 +592,59 @@ export const MapPreview = ({
     }
     onMarkerDelete(d.marker);
   };
+  /* View: 2D with zoom and pan, or 3D. Zoom is a transform on the stage, so
+     the hosts' click maths (canvas.getBoundingClientRect) stays right. */
+  const [view, setView] = useState(() => (render3d && localStorage.getItem('fmt_mapPreviewView') === '3d' ? '3d' : '2d'));
+  const pickView = (v) => { setView(v); try { localStorage.setItem('fmt_mapPreviewView', v); } catch { /* storage full */ } };
+  const [zoom, setZoom] = useState({ k: 1, x: 0, y: 0 });
+  const stageRef = useRef(null);
+  const panRef = useRef(null);
+  const clampZoom = (z, rect) => {
+    const k = Math.min(16, Math.max(1, z.k));
+    const w = rect?.width || 0, h = rect?.height || 0;
+    return { k, x: Math.min(0, Math.max(w - w * k, z.x)), y: Math.min(0, Math.max(h - h * k, z.y)) };
+  };
+  const zoomBy = (factor, cx, cy) => setZoom((z) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    const px = cx ?? (rect ? rect.width / 2 : 0), py = cy ?? (rect ? rect.height / 2 : 0);
+    const k = Math.min(16, Math.max(1, z.k * factor));
+    const r = k / z.k;
+    return clampZoom({ k, x: px - (px - z.x) * r, y: py - (py - z.y) * r }, rect);
+  });
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || view !== '2d') return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      zoomBy(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - rect.left, e.clientY - rect.top);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const panDown = (e) => {
+    if (e.button !== 1 && e.button !== 2) return;
+    if (zoom.k === 1) return;
+    e.preventDefault();
+    panRef.current = { x0: e.clientX, y0: e.clientY, z0: zoom };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+  };
+  const panMove = (e) => {
+    const p = panRef.current;
+    if (!p) return;
+    setZoom(clampZoom({ k: p.z0.k, x: p.z0.x + e.clientX - p.x0, y: p.z0.y + e.clientY - p.y0 }, stageRef.current?.getBoundingClientRect()));
+  };
+  const panUp = () => { panRef.current = null; };
+  const pick3d = ({ u, v }) => {
+    const canvas = canvasRef?.current;
+    if (!canvas || !onCanvasClick) return;
+    const r = canvas.getBoundingClientRect();
+    onCanvasClick({ clientX: r.left + u * r.width, clientY: r.top + v * r.height, target: canvas, currentTarget: canvas, shiftKey: false, preventDefault() {}, stopPropagation() {} });
+  };
+  const pins = view === '3d'
+    ? markers.map((m) => ({ u: m.x / 100, v: m.z / 100, color: m.color, selected: !!m.isSelected }))
+    : null;
+
   useEffect(() => {
     if (!legendCollapsible) { setRailHost(null); return; }
     setRailHost(containerRef?.current?.closest('.preview-panel') || null);
@@ -621,6 +679,16 @@ export const MapPreview = ({
           onMouseMove={onCanvasMove}
           onMouseLeave={onCanvasLeave}
         >
+          <div
+            ref={stageRef}
+            className="mp-stage"
+            style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.k})`, '--mp-zoom': zoom.k }}
+            onPointerDown={panDown}
+            onPointerMove={panMove}
+            onPointerUp={panUp}
+            onPointerCancel={panUp}
+            onContextMenu={zoom.k > 1 ? (e) => e.preventDefault() : undefined}
+          >
           <canvas
             ref={canvasRef}
             className="ec-canvas"
@@ -629,8 +697,6 @@ export const MapPreview = ({
             onClick={onCanvasClick}
             style={{ width: '100%', height: '100%', display: 'block' }}
           />
-          <div className="ec-canvas-scan" aria-hidden="true" />
-          <div className="ec-canvas-readout" ref={readoutRef}>X  -  Z</div>
 
           <div ref={markerLayerRef} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' }}>
             {markers.map(marker => {
@@ -655,6 +721,30 @@ export const MapPreview = ({
               </div>
               );
             })}
+          </div>
+          </div>{/* mp-stage */}
+          <div className="ec-canvas-scan" aria-hidden="true" />
+          <div className="ec-canvas-readout" ref={readoutRef}>X  -  Z</div>
+
+          {view === '3d' && render3d && (
+            <div className="mp-view3d">{render3d({ pins, onPick: pick3d })}</div>
+          )}
+
+          <div className="mp-viewbar">
+            {render3d && (
+              <div className="mp-viewbar-group" role="group" aria-label="Preview view">
+                <button type="button" className={`mp-viewbtn${view === '2d' ? ' is-on' : ''}`} aria-pressed={view === '2d'} onClick={() => pickView('2d')}>2D</button>
+                <button type="button" className={`mp-viewbtn${view === '3d' ? ' is-on' : ''}`} aria-pressed={view === '3d'} onClick={() => pickView('3d')}>3D</button>
+              </div>
+            )}
+            {view === '2d' && (
+              <div className="mp-viewbar-group" role="group" aria-label="Zoom">
+                <button type="button" className="mp-viewbtn" onClick={() => zoomBy(0.8)} disabled={zoom.k <= 1} title="Zoom out (mouse wheel)">−</button>
+                <span className="mp-zoom-read">{Math.round(zoom.k * 100)}%</span>
+                <button type="button" className="mp-viewbtn" onClick={() => zoomBy(1.25)} disabled={zoom.k >= 16} title="Zoom in (mouse wheel); pan with the middle or right mouse button">+</button>
+                <button type="button" className="mp-viewbtn" onClick={() => setZoom({ k: 1, x: 0, y: 0 })} disabled={zoom.k === 1} title="Show the whole map">Fit</button>
+              </div>
+            )}
           </div>
 
           {showPlaceholder && (

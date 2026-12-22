@@ -31,6 +31,7 @@ import BiomeLayers from './Layers.jsx';
 import BiomeProps from './Props.jsx';
 import BiomeExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 const api = () => electronAPI();
 
@@ -49,6 +50,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   // ── Persistent state ──────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'bc_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'bc_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings });
   const [presetId,       setPresetId]       = usePersistentState(s, 'bc_presetId', BIOME_PRESETS[0]?.id ?? '', onSharedChange);
   const [channels,       setChannels]       = usePersistentState(s, 'bc_channels', DEFAULT_CHANNELS, onSharedChange);
   const [roleBySlot,     setRoleBySlot]     = usePersistentState(s, 'bc_roleBySlot', {}, onSharedChange);
@@ -342,6 +344,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
 
   const previewSlot = (
     <MapPreview
+      render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}
       fileInputRef={fileInputRef}

@@ -23,6 +23,7 @@ import WreckageUnits from './Units.jsx';
 import WreckageExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 // -- Defaults ------------------------------------------------------------------
 
@@ -57,6 +58,7 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('wr_mapSize', v),
   });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
 
   // -- Settings Sync -------------------------------------------------------------
 
@@ -1468,6 +1470,7 @@ TypeClass = ${instanceName}`;
 
   const previewSlot = (
     <MapPreview
+      render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}
       onUploadClick={() => fileInputRef.current?.click()}

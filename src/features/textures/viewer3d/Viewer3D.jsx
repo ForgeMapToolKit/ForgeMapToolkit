@@ -40,7 +40,7 @@ import { luxuryAlert } from '../../../design-system/components/notifications/not
 import Objects from './Objects.jsx';
 import Shading from './Shading.jsx';
 import { MapTerrainStage, MapTerrainPanel } from './MapTerrain.jsx';
-import { useMapTerrain } from './useMapTerrain.js';
+import { useMapTerrain } from '../../../shared/terrain3d/useMapTerrain.js';
 import { Viewer3DHelp, Viewer3DHelpButton } from './Help.jsx';
 
 import { loadAsset, loadLooseMesh } from '../../../shared/scene3d/load.js';

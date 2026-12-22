@@ -24,6 +24,7 @@ import RockErosionChannels from './Channels.jsx';
 import RockErosionRules from './Rules.jsx';
 import RockErosionExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 // ─── DEFAULTS ────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('re_mapSize', v),
   });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
   const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
@@ -516,6 +518,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
 
   const previewSlot = (
     <MapPreview
+      render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}
       onUploadClick={() => fileInputRef.current?.click()}

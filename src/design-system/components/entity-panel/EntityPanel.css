@@ -1335,3 +1335,59 @@
   cursor: grabbing;
   opacity: 0.85;
 }
+
+/* ── Map preview: zoom stage, 3D face, view bar ─────────────────────────── */
+.mp-stage {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+
+/* Markers keep their size on screen while the map is zoomed. */
+.mp-stage .ec-marker { transform: translate(-50%, -50%) scale(calc(1 / var(--mp-zoom, 1))); }
+.mp-stage .ec-marker:hover { transform: translate(-50%, -50%) scale(calc(1.3 / var(--mp-zoom, 1))); }
+
+.mp-view3d {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.mp-viewbar {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  z-index: 3;
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.mp-viewbar-group {
+  display: flex;
+  align-items: center;
+  background: var(--surface-deep);
+  border: 1px solid var(--ink-22);
+}
+
+.mp-viewbtn {
+  background: none;
+  border: none;
+  color: var(--ink-50);
+  font: inherit;
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  padding: var(--space-3xs) var(--space-xs);
+  cursor: pointer;
+}
+
+.mp-viewbtn:hover:not(:disabled) { color: var(--ink-80); }
+.mp-viewbtn.is-on { color: var(--ink-100); background: var(--surface-ghost); }
+.mp-viewbtn:disabled { opacity: 0.35; cursor: default; }
+
+.mp-zoom-read {
+  min-width: 3.2em;
+  text-align: center;
+  font-size: var(--text-2xs);
+  color: var(--ink-50);
+  font-variant-numeric: tabular-nums;
+}

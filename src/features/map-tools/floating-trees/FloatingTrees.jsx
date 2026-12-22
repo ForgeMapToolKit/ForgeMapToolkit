@@ -36,6 +36,7 @@ import FloatingTreesPlacements from './Placements.jsx';
 import FloatingTreesRelocate from './Relocate.jsx';
 import FloatingTreesReport from './Report.jsx';
 import { electronAPI } from '../../../ipc';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 const api = () => electronAPI();
 
@@ -62,6 +63,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
   // ── Persistent state ────────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'ft_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'ft_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings });
   const [tolerance,      setTolerance]      = usePersistentState(s, 'ft_tolerance', 0.5, onSharedChange);
   const [includeSingles, setIncludeSingles] = usePersistentState(s, 'ft_includeSingles', true, onSharedChange);
   const [includeUnderwater, setIncludeUnderwater] = usePersistentState(s, 'ft_includeUnderwater', false, onSharedChange);
@@ -428,6 +430,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
 
   const previewSlot = (
     <MapPreview
+      render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}
       fileInputRef={fileInputRef}

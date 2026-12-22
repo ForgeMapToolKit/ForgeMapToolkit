@@ -15,6 +15,7 @@ import PropsPropList from './PropList.jsx';
 import PropsExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 const DEFAULT_PROP = {
   id: Date.now(),
@@ -47,6 +48,7 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('pt_mapSize', v),
   });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
 
   // ─── SETTINGS SYNC ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -1122,6 +1124,7 @@ TypeClass = ${instanceName}`;
         onSelect={setActivePtSection}
         asideSlot={
           <MapPreview
+            render3d={render3d}
             previewLoading={previewLoading}
             previewImageData={previewImageData}
             onUploadClick={() => fileInputRef.current?.click()}
