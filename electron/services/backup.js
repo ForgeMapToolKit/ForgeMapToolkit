@@ -37,20 +37,27 @@ const isInside = (child, parent) => {
 };
 
 /** Write one backup copy (from a file, or from given content) and prune. */
-function store(settings, sourcePath, write) {
+function store(settings, sourcePath, write, sameAs) {
   const ext  = path.extname(sourcePath);
   const base = path.basename(sourcePath, ext);
   fs.mkdirSync(settings.backupFolder, { recursive: true });
+  // Only copies of this file name: "<base>_<ISO stamp><ext>". A prefix
+  // match would also count map_save.lua's copies as map.scmap's.
+  const own = new RegExp(`^${escapeRe(base)}_\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z${escapeRe(ext)}$`, 'i');
+  const ownCopies = () => fs.readdirSync(settings.backupFolder).filter((f) => own.test(f)).sort();
+
+  // The newest copy already holds these bytes: one tool run that rewrites
+  // a file in two steps, or a second run on an unchanged file.
+  const newest = ownCopies().pop();
+  if (newest && sameAs && sameAs(path.join(settings.backupFolder, newest))) return null;
+
   const dest = path.join(settings.backupFolder, `${base}_${stamp()}${ext}`);
   write(dest);
   log.info('Backup created:', dest);
 
   const max = Number(settings.maxBackups) || 0;
   if (max > 0) {
-    // Only copies of this file name: "<base>_<ISO stamp><ext>". A prefix
-    // match would also count map_save.lua's copies as map.scmap's.
-    const own = new RegExp(`^${escapeRe(base)}_\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z${escapeRe(ext)}$`, 'i');
-    const files = fs.readdirSync(settings.backupFolder).filter((f) => own.test(f)).sort();
+    const files = ownCopies();
     while (files.length > max) {
       const removed = files.shift();
       fs.unlinkSync(path.join(settings.backupFolder, removed));
@@ -84,7 +91,7 @@ function backupBeforeOverwrite(filePath, incomingPath) {
     if (isInside(filePath, USER_DATA) || isInside(filePath, settings.backupFolder)) return null;
     if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) return null;
     if (incomingPath && sameBytes(filePath, incomingPath)) return null;
-    return store(settings, filePath, (dest) => fs.copyFileSync(filePath, dest));
+    return store(settings, filePath, (dest) => fs.copyFileSync(filePath, dest), (copy) => sameBytes(copy, filePath));
   } catch (e) {
     log.warn('Backup before overwrite failed (writing anyway):', filePath, e.message);
     return null;
@@ -110,8 +117,9 @@ function backupContent(sourcePath, content) {
   const settings = backupSettings();
   if (!settings) return { success: false, reason: 'disabled' };
   try {
-    const dest = store(settings, sourcePath || 'backup.lua', (d) => fs.writeFileSync(d, content));
-    return { success: true, path: dest };
+    const dest = store(settings, sourcePath || 'backup.lua', (d) => fs.writeFileSync(d, content),
+      (copy) => { try { return fs.readFileSync(copy).equals(Buffer.from(content)); } catch { return false; } });
+    return { success: true, path: dest, unchanged: dest === null };
   } catch (e) {
     log.error('backup-file failed:', e);
     return { success: false, error: e.message };
