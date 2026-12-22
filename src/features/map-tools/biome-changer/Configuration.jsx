@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { CommitBlock } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 /**
  * BiomeChanger · Section 01 — Configuration.
- * Presentational: map name, the read trigger, what was found, and the capture
- * escape hatch that turns the map you are looking at into a preset.
+ * Presentational: map name, what was found, the capture escape hatch that
+ * turns the map you are looking at into a preset, and Read Biome as the
+ * closing block, like every tab.
  */
 export default function BiomeConfiguration({
   mapName, setMapName, mapInfo,
@@ -51,14 +53,6 @@ export default function BiomeConfiguration({
               </div>
             )}
           </div>
-
-          <div className="ctrl-action-row">
-            <button className="ctrl-btn-add" onClick={onRead} disabled={loading}>
-              {loading ? 'Reading…' : 'Read Biome'}
-            </button>
-          </div>
-
-          {error && <div className="bc-error">{error}</div>}
         </div>
       </div>
 
@@ -96,6 +90,20 @@ export default function BiomeConfiguration({
           </div>
         </div>
       )}
+
+      {/* ── Read — the section's one action, last like every tab's ── */}
+      <CommitBlock
+        title="Read"
+        label="Read Biome"
+        ready={!!mapName.trim()}
+        notReadyText="Enter a map name"
+        readyText={biome ? 'Read again' : 'Ready'}
+        busy={loading}
+        busyText="Reading map…"
+        onCommit={onRead}
+      >
+        {error && <div className="bc-error">{error}</div>}
+      </CommitBlock>
     </div>
   );
 }

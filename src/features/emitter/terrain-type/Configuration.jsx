@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { CommitBlock } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 /**
  * TerrainType · Section 01 — Configuration.
- * Presentational: map name input, analyze trigger, decoded strata meta.
+ * Presentational: map name input, decoded strata meta, and the Analyze
+ * action as the closing block, like every tab.
  */
 export default function TerrainTypeConfiguration({
   mapName, setMapName, mapInfo,
@@ -47,14 +49,6 @@ export default function TerrainTypeConfiguration({
               </div>
             )}
           </div>
-
-          <div className="ctrl-action-row">
-            <button className="ctrl-btn-add" onClick={onAnalyze} disabled={loading}>
-              {loading ? 'Analyzing…' : 'Analyze Strata'}
-            </button>
-          </div>
-
-          {error && <div className="tt-error">{error}</div>}
         </div>
       </div>
 
@@ -71,6 +65,20 @@ export default function TerrainTypeConfiguration({
           </div>
         </div>
       )}
+
+      {/* ── Analyze — the section's one action, last like every tab's ── */}
+      <CommitBlock
+        title="Analyze"
+        label="Analyze Strata"
+        ready={!!mapName.trim()}
+        notReadyText="Enter a map name"
+        readyText={strata ? 'Read again' : 'Ready'}
+        busy={loading}
+        busyText="Reading map…"
+        onCommit={onAnalyze}
+      >
+        {error && <div className="tt-error">{error}</div>}
+      </CommitBlock>
     </div>
   );
 }
