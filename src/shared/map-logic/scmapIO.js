@@ -49,7 +49,12 @@ export const loadScmapPreview = async (mapFolderPath) => {
   }
 };
 
-/** Pick the next free props*.lua filename given a list-dir entry array. */
+/**
+ * Pick the next free props*.lua filename given a list-dir entry array.
+ * For a write into an unpacked .scmap, pass the UNPACKED folder's entries:
+ * unpack puts the map's own props there as props.lua (props1..N past 870),
+ * and a name taken from the map folder would overwrite them.
+ */
 export const nextPropsLuaName = (entries = []) => {
   let maxIdx = 0;
   let hasSingle = false;
@@ -87,7 +92,10 @@ export const injectPropsLua = async ({ mapFolderPath, content, exportRawLua }) =
   if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
   const unpackedFolder = unpackRes.outputFolder;
 
-  await writeFile(`${unpackedFolder}\\${propsLuaFileName}`, content);
+  const unpacked = await api().invoke('list-dir', { dirPath: unpackedFolder });
+  if (!unpacked?.success) throw new Error(`Could not read ${unpackedFolder}`);
+  const chunkName = nextPropsLuaName(unpacked.entries);
+  await writeFile(`${unpackedFolder}\\${chunkName}`, content);
 
   const mapNameForPack = unpackedFolder.split(/[\\/]/).pop();
   const packRes = await api().invoke('scmap-pack', { mapName: mapNameForPack });
@@ -96,7 +104,18 @@ export const injectPropsLua = async ({ mapFolderPath, content, exportRawLua }) =
   const copyBackRes = await api().invoke('copy-file', { src: packRes.outputPath, dest: scmapPath });
   if (!copyBackRes?.success) throw new Error('Failed to copy repacked .scmap back to map folder');
 
-  return { propsLuaFileName };
+  return { propsLuaFileName: chunkName };
+};
+
+/** How many props chunks a folder already holds: props.lua counts as 1, propsN.lua as N. */
+export const propsStartIndex = (entries = []) => {
+  let start = 0;
+  for (const { name } of entries) {
+    const m = name.match(/^props(\d+)\.lua$/);
+    if (m) start = Math.max(start, parseInt(m[1], 10));
+    if (name === 'props.lua') start = Math.max(start, 1);
+  }
+  return start;
 };
 
 /**

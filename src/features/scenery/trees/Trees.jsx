@@ -9,7 +9,7 @@ import { TreesHelp, TreesHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { MapPreview, MirrorDropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import {
-  ensureDir, writeFile,
+  ensureDir, writeFile, propsStartIndex,
   usePersistentState, useMapInfo, useScmapPreview,
   loadImageChannel, drawPlacementCanvas,
   useTerrainData, createTerrainSampler,
@@ -733,15 +733,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
       let startIndex = 0;
       try {
-        const entries = await listDir(mapFolderPath);
-        for (const { name } of entries) {
-          const match = name.match(/^props(\d+)\.lua$/);
-          if (match) {
-            const num = parseInt(match[1]);
-            if (num >= startIndex) startIndex = num;
-          }
-          if (name === 'props.lua') startIndex = Math.max(startIndex, 1);
-        }
+        startIndex = propsStartIndex(await listDir(mapFolderPath));
       } catch (e) {}
 
       // ── Either: write props.lua into mapRoot (no SCMAP) ───────────────────
@@ -872,6 +864,8 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath });
       if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
       const unpackedFolder = unpackRes.outputFolder;
+      // The chunks go next to the map's own props.lua: number them after it.
+      startIndex = propsStartIndex(await listDir(unpackedFolder));
 
       const snapBeforeRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
       const snapBefore = snapBeforeRes?.snapshot ?? null;

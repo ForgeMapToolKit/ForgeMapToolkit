@@ -366,8 +366,11 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       const CHUNK_SIZE = 5000;
       const total = rockMarkers.length;
       const entries = await listDir(mapFolderPath);
-      const firstName = nextPropsLuaName(entries);
-      const startIndex = firstName === 'props.lua' ? 0 : parseInt(firstName.match(/^props(\d+)\.lua$/)?.[1] || '0', 10) - 1;
+      const startIndexIn = (list) => {
+        const first = nextPropsLuaName(list);
+        return first === 'props.lua' ? 0 : parseInt(first.match(/^props(\d+)\.lua$/)?.[1] || '0', 10) - 1;
+      };
+      let startIndex = startIndexIn(entries);
 
       let writtenFiles = [];
       const chunks = [];
@@ -389,6 +392,8 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
         const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath });
         if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
         unpackedFolder = unpackRes.outputFolder;
+        // The chunks go next to the map's own props.lua: number them after it.
+        startIndex = startIndexIn(await listDir(unpackedFolder));
 
         const snapBeforeRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
         snapBefore = snapBeforeRes?.snapshot ?? null;
