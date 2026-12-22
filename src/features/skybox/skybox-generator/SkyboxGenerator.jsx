@@ -7,8 +7,7 @@
  * Nur: State/Hooks/Handler/Overlays/Render-Shell.
  * Keine Präsentationslogik — alles in Sektionsdateien.
  */
-import { useState, useRef, useCallback, useEffect } from 'react';
-import ReactDOM from 'react-dom';
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
@@ -23,9 +22,8 @@ import SkyboxLibrary, { fetchSkyboxLibrary } from '../../../shared/libraries/sky
 import { luxuryAlert }                       from '../../../design-system/components/notifications/notifications';
 
 // ── Sektions-Komponenten ──────────────────────────────────────────────────────
-import Configuration, { FullscreenDome, DomePreview } from './Configuration.jsx';
-import useEditorBridge from '../../../shared/editor-bridge/useEditorBridge';
-import EditorBridgeBadge from '../../../shared/editor-bridge/EditorBridgeBadge';
+import Configuration from './Configuration.jsx';
+import SkyView3D from '../../../shared/terrain3d/SkyView3D.jsx';
 import Cirrus, { CirrusLayerDiagram }    from './Cirrus.jsx';
 import Planets                           from './Planets.jsx';
 import Stars, { StarsAside }             from './Stars.jsx';
@@ -40,6 +38,7 @@ import {
   buildStars,
   generateSkyboxJson,
   buildSkyboxLuaBlock,
+  buildSkyboxObject,
   parseCirrusFromText,
   DEFAULT_UV_ROWS,
   CIRRUS_BUILTIN_PRESETS,
@@ -134,8 +133,7 @@ const SkyboxGeneratorTab = ({
 
   // ── 2c. Lokaler UI-State ──────────────────────────────────────
   const [activeSection,    setActiveSection]    = useState('atmosphere');
-  const [domeFullscreen,   setDomeFullscreen]   = useState(false);
-  const [showDomeLabels,   setShowDomeLabels]   = useState(true);
+  const [skyExpanded,      setSkyExpanded]      = useState(false);
   const [showSkyboxLibrary,setShowSkyboxLibrary]= useState(false);
   const [showHelp,         setShowHelp]         = useState(false);
   const [exclusionZones,   setExclusionZones]   = useState([]);
@@ -225,43 +223,6 @@ const SkyboxGeneratorTab = ({
     }).catch(() => {});
   }, [customPresets]);
 
-
-
-  // ── Editor Live-Bridge ────────────────────────────────────────
-  const bridge = useEditorBridge(mapName);
-
-  // Schicke Snapshot bei jeder Atmosphere-Wertänderung, solange live — und
-  // einmal beim Wechsel auf live, damit der Editor sofort den aktuellen
-  // Himmel zeigt und nicht erst nach der nächsten Änderung.
-  const bridgeLive = bridge.live;
-  useEffect(() => {
-    if (!bridgeLive) return;
-    const [hr, hg, hb] = [
-      parseInt(horizonColor.slice(1,3), 16) / 255,
-      parseInt(horizonColor.slice(3,5), 16) / 255,
-      parseInt(horizonColor.slice(5,7), 16) / 255,
-    ];
-    const [zr, zg, zb] = [
-      parseInt(zenithColor.slice(1,3), 16) / 255,
-      parseInt(zenithColor.slice(3,5), 16) / 255,
-      parseInt(zenithColor.slice(5,7), 16) / 255,
-    ];
-    electronAPI().invoke('bridge-send-snapshot', {
-      mapName,
-      payload: {
-        subtractHeight:     parseFloat(subtractHeight)  || 1.2566,
-        subdivisionsAxis:   parseInt(subdivAxis)        || 16,
-        subdivisionsHeight: parseInt(subdivHeight)      || 6,
-        horizonHeight:      parseFloat(horizonHeight)   || 0,
-        zenithHeight:       parseFloat(zenithHeight)    || 256,
-        horizonColor:       [hr, hg, hb],
-        zenithColor:        [zr, zg, zb],
-      },
-    }).catch(() => {});
-  }, [bridgeLive, subtractHeight, subdivAxis, subdivHeight,
-      horizonHeight, zenithHeight, horizonColor, zenithColor, mapName]);
-
- 
 
 
   // ── 2d. Handler ───────────────────────────────────────────────
@@ -694,33 +655,29 @@ const configProps = {
   // exactly like MapPreview does. No .ctrl-subtitle/.ctrl-content(--flush)
   // in here — those are main-column staircase classes; --flush's negative
   // margin trick drags content out of the aside box into the left column.
-  const asideBySection = {
-    atmosphere: (
-      <>
-        <div className="ctrl-block">
-          <div className="mp-subtitle">Dome Preview</div>
-          <div className="mp-action-row">
-            <button className="ctrl-btn-add" onClick={() => setShowDomeLabels(v => !v)}>
-              {showDomeLabels ? 'Hide Labels' : 'Show Labels'}
-            </button>
-            <button className="ctrl-btn-add" onClick={() => setDomeFullscreen(true)}>⤢ Expand</button>
-          </div>
-          <div className="mp-canvas-block">
-            <DomePreview
-              horizonColor={horizonColor} zenithColor={zenithColor}
-              horizonHeight={horizonHeight} zenithHeight={zenithHeight}
-              subtractHeight={subtractHeight} subdivHeight={subdivHeight}
-              scale={scale} showLabels={showDomeLabels} fullscreen={false}
-            />
-          </div>
-        </div>
+  // The sky the inject would write, drawn as the game draws it — the same
+  // object the Lua block is printed from (utils.js buildSkyboxObject).
+  const skyObject = useMemo(() => buildSkyboxObject({
+    mapSize, horizonHeight, horizonColor, zenithColor, zenithHeight,
+    subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
+    cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets,
+  }), [mapSize, horizonHeight, horizonColor, zenithColor, zenithHeight,
+    subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
+    cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets]);
 
-        <div className="ctrl-block">
-          <div className="mp-subtitle">Editor Sync</div>
-          <EditorBridgeBadge bridge={bridge} mapName={mapName} />
-        </div>
-      </>
-    ),
+  const skyBlock = (
+    <div className="ctrl-block">
+      <div className="mp-subtitle">Sky in 3D</div>
+      <SkyView3D
+        sky={skyObject}
+        mapName={mapName?.trim() ? finalizeMapName(mapName) : null}
+        expanded={skyExpanded}
+        onToggleExpand={() => setSkyExpanded(v => !v)}
+      />
+    </div>
+  );
+
+  const asideBySection = {
     cirrus: (
       <div className="ctrl-block">
         <div className="mp-subtitle">Layer Structure</div>
@@ -733,22 +690,6 @@ const configProps = {
   // ── 2f. Render ────────────────────────────────────────────────
   return (
     <div className="skybox-tab trace-tab">
-
-      {/* Dome Fullscreen Overlay */}
-      {domeFullscreen && ReactDOM.createPortal(
-        <FullscreenDome
-          horizonColor={horizonColor}   setHorizonColor={setHorizonColor}
-          zenithColor={zenithColor}     setZenithColor={setZenithColor}
-          horizonHeight={horizonHeight} setHorizonHeight={setHorizonHeight}
-          zenithHeight={zenithHeight}   setZenithHeight={setZenithHeight}
-          subtractHeight={subtractHeight}
-          subdivHeight={subdivHeight}
-          scale={scale}
-          showLabels={showDomeLabels}   setShowLabels={setShowDomeLabels}
-          onClose={() => setDomeFullscreen(false)}
-        />,
-        document.body,
-      )}
 
       {/* Skybox Library Overlay */}
       {showSkyboxLibrary && (
@@ -780,7 +721,7 @@ const configProps = {
         sections={sections}
         activeSection={activeSection}
         onSelect={setActiveSection}
-        asideSlot={asideBySection[activeSection]}
+        asideSlot={<>{skyBlock}{asideBySection[activeSection] ?? null}</>}
         asideCaption={null}
         asideMirror={null}
       >

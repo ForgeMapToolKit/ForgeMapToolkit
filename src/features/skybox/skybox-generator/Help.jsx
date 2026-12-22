@@ -103,7 +103,7 @@ const Help = ({ onClose }) => {
             <Step index="02" title="Atmosphere"
               notes={['horizonHeight/zenithHeight define the gradient Y range', 'SubtractHeight controls how far below the horizon the dome extends', 'Load a Library preset for working texture paths']}>
               Sets dome colours, heights, mesh subdivisions, and the two DDS textures (albedo + glow).
-              The Dome Preview canvas updates live so you can judge the gradient before injecting.
+              The Sky in 3D view beside it draws the result as the game does, live while you edit.
             </Step>
             <Step index="03" title="Cirrus Clouds"
               notes={['freqX/Y: texture tiling density', 'speed + dirX/dirY: scroll rate and direction', 'cirrusMult: global brightness scale for all layers']}>
@@ -140,9 +140,11 @@ const Help = ({ onClose }) => {
               Without a fixed seed, every Generate call produces a different layout. Re-inject
               overwrites — so a second run without a fixed seed gives a completely different sky.
             </Step>
-            <Step index="④" title="Use the Dome Preview">
-              The Dome Preview canvas shows the vertical gradient cross-section live. Injecting a
-              gradient that looks wrong in the preview will look wrong in-game.
+            <Step index="④" title="Look at the Sky in 3D"
+              notes={['Drag to look around, the wheel zooms', 'Expand fills the window', 'Clouds drift at the game\'s speed']}>
+              The aside draws the sky the inject would write with the game's own sky shader
+              (sky.fx): the dome, the planets and stars from the albedo atlas and the moving
+              cirrus. A sky that looks wrong there will look wrong in-game.
             </Step>
             <Step index="⑤" title="Keep cirrusMult Between 1 and 2">
               The shader multiplies four channel samples together. Values well above 2 push the
@@ -241,27 +243,6 @@ output = lerp(horizonColor, skyColor, 1 − tv)`}</CodeBox>
             <TsItem problem="Colour seam visible at terrain edge" solution="Set horizonHeight to a negative value (e.g. −100). Pure horizonColor below horizonBegin extends below the terrain, hiding the boundary line." />
           </Block>
 
-          <Block title="Show in Editor — Live Bridge">
-            <p>
-              Connect streams the dome values — colours, heights, subdivisions — to a running FAF
-              Map Editor while you edit them, and the Editor redraws its sky at once. Nothing is
-              written to the map: the bridge is a preview. Inject still writes the file.
-            </p>
-            <Step index="Wait" title="Waiting for Editor"
-              notes={['Needs an Editor build with the ForgeMapToolkit bridge', 'Retries every 2 s — start the Editor whenever you like', 'Cancel stops the retries']}>
-              The Editor is not running, or it has no bridge. The toolkit keeps trying and connects
-              as soon as the Editor is up.
-            </Step>
-            <Step index="Mis" title="Map Mismatch"
-              notes={['Tartaron matches Tartaron.v0006', 'Tartaron.v0005 does not match Tartaron.v0006', 'Retry is only needed after changing the Map Name']}>
-              The Editor has another map open, shown next to the badge. Open the right map in the
-              Editor and the badge turns Live by itself within a few seconds.
-            </Step>
-            <Step index="Live" title="Live"
-              notes={['The current sky is sent once on connect', 'Every change after that is sent as you make it', 'Cirrus, planets and stars are not part of the preview']}>
-              The Editor shows your dome. It keeps redrawing while the toolkit has the focus.
-            </Step>
-          </Block>
         </>
       )}
 

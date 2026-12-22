@@ -4,7 +4,7 @@
    buttons, inputs, checklist, workspace shell) comes from TabLayout +
    EntityPanel — this file only holds tab-specific bits:
      1. Tab root + theme cascade
-     2. Toolbar / aside bits (library button, dome stats)
+     2. Toolbar / aside bits (library button)
      3. Field help text + row grids (Configuration/Cirrus/Planets/Stars)
      4. Cirrus presets
      5. Output summary + Lua preview
@@ -216,81 +216,7 @@
 
 
 
-/* ── 6. Dome Preview (inline canvas + fullscreen overlay) ────────── */
-
-.dome-fullscreen-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px;
-  background: color-mix(in srgb, var(--shade-pure) 55%, transparent);
-  backdrop-filter: blur(4px);
-  animation: skyboxDomeFadeIn 0.2s cubic-bezier(0.23, 1, 0.32, 1);
-}
-@keyframes skyboxDomeFadeIn {
-  from { opacity: 0; transform: translateY(30px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.dome-fullscreen-inner {
-  position: relative;
-  display: flex;
-  width: 100%;
-  height: 100%;
-  max-width: 1600px;
-  max-height: 900px;
-  background: var(--surface-face-a);
-  border: 1px solid color-mix(in srgb, var(--tab-color) 28%, transparent);
-  box-shadow:
-    0 32px 80px color-mix(in srgb, var(--shade-pure) 90%, transparent),
-    0 0 60px var(--tab-glow),
-    inset 0 1px 0 var(--line-medium);
-  overflow: hidden;
-}
-
-.dome-fullscreen-sidebar {
-  width: 260px;
-  flex-shrink: 0;
-  background: var(--surface-rail);
-  border-right: 1px solid var(--line-medium);
-  padding: 20px 16px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.dome-fullscreen-canvas {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 16px;
-}
-
-.dome-fs-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-  flex-shrink: 0;
-}
-
-.dome-fs-stat {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 7px 0;
-}
-.dome-fs-stat-val {
-  font-family: var(--font-mono);
-  font-size: var(--text-input);
-  color: var(--tab-color);
-}
+/* ── 6. The sky in 3D lives in shared/terrain3d/SkyView3D.css ───── */
 
 /* ── 8. ColorPicker — moved to Shared/Ui/ColorPicker/ColorPicker.css so
    The Texture Editor (and any future tab) gets the same instrument instead of a

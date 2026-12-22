@@ -390,8 +390,13 @@ export const generateSkyboxJson = ({
   }, null, 4);
 };
 
-// ── Lua-Block-Builder ─────────────────────────────────────────────
-export const buildSkyboxLuaBlock = ({
+// ── The skybox as the .scmap stores it ─────────────────────────────
+/**
+ * The skyBox block the inject writes, as an object in scmap.js's field names
+ * (the ones 'terrain-preview-load' hands sky.js). The Lua block below is this
+ * object printed, so the 3D view and the map get the same numbers.
+ */
+export const buildSkyboxObject = ({
   mapSize, horizonHeight, horizonColor, zenithColor, zenithHeight,
   subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
   cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets,
@@ -399,12 +404,8 @@ export const buildSkyboxLuaBlock = ({
 }) => {
   const ms  = parseFloat(mapSize) || 1024;
   const hH  = parseFloat(horizonHeight) || 0;
-  const hC  = hexToRgba(horizonColor);
-  const zC  = hexToRgba(zenithColor);
-  const cC  = hexToRgba(cirrusColor);
+  const rgb = (hex) => { const c = hexToRgba(hex); return [c.r, c.g, c.b]; };
   const f   = (v, fb = 0) => { const n = parseFloat(v); return isNaN(n) ? fb : n; };
-  const nc  = v => { const x = parseFloat(v); return isNaN(x) ? '0' : x.toFixed(6).replace(/\.?0+$/, '') || '0'; };
-  const n   = v => String(v);
 
   const manualPlanets = planets.map(p => ({
     position: [f(p.x), f(p.y), f(p.z)],
@@ -413,16 +414,47 @@ export const buildSkyboxLuaBlock = ({
     uv:       [f(p.uvX), f(p.uvY), f(p.uvZ, 0.5), f(p.uvW, 0.5)],
   }));
   const starPlanets = generateStarPlanets()
-    .filter(s => !isNaN(s.Position.x) && !isNaN(s.Position.y) && !isNaN(s.Position.z))
-    .map(s => ({
-      position: [s.Position.x, s.Position.y, s.Position.z],
-      rotation: s.Rotation,
-      scale:    [s.Scale.x, s.Scale.y],
-      uv:       [s.Uv.x, s.Uv.y, s.Uv.z, s.Uv.w],
+    .filter(st => !isNaN(st.Position.x) && !isNaN(st.Position.y) && !isNaN(st.Position.z))
+    .map(st => ({
+      position: [st.Position.x, st.Position.y, st.Position.z],
+      rotation: st.Rotation,
+      scale:    [st.Scale.x, st.Scale.y],
+      uv:       [st.Uv.x, st.Uv.y, st.Uv.z, st.Uv.w],
     }));
 
+  return {
+    albedo,
+    cirrusColor:      rgb(cirrusColor),
+    cirrusLayers:     cirrusLayers.map(l => ({
+      direction: [f(l.dirX), f(l.dirY)],
+      frequency: [f(l.freqX), f(l.freqY)],
+      speed:     f(l.speed),
+    })),
+    cirrusMultiplier: f(cirrusMult),
+    cirrusTexture,
+    decalGlowMultiplier: f(decalGlowMult),
+    glow,
+    horizonColor:     rgb(horizonColor),
+    horizonHeight:    hH,
+    planets:          [...manualPlanets, ...starPlanets],
+    position:         [ms / 2, 0, ms / 2],
+    scale:            ms * 2.288,
+    subDivAx:         parseInt(subdivAxis) || 16,
+    subDivHeight:     parseInt(subdivHeight) || 6,
+    subHeight:        f(subtractHeight, 1.2566),
+    zenithColor:      rgb(zenithColor),
+    zenithHeight:     f(zenithHeight, 256),
+  };
+};
+
+// ── Lua-Block-Builder ─────────────────────────────────────────────
+export const buildSkyboxLuaBlock = (params) => {
+  const sb  = buildSkyboxObject(params);
+  const nc  = v => { const x = parseFloat(v); return isNaN(x) ? '0' : x.toFixed(6).replace(/\.?0+$/, '') || '0'; };
+  const n   = v => String(v);
+
   let planetLua = '';
-  for (const p of [...manualPlanets, ...starPlanets]) {
+  for (const p of sb.planets) {
     planetLua += `        {\n` +
       `            position = { ${n(p.position[0])}, ${n(p.position[1])}, ${n(p.position[2])}, },\n` +
       `            rotation = ${n(p.rotation)},\n` +
@@ -432,35 +464,36 @@ export const buildSkyboxLuaBlock = ({
   }
 
   let cirrusLua = '';
-  for (const l of cirrusLayers) {
+  for (const l of sb.cirrusLayers) {
     cirrusLua += `        {\n` +
-      `            direction = { ${f(l.dirX)}, ${f(l.dirY)}, },\n` +
-      `            frequency = { ${f(l.freqX)}, ${f(l.freqY)}, },\n` +
-      `            speed = ${f(l.speed)},\n` +
+      `            direction = { ${l.direction[0]}, ${l.direction[1]}, },\n` +
+      `            frequency = { ${l.frequency[0]}, ${l.frequency[1]}, },\n` +
+      `            speed = ${l.speed},\n` +
       `        },\n`;
   }
 
+  const [cr, cg, cb] = sb.cirrusColor, [hr, hg, hb] = sb.horizonColor, [zr, zg, zb] = sb.zenithColor;
   return (
     `    skyBox = {\n` +
-    `        albedo = "${albedo}",\n` +
-    `        cirrusColor = { ${nc(cC.r)}, ${nc(cC.g)}, ${nc(cC.b)}, },\n` +
+    `        albedo = "${sb.albedo}",\n` +
+    `        cirrusColor = { ${nc(cr)}, ${nc(cg)}, ${nc(cb)}, },\n` +
     `        cirrusLayers = {\n${cirrusLua}        },\n` +
-    `        cirrusMultiplier = ${f(cirrusMult)},\n` +
-    `        cirrusTexture = "${cirrusTexture}",\n` +
+    `        cirrusMultiplier = ${sb.cirrusMultiplier},\n` +
+    `        cirrusTexture = "${sb.cirrusTexture}",\n` +
     `        clouds7 = 0,\n` +
-    `        decalGlowMultiplier = ${f(decalGlowMult)},\n` +
-    `        glow = "${glow}",\n` +
-    `        horizonColor = { ${nc(hC.r)}, ${nc(hC.g)}, ${nc(hC.b)}, },\n` +
-    `        horizonHeight = ${hH},\n` +
+    `        decalGlowMultiplier = ${sb.decalGlowMultiplier},\n` +
+    `        glow = "${sb.glow}",\n` +
+    `        horizonColor = { ${nc(hr)}, ${nc(hg)}, ${nc(hb)}, },\n` +
+    `        horizonHeight = ${sb.horizonHeight},\n` +
     `        midColor = { 0, 0, 0, },\n` +
     `        planets = {\n${planetLua}        },\n` +
-    `        position = { ${ms / 2}, 0, ${ms / 2}, },\n` +
-    `        scale = ${ms * 2.288},\n` +
-    `        subDivAx = ${parseInt(subdivAxis) || 16},\n` +
-    `        subDivHeight = ${parseInt(subdivHeight) || 6},\n` +
-    `        subHeight = ${f(subtractHeight, 1.2566)},\n` +
-    `        zenithColor = { ${nc(zC.r)}, ${nc(zC.g)}, ${nc(zC.b)}, },\n` +
-    `        zenithHeight = ${f(zenithHeight, 256)},\n` +
+    `        position = { ${sb.position[0]}, 0, ${sb.position[2]}, },\n` +
+    `        scale = ${sb.scale},\n` +
+    `        subDivAx = ${sb.subDivAx},\n` +
+    `        subDivHeight = ${sb.subDivHeight},\n` +
+    `        subHeight = ${sb.subHeight},\n` +
+    `        zenithColor = { ${nc(zr)}, ${nc(zg)}, ${nc(zb)}, },\n` +
+    `        zenithHeight = ${sb.zenithHeight},\n` +
     `    }`
   );
 };
