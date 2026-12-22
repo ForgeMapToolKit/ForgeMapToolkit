@@ -69,9 +69,10 @@ export default function BiomeSelection({
               <button
                 key={ch.id}
                 type="button"
-                className={`ctrl-toggle-row bc-channel${channels[ch.id] ? ' on' : ''}${(unfilled || blocked) ? ' bc-channel--void' : ''}`}
+                className={`ctrl-toggle-row bc-channel${channels[ch.id] && !blocked ? ' on' : ''}${(unfilled || blocked) ? ' bc-channel--void' : ''}`}
                 role="switch"
-                aria-checked={!!channels[ch.id]}
+                aria-checked={!!channels[ch.id] && !blocked}
+                disabled={blocked}
                 onClick={() => onChannel(ch.id, !channels[ch.id])}
               >
                 <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
@@ -79,7 +80,7 @@ export default function BiomeSelection({
                   <span className="ctrl-toggle-label">
                     {ch.label}
                     <i className="bc-channel-cov">
-                      {blocked ? 'map has no skybox' : (cov?.detail ?? '—')}
+                      {blocked ? 'map has no skybox · left out' : (cov?.detail ?? '—')}
                     </i>
                   </span>
                   <span className="ctrl-toggle-sub">{ch.hint}</span>

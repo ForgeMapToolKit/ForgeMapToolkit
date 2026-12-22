@@ -111,17 +111,21 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     () => planPropSwap({ state: biome, library, preset, policy: propPolicy, matchReclaim }),
     [biome, library, preset, propPolicy, matchReclaim],
   );
+  // A v56 map has no skybox block at all: the sky is left out of the patch
+  // on its own instead of blocking Apply until the user turns the channel off.
+  const skyboxUnavailable = !!biome && !biome.skybox;
+  const liveChannels = useMemo(
+    () => (skyboxUnavailable ? { ...channels, skybox: false } : channels),
+    [channels, skyboxUnavailable],
+  );
   const patch = useMemo(
-    () => buildBiomePatch({ state: biome, preset, roleBySlot, channels, adoptScales, fillMissing, propPlan }),
-    [biome, preset, roleBySlot, channels, adoptScales, fillMissing, propPlan],
+    () => buildBiomePatch({ state: biome, preset, roleBySlot, channels: liveChannels, adoptScales, fillMissing, propPlan }),
+    [biome, preset, roleBySlot, liveChannels, adoptScales, fillMissing, propPlan],
   );
   const patchRows = useMemo(() => describePatch(patch, propPlan), [patch, propPlan]);
 
-  // A v56 map has no skybox block at all — the channel would fail at apply time,
-  // so it is reported as unavailable rather than left to throw.
-  const skyboxUnavailable = !!biome && !biome.skybox;
   const ready = !!biome && !!preset && !patchIsEmpty(patch) && !applying
-    && problems.length === 0 && !(channels.skybox && skyboxUnavailable);
+    && problems.length === 0;
 
   // ── Map resolution (same shape as TerrainType's) ───────────────────────────
   const resolveMap = useCallback(async () => {
@@ -318,7 +322,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
         newVersion={newVersion} onNewVersion={setNewVersion}
         onApply={apply} error={error}
         presetLabel={preset?.label} problems={problems}
-        skyboxBlocked={channels.skybox && skyboxUnavailable}
+        skyboxLeftOut={channels.skybox && skyboxUnavailable}
       />
     ),
   };

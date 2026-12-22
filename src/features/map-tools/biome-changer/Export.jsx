@@ -10,7 +10,7 @@ import { OutputChecklist } from '../../../design-system/components/entity-panel/
 export default function BiomeExport({
   rows, ready, applying, applyMsg,
   newVersion, onNewVersion,
-  onApply, error, presetLabel, problems, skyboxBlocked,
+  onApply, error, presetLabel, problems, skyboxLeftOut,
 }) {
   return (
     <div className="ctrl-col">
@@ -36,10 +36,10 @@ export default function BiomeExport({
           {problems?.length > 0 && (
             <div className="bc-error">Preset has {problems.length} structural problem(s) — see Biome ▸ Preset.</div>
           )}
-          {skyboxBlocked && (
-            <div className="bc-warn">
-              The Skybox channel is on but this map has no skybox block (scmap v56). Turn the
-              channel off, or the patch will be refused.
+          {skyboxLeftOut && (
+            <div className="bc-hint">
+              This map has no skybox (scmap v56), so its sky is left out. Convert it to v60 in
+              Map Tools → Version Converter to change the sky too.
             </div>
           )}
           {error && <div className="bc-error">{error}</div>}
