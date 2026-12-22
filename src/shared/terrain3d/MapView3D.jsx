@@ -25,7 +25,7 @@ import './MapView3D.css';
 
 const NO_PROPS = [];
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, onPick, extras = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, onPick, onHover, extras = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName });
   const models = usePropModels(props, mapName);
   const [drawn, setDrawn] = useState(null);
@@ -53,16 +53,35 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
     if (hit) onPick?.({ u: (hit.x - ox) / size, v: (hit.z - oz) / size, x: hit.x, z: hit.z }, e);
   };
 
+  // Hover: the map point under the cursor, once per frame at most.
+  const hoverFrame = useRef(0);
+  const onPointerMove = (e) => {
+    if (!onHover || hoverFrame.current) return;
+    const { clientX, clientY } = e;
+    hoverFrame.current = requestAnimationFrame(() => {
+      hoverFrame.current = 0;
+      const hit = t.sceneRef.current?.pick(clientX, clientY);
+      onHover(hit ? { x: hit.x, z: hit.z } : null);
+    });
+  };
+  const onPointerLeave = () => {
+    cancelAnimationFrame(hoverFrame.current);
+    hoverFrame.current = 0;
+    onHover?.(null);
+  };
+  useEffect(() => () => cancelAnimationFrame(hoverFrame.current), []);
+
   const st = t.status;
   return (
     <div className="mv3d">
-      <div ref={t.mountRef} className="mv3d-mount" data-props-drawn={drawn?.drawn ?? ''} onPointerDown={onPointerDown} onPointerUp={onPointerUp} />
+      <div ref={t.mountRef} className="mv3d-mount" data-props-drawn={drawn?.drawn ?? ''} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} />
       {t.failed && <div className="mv3d-note">3D view unavailable: no WebGL context</div>}
       {!t.failed && !mapFolder && <div className="mv3d-note">Pick a map to see it in 3D</div>}
       {!t.failed && st?.loading && <div className="mv3d-note">Loading the terrain…</div>}
       {!t.failed && st?.error && <div className="mv3d-note" role="alert">{st.error}</div>}
       <div className="mv3d-bar">
         {st?.technique && <span className="mv3d-tech">{st.technique}{st.exact === false ? ' · approximated' : ''}</span>}
+        {st?.sky && <span className="mv3d-tech" title="The map's sky: sky.fx's dome, planets and cirrus clouds" data-sky-decals={st.sky.decals}>Sky · {st.sky.decals} planets{st.sky.cirrus ? ' · clouds' : ''}</span>}
         {props.length > 0 && (
           <span className="mv3d-props" title={models.missing.length ? `Not found: ${models.missing.join(', ')}` : undefined}>
             {models.loading ? 'Loading props…' : `${placed.toLocaleString()} props${models.missing.length ? ` · ${models.missing.length} blueprint${models.missing.length > 1 ? 's' : ''} not found` : ''}`}

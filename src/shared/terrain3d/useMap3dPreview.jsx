@@ -12,7 +12,7 @@ export default function useMap3dPreview({ mapName, mapsFolderPath, settings, map
   const folderName = name ? finalizeMapName(name) : '';
   const mapFolder = folderName && root ? `${root}\\${folderName}` : '';
   const frame = useMemo(() => ({ size: mapSize, offsetX: mapOffsetX, offsetY: mapOffsetY }), [mapSize, mapOffsetX, mapOffsetY]);
-  return useCallback(({ pins, onPick }) => (
-    <MapView3D mapFolder={mapFolder} mapName={folderName} frame={frame} pins={pins} props={props} onPick={onPick} />
+  return useCallback(({ pins, onPick, onHover }) => (
+    <MapView3D mapFolder={mapFolder} mapName={folderName} frame={frame} pins={pins} props={props} onPick={onPick} onHover={onHover} />
   ), [mapFolder, folderName, frame, props]);
 }

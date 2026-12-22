@@ -22,20 +22,23 @@
   pointer-events: none;
 }
 
+/* Bottom right: the bottom-left corner holds the map preview's coordinate
+   readout (EntityPanel .ec-canvas-readout). */
 .mv3d-bar {
   position: absolute;
-  left: var(--space-xs);
+  left: 40%;
   right: var(--space-xs);
   bottom: var(--space-xs);
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-xs);
   font-size: var(--text-2xs);
   color: var(--ink-50);
   pointer-events: none;
 }
 
-.mv3d-tech { margin-right: auto; }
 
 .mv3d-btn {
   pointer-events: auto;
@@ -49,3 +52,5 @@
 
 .mv3d-btn:hover { border-color: var(--ink-50); }
 .mv3d-props { color: var(--ink-80); }
+
+.mv3d-tech { white-space: nowrap; }

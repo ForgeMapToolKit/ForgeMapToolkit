@@ -642,6 +642,14 @@ export const MapPreview = ({
     const r = canvas.getBoundingClientRect();
     onCanvasClick({ clientX: r.left + u * r.width, clientY: r.top + v * r.height, target: canvas, currentTarget: canvas, shiftKey: false, preventDefault() {}, stopPropagation() {} });
   };
+  // The readout: the host writes it in 2D (when it wires readoutRef); in 3D it
+  // is the terrain point under the cursor, in map units.
+  const ownReadout = useRef(null);
+  const roRef = readoutRef || ownReadout;
+  const hover3d = (p) => {
+    const out = roRef.current;
+    if (out) out.textContent = p ? `X ${p.x.toFixed(1)}   Z ${p.z.toFixed(1)}` : 'X  -  Z';
+  };
   const pins = view === '3d'
     ? markers.map((m) => ({ u: m.x / 100, v: m.z / 100, color: m.color, selected: !!m.isSelected }))
     : null;
@@ -725,10 +733,12 @@ export const MapPreview = ({
           </div>
           </div>{/* mp-stage */}
           <div className="ec-canvas-scan" aria-hidden="true" />
-          <div className="ec-canvas-readout" ref={readoutRef}>X  -  Z</div>
+          {(readoutRef || view === '3d') && (
+            <div className="ec-canvas-readout" ref={roRef}>X  -  Z</div>
+          )}
 
           {view === '3d' && render3d && (
-            <div className="mp-view3d">{render3d({ pins, onPick: pick3d })}</div>
+            <div className="mp-view3d">{render3d({ pins, onPick: pick3d, onHover: hover3d })}</div>
           )}
 
           <div className="mp-viewbar">
