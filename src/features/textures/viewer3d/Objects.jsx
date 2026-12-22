@@ -14,6 +14,7 @@
 import { useRef, useState } from 'react';
 import { REFERENCE_UNITS } from './referenceUnits.js';
 import { OGRID_METRES } from '../../../shared/ocean/faWater.js';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 const SCALE_PRESETS = [0.025, 0.05, 0.1, 0.2, 0.25, 1];
 
@@ -101,9 +102,7 @@ const Objects = ({
           return (
             <div key={o.id} className={`v3-obj${activeId === o.id ? ' is-active' : ''}`} onClick={() => onSelect(o.id)}>
               <div className="v3-obj-row">
-                <label className="v3-check" onClick={e => e.stopPropagation()}>
-                  <input type="checkbox" checked={o.visible} onChange={e => onToggleVisible(o.id, e.target.checked)} />
-                </label>
+                <Switch value={o.visible} onChange={(v) => onToggleVisible(o.id, v)} aria-label={`Show ${o.label}`} title="Show or hide" />
                 <div className="v3-obj-name" title={o.label}>{o.label}</div>
                 <button className="ctrl-btn-meta" onClick={e => { e.stopPropagation(); onRemove(o.id); }}>×</button>
               </div>

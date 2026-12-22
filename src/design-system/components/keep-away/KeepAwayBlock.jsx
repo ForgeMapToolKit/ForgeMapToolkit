@@ -1,10 +1,11 @@
 /**
  * KeepAwayBlock — the "Keep Clear" controls of a prop generator.
  *
- * Three checkboxes, each with its own distance: mass points, start
+ * Three switches, each with its own distance: mass points, start
  * positions, and the props the map already has. `zones` is only read for
- * the counts, so the user sees what each box covers on this map.
+ * the counts, so the user sees what each switch covers on this map.
  */
+import Switch from '../switch/Switch.jsx';
 import './KeepAwayBlock.css';
 
 const NUM = (label, value, onChange) => (
@@ -19,13 +20,7 @@ export default function KeepAwayBlock({ options, setOptions, zones = [] }) {
   const set = (k, v) => setOptions({ ...options, [k]: v });
   const count = (kind) => zones.filter((z) => z.kind === kind).length;
   const box = (key, label, sub) => (
-    <label className="ka-check">
-      <input type="checkbox" checked={!!options[key]} onChange={(e) => set(key, e.target.checked)} />
-      <span className="ka-check-text">
-        <span className="ka-check-label">{label}</span>
-        <span className="ka-check-sub">{sub}</span>
-      </span>
-    </label>
+    <Switch value={!!options[key]} onChange={(v) => set(key, v)} label={label} sublabel={sub} />
   );
   return (
     <div className="ctrl-block">

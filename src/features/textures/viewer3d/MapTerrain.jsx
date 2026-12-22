@@ -11,6 +11,7 @@
  */
 
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 const SPEEDS = [0, 0.5, 1, 2];
 
@@ -82,10 +83,7 @@ export function MapTerrainPanel({ terrain, mapName, onMapName, mapExists }) {
           <div className="ctrl-subtitle">Water</div>
           {status.hasWater ? (
             <>
-              <label className="v3-check">
-                <input type="checkbox" checked={terrain.water} onChange={(e) => terrain.setWater(e.target.checked)} />
-                <span>Show the water</span>
-              </label>
+              <Switch value={terrain.water} onChange={terrain.setWater} label="Show the water" />
               <div className="ctrl-field">
                 <span className="v3-note">Wave speed</span>
                 <Dropdown

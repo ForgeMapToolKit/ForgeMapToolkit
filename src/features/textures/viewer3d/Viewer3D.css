@@ -296,13 +296,6 @@
   color: var(--status-err);
 }
 
-.v3-check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  cursor: pointer;
-}
-
 .v3-ref-list {
   display: flex;
   flex-direction: column;

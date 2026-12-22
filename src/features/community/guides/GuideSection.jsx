@@ -10,6 +10,7 @@ import {
 } from './guideData.js';
 import './GuideSection.css';
 import { electronAPI } from '../../../ipc';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 const TAB_COLOR = '#C86FFF';
 
@@ -1914,11 +1915,7 @@ function ImageModal({ onClose, onInsert }) {
           </div>
         </div>
         <div className="gs-modal-row">
-          <label style={{ display:'flex', alignItems:'center', gap:8, fontSize:11, color:'#666', cursor:'pointer' }}>
-            <input type="checkbox" checked={isVideo} onChange={e => setIsVideo(e.target.checked)}
-              style={{ accentColor: TAB_COLOR }} />
-            Treat as video clip (muted autoplay)
-          </label>
+          <Switch value={isVideo} onChange={setIsVideo} label="Treat as video clip" sublabel="Muted autoplay" />
         </div>
         <div className="gs-modal-actions">
           <button className="gs-editor-btn" onClick={onClose}>Cancel</button>

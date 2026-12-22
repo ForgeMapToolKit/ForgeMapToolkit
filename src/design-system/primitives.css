@@ -620,6 +620,12 @@
   line-height: 1.5;
 }
 
+/* A switch without text, inside a list row (components/switch/Switch.jsx). */
+.ctrl-toggle-row--bare {
+  width: auto;
+  padding: 0;
+}
+
 
 /* ── §5d COMMIT-BUTTON — the signature primary action ────────────────
    The one primary CTA of the system. No filled box: a label over a

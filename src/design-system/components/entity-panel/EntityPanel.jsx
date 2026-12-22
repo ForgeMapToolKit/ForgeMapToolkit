@@ -4,6 +4,7 @@ import '../../shared.css';
 import '../../trace.css';
 import '../../index.css';
 import './EntityPanel.css';
+import Switch from '../switch/Switch.jsx';
 /**
  * ENTITY CONSOLE — the reusable Fable5 register-entry toolkit.
  *
@@ -869,55 +870,11 @@ export function useFileDrop({ accept = () => true, onDrop, multi = false } = {})
      className    extra classes on the shell
 */
 
-/* ── ToggleSwitch — universal boolean toggle ─────────────────────────
-   Uses the same corner-bracket + frame-closure vocabulary as DropSlot
-   and EntityCard. OFF: four L-shaped brackets only. ON: all four frame
-   lines animate closed (horizontal first, vertical with slight delay),
-   phosphor tick ignites on the top edge, background tints to tab-color.
-
-   Props:
-     value      boolean — controlled
-     onChange   (newValue: boolean) → void
-     label      optional string rendered to the left (field-label style)
-     className  extra classes on the shell
-*/
-export const ToggleSwitch = ({ value, onChange, label, className = '' }) => {
-  const handleClick = useCallback(() => onChange?.(!value), [value, onChange]);
-
-  return (
-    <div
-      className={`ec-toggle-field${className ? ` ${className}` : ''}`}
-      onClick={e => e.stopPropagation()}
-    >
-      {label && <span className="ec-toggle-label">{label}</span>}
-      <button
-        className={`ec-toggle${value ? ' on' : ' off'}`}
-        onClick={handleClick}
-        role="switch"
-        aria-checked={value}
-        aria-label={label}
-        type="button"
-      >
-        {/* Phosphor tick — top edge, ignites when on */}
-        <span className="ec-toggle-tick" aria-hidden="true" />
-
-        {/* Closing frame lines — animate in when on */}
-        <span className="ec-toggle-line ec-toggle-line--top"    aria-hidden="true" />
-        <span className="ec-toggle-line ec-toggle-line--bottom" aria-hidden="true" />
-        <span className="ec-toggle-line ec-toggle-line--right"  aria-hidden="true" />
-        <span className="ec-toggle-line ec-toggle-line--left"   aria-hidden="true" />
-
-        {/* Corner brackets — always visible */}
-        <span className="ec-toggle-corner ec-toggle-corner--tl" aria-hidden="true" />
-        <span className="ec-toggle-corner ec-toggle-corner--tr" aria-hidden="true" />
-        <span className="ec-toggle-corner ec-toggle-corner--br" aria-hidden="true" />
-        <span className="ec-toggle-corner ec-toggle-corner--bl" aria-hidden="true" />
-
-        <span className="ec-toggle-text">{value ? 'ON' : 'OFF'}</span>
-      </button>
-    </div>
-  );
-};
+/* ── ToggleSwitch — kept for its callers; renders the one Switch of the
+   toolkit (components/switch/Switch.jsx). */
+export const ToggleSwitch = ({ value, onChange, label, className = '' }) => (
+  <Switch value={!!value} onChange={(v) => onChange?.(v)} label={label} className={className} />
+);
 
 /* ── DropSlot — universal drag-and-drop target ───────────────────────
    Three controlled states drive the visual:
