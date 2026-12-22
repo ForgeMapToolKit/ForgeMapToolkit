@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # pnpm comes from Corepack, pinned by "packageManager" in package.json.
+      - run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint
+        run: pnpm run lint
+
+      - name: Architecture (layers, IPC contract, generated preload)
+        run: pnpm run check:architecture
+
+      - name: Build
+        run: pnpm run build
+
+      # The build rewrites the CSP hashes in electron/main.js; a difference
+      # means someone changed an inline script without committing the hashes.
+      - name: Committed CSP hashes are current
+        run: git diff --exit-code -- electron/main.js
+
+      - name: Known vulnerabilities in runtime dependencies
+        run: pnpm audit --prod
+
+      # Not a gate yet: 19 ORPHAN findings predate it (docs/TAB_UI_CONTRACT.md).
+      - name: Design lint (report only)
+        run: pnpm run lint:design
+        continue-on-error: true

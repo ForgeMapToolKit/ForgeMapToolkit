@@ -49,9 +49,6 @@
       "public/**/*",
       "data/**/*"
     ],
-    "directories": {
-      "buildResources": "assets"
-    },
     "win": {
       "signtoolOptions": {
         "sign": "./build/skip-sign.js"
@@ -68,7 +65,7 @@
     },
     "mac": {
       "target": "dmg",
-      "icon": "assets/icon.icns"
+      "icon": "public/assets/icons/App/icon.png"
     },
     "linux": {
       "target": "AppImage",
