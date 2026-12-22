@@ -9,7 +9,7 @@
  *   INVOKE 'mesh-environment-load' { mapFolder, mapName } → { success, scmap, lighting, cube, water, ramp }
  *                                (no mapFolder: Seton's Clutch's sun and environment cube)
  *   INVOKE 'terrain-preview-load' { mapFolder, mapName } → { success, scmap, technique, size, heightmap,
- *                                albedo, normal, tiles, masks, waterMap, lighting, water, cube, ramp, shaders }
+ *                                albedo, normal, tiles, masks, waterMap, lighting, water, cube, ramp, sky, shaders }
  *
  * The shader check reads the .fx files FAF ships (gamedata/effects.nx2) and
  * compares them with the ones the GLSL ports were made from (domain/game-shaders.js).
@@ -118,6 +118,7 @@ async function loadSlot(slot, settings, mapName, mapFolder, missing) {
 }
 
 const blobImage = (blob) => (blob?.data?.length ? decodeDDSToRGBA(blob.data) : null);
+const img = (i) => i && { width: i.width, height: i.height, data: i.data };
 
 /** Everything the terrain shaders read, from the .scmap and the textures it names. */
 async function loadTerrain(mapFolder, mapName) {
@@ -155,10 +156,18 @@ async function loadTerrain(mapFolder, mapName) {
   const waves = [];
   for (const t of water.waveTextures || []) waves.push(await loadSlot(t, settings, mapName, mapFolder, missing));
 
-  const shaders = await checkShaders(['terrain.fx', 'frame.fx', 'water2.fx']);
+  // the sky (v60 maps): the dome's numbers, the planet atlas and the cirrus texture
+  let sky = null;
+  if (data.skyBox) {
+    const sb = data.skyBox;
+    const albedoImage = sb.albedo ? await loadSlot({ path: sb.albedo }, settings, mapName, mapFolder, missing) : null;
+    const cirrusImage = sb.cirrusTexture ? await loadSlot({ path: sb.cirrusTexture }, settings, mapName, mapFolder, missing) : null;
+    sky = { ...sb, albedoImage: img(albedoImage), cirrusImage: img(cirrusImage) };
+  }
+
+  const shaders = await checkShaders(['terrain.fx', 'frame.fx', 'water2.fx', 'sky.fx']);
   log.info(`[game-shaders] terrain preview for ${scmap}: ${w}x${h} ${data.shaderPath}, albedo ${albedoSize}, normal ${normalSize}, ` +
     `${missing.length} missing, ` + shaders.map((s) => `${s.file} ${s.state}`).join(', '));
-  const img = (i) => i && { width: i.width, height: i.height, data: i.data };
   return {
     success: true,
     scmap,
@@ -178,6 +187,7 @@ async function loadTerrain(mapFolder, mapName) {
     cube: cube && { size: cube.size, faces: cube.faces },
     ramp: ramp && { width: ramp.width, height: ramp.height, data: ramp.data },
     waves: waves.map(img),
+    sky,
     missing,
     shaders,
   };

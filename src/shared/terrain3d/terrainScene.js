@@ -2,7 +2,8 @@
  * terrainScene.js — a map's terrain and water in three.js, drawn with the
  * game's own shaders: the technique the .scmap names (terrain.glsl.js) on the
  * heightmap, then Water_HighFidelity (water3d) over it, refracting the terrain
- * the way the engine does.
+ * the way the engine does, all under the map's sky (sky.js: sky.fx's dome,
+ * planets and cirrus clouds).
  *
  *   const scene = createTerrainScene(mount);
  *   scene.setMap(res);          // the result of 'terrain-preview-load'
@@ -19,6 +20,7 @@ import { WATER_VERTEX, WATER_FRAGMENT } from '../water3d/water2.glsl.js';
 import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
 import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
 import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor } from '../scene3d/mesh.glsl.js';
+import { createSky } from './sky.js';
 
 /** Heightmap vertices per side at most; larger maps are sampled every n-th sample. */
 const MAX_GRID = 1024;
@@ -139,6 +141,7 @@ export function createTerrainScene(mount) {
   const owned = [];          // textures and geometry of the current map
   let terrain = null;
   let water = null;
+  let sky = null;
   let terrainMat = null;
   let waterMat = null;
   let mapSize = [512, 512];
@@ -287,6 +290,8 @@ export function createTerrainScene(mount) {
     owned.forEach((o) => o.dispose());
     owned.length = 0;
     terrain = water = terrainMat = waterMat = null;
+    sky?.dispose();
+    sky = null;
   }
 
   function resize() {
@@ -304,7 +309,9 @@ export function createTerrainScene(mount) {
   io.observe(mount);
 
   function draw(now) {
-    if (last != null) time += ((now - last) / 1000) * speed;
+    // The game clocks water in sim ticks, ten a second (FAF editor
+    // FaWaterShader: _Time.y * 10); in seconds the waves crawl ten times slow.
+    if (last != null) time += ((now - last) / 1000) * 10 * speed;
     last = now;
     renderer.setClearColor(0x0b0e12, 1);
     if (!terrain) { renderer.setRenderTarget(null); renderer.clear(); return; }
@@ -331,7 +338,15 @@ export function createTerrainScene(mount) {
     if (water) water.visible = !!withWater;
     renderer.setRenderTarget(null);
     renderer.clear();
-    renderer.render(scene, camera);
+    if (sky) {
+      sky.render(renderer, camera, time);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.autoClear = true;
+    } else {
+      renderer.render(scene, camera);
+    }
   }
 
   function loop() {
@@ -475,9 +490,10 @@ export function createTerrainScene(mount) {
       camera.near = Math.max(0.5, Math.max(w, h) / 20000);
       camera.updateProjectionMatrix();
       frameMap({ reset: true });
+      sky = createSky(res.sky);
       buildPins();
       buildProps();
-      return { technique: res.technique, family: tech.family, exact: tech.exact, hasWater };
+      return { technique: res.technique, family: tech.family, exact: tech.exact, hasWater, sky: sky?.stats || null };
     },
 
     /** Props on the ground, one entry per blueprint: [{ mesh, texture,

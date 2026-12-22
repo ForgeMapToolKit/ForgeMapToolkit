@@ -191,7 +191,9 @@ export function createWaterScene(mount) {
   io.observe(mount);
 
   function draw(now) {
-    if (last != null) time += ((now - last) / 1000) * speed;
+    // The game clocks water in sim ticks, ten a second (FAF editor
+    // FaWaterShader: _Time.y * 10); in seconds the waves crawl ten times slow.
+    if (last != null) time += ((now - last) / 1000) * 10 * speed;
     last = now;
     camera.updateMatrixWorld();
     const p = camera.position;

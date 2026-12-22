@@ -36,7 +36,7 @@ export function useMapTerrain({ active, mapFolder, mapName }) {
         const shown = sceneRef.current?.setMap(res);
         setStatus({
           scmap: res.scmap, technique: res.technique, size: res.size,
-          family: shown?.family, exact: shown?.exact, hasWater: shown?.hasWater,
+          family: shown?.family, exact: shown?.exact, hasWater: shown?.hasWater, sky: shown?.sky || null,
           shaders: res.shaders || [], missing: res.missing || [],
         });
       })

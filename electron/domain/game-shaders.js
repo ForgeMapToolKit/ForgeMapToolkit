@@ -37,6 +37,11 @@ const SHADER_PORTS = {
     source: 'FAForever/fa develop 5db76627a (2026-12-21), file last changed in 01c2c0cfa',
     ported: 'BasisPS (the terrain normal composition)',
   },
+  'sky.fx': {
+    sha256: '0fc41df2c343b9bd3ff2dff515c8500e00883af79621b70ad270f399fbac935a',
+    source: 'FAForever/fa 037b3e649 (2026-07-29), file last changed in a416588b3',
+    ported: 'Atmosphere, Decal (albedo pass), Cirrus (src/shared/terrain3d/sky.js)',
+  },
   'mesh.fx': {
     sha256: 'd9739a0941b4511fd186048076fff7369c3cd91d3d23c717b6547f7d6ddf8e54',
     source: 'FAForever/fa develop 5db76627a (2026-12-21), file last changed in 6d961481b',
