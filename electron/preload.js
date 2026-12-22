@@ -99,6 +99,7 @@ const INVOKE_CHANNELS = new Set([
   'scan-global-props',
   'scan-map-emitters',
   'scan-map-props',
+  'scmap-inspect',
   'scmap-list',
   'scmap-pack',
   'scmap-patch-water',

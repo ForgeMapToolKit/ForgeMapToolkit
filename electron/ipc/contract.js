@@ -57,6 +57,8 @@ module.exports = {
     // file-ipc: per-tab presets (TreeMap, Rock Erosion, Stars, Wave Normals)
     'presets-load',
     'presets-save',
+    // scmap: a map's contents without unpacking it
+    'scmap-inspect',
     // file-ipc
     'check-update',
     'copy-file',

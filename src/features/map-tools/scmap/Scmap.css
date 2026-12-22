@@ -121,3 +121,24 @@
 }
 .scmap-status--ok  { color: var(--status-ok);  border-color: var(--status-ok);  background: var(--status-ok-wash); }
 .scmap-status--err { color: var(--status-err); border-color: var(--status-err); background: var(--status-err-wash); }
+
+/* ── Contents (scmap-inspect) ───────────────────────────────────── */
+.scmap-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.scmap-summary-kv {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+.scmap-summary-row {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--space-sm);
+  font-size: var(--text-xs);
+}
+.scmap-summary-row dt { color: var(--ink-55); }
+.scmap-summary-row dd { margin: 0; overflow-wrap: anywhere; }

@@ -6,6 +6,7 @@ import TabLayout                                        from '../../../design-sy
 import { useFileDrop, FileDragOverlay, DropSlot }      from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import './Scmap.css';
 import { ScmapHelp, ScmapHelpButton } from './Help.jsx';
+import ScmapSummary from './Summary.jsx';
 import { electronAPI } from '../../../ipc';
 
 const getFilePath = (file) => {
@@ -28,6 +29,18 @@ export default function ScmapTool({ settings }) {
 
   // ── Help state ────────────────────────────────────────────────────
   const [showHelp, setShowHelp] = useState(false);
+
+  // What the chosen .scmap holds, read without unpacking it
+  const [summary, setSummary] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    setSummary(null);
+    if (!unpackSrc) return undefined;
+    electronAPI().invoke('scmap-inspect', { scmapPath: unpackSrc })
+      .then(res => { if (!cancelled) setSummary(res?.success ? res.summary : { error: res?.error || 'unreadable' }); })
+      .catch(e => { if (!cancelled) setSummary({ error: e.message }); });
+    return () => { cancelled = true; };
+  }, [unpackSrc]);
 
   // ── Global drag ───────────────────────────────────────────────────
   const { isDragging, dropHandlers } = useFileDrop({
@@ -245,6 +258,17 @@ export default function ScmapTool({ settings }) {
               )}
             </div>
           </div>
+
+          {summary && (
+            <div className="ctrl-block">
+              <div className="ctrl-subtitle">Contents</div>
+              <div className="ctrl-content">
+                {summary.error
+                  ? <div className="scmap-status scmap-status--err">{summary.error}</div>
+                  : <ScmapSummary summary={summary} />}
+              </div>
+            </div>
+          )}
         </div>
       </TabLayout>
 

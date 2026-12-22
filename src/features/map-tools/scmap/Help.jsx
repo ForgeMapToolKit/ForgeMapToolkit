@@ -57,6 +57,16 @@ function SectionOverview() {
           a <Tag>.scmap</Tag>.
         </p>
       </Block>
+      <Block title="Contents">
+        <p>
+          As soon as a .scmap is chosen, <strong>Contents</strong> lists what it
+          holds: format version, size, terrain shader, water levels, lighting,
+          strata with their scales, the number of decals, props and wave
+          generators, the most placed props and decals, and which masks are
+          present. It is read in memory; nothing is unpacked or written for it.
+        </p>
+      </Block>
+
       <Block title="What A .scmap Does Not Hold">
         <p>
           Markers, armies and areas (<Tag>_save.lua</Tag>), the lobby name and player

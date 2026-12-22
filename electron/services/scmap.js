@@ -69,6 +69,21 @@ function withPathGuard(pathExtractor, handler) {
 // The output folder name is derived from the parent folder of the .scmap file,
 // which contains the map version (e.g. Hades_Dust.v0002\Hades_Dust.scmap → Hades_Dust.v0002).
 // If the output folder already exists it is deleted and rewritten cleanly.
+// ── scmap-inspect ────────────────────────────────────────────────────────────
+// What a .scmap holds, read in memory: nothing is unpacked or written.
+const { summarizeScmap } = require('../domain/scmap-summary');
+ipcMain.handle('scmap-inspect', withPathGuard(
+  ({ scmapPath }) => [scmapPath],
+  async (_event, { scmapPath }) => {
+    try {
+      const buf = fs.readFileSync(scmapPath);
+      return { success: true, summary: summarizeScmap(scmapUtils.readDatastream(buf)) };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+));
+
 ipcMain.handle('scmap-unpack', withPathGuard(
   ({ scmapPath }) => [scmapPath],
   async (event, { scmapPath }) => {
