@@ -30,6 +30,33 @@ export const STYLE_OPTIONS = [
 
 export const PREF_KEYS = ['slope', 'flow', 'curvature', 'deposition'];
 
+/**
+ * Starting points for a rule: style, amounts and channels set for a typical
+ * look. Picking one overwrites only these fields; the name, the blueprints
+ * and the colour stay, and everything stays adjustable afterwards.
+ * Channels a template leaves out are set to ignore.
+ */
+export const RULE_TEMPLATES = [
+  { key: 'talus', label: 'Scree below cliffs', hint: 'Rockfall off the cliffs, in short fans at their feet.',
+    rule: { style: 'rockfall', count: 200, cliffAngle: 35, runout: 40, clump: 8, spacing: 0.8 } },
+  { key: 'boulderfield', label: 'Boulder field', hint: 'A loose field of rocks on gentle ground, where the slope mask is low.',
+    rule: { style: 'scatter', density: 30, diffusion: 80, spacing: 1.5 }, prefs: { slope: { mode: 'preferLow', strength: 60 } } },
+  { key: 'gully', label: 'Debris in gullies', hint: 'Rubble where water runs and settles: high flow and deposition.',
+    rule: { style: 'scatter', density: 55, diffusion: 50, spacing: 0.8 },
+    prefs: { flow: { mode: 'preferHigh', strength: 80 }, deposition: { mode: 'preferHigh', strength: 50 } } },
+  { key: 'erratics', label: 'Lone boulders', hint: 'Single big rocks far apart, on flat ground.',
+    rule: { style: 'scatter', density: 4, diffusion: 100, spacing: 12 }, prefs: { slope: { mode: 'preferLow', strength: 80 } } },
+];
+
+/** The fields a template sets, channel preferences included. */
+export function templateFields(key) {
+  const t = RULE_TEMPLATES.find((x) => x.key === key);
+  if (!t) return null;
+  const channelPrefs = {};
+  for (const k of PREF_KEYS) channelPrefs[k] = { ...DEFAULT_PREF, ...(t.prefs?.[k] || {}) };
+  return { ...t.rule, channelPrefs };
+}
+
 const DEFAULT_PREF = { mode: 'ignore', strength: 100 };
 
 export const RULE_DEFAULTS = {
@@ -41,7 +68,11 @@ export const RULE_DEFAULTS = {
   spacing: 1,        // both: minimum gap between rocks in world units (scaled by rock size)
   density: 100,      // scatter: % of grid cells kept where the masks allow it
   diffusion: 0,      // scatter: 0..100 random displacement from the cell
+  alignToSlope: true, // both: tilt each rock onto the ground under it instead of standing it upright
+  amount: 100,       // both: 0..100 % of the count / density, one slider for "more or fewer"
 };
+
+const amountOf = (rule) => Math.max(0, Math.min(100, Number.isFinite(+rule.amount) ? +rule.amount : 100)) / 100;
 
 /** A rule with every field present — rules saved before a field existed get its default. */
 export function withRuleDefaults(rule) {
@@ -58,6 +89,26 @@ const num = (v, fallback) => {
   return Number.isFinite(n) ? n : fallback;
 };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+/**
+ * A props.lua rotation that stands a rock on sloped ground: rotationY (the
+ * rock's up) is the terrain normal, rotationX the heading laid onto the slope,
+ * rotationZ = X × Y. Returned flat as the columns X, Y, Z, the order the .scmap
+ * and the 3D view use. Upright, it is the plain heading rotation.
+ */
+export function slopeRotation([gx, gz], heading) {
+  let nx = -gx, ny = 1, nz = -gz;
+  const nl = Math.hypot(nx, ny, nz);
+  nx /= nl; ny /= nl; nz /= nl;
+  let ax = Math.cos(heading), ay = 0, az = -Math.sin(heading);
+  const d = ax * nx + ay * ny + az * nz;
+  ax -= d * nx; ay -= d * ny; az -= d * nz;
+  const al = Math.hypot(ax, ay, az) || 1;
+  ax /= al; ay /= al; az /= al;
+  // Z = X × Y
+  const zx = ay * nz - az * ny, zy = az * nx - ax * nz, zz = ax * ny - ay * nx;
+  return [ax, ay, az, nx, ny, nz, zx, zy, zz];
+}
 
 // Small, fast, seedable PRNG (mulberry32).
 function makeRng(seed) {
@@ -229,6 +280,7 @@ export function generateRockMarkers({
         id: nextId++, x: sx, y: height(sx, sz), z: sz, heading: hh, blueprint: entry.path,
         ruleId: rule.id, ruleName: rule.name, color: rule.color,
         size: scale, mass: entry.mass, energy: energyOf(entry.path), isMirrored: i === 1,
+        rot: rule.alignToSlope !== false && terrainSampler ? slopeRotation(gradient(sx, sz), hh) : null,
       });
     });
     return true;
@@ -283,7 +335,7 @@ export function generateRockMarkers({
       warnings.push(`${rule.name || 'Rockfall rule'}: needs the map's terrain — enter a map name whose .scmap can be read`);
       return;
     }
-    const target = Math.max(0, Math.round(num(rule.count, 150)));
+    const target = Math.max(0, Math.round(num(rule.count, 150) * amountOf(rule)));
     const cells = cliffCells(num(rule.cliffAngle, 35));
     if (cells.length === 0) {
       warnings.push(`${rule.name || 'Rockfall rule'}: no ground steeper than ${num(rule.cliffAngle, 35)}° — lower the cliff angle`);
@@ -335,7 +387,7 @@ export function generateRockMarkers({
   const runScatter = (rule, pick) => {
     const res = Math.max(1, Math.round(num(gridResolution, 128)));
     const cell = size / res;
-    const density = clamp01(num(rule.density, 100) / 100);
+    const density = clamp01(num(rule.density, 100) / 100 * amountOf(rule));
     const diffusion = clamp01(num(rule.diffusion, 0) / 100);
     for (let gz = 0; gz < res; gz++) {
       for (let gx = 0; gx < res; gx++) {

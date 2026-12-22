@@ -116,7 +116,19 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const [seed, setSeed]                     = useState(Date.now());
   const [rockMarkers, setRockMarkers]       = useState([]);
   // the rocks themselves stand on the 3D map, at the scale the export writes
-  const rocks3d = useMemo(() => rockMarkers.map((m) => ({ ...m, scale: m.size })), [rockMarkers]);
+  const rocks3d = useMemo(() => rockMarkers.map((m) => ({ ...m, scale: m.rot ? [m.size, m.size, m.size] : m.size })), [rockMarkers]);
+  // Reclaim on one side of the map, live as the rules change: the mirrored
+  // twins are the other side's, without a mirror it is the whole map.
+  const reclaimTitle = useMemo(() => {
+    let mass = 0, energy = 0, mirrored = false;
+    for (const m of rockMarkers) {
+      if (m.isMirrored) { mirrored = true; continue; }
+      mass += m.mass || 0; energy += m.energy || 0;
+    }
+    if (!mass && !energy) return 'Rule Legend';
+    const r = (v) => Math.round(v).toLocaleString();
+    return `Rule Legend · ${r(mass)} M · ${r(energy)} E ${mirrored ? 'per side' : 'on the map'}`;
+  }, [rockMarkers]);
   const [isGenerating, setIsGenerating]     = useState(false);
   const [generationProgress, setGenerationProgress] = useState({ current: 0, total: 0, file: '' });
   const [activeSection, setActiveSection]   = useState('config');
@@ -340,9 +352,9 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     let lua = 'return {\n';
     for (const marker of markers) {
       const h = marker.heading;
-      const cosH = Math.cos(h).toFixed(ROTATION_DECIMALS);
-      const sinH = Math.sin(h).toFixed(ROTATION_DECIMALS);
-      const negSinH = (-Math.sin(h)).toFixed(ROTATION_DECIMALS);
+      // tilted onto the slope (placement.slopeRotation) or the plain heading
+      const R = (marker.rot || [Math.cos(h), 0, -Math.sin(h), 0, 1, 0, Math.sin(h), 0, Math.cos(h)])
+        .map((v) => (Math.abs(v) < 1e-9 ? 0 : v).toFixed(ROTATION_DECIMALS));
       const x = marker.x.toFixed(COORD_DECIMALS);
       const y = (marker.y || 0).toFixed(COORD_DECIMALS);
       const z = marker.z.toFixed(COORD_DECIMALS);
@@ -350,9 +362,9 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       lua += `    {\n`;
       lua += `        path = "${marker.blueprint}",\n`;
       lua += `        position = {\n            ${x},\n            ${y},\n            ${z},\n        },\n`;
-      lua += `        rotationX = {\n            ${cosH},\n            0,\n            ${negSinH},\n        },\n`;
-      lua += `        rotationY = {\n            0,\n            1,\n            0,\n        },\n`;
-      lua += `        rotationZ = {\n            ${sinH},\n            0,\n            ${cosH},\n        },\n`;
+      lua += `        rotationX = {\n            ${R[0]},\n            ${R[1]},\n            ${R[2]},\n        },\n`;
+      lua += `        rotationY = {\n            ${R[3]},\n            ${R[4]},\n            ${R[5]},\n        },\n`;
+      lua += `        rotationZ = {\n            ${R[6]},\n            ${R[7]},\n            ${R[8]},\n        },\n`;
       lua += `        scale = {\n            ${s},\n            ${s},\n            ${s},\n        },\n`;
       lua += `    },\n`;
     }
@@ -557,7 +569,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       containerRef={canvasContainerRef}
       markers={[]}
       onMarkerDelete={() => {}}
-      legendTitle="Rule Legend"
+      legendTitle={reclaimTitle}
       legendRows={rules.map(rule => {
         const ruleMarkers = rockMarkers.filter(m => m.ruleId === rule.id);
         const totalMass   = ruleMarkers.reduce((sum, m) => sum + (m.mass   || 0), 0);

@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 import { EntityCard, EntityCardGrid, AddTile, Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
-import { STYLE_OPTIONS, withRuleDefaults } from './placement.js';
+import { STYLE_OPTIONS, withRuleDefaults, RULE_TEMPLATES, templateFields } from './placement.js';
+
+const TEMPLATE_OPTIONS = [{ value: '', label: 'Start from a template…' }, ...RULE_TEMPLATES.map((t) => ({ value: t.key, label: t.label }))];
 
 const PREF_OPTIONS = [
   { value: 'ignore',     label: 'Ignore' },
@@ -67,6 +70,11 @@ function ChannelPrefRow({ label, pref, hasChannel, onChange }) {
 
 function RulePrefsBlock({ rule, hasChannel, onUpdatePref }) {
   const [open, setOpen] = useState(true);
+  // Only the channels in use are listed; "+ Channel" brings in the next one.
+  const [added, setAdded] = useState([]);
+  const inUse = (key) => rule.channelPrefs[key]?.mode !== 'ignore' || added.includes(key);
+  const shown = CHANNEL_ROWS.filter((row) => inUse(row.key));
+  const rest = CHANNEL_ROWS.filter((row) => !inUse(row.key));
   return (
     <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
       <div className="trace-subsection" onClick={() => setOpen(o => !o)}>
@@ -74,7 +82,8 @@ function RulePrefsBlock({ rule, hasChannel, onUpdatePref }) {
       </div>
       {open && (
         <div className="trace-subsection-body">
-          {CHANNEL_ROWS.map(row => (
+          {shown.length === 0 && <div className="field-hint">No mask steers this rule yet.</div>}
+          {shown.map(row => (
             <ChannelPrefRow
               key={row.key}
               label={row.label}
@@ -83,6 +92,15 @@ function RulePrefsBlock({ rule, hasChannel, onUpdatePref }) {
               onChange={(next) => onUpdatePref(row.key, next)}
             />
           ))}
+          {rest.length > 0 && (
+            <div className="ctrl-action-row">
+              {rest.map((row) => (
+                <button key={row.key} type="button" className="ftr-preview-readmore"
+                  onClick={() => setAdded((a) => [...a, row.key])}
+                  title={`Let the ${row.label} mask steer this rule`}>+ {row.label}</button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -157,6 +175,43 @@ export default function RockErosionRules({
                     </div>
                     <div className="ctrl-action-row trace-subsection-body">
                       <button className="ftr-preview-readmore" onClick={(e) => { e.stopPropagation(); onOpenBlueprintLibrary(idx); }}>Library</button>
+                    </div>
+                  </div>
+
+                  {/* Template */}
+                  <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
+                    <div className="trace-subsection">Template</div>
+                    <div className="trace-subsection-body">
+                      <Dropdown
+                        options={TEMPLATE_OPTIONS}
+                        value=""
+                        onChange={(key) => {
+                          const f = templateFields(key);
+                          if (f) Object.entries(f).forEach(([k, v]) => updateRule(idx, k, v));
+                        }}
+                        ariaLabel="Rule template"
+                      />
+                    </div>
+                    <div className="field-hint" style={{ marginTop: 'var(--space-xs)' }}>
+                      Sets style, amounts and masks for a typical look; name, blueprints and everything below stay editable.
+                      {' '}{RULE_TEMPLATES.map((t) => `${t.label}: ${t.hint}`).join(' ')}
+                    </div>
+                  </div>
+
+                  {/* Amount and lie */}
+                  <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
+                    <div className="trace-subsection">Amount — {Math.round(rule.amount ?? 100)}%</div>
+                    <div className="trace-subsection-body">
+                      <input
+                        type="range" min="0" max="100" step="1"
+                        className="ctrl-range"
+                        value={rule.amount ?? 100}
+                        aria-label="Amount of rocks"
+                        title="Scales the rule's rocks: the rockfall count or the scatter density below"
+                        onChange={(e) => updateRule(idx, 'amount', parseFloat(e.target.value))}
+                      />
+                      <Switch value={rule.alignToSlope !== false} onChange={(v) => updateRule(idx, 'alignToSlope', v)}
+                        label="Lie on the slope" sublabel="Tilt each rock onto the ground under it instead of standing it upright" />
                     </div>
                   </div>
 
