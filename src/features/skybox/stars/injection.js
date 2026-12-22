@@ -76,6 +76,16 @@ export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, setting
   const dataLuaPath = `${unpackedFolder}\\data.lua`;
   let dataLua = await readFile(dataLuaPath);
 
+  // Below v60 a map has no skybox block at all (the engine derives the sky
+  // from the world bounds), so there is no planets list to add stars to.
+  if (!/\bskyBox\s*=\s*\{/.test(dataLua)) {
+    const v = dataLua.match(/\bversion\s*=\s*(\d+)/)?.[1];
+    throw new Error(
+      `${finalName} is a version ${v ?? '<60'} map and has no skybox yet, so there is nowhere to put stars. ` +
+      'Convert it to v60 in Map Tools → Version Converter (that adds the standard FAF skybox), ' +
+      'or write a skybox with Skybox Generator, then generate the stars again.');
+  }
+
   const newPlanetLua = buildPlanetLua(stars);
   const planetsRegex = /(skyBox\s*=\s*\{[\s\S]*?planets\s*=\s*\{)([\s\S]*?)(\n {8}\},)/;
   if (!planetsRegex.test(dataLua)) throw new Error('planets section not found in skyBox.');
