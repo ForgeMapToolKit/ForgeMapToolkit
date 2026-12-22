@@ -30,44 +30,61 @@
 <h2>Third-Party Libraries</h2>
 
 <p>
-  FMT is built on a number of open source libraries. Most are permissively
-  licensed under MIT or ISC, with a couple of exceptions noted below.
+  FMT ships with three libraries. Everything else it does &mdash; reading
+  game archives, decoding and encoding images, rendering terminal colours
+  &mdash; is its own code, so that what runs on your machine is as small
+  and as reviewable as possible.
 </p>
 
 <table>
   <thead>
     <tr>
-      <th>Library</th>
+      <th>Shipped with the app</th>
       <th>License</th>
     </tr>
   </thead>
   <tbody>
     <tr><td>React / React DOM</td><td>MIT</td></tr>
-    <tr><td>Electron</td><td>MIT</td></tr>
-    <tr><td>Electron Builder</td><td>MIT</td></tr>
-    <tr><td>Vite / @vitejs/plugin-react</td><td>MIT</td></tr>
-    <tr><td>Tailwind CSS</td><td>MIT</td></tr>
-    <tr><td>PostCSS / Autoprefixer</td><td>MIT</td></tr>
     <tr><td>Three.js</td><td>MIT</td></tr>
-    <tr><td>Framer Motion</td><td>MIT</td></tr>
-    <tr><td>Sharp</td><td>Apache-2.0</td></tr>
-    <tr><td>JSZip</td><td>MIT or GPLv3 (dual-licensed, used here under MIT)</td></tr>
-    <tr><td>Adm-Zip</td><td>MIT</td></tr>
-    <tr><td>Highlight.js / rehype-highlight</td><td>BSD-3-Clause</td></tr>
-    <tr><td>React Markdown / remark-gfm</td><td>MIT</td></tr>
-    <tr><td>Anser</td><td>MIT</td></tr>
-    <tr><td>Lucide React</td><td>ISC</td></tr>
-    <tr><td>@uiw/react-color</td><td>MIT</td></tr>
-    <tr><td>Concurrently / Cross-env / Wait-on</td><td>MIT</td></tr>
-    <tr><td>Standard Version</td><td>MIT</td></tr>
+    <tr><td>Electron (the runtime)</td><td>MIT</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th>Used only to build FMT</th>
+      <th>License</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Vite / @vitejs/plugin-react</td><td>MIT</td></tr>
+    <tr><td>Electron Builder</td><td>MIT</td></tr>
+    <tr><td>ESLint and its React plugins</td><td>MIT</td></tr>
+    <tr><td>Highlight.js / rehype-highlight (guide editor, not yet released)</td><td>BSD-3-Clause / MIT</td></tr>
+    <tr><td>React Markdown / remark-gfm (guide editor, not yet released)</td><td>MIT</td></tr>
+  </tbody>
+</table>
+
+<h2>Code Derived From Other Projects</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>What</th>
+      <th>From</th>
+      <th>License</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Base stylesheet (<code>src/styles/base.css</code>)</td><td>Tailwind CSS 3 Preflight, which builds on modern-normalize</td><td>MIT</td></tr>
+    <tr><td>Terminal colour table (<code>shared/Ui/Ansi</code>)</td><td>Anser</td><td>MIT</td></tr>
   </tbody>
 </table>
 
 <p>
-  JSZip is dual-licensed under MIT or GPLv3. FMT uses it under the MIT
-  terms. Sharp and its bundled libvips binaries are Apache-2.0, with some
-  platform binaries additionally covered by LGPL-3.0-or-later for their
-  bundled native dependencies.
+  The full license texts are in <code>THIRD_PARTY_NOTICES.md</code> in the
+  source repository.
 </p>
 
 </div>

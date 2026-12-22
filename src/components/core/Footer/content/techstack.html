@@ -35,12 +35,18 @@
     <tr>
       <td>Build tool</td>
       <td>Vite</td>
-      <td>Instant hot module replacement means library and canvas state survive a rebuild. A full library scan takes around 30 seconds, so losing that state on every code change would make development painful.</td>
+      <td>Instant hot module replacement means library and canvas state survive a rebuild. Losing the scanned library and canvas state on every code change would make development painful.</td>
     </tr>
   </tbody>
 </table>
 
 <h2>Key Libraries</h2>
+
+<p>
+  FMT ships with as few libraries as it can. Each one is code that runs on
+  your machine with access to your files, so a library has to earn its
+  place by doing something FMT could not reasonably do itself.
+</p>
 
 <table>
   <thead>
@@ -51,43 +57,23 @@
   </thead>
   <tbody>
     <tr>
-      <td>jszip</td>
-      <td>Reading SCD and ZIP archives from the game install, including unit and blueprint scanning</td>
-    </tr>
-    <tr>
-      <td>sharp</td>
-      <td>Image processing for texture and prop asset generation</td>
+      <td>react / react-dom</td>
+      <td>The user interface</td>
     </tr>
     <tr>
       <td>three</td>
       <td>3D preview rendering</td>
     </tr>
-    <tr>
-      <td>framer-motion</td>
-      <td>UI animation across the TRACE design system</td>
-    </tr>
-    <tr>
-      <td>highlight.js / rehype-highlight</td>
-      <td>Syntax highlighting for code blocks, including the CLI and footer article viewer</td>
-    </tr>
-    <tr>
-      <td>react-markdown / remark-gfm</td>
-      <td>Rendering Markdown content such as changelogs and documentation</td>
-    </tr>
-    <tr>
-      <td>anser</td>
-      <td>Parsing ANSI escape codes for the CLI terminal component</td>
-    </tr>
-    <tr>
-      <td>@uiw/react-color</td>
-      <td>Color pickers used across tools like the Skybox Generator</td>
-    </tr>
-    <tr>
-      <td>electron-builder</td>
-      <td>Packaging the app into a single distributable for Windows, macOS, and Linux</td>
-    </tr>
   </tbody>
 </table>
+
+<p>
+  Everything else is FMT's own code: the reader for the game's SCD
+  archives, the PNG, BMP, GIF and TIFF codecs, the DDS encoder and
+  decoder, the <code>.scmap</code> parser, the terminal colour renderer
+  and the animations. Building FMT also uses Vite, ESLint and
+  electron-builder, which are not part of the installed app.
+</p>
 
 <h2>Architecture</h2>
 
