@@ -10,7 +10,7 @@ import { RockErosionHelp, RockErosionHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { MapPreview, MirrorDropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import {
-  ensureDir, writeFile, nextPropsLuaName, kmLabel,
+  ensureDir, writeFile, propsStartIndex, kmLabel,
   usePersistentState, useMapInfo, useScmapPreview,
   loadImageChannel, drawPlacementCanvas,
   useTerrainData, createTerrainSampler, finalizeMapName,
@@ -366,11 +366,8 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       const CHUNK_SIZE = 5000;
       const total = rockMarkers.length;
       const entries = await listDir(mapFolderPath);
-      const startIndexIn = (list) => {
-        const first = nextPropsLuaName(list);
-        return first === 'props.lua' ? 0 : parseInt(first.match(/^props(\d+)\.lua$/)?.[1] || '0', 10) - 1;
-      };
-      let startIndex = startIndexIn(entries);
+      // Chunks already there: 0 → the first chunk is props.lua, N → props(N+1).lua.
+      let startIndex = propsStartIndex(entries);
 
       let writtenFiles = [];
       const chunks = [];
@@ -393,7 +390,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
         if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
         unpackedFolder = unpackRes.outputFolder;
         // The chunks go next to the map's own props.lua: number them after it.
-        startIndex = startIndexIn(await listDir(unpackedFolder));
+        startIndex = propsStartIndex(await listDir(unpackedFolder));
 
         const snapBeforeRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
         snapBefore = snapBeforeRes?.snapshot ?? null;
