@@ -44,6 +44,7 @@ import { useMapTerrain } from './useMapTerrain.js';
 import { Viewer3DHelp, Viewer3DHelpButton } from './Help.jsx';
 
 import { loadAsset, loadLooseMesh } from './load.js';
+import { useGameShading } from './useGameShading.js';
 import { REFERENCE_UNITS, unitBlueprintPath, UNIT_PREFER, PROP_PREFER } from './referenceUnits.js';
 
 /** The engine takes flat geometry plus its scale and material hints. */
@@ -51,8 +52,23 @@ const toSlot = (asset) => ({
   ...asset.mesh,
   scale: asset.scale,
   texture: asset.texture,
+  normalTexture: asset.normalTexture,
+  specTexture: asset.specTexture,
+  shaderName: asset.blueprint?.shaderName,
   alphaCutout: asset.alphaCutout,
 });
+
+/** The viewport's footnote: which lighting the objects are drawn with. */
+function shadingText(shading, workspace) {
+  if (workspace === 'shading' || shading.status === 'off') return 'Neutral lighting — not the in-game shader';
+  if (shading.status === 'loading') return 'Game shaders · loading the lighting…';
+  if (shading.status === 'failed') return `Game shaders failed: ${shading.error}`;
+  const light = shading.source ? `${shading.source}'s lighting` : "Seton's Clutch lighting";
+  const st = shading.shader?.state;
+  const state = st === 'match' || st === 'compatible' ? 'mesh.fx matches FAF'
+    : st === 'missing' ? 'mesh.fx not found in the game files' : 'FAF ships a different mesh.fx';
+  return `Game shaders · ${light} · ${state} · no shadows`;
+}
 
 const WORKSPACES = [
   { id: 'layout', label: 'Layout' },
@@ -71,6 +87,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   const [shadingGraphs, setShadingGraphs] = usePersistentState(s, 'v3_shadingGraphs', {}, onSharedChange);
   const [wireframe, setWireframe]   = usePersistentState(s, 'v3_wireframe', false, onSharedChange);
   const [mapName, setMapName]       = usePersistentState(s, 'v3_mapName', '', onSharedChange);
+  const [gameShaders, setGameShaders] = usePersistentState(s, 'v3_gameShaders', false, onSharedChange);
 
   // ── Map workspace ─────────────────────────────────────────────────────────
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath: settings.mapsFolder, settings });
@@ -89,6 +106,9 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   const [assets, setAssets] = useState({}); // id -> {loading, asset, error}
 
   const engineRef = useRef(null);
+  const shading = useGameShading({ on: gameShaders, engineRef, mapFolder, mapName: mapFolderName });
+  const shadingRef = useRef(shading);
+  shadingRef.current = shading;
   const nextIdRef = useRef(null);
   if (nextIdRef.current === null) {
     const seen = [...specs, ...looseObjects].map(o => parseInt(String(o.id).replace(/^obj-/, ''), 10));
@@ -210,6 +230,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
 
   const onEngine = useCallback((engine) => {
     engineRef.current = engine;
+    if (engine) shadingRef.current.apply(engine);
     pushAll(engine, { reset: true });
   }, [pushAll]);
 
@@ -278,6 +299,14 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
                 >
                   Wireframe
                 </button>
+                <button
+                  className={`ctrl-btn-meta${gameShaders ? ' is-on' : ''}`}
+                  onClick={() => setGameShaders(g => !g)}
+                  aria-pressed={gameShaders}
+                  title="Light props with Forged Alliance's own prop shaders (mesh.fx) under the Map workspace's map, or Seton's Clutch"
+                >
+                  Game shaders
+                </button>
               </div>
             </>
           ) : workspace === 'shading' ? (
@@ -288,7 +317,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
             </div>
           ) : null}
 
-          <div className="v3-disclaimer">Neutral lighting — not the in-game shader</div>
+          <div className="v3-disclaimer">{shadingText(shading, workspace)}</div>
 
           <MapTerrainStage terrain={terrain} hidden={workspace !== 'map'} />
         </div>

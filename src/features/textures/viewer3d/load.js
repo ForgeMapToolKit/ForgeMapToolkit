@@ -70,6 +70,9 @@ async function loadMesh(args) {
     positions: fromBase64(res.positions, Float32Array),
     normals:   fromBase64(res.normals, Float32Array),
     uvs:       fromBase64(res.uvs, Float32Array),
+    uvs1:      res.uvs1 ? fromBase64(res.uvs1, Float32Array) : null,
+    tangents:  res.tangents ? fromBase64(res.tangents, Float32Array) : null,
+    binormals: res.binormals ? fromBase64(res.binormals, Float32Array) : null,
     indices:   fromBase64(res.indices, Uint16Array),
     bounds:    res.bounds,
     triCount:  res.triCount,
@@ -112,9 +115,25 @@ export async function loadAsset(bpPath, { prefer = [], mapName = null, lod = 0 }
     if (texture) { albedoPath = candidate; break; }
   }
 
+  // The game shaders also read the normal map and the specular/team map: the
+  // declared ones, else the engine's names beside the albedo.
+  const sibling = (suffix) => (albedoPath && /_albedo\.dds$/i.test(albedoPath)
+    ? albedoPath.replace(/_albedo\.dds$/i, suffix) : null);
+  const firstTexture = async (paths) => {
+    for (const p of paths.filter(Boolean)) {
+      const t = await loadTexture({ texturePath: p, mapName });
+      if (t) return t;
+    }
+    return null;
+  };
+  const normalTexture = await firstTexture([entry.normalPath, sibling('_NormalsTS.dds')]);
+  const specTexture = await firstTexture([entry.specPath, sibling('_SpecTeam.dds')]);
+
   return {
     mesh,
     texture,
+    normalTexture,
+    specTexture,
     // A blueprint without UniformScale would render twenty times too big; the
     // engine defaults it to 1 in that case, and the readout flags it.
     scale: bp.uniformScale ?? 1,

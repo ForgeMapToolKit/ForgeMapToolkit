@@ -81,18 +81,21 @@ const SectionLimits = () => (
   <div className="hc-section">
     <div className="hc-block">
       <p>
-        What this view is not: the game. The lighting here is a neutral studio
-        rig, and the blueprint&rsquo;s <span className="hc-tag">ShaderName</span> is
-        read and shown but not applied. Vanilla props declare sixteen different
-        shader names between them; approximating those is a later phase, and
-        until it lands a confident-looking render would be a claim this tab
-        cannot back.
+        By default the lighting here is a neutral studio rig. <strong>Game
+        shaders</strong> in the Layout workspace switches the props to ports of
+        the game&rsquo;s own prop shaders from mesh.fx, chosen by the
+        blueprint&rsquo;s <span className="hc-tag">ShaderName</span>:
+        NormalMappedAlpha, UndulatingNormalMappedAlpha (without the sway),
+        NormalMappedGlow, VertexNormal and Clutter. They read the normal and
+        specular maps and the map&rsquo;s environment cube, under the sun of the
+        map named in the Map workspace, or of Seton&rsquo;s Clutch without one.
+        Any other shader name keeps the studio look.
       </p>
     </div>
 
     <div className="hc-block">
       <KV rows={[
-        ['Not applied', 'Normal maps, specular and team-colour masks, the game shaders, LOD switching by distance.'],
+        ['Not applied', 'Shadows, team colour, unit shaders, water colouring (the floor is not the map), LOD switching by distance.'],
         ['Approximated', 'Alpha cutout — enabled when the albedo has a meaningful alpha channel, so foliage cards read correctly.'],
         ['Exact', 'Geometry, UVs, UniformScale, the ogrid grid, the reference unit’s size.'],
         ['Rest pose', 'Units are drawn unskinned. Fine for a size reference; not a pose the game would show.'],

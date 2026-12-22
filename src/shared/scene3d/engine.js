@@ -38,6 +38,7 @@
 import * as THREE from 'three';
 import { createOrbit } from './orbit.js';
 import { createGrid, AXIS_COLORS } from './grid.js';
+import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor } from './mesh.glsl.js';
 
 /** Gap between objects laid out in a row, as a fraction of the widest one. */
 const ROW_GAP = 0.22;
@@ -101,6 +102,92 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
     // Origin crosses are sized in grid squares, so a decade change resizes them.
     if (changed) sizeOriginMarkers();
     requestRender();
+  }
+
+  // ── Game shading (mesh.fx ports) ──────────────────────────────────────────
+  // null: the studio matcap. Otherwise the lighting, environment cube and
+  // water a map gives mesh.fx; objects whose ShaderName has a port use it.
+  let gameEnv = null;
+
+  /** A texture as the game samples it: raw bytes, no colour conversion. */
+  function makeRawTexture({ data, width, height }) {
+    const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function gameMaterial(data, tech, albedoTex) {
+    const g = gameEnv;
+    const l = g.lighting;
+    const own = [];
+    const raw = (img, fallback) => {
+      if (!img) return fallback;
+      const t = makeRawTexture(img);
+      own.push(t);
+      return t;
+    };
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: MESH_VERTEX,
+      fragmentShader: MESH_FRAGMENT,
+      defines: { [tech.mode]: 1 },
+      transparent: !!tech.blend,
+      side: THREE.DoubleSide,
+      wireframe,
+      uniforms: {
+        albedoSampler: { value: albedoTex || g.white },
+        normalsSampler: { value: raw(data.normalTexture, g.flatNormal) },
+        specularSampler: { value: raw(data.specTexture, g.black) },
+        environmentSampler: { value: g.cube },
+        WaterRampSampler: { value: g.ramp },
+        sunDirection: { value: new THREE.Vector3(...l.sunDirection) },
+        sunDiffuse: { value: new THREE.Vector3(...l.sunColor) },
+        sunAmbient: { value: new THREE.Vector3(...l.sunAmbience) },
+        shadowFill: { value: new THREE.Vector3(...l.shadowFillColor) },
+        lightMultiplier: { value: l.lightingMultiplier },
+        // the floor is not the map: no water colouring (mesh.glsl.js)
+        surfaceElevation: { value: 0 },
+        abyssElevation: { value: 0 },
+        alphaRef: { value: tech.alphaRef },
+        cameraPos: { value: camera.position },
+      },
+    });
+    mat.userData.own = own;
+    mat.userData.game = true;
+    return mat;
+  }
+
+  function disposeMaterial(mat) {
+    mat.userData.own?.forEach(t => t.dispose());
+    mat.userData.albedoRaw?.dispose();
+    mat.dispose();
+  }
+
+  /** The material an object gets now: its game port, or the studio matcap. */
+  function materialFor(data, map, cutout, override = null) {
+    const tech = gameEnv && data.tangents && data.uvs1 ? meshTechniqueFor(data.shaderName) : null;
+    if (tech) {
+      const albedoRaw = (override || data.texture) ? makeRawTexture(override || data.texture) : null;
+      const mat = gameMaterial(data, tech, albedoRaw);
+      mat.userData.albedoRaw = albedoRaw;
+      return mat;
+    }
+    return new THREE.MeshMatcapMaterial({
+      map,
+      matcap,
+      // Blender's default surface grey, so an untextured mesh reads as
+      // "no albedo" rather than as a colour someone chose.
+      color: map ? 0xffffff : 0xb4b8bd,
+      wireframe,
+      // Prop meshes lean on single-sided cards for foliage and detail, which
+      // vanish from behind under FrontSide.
+      side: THREE.DoubleSide,
+      alphaTest: cutout ? 0.4 : 0,
+    });
   }
 
   function requestRender() {
@@ -196,7 +283,7 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
     if (!slot) return;
     content.remove(slot.group);
     slot.mesh.geometry.dispose();
-    slot.mesh.material.dispose();
+    disposeMaterial(slot.mesh.material);
     slot.ownTexture?.dispose();
     slot.overrideTexture?.dispose();
     slot.marker.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
@@ -221,6 +308,11 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
       geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
+      if (data.tangents && data.binormals && data.uvs1) {
+        geo.setAttribute('tangent3', new THREE.BufferAttribute(data.tangents, 3));
+        geo.setAttribute('binormal3', new THREE.BufferAttribute(data.binormals, 3));
+        geo.setAttribute('uv1', new THREE.BufferAttribute(data.uvs1, 2));
+      }
       geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
       geo.computeBoundingBox();
       geo.computeBoundingSphere();
@@ -228,18 +320,7 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
       const map = data.texture ? makeTexture(data.texture) : null;
       const cutout = !map ? false
         : (data.alphaCutout ?? guessAlphaCutout(data.texture.data));
-      const mesh = new THREE.Mesh(geo, new THREE.MeshMatcapMaterial({
-        map,
-        matcap,
-        // Blender's default surface grey, so an untextured mesh reads as
-        // "no albedo" rather than as a colour someone chose.
-        color: map ? 0xffffff : 0xb4b8bd,
-        wireframe,
-        // Prop meshes lean on single-sided cards for foliage and detail, which
-        // vanish from behind under FrontSide.
-        side: THREE.DoubleSide,
-        alphaTest: cutout ? 0.4 : 0,
-      }));
+      const mesh = new THREE.Mesh(geo, materialFor(data, map, cutout));
       mesh.scale.setScalar(data.scale || 1);
 
       const marker = originMarker();
@@ -247,7 +328,7 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
       group.visible = wasVisible;
       group.add(mesh, marker);
       content.add(group);
-      slots.set(id, { group, mesh, marker, ownTexture: map, overrideTexture: null, alphaCutout: cutout });
+      slots.set(id, { group, mesh, marker, ownTexture: map, overrideTexture: null, overrideData: null, alphaCutout: cutout, data });
     }
     layout();
     sizeOriginMarkers();
@@ -264,10 +345,16 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
     if (!slot) return;
     slot.overrideTexture?.dispose();
     slot.overrideTexture = texture ? makeTexture(texture) : null;
+    slot.overrideData = texture || null;
     const map = slot.overrideTexture || slot.ownTexture;
-    slot.mesh.material.map = map;
-    slot.mesh.material.color.setHex(map ? 0xffffff : 0xb4b8bd);
-    slot.mesh.material.needsUpdate = true;
+    if (slot.mesh.material.userData.game) {
+      disposeMaterial(slot.mesh.material);
+      slot.mesh.material = materialFor(slot.data, map, slot.alphaCutout, slot.overrideData);
+    } else {
+      slot.mesh.material.map = map;
+      slot.mesh.material.color.setHex(map ? 0xffffff : 0xb4b8bd);
+      slot.mesh.material.needsUpdate = true;
+    }
     requestRender();
   }
 
@@ -338,6 +425,57 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
       [...slots.keys()].forEach(disposeSlot);
       requestRender();
     },
+
+    /**
+     * Light the objects with the game's prop shaders (mesh.fx ports) under a
+     * map's lighting, environment cube and water ('mesh-environment-load'),
+     * or pass null for the studio matcap. Returns nothing; objects whose
+     * ShaderName has no port keep the matcap either way.
+     */
+    setGameShading(env) {
+      if (gameEnv) {
+        gameEnv.cube.dispose(); gameEnv.ramp.dispose(); gameEnv.white.dispose();
+        gameEnv.black.dispose(); gameEnv.flatNormal.dispose();
+      }
+      gameEnv = null;
+      if (env) {
+        const px = (rgba) => {
+          const t = new THREE.DataTexture(new Uint8Array(rgba), 1, 1, THREE.RGBAFormat);
+          t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t;
+        };
+        let cube;
+        if (env.cube) {
+          cube = new THREE.CubeTexture(env.cube.faces.map((f) => {
+            const t = new THREE.DataTexture(new Uint8Array(f), env.cube.size, env.cube.size, THREE.RGBAFormat);
+            t.flipY = false; return t;
+          }));
+          cube.colorSpace = THREE.NoColorSpace;
+          cube.minFilter = THREE.LinearFilter;
+          cube.generateMipmaps = false;
+          cube.needsUpdate = true;
+        } else {
+          cube = new THREE.CubeTexture();
+        }
+        const ramp = env.ramp
+          ? new THREE.DataTexture(new Uint8Array(env.ramp.data.slice(0, env.ramp.width * 4)), env.ramp.width, 1, THREE.RGBAFormat)
+          : new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
+        ramp.colorSpace = THREE.NoColorSpace; ramp.magFilter = ramp.minFilter = THREE.LinearFilter; ramp.needsUpdate = true;
+        gameEnv = {
+          lighting: env.lighting, water: env.water, cube, ramp,
+          white: px([255, 255, 255, 255]), black: px([0, 0, 0, 0]),
+          // a normal map's flat value as ComputeNormal reads it (.gaa)
+          flatNormal: px([128, 128, 128, 128]),
+        };
+      }
+      slots.forEach((slot) => {
+        disposeMaterial(slot.mesh.material);
+        slot.mesh.material = materialFor(slot.data, slot.overrideTexture || slot.ownTexture, slot.alphaCutout, slot.overrideData);
+      });
+      requestRender();
+    },
+
+    /** The port an object's ShaderName maps to, or null. */
+    gameTechniqueFor: meshTechniqueFor,
 
     setWireframe(on) {
       wireframe = !!on;

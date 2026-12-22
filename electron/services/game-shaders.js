@@ -6,6 +6,8 @@
  *   INVOKE 'water-preview-load'  { mapFolder, mapName } → { success, water, lighting, cube, ramp, shaders }
  *                                (no mapFolder: water2.fx's defaults, the stock sky cube and ramp)
  *   INVOKE 'game-texture-rgba'   { gamePath, mapName }  → { success, width, height, data }
+ *   INVOKE 'mesh-environment-load' { mapFolder, mapName } → { success, scmap, lighting, cube, water, ramp }
+ *                                (no mapFolder: Seton's Clutch's sun and environment cube)
  *   INVOKE 'terrain-preview-load' { mapFolder, mapName } → { success, scmap, technique, size, heightmap,
  *                                albedo, normal, tiles, masks, waterMap, lighting, water, cube, ramp, shaders }
  *
@@ -34,6 +36,18 @@ const guard = (extract, handler) => guardBase(extract, handler, readSettings, lo
 const NO_MAP_WATER = {
   texPathCubeMap: '/textures/environment/DefaultSkyCube.dds',
   texPathWaterRamp: '/textures/engine/waterramp.dds',
+};
+
+/** Without a map the props are lit like on Seton's Clutch (SCMP_009), a stock map. */
+const STOCK_ENVIRONMENT = {
+  lighting: {
+    lightingMultiplier: 1.54,
+    sunDirection: [-0.687303, 0.559193, -0.463592],
+    sunAmbience: [0, 0, 0],
+    sunColor: [1.38, 1.29, 1.14],
+    shadowFillColor: [0.54, 0.54, 0.7],
+  },
+  cube: '/textures/environment/envcube_evergreen01a.dds',
 };
 
 /** effects archives to read the shaders from, FAF first. */
@@ -186,6 +200,40 @@ function register() {
       return { success: false, error: e.message };
     }
   });
+
+  ipcMain.handle('mesh-environment-load', guard(
+    ({ mapFolder }) => (mapFolder ? [mapFolder] : []),
+    async (_event, { mapFolder = null, mapName = null } = {}) => {
+      try {
+        const settings = readSettings();
+        let scmap = null, lighting = STOCK_ENVIRONMENT.lighting, cubePath = STOCK_ENVIRONMENT.cube, water = null, rampPath = null;
+        if (mapFolder) {
+          scmap = fs.readdirSync(mapFolder).find((f) => f.toLowerCase().endsWith('.scmap'));
+          if (!scmap) return { success: false, error: `No .scmap in ${mapFolder}` };
+          const data = scmapUtils.readDatastream(fs.readFileSync(path.join(mapFolder, scmap)));
+          lighting = data.lightingSettings;
+          cubePath = (data.cubeMaps || []).find((c) => c.name === '<default>')?.path || data.cubeMaps?.[0]?.path || cubePath;
+          if (data.waterSettings?.waterPresent) {
+            water = { elevation: data.waterSettings.elevation, abyss: data.waterSettings.elevationAbyss };
+            rampPath = data.waterSettings.texPathWaterRamp;
+          }
+        }
+        const cubeBuf = await loadTexture(cubePath, settings, mapName, mapFolder).catch(() => null);
+        const cube = cubeBuf ? decodeDDSCube(cubeBuf) : null;
+        const rampBuf = rampPath ? await loadTexture(rampPath, settings, mapName, mapFolder).catch(() => null) : null;
+        const ramp = rampBuf ? decodeDDSToRGBA(rampBuf) : null;
+        const [shader] = await checkShaders(['mesh.fx']);
+        return {
+          success: true, scmap, lighting, water, shader,
+          cubePath, cube: cube && { size: cube.size, faces: cube.faces },
+          ramp: ramp && { width: ramp.width, height: ramp.height, data: ramp.data },
+        };
+      } catch (e) {
+        log.error('[game-shaders] mesh-environment-load failed:', e.message);
+        return { success: false, error: e.message };
+      }
+    },
+  ));
 
   ipcMain.handle('terrain-preview-load', guard(
     ({ mapFolder }) => [mapFolder],

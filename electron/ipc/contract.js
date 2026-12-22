@@ -53,6 +53,7 @@ module.exports = {
     'game-texture-rgba',
     'water-preview-load',
     'terrain-preview-load',
+    'mesh-environment-load',
     // file-ipc
     'check-update',
     'copy-file',

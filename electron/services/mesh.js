@@ -57,6 +57,9 @@ const BONE_SIZE   = 108;
 const V_POSITION = 0;
 const V_NORMAL   = 24;   // after position (12) and tangent (12)
 const V_UV0      = 48;   // after binormal
+const V_TANGENT  = 12;   // after position
+const V_BINORMAL = 36;   // after normal
+const V_UV1      = 56;   // after uv0
 const V_BONES    = 64;   // boneIdx[4], one byte each — after uv1
 
 /** Offset of the name pointer inside one 108-byte bone record. */
@@ -108,6 +111,11 @@ function parseScm(buf) {
   const positions = new Float32Array(vertCount * 3);
   const normals   = new Float32Array(vertCount * 3);
   const uvs       = new Float32Array(vertCount * 2);
+  // The tangent frame and the second uv set: mesh.fx's normal mapping reads
+  // the normal map at uv1 and turns it with (binormal, tangent, normal).
+  const tangents  = new Float32Array(vertCount * 3);
+  const binormals = new Float32Array(vertCount * 3);
+  const uvs1      = new Float32Array(vertCount * 2);
 
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
@@ -121,6 +129,8 @@ function parseScm(buf) {
       if (v < min[c]) min[c] = v;
       if (v > max[c]) max[c] = v;
       normals[i * 3 + c] = buf.readFloatLE(at + V_NORMAL + c * 4);
+      tangents[i * 3 + c] = buf.readFloatLE(at + V_TANGENT + c * 4);
+      binormals[i * 3 + c] = buf.readFloatLE(at + V_BINORMAL + c * 4);
     }
 
     // UVs are passed through unflipped. FA uses the D3D convention (v = 0 is
@@ -130,6 +140,8 @@ function parseScm(buf) {
     // documents the other half (Shared/Scene3D/engine.js).
     uvs[i * 2]     = buf.readFloatLE(at + V_UV0);
     uvs[i * 2 + 1] = buf.readFloatLE(at + V_UV0 + 4);
+    uvs1[i * 2]     = buf.readFloatLE(at + V_UV1);
+    uvs1[i * 2 + 1] = buf.readFloatLE(at + V_UV1 + 4);
   }
 
   const indices = new Uint16Array(indexCount);
@@ -154,7 +166,7 @@ function parseScm(buf) {
   if (vertCount === 0) { min.fill(0); max.fill(0); }
 
   return {
-    version, positions, normals, uvs, indices,
+    version, positions, normals, uvs, indices, tangents, binormals, uvs1,
     bounds: { min, max },
     vertCount,
     triCount: indexCount / 3,
@@ -328,6 +340,9 @@ ipcMain.handle('viewer3d-load-mesh', withPathGuard(
         positions: Buffer.from(m.positions.buffer).toString('base64'),
         normals:   Buffer.from(m.normals.buffer).toString('base64'),
         uvs:       Buffer.from(m.uvs.buffer).toString('base64'),
+        uvs1:      Buffer.from(m.uvs1.buffer).toString('base64'),
+        tangents:  Buffer.from(m.tangents.buffer).toString('base64'),
+        binormals: Buffer.from(m.binormals.buffer).toString('base64'),
         indices:   Buffer.from(m.indices.buffer).toString('base64'),
       };
     } catch (err) {

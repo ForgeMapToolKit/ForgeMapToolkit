@@ -58,6 +58,7 @@ const INVOKE_CHANNELS = new Set([
   'list-dir',
   'load-faction-icon',
   'make-map-adaptive',
+  'mesh-environment-load',
   'mr-copy-map-folder',
   'mr-duplicate-map-version',
   'mr-find-scmap',

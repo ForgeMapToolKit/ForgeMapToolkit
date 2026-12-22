@@ -40,7 +40,7 @@ const SHADER_PORTS = {
   'mesh.fx': {
     sha256: 'd9739a0941b4511fd186048076fff7369c3cd91d3d23c717b6547f7d6ddf8e54',
     source: 'FAForever/fa develop 5db76627a (2026-12-21), file last changed in 6d961481b',
-    ported: '',
+    ported: 'NormalMappedAlpha(NoShadow), NormalMappedGlow, VertexNormal, Clutter (props, src/shared/scene3d/mesh.glsl.js)',
   },
 };
 
