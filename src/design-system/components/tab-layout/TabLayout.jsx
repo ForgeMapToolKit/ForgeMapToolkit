@@ -179,7 +179,7 @@ const LayoutX = ({
     : 'workspace-main-inner--fixed';
 
   return (
-    <div className={`workspace-main-inner layout-x ${widthClass}`}>
+    <div className={`workspace-main-inner ${widthClass}`}>
       <div className="workspace-column" ref={columnRef}>
         <SectionHeader section={section} renderEyebrow={renderEyebrow} />
         <div className="section-content">{children}</div>
@@ -268,7 +268,7 @@ const LayoutZ = ({
         </div>
         <div
           className={[
-            'layout-z-group layout-z-group--b',
+            'layout-z-group',
             dimEnabled && activeGroup !== 'b' ? 'layout-z-group--dim' : '',
           ].filter(Boolean).join(' ')}
         >

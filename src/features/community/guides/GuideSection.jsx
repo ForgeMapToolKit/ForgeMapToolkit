@@ -898,8 +898,8 @@ function ContentViewer({ guide, category, onHeadingsReady }) {
     if (isLocal) return <HtmlViewer key={guide.htmlFile} htmlFile={guide.htmlFile} onHeadingsReady={onHeadingsReady} />;
 
     if (hasExternal) return (
-      <div className="gs-viewer-external">
-        <div className="gs-viewer-external-desc">
+      <div>
+        <div>
           This guide is hosted externally. Click below to open it in your browser.
         </div>
         <button className="gs-open-ext-btn" onClick={() => openExternal(guide.externalUrl)}>
@@ -929,7 +929,7 @@ function ContentViewer({ guide, category, onHeadingsReady }) {
           <div className="gs-viewer-title">{guide.title}</div>
         </div>
         <div className="gs-viewer-meta">
-          {guide.author && <span className="gs-viewer-author">by {guide.author}</span>}
+          {guide.author && <span>by {guide.author}</span>}
           {guide.seriesName && (
             <span className="gs-viewer-series">{guide.seriesName} {guide.seriesPart}/{guide.seriesTotal}</span>
           )}
@@ -3272,7 +3272,7 @@ function GuideEditor({ onClose }) {
 function MainMenuGrid({ onSelectCategory, onOpenEditor, onGoHome }) { return (
   <div className="gs-main-grid-root">
     <div className="gs-main-grid-header">
-      <button className="gs-layout-home-btn gs-main-grid-home" onClick={onGoHome}>
+      <button className="gs-layout-home-btn" onClick={onGoHome}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M19 12H5M12 5l-7 7 7 7"/>
         </svg>

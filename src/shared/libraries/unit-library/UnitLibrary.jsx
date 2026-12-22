@@ -483,7 +483,7 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
               {searchQuery && <button className="ul-search-clear" onClick={() => setSearchQuery('')}>✕</button>}
             </div>
             <div className="ul-filters" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-              <div className="ul-filter-row">
+              <div>
                 {TYPE_SUBCATEGORIES.map(sub => (
                   <button
                     key={sub}
@@ -494,11 +494,11 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
                   </button>
                 ))}
               </div>
-              <div className="ul-filter-row" style={{ marginTop: '4px' }}>
+              <div style={{ marginTop: '4px' }}>
                 {TYPE_SUBCATEGORIES.map(sub => (
                   <button
                     key={sub}
-                    className={`ul-filter-btn ul-filter-solo ${soloFilters.has(sub) ? 'active' : ''}`}
+                    className={`ul-filter-btn ${soloFilters.has(sub) ? 'active' : ''}`}
                     onClick={() => toggleSoloFilter(sub)}
                   >
                     {sub}
@@ -506,7 +506,7 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
                 ))}
               </div>
               {soloFilters.size > 0 && (
-                <button className="ul-filter-reset" onClick={resetFilters} style={{ marginTop: '4px', fontSize: '11px', opacity: 0.7 }}>
+                <button onClick={resetFilters} style={{ marginTop: '4px', fontSize: '11px', opacity: 0.7 }}>
                   ✕ Reset filters
                 </button>
               )}

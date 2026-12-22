@@ -157,7 +157,7 @@ const Footer = ({ activeSection, appVersion, mapName, quickLinks = false, onOpen
         <div className="ftr-status" aria-hidden={expanded}>
           <div className="ftr-seg ftr-seg--ver"><span>v{appVersion || '1.0'}</span></div>
           <div className="ftr-sep" />
-          <div className="ftr-seg ftr-seg--map"><span>{displayMap}</span></div>
+          <div className="ftr-seg"><span>{displayMap}</span></div>
           <div className="ftr-sep" />
           <div className="ftr-seg ftr-seg--tool">
             <span ref={toolSpanRef}>{toolLabel.toUpperCase()}</span>

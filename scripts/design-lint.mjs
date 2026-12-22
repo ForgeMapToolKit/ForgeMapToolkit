@@ -166,7 +166,9 @@ for (const f of jsxFiles) {
             else if (src[i] === '}') d--;
             i++;
           }
-          i--; buf += ' '; continue;
+          // Glued to a class (`pi-step--${status}`): keep it as a wildcard,
+          // the class is then a pattern and checked against every definition.
+          i--; buf += buf && !/\s$/.test(buf) ? '*' : ' '; continue;
         }
         buf += ch;
         continue;
@@ -181,7 +183,7 @@ for (const f of jsxFiles) {
 
     for (const tok of buf.split(/\s+/)) {
       const t = tok.trim();
-      if (/^-?[_a-zA-Z][\w-]*$/.test(t)) names.add(t);
+      if (/^-?[_a-zA-Z][\w*-]*$/.test(t)) names.add(t);
     }
   }
 
@@ -200,9 +202,18 @@ const IGNORE = /^(is|on|active|open|selected|disabled|done|locked|dim|warn|error
 const orphans = [];
 const foreign = [];
 
+// A templated class (`hs-media--*`) is defined when any class it can become is.
+const ownersOf = (cls) => {
+  if (!cls.includes('*')) return defined.get(cls);
+  const re = new RegExp('^' + cls.split('*').map((s) => s.replace(/[.-]/g, '\\$&')).join('[\\w-]*') + '$');
+  const owners = new Set();
+  for (const [name, set] of defined) if (re.test(name)) for (const o of set) owners.add(o);
+  return owners.size ? owners : undefined;
+};
+
 for (const [cls, sites] of used) {
-  if (IGNORE.test(cls) || cls.length < 3) continue;
-  const owners = defined.get(cls);
+  if (IGNORE.test(cls) || cls.replace(/\*/g, '').length < 3) continue;
+  const owners = ownersOf(cls);
   if (!owners) { orphans.push({ cls, sites }); continue; }
   if (owners.has('*')) continue;
   for (const site of sites) {
