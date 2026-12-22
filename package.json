@@ -7,25 +7,19 @@
     "fmt": "electron/cli.js"
   },
   "scripts": {
+    "preinstall": "node scripts/require-pnpm.mjs",
     "dev": "vite",
-    "prebuild": "node utils/generate-csp-hashes.js",
-    "build": "vite build",
+    "electron:dev": "node scripts/dev.mjs",
+    "build": "node utils/generate-csp-hashes.js && vite build",
+    "dist": "pnpm run build && electron-builder",
     "lint": "eslint .",
-    "electron:dev": "concurrently \"npm run dev\" \"wait-on http://localhost:5273 && cross-env NODE_ENV=development electron .\"",
-    "electron:build": "npm run build && electron-builder",
-    "preview": "vite preview",
-    "release:beta": "standard-version --prerelease beta",
-    "release": "standard-version",
     "lint:design": "node scripts/design-lint.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs",
     "docs:ipc": "node scripts/ipc-count.mjs"
   },
   "dependencies": {
-    "@uiw/react-color": "^2.9.6",
-    "anser": "^2.3.5",
-    "framer-motion": "^12.40.0",
     "highlight.js": "^11.11.1",
     "jszip": "^3.10.1",
-    "lucide-react": "^0.263.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-markdown": "^10.1.0",
@@ -37,9 +31,6 @@
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@vitejs/plugin-react": "^6.0.2",
-    "autoprefixer": "^10.4.24",
-    "concurrently": "^8.2.2",
-    "cross-env": "^10.1.0",
     "electron": "^40.4.0",
     "electron-builder": "^26.8.1",
     "eslint": "^9.39.5",
@@ -47,10 +38,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.26",
     "globals": "^15.15.0",
-    "postcss": "^8.5.6",
-    "tailwindcss": "^3.4.19",
-    "vite": "^8.0.16",
-    "wait-on": "^9.0.10"
+    "vite": "^8.0.16"
   },
   "build": {
     "appId": "com.ForgeMapToolkit.app",
@@ -62,10 +50,6 @@
       "public/**/*",
       "data/**/*",
       "utils/**/*"
-    ],
-    "asarUnpack": [
-      "node_modules/sharp/**/*",
-      "node_modules/@img/**/*"
     ],
     "directories": {
       "buildResources": "assets"
@@ -91,6 +75,14 @@
     "linux": {
       "target": "AppImage",
       "icon": "public/assets/icons/App/icon.png"
-    }
+    },
+    "asarUnpack": [
+      "node_modules/sharp/**/*",
+      "node_modules/@img/**/*"
+    ]
+  },
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -1,0 +1,14 @@
+# pnpm settings for ForgeMapToolkit.
+#
+# Install scripts are refused by default; only the ones named here may run.
+#
+#   electron             postinstall downloads the Electron binary for this
+#                        platform from GitHub releases (electron/electron),
+#                        checked against the SHASUMS256 file of that release.
+#                        Without it there is nothing to run the app with.
+#   electron-winstaller  pulled in by electron-builder for Squirrel installers,
+#                        a target this project does not build. Its script
+#                        copies a vendored 7-Zip into place; not needed.
+allowBuilds:
+  electron: true
+  electron-winstaller: false

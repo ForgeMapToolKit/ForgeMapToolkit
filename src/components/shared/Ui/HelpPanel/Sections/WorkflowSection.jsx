@@ -21,17 +21,10 @@
  * Step shape: { title: string, body: string | ReactNode }
  */
 
-import React, { useRef, useState, useMemo, useCallback, useLayoutEffect } from 'react';
-import {
-  motion,
-  useMotionValue,
-  useMotionValueEvent,
-  useTransform,
-  animate,
-  useReducedMotion,
-} from 'framer-motion';
+import React, { useRef, useState, useMemo, useCallback, useLayoutEffect, useEffect } from 'react';
 import './sections.css';
 
+// cubic-bezier(0.16, 1, 0.3, 1): the same curve the cards' CSS transition uses.
 const EASE        = [0.16, 1, 0.3, 1];
 const STATION_H   = 196;     // vertical room per station (px)
 const NX_NEAR     = 0.46;    // spine x as a fraction of width (alternates)
@@ -44,6 +37,62 @@ const LEAD        = 92;      // route lead-in / lead-out that dissolves to dark
 const JITTER      = [0, 58, 24, 86, 10, 46];
 
 /* ── Spine: a gentle serpentine through the station points ──────────── */
+/* ── cubic-bezier easing, solved for x by Newton, then bisection ────── */
+function bezierEase([x1, y1, x2, y2]) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = (t) => ((ax * t + bx) * t + cx) * t;
+  const Y = (t) => ((ay * t + by) * t + cy) * t;
+  const dX = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const e = X(t) - x;
+      if (Math.abs(e) < 1e-6) return Y(t);
+      const d = dX(t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= e / d;
+    }
+    let lo = 0, hi = 1;
+    t = x;
+    for (let i = 0; i < 30; i++) {
+      const e = X(t) - x;
+      if (Math.abs(e) < 1e-6) break;
+      if (e > 0) hi = t; else lo = t;
+      t = (lo + hi) / 2;
+    }
+    return Y(t);
+  };
+}
+const ease = bezierEase(EASE);
+
+/* piecewise-linear map of v through input -> output */
+function interpolate(v, input, output) {
+  if (v <= input[0]) return output[0];
+  for (let i = 1; i < input.length; i++) {
+    if (v <= input[i]) {
+      const k = (v - input[i - 1]) / (input[i] - input[i - 1]);
+      return output[i - 1] + k * (output[i] - output[i - 1]);
+    }
+  }
+  return output[output.length - 1];
+}
+
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+function usePrefersReducedMotion() {
+  const [reduce, setReduce] = useState(() => window.matchMedia?.(REDUCED_MOTION).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(REDUCED_MOTION);
+    if (!mq) return undefined;
+    const onChange = () => setReduce(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return reduce;
+}
+
 function buildSpine(pts) {
   if (pts.length < 2) return '';
   const d = [`M ${pts[0].x} ${pts[0].y}`];
@@ -74,20 +123,20 @@ function buildBranch(st, anchor) {
 export default function WorkflowSection({ label, steps = [], duration = 5 }) {
   const wrapRef  = useRef(null);
   const pathRef     = useRef(null);
+  const sparkRef    = useRef(null);
   const cometRef    = useRef(null);
   const fracRef     = useRef([]);
-  const controlsRef = useRef(null);
+  const frameRef    = useRef(0);
 
   const [w, setW]           = useState(0);
   const [active, setActive] = useState(-1);
 
-  const draw   = useMotionValue(0);
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
 
   const stageH = PAD_TOP + steps.length * STATION_H + PAD_BOT;
 
   /* station geometry + branch anchors — fully analytic (no measuring of
-     the spine or the framer-animated cards, so nothing races the draw) */
+     the spine or the animated cards, so nothing races the draw) */
   const stations = useMemo(() => {
     if (!w) return [];
     const cw = Math.max(220, Math.min(0.30 * w, 360)); // mirrors the card clamp
@@ -136,11 +185,33 @@ export default function WorkflowSection({ label, steps = [], duration = 5 }) {
     return () => ro.disconnect();
   }, [measure]);
 
+  /* ── One frame of the draw: route, spark, comet and reveals at v ───── */
+  const paint = useCallback((v) => {
+    const path = pathRef.current;
+    if (!path) return;
+    path.setAttribute('stroke-dasharray', `${v} 1`);
+    const spark = sparkRef.current;
+    if (spark) {
+      spark.style.strokeDashoffset = String(1 - v);
+      spark.style.opacity = reduce ? '0' : String(interpolate(v, [0, 0.03, 0.95, 1], [0, 1, 1, 0]));
+    }
+    if (cometRef.current) {
+      const len = path.getTotalLength();
+      const p = path.getPointAtLength(len * v);
+      cometRef.current.setAttribute('cx', p.x);
+      cometRef.current.setAttribute('cy', p.y);
+      cometRef.current.style.opacity = v > 0.01 && v < 0.985 ? '1' : '0';
+    }
+    let hi = -1;
+    fracRef.current.forEach((f, i) => { if (v >= f) hi = i; });
+    setActive((prev) => (hi > prev ? hi : prev));
+  }, [reduce]);
+
   /* ── The draw — runs on mount and on Replay ───────────────────────── */
   const runDraw = useCallback(() => {
     const path = pathRef.current;
     if (!path || !spineD) return;
-    controlsRef.current?.stop();
+    cancelAnimationFrame(frameRef.current);
 
     const len = path.getTotalLength();
     fracRef.current = stations.map((st) => {
@@ -153,47 +224,22 @@ export default function WorkflowSection({ label, steps = [], duration = 5 }) {
       return best / len;
     });
 
-    if (reduce) { draw.set(1); setActive(steps.length - 1); return; }
+    if (reduce) { paint(1); setActive(steps.length - 1); return; }
     setActive(-1);
-    draw.set(0);
-    controlsRef.current = animate(draw, 1, { duration, ease: EASE });
-  }, [spineD, stations, duration, reduce, steps.length, draw]);
+    paint(0);
+    const start = performance.now();
+    const tick = (now) => {
+      const x = Math.min(1, (now - start) / (duration * 1000));
+      paint(ease(x));
+      if (x < 1) frameRef.current = requestAnimationFrame(tick);
+    };
+    frameRef.current = requestAnimationFrame(tick);
+  }, [spineD, stations, duration, reduce, steps.length, paint]);
 
   useLayoutEffect(() => {
     runDraw();
-    return () => controlsRef.current?.stop();
+    return () => cancelAnimationFrame(frameRef.current);
   }, [runDraw]);
-
-  /* ── Comet + reveals ride the draw value ──────────────────────────── */
-  useMotionValueEvent(draw, 'change', (v) => {
-    const path = pathRef.current;
-    if (path && cometRef.current) {
-      const len = path.getTotalLength();
-      const p = path.getPointAtLength(len * v);
-      cometRef.current.setAttribute('cx', p.x);
-      cometRef.current.setAttribute('cy', p.y);
-      cometRef.current.style.opacity = v > 0.01 && v < 0.985 ? '1' : '0';
-    }
-    let hi = -1;
-    fracRef.current.forEach((f, i) => { if (v >= f) hi = i; });
-    setActive((prev) => (hi > prev ? hi : prev));
-  });
-
-  /* white-hot streak riding the leading edge */
-  const sparkOffset  = useTransform(draw, (v) => 1 - v);
-  const sparkOpacity = useTransform(draw, [0, 0.03, 0.95, 1], [0, 1, 1, 0]);
-
-  const cardVariants = {
-    hidden: (side) => ({ opacity: 0, x: reduce ? 0 : side === 'left' ? -20 : 20 }),
-    shown:  {
-      opacity: 1, x: 0,
-      transition: { duration: 0.6, ease: EASE, staggerChildren: 0.06, delayChildren: 0.04 },
-    },
-  };
-  const lineVariants = {
-    hidden: { opacity: 0, y: reduce ? 0 : 8 },
-    shown:  { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
-  };
 
   return (
     <div className={`hs-section hs-journey${reduce ? ' is-static' : ''}`} ref={wrapRef}>
@@ -250,28 +296,29 @@ export default function WorkflowSection({ label, steps = [], duration = 5 }) {
           )}
 
           {spineD && (
-            <motion.path
+            <path
               ref={pathRef}
               className="hs-journey__route"
               d={spineD}
-              style={{ pathLength: reduce ? 1 : draw }}
-              initial={false}
+              pathLength="1"
+              strokeDasharray={reduce ? '1 1' : '0 1'}
             />
           )}
           {spineD && (
-            <motion.path
+            <path
+              ref={sparkRef}
               className="hs-journey__spark"
               d={spineD}
               pathLength="1"
               strokeDasharray="0.04 0.96"
-              style={{ strokeDashoffset: sparkOffset, opacity: reduce ? 0 : sparkOpacity }}
+              style={{ strokeDashoffset: 1, opacity: 0 }}
             />
           )}
           <circle ref={cometRef} className="hs-journey__comet" r="5" />
         </svg>
 
         {/* cards — outer edges, all equal. The positioning wrapper owns the
-            vertical centring so framer's transform (opacity + x) is free. */}
+            vertical centring so the card's own transform (opacity + x) is free. */}
         <div className="hs-journey__cards">
           {stations.map((st, i) => (
             <div
@@ -281,25 +328,21 @@ export default function WorkflowSection({ label, steps = [], duration = 5 }) {
                 ? { top: st.y, left: st.inset }
                 : { top: st.y, right: st.inset }}
             >
-              <motion.div
-                className={`hs-journey__card hs-journey__card--${st.side}`}
-                custom={st.side}
-                variants={cardVariants}
-                initial={reduce ? 'shown' : 'hidden'}
-                animate={reduce || i <= active ? 'shown' : 'hidden'}
+              <div
+                className={`hs-journey__card hs-journey__card--${st.side} hs-reveal${reduce ? ' is-static' : ''}${reduce || i <= active ? ' is-shown' : ''}`}
               >
-                <motion.div className="hs-journey__card-index" variants={lineVariants}>
+                <div className="hs-journey__card-index hs-reveal__line" style={{ '--hs-line': 0 }}>
                   <span className="hs-journey__card-no">{String(i + 1).padStart(2, '0')}</span>
                   <span className="hs-journey__card-tag">Station</span>
-                </motion.div>
-                <motion.div className="hs-journey__card-title" variants={lineVariants}>
+                </div>
+                <div className="hs-journey__card-title hs-reveal__line" style={{ '--hs-line': 1 }}>
                   {steps[i].title}
-                </motion.div>
-                <motion.div className="hs-journey__card-rule" variants={lineVariants} />
-                <motion.div className="hs-journey__card-body" variants={lineVariants}>
+                </div>
+                <div className="hs-journey__card-rule hs-reveal__line" style={{ '--hs-line': 2 }} />
+                <div className="hs-journey__card-body hs-reveal__line" style={{ '--hs-line': 3 }}>
                   {typeof steps[i].body === 'string' ? <p>{steps[i].body}</p> : steps[i].body}
-                </motion.div>
-              </motion.div>
+                </div>
+              </div>
             </div>
           ))}
         </div>

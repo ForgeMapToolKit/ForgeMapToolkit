@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import Anser from 'anser';
+import { renderAnsi } from '../../../Shared/Ui/Ansi/ansi.jsx';
 import { getAllHistory } from '../../../../../utils/ScmapHistoryTracker.js';
 import {
   createSessionId,
@@ -352,10 +352,9 @@ style={{
           <span
             key={i}
             className={`cli-line ${LINE_CLS[l.type] ?? 'cli-line--stdout'}`}
-            dangerouslySetInnerHTML={{
-              __html: l.text === '' ? ' ' : Anser.ansiToHtml(Anser.escapeForHtml(l.text)),
-            }}
-          />
+          >
+            {l.text === '' ? ' ' : renderAnsi(l.text)}
+          </span>
         ))}
       </div>
 

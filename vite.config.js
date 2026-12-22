@@ -10,6 +10,10 @@ const { DEV_PORT } = createRequire(import.meta.url)('./electron/dev-server.js');
 export default defineConfig({
   plugins: [react()],
   base: './',
+  // No PostCSS pipeline: the CSS is plain and Electron's Chromium needs no
+  // vendor prefixes. An empty config also stops Vite searching parent
+  // folders for one.
+  css: { postcss: {} },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -28,14 +32,6 @@ export default defineConfig({
           if (id.includes('node_modules/react/')) {
             return 'react-vendor';
           }
-          if (id.includes('node_modules/react-markdown') ||
-              id.includes('node_modules/remark-gfm') ||
-              id.includes('node_modules/remark') ||
-              id.includes('node_modules/unified') ||
-              id.includes('node_modules/micromark') ||
-              id.includes('node_modules/mdast')) {
-            return 'markdown-vendor';
-          }
         }
       }
     }
@@ -53,15 +49,6 @@ export default defineConfig({
       host: 'localhost',
       port: DEV_PORT,
     },
-  },
-  optimizeDeps: {
-    include: [
-      'react',
-      'react-dom',
-      'lucide-react',
-      'react-markdown',
-      'remark-gfm',
-    ]
   },
   resolve: {
     alias: {

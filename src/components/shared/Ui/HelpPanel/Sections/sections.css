@@ -541,3 +541,26 @@
    articles, so a snippet looks identical whether it's hand-authored
    static HTML or CodeSection.jsx's tokenizer output.
    ══════════════════════════════════════════════════════════════════ */
+
+/* ── Card reveal (journey map) ─────────────────────────────────────────
+   A card slides 20px in from its outer side and fades up; its four lines
+   follow 0.04s later, 0.06s apart, each rising 8px. Same curve as the
+   route draw. Under prefers-reduced-motion only the fade remains. */
+.hs-reveal {
+  opacity: 0;
+  transform: translateX(-20px);
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hs-journey__card--right.hs-reveal { transform: translateX(20px); }
+.hs-reveal.is-shown { opacity: 1; transform: none; }
+.hs-reveal__line {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hs-reveal.is-shown .hs-reveal__line {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(0.04s + var(--hs-line, 0) * 0.06s);
+}
+.hs-reveal.is-static, .hs-reveal.is-static .hs-reveal__line { transform: none; transition: none; }
