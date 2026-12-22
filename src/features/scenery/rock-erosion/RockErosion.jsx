@@ -88,7 +88,6 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('re_mapSize', v),
   });
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
   const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
@@ -115,6 +114,9 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const [showLibrary, setShowLibrary]       = useState(null);
   const [seed, setSeed]                     = useState(Date.now());
   const [rockMarkers, setRockMarkers]       = useState([]);
+  // the rocks themselves stand on the 3D map, at the scale the export writes
+  const rocks3d = useMemo(() => rockMarkers.map((m) => ({ ...m, scale: m.size })), [rockMarkers]);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, props: rocks3d });
   const [isGenerating, setIsGenerating]     = useState(false);
   const [generationProgress, setGenerationProgress] = useState({ current: 0, total: 0, file: '' });
   const [activeSection, setActiveSection]   = useState('config');
