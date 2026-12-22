@@ -16,6 +16,7 @@ const toHex = (c) => {
 };
 
 // ── fetchSkyboxLibrary — named export consumed by SkyboxGeneratorTab
+// Resolves to { categories, failed }: failed lists the skyboxes GitHub did not deliver.
 // Now delegates entirely to main process via IPC (no GitHub API in renderer).
 // Main process caches the result to disk (skybox_library_cache.json), so
 // subsequent opens are instant and consume zero API quota.
@@ -24,13 +25,13 @@ export async function fetchSkyboxLibrary({ forceRefresh = false } = {}) {
     // Try disk cache first — fast, no network, no rate limit
     const cached = await electronAPI().invoke('skybox-library-load');
     if (cached?.cached && !cached.stale) {
-      return cached.categories;
+      return { categories: cached.categories, failed: [] };
     }
   }
   // Cache missing, stale, or forceRefresh — fetch from GitHub in main process
   const result = await electronAPI().invoke('skybox-library-fetch');
   if (!result.success) throw new Error(result.error || 'skybox-library-fetch failed');
-  return result.categories;
+  return { categories: result.categories, failed: result.failed || [] };
 }
 
 // ── SkyboxCard ────────────────────────────────────────────────────────────────
@@ -210,7 +211,7 @@ function DetailView({ skybox, mapName, mapsFolderPath, onApply }) {
 }
 
 // ── Main Overlay ──────────────────────────────────────────────────────────────
-export default function SkyboxLibraryOverlay({ onApply, onClose, onReload, mapName, mapsFolderPath, categories = [], loading = false, tabColor, tabGlow }) {
+export default function SkyboxLibraryOverlay({ onApply, onClose, onReload, mapName, mapsFolderPath, categories = [], loading = false, error = null, tabColor, tabGlow }) {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [selectedSkybox,   setSelectedSkybox]   = useState(null);
 
@@ -286,6 +287,11 @@ export default function SkyboxLibraryOverlay({ onApply, onClose, onReload, mapNa
                   <div className="sl-empty-icon sl-empty-spin">⟳</div>
                   <p>Loading from GitHub…</p>
                 </div>
+              ) : error && categories.length === 0 ? (
+                <div className="sl-empty" role="alert">
+                  <div className="sl-empty-icon">⬡</div>
+                  <p>{error}<br />Reload to try again.</p>
+                </div>
               ) : currentSkyboxes.length === 0 ? (
                 <div className="sl-empty">
                   <div className="sl-empty-icon">⬡</div>
@@ -306,6 +312,9 @@ export default function SkyboxLibraryOverlay({ onApply, onClose, onReload, mapNa
           {!selectedSkybox && (
             <div className="sl-footer">
               <span className="sl-footer-count">{totalCount} skyboxes in {categories.length} categories</span>
+              {error && categories.length > 0 && (
+                <span className="sl-footer-count" role="alert" title={error}>{error}</span>
+              )}
               <button className="ctrl-btn-meta" onClick={onClose}>Close</button>
             </div>
           )}

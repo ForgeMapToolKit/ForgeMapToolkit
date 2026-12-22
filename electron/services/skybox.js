@@ -227,8 +227,7 @@ async function fetchSkyboxLibraryFromGitHub() {
   const allSkyboxes = [];
   const errors      = [];
 
-  // Fetch all .scmskybox files concurrently (each has its own retry logic)
-  await Promise.all(scmskyboxBlobs.map(async (scmBlob) => {
+  const loadOne = async (scmBlob) => {
     try {
       const parts      = scmBlob.path.split('/');
       const catName    = parts[1];
@@ -281,13 +280,18 @@ async function fetchSkyboxLibraryFromGitHub() {
         scmskyboxData,
       });
     } catch (e) {
-      errors.push(scmBlob.path);
+      errors.push(scmBlob);
       log.warn('[SkyboxLib] Failed to load skybox:', scmBlob.path, '—', e.message);
     }
-  }));
+  };
+
+  // All at once (each request has its own retry logic), then the ones that
+  // failed once more, one by one: a burst can trip GitHub's rate limit.
+  await Promise.all(scmskyboxBlobs.map(loadOne));
+  for (const scmBlob of errors.splice(0)) await loadOne(scmBlob);
 
   if (errors.length > 0) {
-    log.warn(`[SkyboxLib] ${errors.length} skyboxes failed to load: ${errors.join(', ')}`);
+    log.warn(`[SkyboxLib] ${errors.length} skyboxes failed to load: ${errors.map((b) => b.path).join(', ')}`);
   }
   log.info(`[SkyboxLib] Loaded ${allSkyboxes.length} / ${scmskyboxBlobs.length} skyboxes`);
 
@@ -298,7 +302,7 @@ async function fetchSkyboxLibraryFromGitHub() {
     catMap[s.category].push(s);
   }
 
-  return Object.entries(catMap)
+  const categories = Object.entries(catMap)
     .sort(([a], [b]) => {
       if (a === 'Custom') return  1;
       if (b === 'Custom') return -1;
@@ -308,6 +312,7 @@ async function fetchSkyboxLibraryFromGitHub() {
       name,
       skyboxes: skyboxes.sort((a, b) => a.name.localeCompare(b.name)),
     }));
+  return { categories, failed: errors.map((b) => b.path) };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -330,12 +335,14 @@ ipcMain.handle('skybox-library-load', async () => {
 ipcMain.handle('skybox-library-fetch', async () => {
   try {
     log.info('[SkyboxLib] Fetching from GitHub…');
-    const categories = await fetchSkyboxLibraryFromGitHub();
+    const { categories, failed } = await fetchSkyboxLibraryFromGitHub();
     const totalSkyboxes = categories.reduce((n, c) => n + c.skyboxes.length, 0);
     const payload = { categories, fetchedAt: Date.now() };
-    writeSkyboxCache(payload);
-    log.info(`[SkyboxLib] Fetched and cached: ${categories.length} categories, ${totalSkyboxes} skyboxes`);
-    return { success: true, categories, fetchedAt: payload.fetchedAt };
+    // An incomplete list is shown but never cached, or it would stand in for
+    // the whole library until the cache expires.
+    if (failed.length === 0) writeSkyboxCache(payload);
+    log.info(`[SkyboxLib] Fetched ${categories.length} categories, ${totalSkyboxes} skyboxes${failed.length ? `, ${failed.length} failed, not cached` : ', cached'}`);
+    return { success: true, categories, failed, fetchedAt: payload.fetchedAt };
   } catch (e) {
     log.error('[SkyboxLib] fetch failed:', e.message);
     return { success: false, error: e.message, categories: [] };

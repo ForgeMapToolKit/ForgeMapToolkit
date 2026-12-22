@@ -519,12 +519,16 @@ const SkyboxGeneratorTab = ({
     setSkyboxLibLoading(true);
     setSkyboxLibError(null);
     try {
-      const cats = await fetchSkyboxLibrary({ forceRefresh });
+      const { categories: cats, failed } = await fetchSkyboxLibrary({ forceRefresh });
       if (!Array.isArray(cats)) throw new Error('fetchSkyboxLibrary returned non-array');
       setSkyboxCategories(cats);
       setSkyboxLibLoaded(true);
+      if (failed.length) {
+        const names = failed.map((p) => p.split('/')[2]).join(', ');
+        setSkyboxLibError(`${failed.length} skybox(es) did not load: ${names}. Reload to try again.`);
+      }
     } catch (e) {
-      setSkyboxLibError(e.message);
+      setSkyboxLibError(`The library could not be loaded: ${e.message}`);
     } finally {
       skyboxLibLoadingRef.current = false;
       setSkyboxLibLoading(false);
@@ -754,6 +758,7 @@ const configProps = {
           onReload={() => loadSkyboxLibrary({ forceRefresh: true })}
           categories={skyboxCategories}
           loading={skyboxLibLoading}
+          error={skyboxLibError}
           mapName={mapName}
           mapsFolderPath={mapsFolderPath}
         />
