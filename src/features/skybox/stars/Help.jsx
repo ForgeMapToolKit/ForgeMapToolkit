@@ -76,6 +76,14 @@ function SectionOverview() {
         </p>
       </Block>
 
+      <Block title="Presets">
+        <p>
+          <strong>Save Current as Preset</strong> in Configuration saves the star field (counts, clusters, scale, UV and height distribution) under a name; a click on it puts the values
+          back. The map name, export options and exclusion zones stay out. Presets are kept by the app, not in the map, so they
+          work on every map.
+        </p>
+      </Block>
+
       <Block title="Key Concepts">
         <KV rows={[
           ['Map Name',        <>The map folder inside <Tag>/maps</Tag>, e.g. <Tag>Hades_Dust.v0002</Tag>. <Tag>.v0001</Tag> is appended when no <Tag>.vNNNN</Tag> suffix is given.</>],

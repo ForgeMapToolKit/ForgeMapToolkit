@@ -17,6 +17,8 @@ import {
 import TreesConfiguration from './Configuration.jsx';
 import TreesChannels from './Channels.jsx';
 import TreesCards from './Cards.jsx';
+import PresetBar from '../../../shared/presets/PresetBar.jsx';
+import { usePresets } from '../../../shared/presets/usePresets.js';
 import TreesExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
@@ -1027,6 +1029,24 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     }
   };
 
+  // ─── Presets: the rule set — global values and the prop cards, without the
+  // uploaded images, which belong to one map ─────────────────────────────────
+  const presets = usePresets('treemap', {
+    densityMultiplier: [densityMultiplier, setDensityMultiplier],
+    diffusion: [diffusion, setDiffusion],
+    gridResolution: [gridResolution, setGridResolution],
+    treeline: [treeline, setTreeline],
+    treelineGradient: [treelineGradient, setTreelineGradient],
+    treelineMin: [treelineMin, setTreelineMin],
+    treelineMinGradient: [treelineMinGradient, setTreelineMinGradient],
+    propCards: [propCards.map(c => ({
+      ...c,
+      determineAreaImage: null, determineAreaData: null,
+      propDensityMapImage: null, propDensityMapData: null,
+      customTreelineImage: null, customTreelineData: null,
+    })), setPropCards],
+  });
+
   // ─── Section props ────────────────────────────────────────────────────────
 
   const configProps = {
@@ -1063,7 +1083,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   };
 
   const sectionContent = {
-    config:   <TreesConfiguration {...configProps} />,
+    config:   <><PresetBar {...presets} title="Rule-set presets" /><TreesConfiguration {...configProps} /></>,
     channels: <TreesChannels {...channelsProps} />,
     props:    <TreesCards {...cardsProps} />,
     export:   <TreesExport {...exportProps} />,

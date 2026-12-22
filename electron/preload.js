@@ -82,6 +82,8 @@ const INVOKE_CHANNELS = new Set([
   'open-log-window',
   'open-tool-window',
   'png-to-preview-dds',
+  'presets-load',
+  'presets-save',
   'preview-render',
   'read-data-file',
   'read-file',

@@ -6,6 +6,8 @@ import './WaveNormals.css';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { luxuryAlert } from '../../../design-system/components/notifications/notifications';
 import { usePersistentState, useMapInfo, ensureDir } from '../../../shared/map-logic';
+import PresetBar from '../../../shared/presets/PresetBar.jsx';
+import { usePresets } from '../../../shared/presets/usePresets.js';
 
 import { DEFAULT_SEA, peakWavelength } from '../../../shared/ocean/spectrum.js';
 import { DEFAULT_BAKE } from '../../../shared/ocean/bake.js';
@@ -96,6 +98,21 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   // no manual editing. Opt-in because it rewrites the map file.
   const [writeScmap, setWriteScmap] = usePersistentState(s, 'wn_writeScmap', true, onSharedChange);
   const [liftSun,    setLiftSun]    = usePersistentState(s, 'wn_liftSun',    false, onSharedChange);
+
+  // Presets: the sea (state, layers, foam, flow); resolution, map and export
+  // options stay out, they belong to one map and one machine
+  const presets = usePresets('wave-normals', {
+    model: [model, setModel], windSpeed: [windSpeed, setWindSpeed], windDir: [windDir, setWindDir],
+    fetchKm: [fetchKm, setFetchKm], gamma: [gamma, setGamma], depth: [depth, setDepth],
+    deepWater: [deepWater, setDeepWater], spread: [spread, setSpread], seed: [seed, setSeed],
+    preset: [preset, setPreset], rates: [rates, setRates], bandMode: [bandMode, setBandMode],
+    lambda: [lambda, setLambda], slopeGain: [slopeGain, setSlopeGain], sumComp: [sumComp, setSumComp],
+    foamMode: [foamMode, setFoamMode], foamCoverage: [foamCoverage, setFoamCoverage],
+    foamJacobian: [foamJacobian, setFoamJacobian], foamSharp: [foamSharp, setFoamSharp],
+    foamGain: [foamGain, setFoamGain], foamBlur: [foamBlur, setFoamBlur],
+    foamWeights: [foamWeights, setFoamWeights], foamTarget: [foamTarget, setFoamTarget],
+    flowSpeed: [flowSpeed, setFlowSpeed], angleSpread: [angleSpread, setAngleSpread],
+  });
 
   const [activeSection, setActiveSection] = useState('sea');
   const [showHelp, setShowHelp] = useState(false);
@@ -495,7 +512,7 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
           </div>
         )}
       >
-        {activeSection === 'sea'      && <SeaState     {...seaProps} />}
+        {activeSection === 'sea'      && <><PresetBar {...presets} title="Sea presets" /><SeaState {...seaProps} /></>}
         {activeSection === 'layers'   && <WaveLayers   {...layerProps} />}
         {activeSection === 'foam'     && <WaveFoam     {...foamProps} />}
         {activeSection === 'fidelity' && <WaveFidelity {...fidelityProps} />}

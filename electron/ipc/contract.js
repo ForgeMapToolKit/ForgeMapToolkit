@@ -54,6 +54,9 @@ module.exports = {
     'water-preview-load',
     'terrain-preview-load',
     'mesh-environment-load',
+    // file-ipc: per-tab presets (TreeMap, Rock Erosion, Stars, Wave Normals)
+    'presets-load',
+    'presets-save',
     // file-ipc
     'check-update',
     'copy-file',

@@ -164,6 +164,48 @@ ipcMain.handle('civilians-save-presets', async (event, presets) => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// IPC — TAB PRESETS
+// One file, presets.json, keyed by scope ('treemap', 'stars', ...). Each save
+// replaces one scope's list only, so tabs never overwrite each other.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const PRESETS_FILE = path.join(app.getPath('userData'), 'presets.json');
+const PRESET_SCOPE = /^[a-z][a-z0-9-]{0,39}$/;
+
+function readPresetsFile() {
+  try {
+    if (!fs.existsSync(PRESETS_FILE)) return {};
+    const data = JSON.parse(fs.readFileSync(PRESETS_FILE, 'utf8'));
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch (e) {
+    log.warn('presets.json unreadable:', e.message);
+    return {};
+  }
+}
+
+ipcMain.handle('presets-load', async (_event, { scope } = {}) => {
+  if (!PRESET_SCOPE.test(String(scope))) return { success: false, error: 'bad scope' };
+  const list = readPresetsFile()[scope];
+  return { success: true, presets: Array.isArray(list) ? list : [] };
+});
+
+ipcMain.handle('presets-save', async (_event, { scope, presets } = {}) => {
+  if (!PRESET_SCOPE.test(String(scope))) return { success: false, error: 'bad scope' };
+  if (!Array.isArray(presets)) return { success: false, error: 'presets must be a list' };
+  try {
+    const all = readPresetsFile();
+    all[scope] = presets;
+    const tmp = `${PRESETS_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(all, null, 2));
+    fs.renameSync(tmp, PRESETS_FILE);
+    return { success: true };
+  } catch (e) {
+    log.error('presets-save failed:', e);
+    return { success: false, error: e.message };
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // IPC — UPDATE CHECK
 // ═══════════════════════════════════════════════════════════════════════════════
 

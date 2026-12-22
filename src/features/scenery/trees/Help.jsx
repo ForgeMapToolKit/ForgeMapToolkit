@@ -72,6 +72,14 @@ function SectionOverview() {
           {' '}<Tag>.scmap</Tag> as a <Tag>props.lua</Tag> chunk.
         </p>
       </Block>
+      <Block title="Presets">
+        <p>
+          <strong>Save Current as Preset</strong> in Configuration saves the rule set (densities, treelines, grid and the prop cards) under a name; a click on it puts the values
+          back. Uploaded masks stay out: they belong to one map. Presets are kept by the app, not in the map, so they
+          work on every map.
+        </p>
+      </Block>
+
       <Block title="How One Point Is Decided">
         <KV rows={[
           ['1 · Exclusion Zone', 'White here blocks every card.'],

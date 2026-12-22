@@ -80,6 +80,14 @@ function SectionOverview() {
         </p>
       </Block>
 
+      <Block title="Presets">
+        <p>
+          <strong>Save Current as Preset</strong> in Rules saves the rules, the grid and the reclaim values under a name; a click on it puts the values
+          back. Loaded channels stay out: they belong to one map. Presets are kept by the app, not in the map, so they
+          work on every map.
+        </p>
+      </Block>
+
       <Block title="Key Concepts">
         <KV rows={[
           ['Placement Rule',  'One named card: a blueprint pool, a placement style and how it reacts to each mask. Rules are placed in order and share one spacing grid, so rocks of different rules never overlap.'],

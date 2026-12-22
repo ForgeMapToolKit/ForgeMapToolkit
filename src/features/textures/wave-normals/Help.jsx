@@ -55,6 +55,14 @@ function SectionOverview() {
         </p>
       </Block>
 
+      <Block title="Presets">
+        <p>
+          <strong>Save Current as Preset</strong> in Sea State saves the sea (sea state, layers, foam and flow) under a name; a click on it puts the values
+          back. Resolution, map and export options stay out. Presets are kept by the app, not in the map, so they
+          work on every map.
+        </p>
+      </Block>
+
       <Block title="Why FA needs it">
         <p>
           <Tag>water2.fx</Tag> samples four normal textures, sums them, and only then

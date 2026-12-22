@@ -17,6 +17,8 @@ import {
 } from '../../../shared/map-logic';
 import { generateRockMarkers, exclusionsFromMarkers, RULE_DEFAULTS } from './placement.js';
 import RockErosionConfiguration from './Configuration.jsx';
+import PresetBar from '../../../shared/presets/PresetBar.jsx';
+import { usePresets } from '../../../shared/presets/usePresets.js';
 import RockErosionChannels from './Channels.jsx';
 import RockErosionRules from './Rules.jsx';
 import RockErosionExport from './Export.jsx';
@@ -72,6 +74,13 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const [blueprintMassMap,   setBlueprintMassMap]   = usePersistentState(s, 're_blueprintMassMap', {}, onSharedChange);
   const [blueprintEnergyMap, setBlueprintEnergyMap] = usePersistentState(s, 're_blueprintEnergyMap', {}, onSharedChange);
   const [legendCollapsed, setLegendCollapsed] = usePersistentState(s, 're_legendCollapsed', false, onSharedChange);
+  // Presets: the rule set, with the grid and the reclaim values it relies on
+  const presets = usePresets('rock-erosion', {
+    rules: [rules, setRules],
+    gridResolution: [gridResolution, setGridResolution],
+    blueprintMassMap: [blueprintMassMap, setBlueprintMassMap],
+    blueprintEnergyMap: [blueprintEnergyMap, setBlueprintEnergyMap],
+  });
 
   const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({
     mapName, mapsFolderPath, settings,
@@ -506,7 +515,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const sectionContent = {
     config:   <RockErosionConfiguration {...configProps} />,
     channels: <RockErosionChannels {...channelsProps} />,
-    rules:    <RockErosionRules {...rulesProps} />,
+    rules:    <><PresetBar {...presets} title="Rule-set presets" /><RockErosionRules {...rulesProps} /></>,
     export:   <RockErosionExport {...exportProps} />,
   };
 

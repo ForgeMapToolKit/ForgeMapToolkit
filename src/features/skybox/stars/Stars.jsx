@@ -11,6 +11,8 @@ import { usePersistentState, useMapInfo, kmLabel } from '../../../shared/map-log
 
 // ── Sektions-Komponenten ──────────────────────────────────────────────────────
 import Configuration           from './Configuration.jsx';
+import PresetBar from '../../../shared/presets/PresetBar.jsx';
+import { usePresets } from '../../../shared/presets/usePresets.js';
 import UV, { UVAside }         from './UV.jsx';
 import Exclusion, { ExclusionAside } from './Exclusion.jsx';
 import Export                  from './Export.jsx';
@@ -103,6 +105,20 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   const [draftZone,        setDraftZone]         = useState(null);
   const [selectedZoneIdx,  setSelectedZoneIdx]   = useState(null);
   const [exEnabled,        setExEnabled]         = usePersistentState(shared, 'st_exEnabled', true, onSharedChange);
+
+  // ── Presets: the star field's look; map name, export options and the
+  // map-specific exclusion zones stay out ──────────────────────
+  const presets = usePresets('stars', {
+    numStars: [numStars, setNumStars], numClusters: [numClusters, setNumClusters],
+    clusterSpread: [clusterSpread, setClusterSpread], clusterStdDev: [clusterStdDev, setClusterStdDev],
+    backgroundRatio: [backgroundRatio, setBackgroundRatio],
+    scaleMin: [scaleMin, setScaleMin], scaleMax: [scaleMax, setScaleMax],
+    uvOpacity: [uvOpacity, setUvOpacity], uvOptions: [uvOptions, setUvOptions], uvWeights: [uvWeights, setUvWeights],
+    yMode: [yMode, setYMode], yMax: [yMax, setYMax], yCenter: [yCenter, setYCenter], yStdDev: [yStdDev, setYStdDev],
+    yLayers: [yLayers, setYLayers], diskCenter: [diskCenter, setDiskCenter], diskStdDev: [diskStdDev, setDiskStdDev],
+    haloStdDev: [haloStdDev, setHaloStdDev], haloRatio: [haloRatio, setHaloRatio],
+    curvePoints: [curvePoints, setCurvePoints], yClusterScatter: [yClusterScatter, setYClusterScatter],
+  });
 
   // ── Active section ────────────────────────────────────────────
   const [activeSection, setActiveSection] = useState('config');
@@ -296,7 +312,7 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   ];
 
   const sectionContent = {
-    config:    <Configuration {...configProps} />,
+    config:    <><PresetBar {...presets} title="Star-field presets" /><Configuration {...configProps} /></>,
     uv:        <UV            {...uvProps} />,
     exclusion: <Exclusion     {...exclusionProps} />,
     export:    <Export        {...exportProps} />,
