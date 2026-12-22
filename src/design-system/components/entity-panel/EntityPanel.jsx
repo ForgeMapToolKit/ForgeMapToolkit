@@ -546,6 +546,10 @@ export const MapPreview = ({
   /* Optional. The id of the marker whose coordinates are being typed in:
      ringed on the map, a larger pin in 3D. */
   focusId = null,
+  /* Optional. The map units the preview spans. With it (and onMarkersMove)
+     the arrow keys move picked markers by 1 unit (Shift 10), and the Snap
+     switch puts clicks and moves on the o-grid (one unit, cell centres). */
+  mapSize = null,
 }) => {
   /* The rail must escape .preview-panel-body, whose overflow-y:auto forces
      its overflow-x to clip — anything in normal flow is trapped. We portal
@@ -560,6 +564,18 @@ export const MapPreview = ({
   const pickedMarkers = markers.filter((m) => picked.has(m.id));
   const pickedRef = useRef(pickedMarkers);
   pickedRef.current = pickedMarkers;
+  const units = Number(mapSize) > 0 ? Number(mapSize) : null;
+  const [snap, setSnap] = useState(() => localStorage.getItem('fmt_mapSnap') === '1');
+  const toggleSnap = () => setSnap((v) => { try { localStorage.setItem('fmt_mapSnap', v ? '0' : '1'); } catch { /* storage full */ } return !v; });
+  const snapOn = snap && !!units;
+  const snapRef = useRef(snapOn);
+  snapRef.current = snapOn;
+  // a percent delta on the preview, in whole map units when snapping
+  const snapDelta = (d) => (snapRef.current ? (Math.round(d / 100 * units) / units) * 100 : d);
+  // Shift+drag on empty ground: a box that picks every marker inside it
+  const [box, setBox] = useState(null);
+  const boxRef = useRef(null);
+  const boxMadeRef = useRef(false);
 
   useEffect(() => {
     if (!canMove) return undefined;
@@ -568,6 +584,13 @@ export const MapPreview = ({
       const t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       if (e.key === 'Escape') { setPicked(new Set()); return; }
+      const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (arrow && units) {
+        e.preventDefault();
+        const step = (e.shiftKey ? 10 : 1) / units * 100;
+        onMarkersMove(pickedRef.current, arrow[0] * step, arrow[1] * step);
+        return;
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && onMarkersDelete) {
         e.preventDefault();
         onMarkersDelete(pickedRef.current);
@@ -576,7 +599,7 @@ export const MapPreview = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canMove, onMarkersDelete]);
+  }, [canMove, onMarkersDelete, onMarkersMove, units]);
 
   const markerDown = (e, marker) => {
     if (!canMove || e.button !== 0) return;
@@ -597,14 +620,14 @@ export const MapPreview = ({
     d.moved = true;
     d.dx = (px / d.rect.width) * 100;
     d.dz = (py / d.rect.height) * 100;
-    setDrag({ ids: d.ids, dx: d.dx, dz: d.dz });
+    setDrag({ ids: d.ids, dx: snapDelta(d.dx), dz: snapDelta(d.dz) });
   };
   const markerUp = () => {
     const d = dragRef.current;
     dragRef.current = null;
     setDrag(null);
     if (!d) return;
-    if (d.moved) { onMarkersMove(markers.filter((m) => d.ids.has(m.id)), d.dx, d.dz); return; }
+    if (d.moved) { onMarkersMove(markers.filter((m) => d.ids.has(m.id)), snapDelta(d.dx), snapDelta(d.dz)); return; }
     if (d.shift) {
       setPicked((prev) => { const n = new Set(prev); if (n.has(d.marker.id)) n.delete(d.marker.id); else n.add(d.marker.id); return n; });
       return;
@@ -641,7 +664,19 @@ export const MapPreview = ({
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const boxPoint = (e) => {
+    const r = markerLayerRef.current?.getBoundingClientRect();
+    return r ? { x: ((e.clientX - r.left) / r.width) * 100, z: ((e.clientY - r.top) / r.height) * 100 } : null;
+  };
   const panDown = (e) => {
+    if (e.button === 0 && e.shiftKey && canMove) {
+      const p = boxPoint(e);
+      if (!p) return;
+      boxRef.current = { x0: p.x, z0: p.z, x1: p.x, z1: p.z, moved: false };
+      boxMadeRef.current = false;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+      return;
+    }
     if (e.button !== 1 && e.button !== 2) return;
     if (zoom.k === 1) return;
     e.preventDefault();
@@ -649,11 +684,47 @@ export const MapPreview = ({
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
   };
   const panMove = (e) => {
+    const b = boxRef.current;
+    if (b) {
+      const q = boxPoint(e);
+      if (!q) return;
+      b.x1 = q.x; b.z1 = q.z;
+      if (Math.hypot(b.x1 - b.x0, b.z1 - b.z0) > 0.5) b.moved = true;
+      if (b.moved) setBox({ ...b });
+      return;
+    }
     const p = panRef.current;
     if (!p) return;
     setZoom(clampZoom({ k: p.z0.k, x: p.z0.x + e.clientX - p.x0, y: p.z0.y + e.clientY - p.y0 }, stageRef.current?.getBoundingClientRect()));
   };
-  const panUp = () => { panRef.current = null; };
+  const panUp = () => {
+    panRef.current = null;
+    const b = boxRef.current;
+    boxRef.current = null;
+    setBox(null);
+    if (!b || !b.moved) return;
+    boxMadeRef.current = true;   // the click that follows is the box's, not a placement
+    const [xa, xb] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)];
+    const [za, zb] = [Math.min(b.z0, b.z1), Math.max(b.z0, b.z1)];
+    setPicked((prev) => {
+      const n = new Set(prev);
+      for (const m of markers) if (m.x >= xa && m.x <= xb && m.z >= za && m.z <= zb) n.add(m.id);
+      return n;
+    });
+  };
+  // A click on the map: swallowed after a box, put on the o-grid when snapping.
+  const canvasClick = (e) => {
+    if (boxMadeRef.current) { boxMadeRef.current = false; return; }
+    if (!onCanvasClick) return;
+    if (!snapOn) { onCanvasClick(e); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    const at = (client, start, len) => {
+      const u = (Math.floor(((client - start) / len) * units) + 0.5) / units;
+      return start + u * len;
+    };
+    const clientX = at(e.clientX, r.left, r.width), clientY = at(e.clientY, r.top, r.height);
+    onCanvasClick({ clientX, clientY, target: e.target, currentTarget: e.currentTarget, shiftKey: e.shiftKey, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() });
+  };
   const pick3d = ({ u, v }) => {
     const canvas = canvasRef?.current;
     if (!canvas || !onCanvasClick) return;
@@ -721,9 +792,15 @@ export const MapPreview = ({
             className="ec-canvas"
             width={canvasSize}
             height={canvasSize}
-            onClick={onCanvasClick}
+            onClick={canvasClick}
             style={{ width: '100%', height: '100%', display: 'block' }}
           />
+          {box && (
+            <div className="mp-box" aria-hidden="true" style={{
+              left: `${Math.min(box.x0, box.x1)}%`, top: `${Math.min(box.z0, box.z1)}%`,
+              width: `${Math.abs(box.x1 - box.x0)}%`, height: `${Math.abs(box.z1 - box.z0)}%`,
+            }} />
+          )}
 
           <div ref={markerLayerRef} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' }}>
             {markers.map(marker => {
@@ -772,6 +849,12 @@ export const MapPreview = ({
                 <span className="mp-zoom-read">{Math.round(zoom.k * 100)}%</span>
                 <button type="button" className="mp-viewbtn" onClick={() => zoomBy(1.25)} disabled={zoom.k >= 16} title="Zoom in (mouse wheel); pan with the middle or right mouse button">+</button>
                 <button type="button" className="mp-viewbtn" onClick={() => setZoom({ k: 1, x: 0, y: 0 })} disabled={zoom.k === 1} title="Show the whole map">Fit</button>
+              </div>
+            )}
+            {view === '2d' && canMove && units && (
+              <div className="mp-viewbar-group" role="group" aria-label="Grid">
+                <button type="button" className={`mp-viewbtn${snapOn ? ' is-on' : ''}`} aria-pressed={snapOn} onClick={toggleSnap}
+                  title="Snap to the o-grid: clicks land on cell centres, drags move whole units. Arrow keys move picked markers 1 unit, Shift 10; Shift+drag picks a box">Snap</button>
               </div>
             )}
           </div>

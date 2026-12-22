@@ -1261,3 +1261,11 @@
   color: var(--ink-50);
   font-variant-numeric: tabular-nums;
 }
+
+/* Shift+drag box that picks markers */
+.mp-box {
+  position: absolute;
+  border: 1px dashed var(--tab-color);
+  background: color-mix(in srgb, var(--tab-color) 12%, transparent);
+  pointer-events: none;
+}

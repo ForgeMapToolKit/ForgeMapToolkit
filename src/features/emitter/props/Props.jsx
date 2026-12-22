@@ -1143,6 +1143,7 @@ TypeClass = ${instanceName}`;
             containerRef={canvasContainerRef}
             markers={markers}
             onMarkerDelete={(marker) => deleteCoordinate(marker.propIdx, marker.coordIdx)}
+            mapSize={parseFloat(mapSize) || 1024}
             onMarkersMove={(list, dx, dz) => {
               const ms = parseFloat(mapSize) || 1024;
               setProps(prev => editMarkedCoords(prev, list, 'propIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));

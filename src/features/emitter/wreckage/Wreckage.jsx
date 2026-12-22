@@ -9,7 +9,7 @@ import EmitterLibraryOverlay from '../../../shared/libraries/emitter-library/Emi
 import { WreckageHelp, WreckageHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import {
-  MapPreview, MirrorDropdown,
+  MapPreview, MirrorDropdown, Dropdown,
 } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import {
   getMirroredCoords, kmLabel,
@@ -24,6 +24,20 @@ import WreckageExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
+
+// A click on the map: one wreck, or a scattered field from the whole unit list.
+const SCATTER_COUNTS = [
+  { value: '1', label: 'One wreck' },
+  { value: '5', label: 'Field of 5' },
+  { value: '10', label: 'Field of 10' },
+  { value: '20', label: 'Field of 20' },
+];
+const SCATTER_RADII = [
+  { value: '6', label: 'Radius 6' },
+  { value: '12', label: 'Radius 12' },
+  { value: '24', label: 'Radius 24' },
+  { value: '48', label: 'Radius 48' },
+];
 
 // -- Defaults ------------------------------------------------------------------
 
@@ -52,6 +66,9 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
   const [generateReadme,      setGenerateReadme]      = usePersistentState(s, 'wr_generateReadme', settings?.generateReadme !== false, onSharedChange);
   const [exportRawLua,        setExportRawLua]        = usePersistentState(s, 'wr_exportRawLua', false, onSharedChange);
   const [mirrorMode,          setMirrorMode]          = usePersistentState(s, 'wr_mirrorMode', settings?.defaultMirrorMode ?? 'diagonal', onSharedChange);
+  // a click places one wreck, or a field of this many within this radius
+  const [scatterCount,        setScatterCount]        = usePersistentState(s, 'wr_scatterCount', '1', onSharedChange);
+  const [scatterRadius,       setScatterRadius]       = usePersistentState(s, 'wr_scatterRadius', '12', onSharedChange);
   const [legendCollapsed,     setLegendCollapsed]     = usePersistentState(s, 'wr_legendCollapsed', false, onSharedChange);
 
   const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({
@@ -789,6 +806,20 @@ const deleteUnit = (index) => {
 
   // -- Canvas Click --------------------------------------------------------------
 
+  // Puts one wreck (and its mirror twin) into newUnits[unitIdx]: into the first
+  // empty coordinate row, else a new one.
+  const placeWreck = (newUnits, unitIdx, worldX, worldZ, heading) => {
+    const coords = newUnits[unitIdx].coordinates;
+    const pairId = mirrorMode === 'none' ? null : `mirror_${Date.now()}_${Math.random()}`;
+    const own = { x: worldX.toFixed(2), y: '26', z: worldZ.toFixed(2), heading, pitch: '0.0', roll: 'math.pi', isMirrored: false, mirrorPairId: pairId };
+    const empty = coords.findIndex(c => !c.x && !c.z);
+    if (empty !== -1) coords[empty] = own; else coords.push(own);
+    if (mirrorMode === 'none') return;
+    const mirrored = getMirroredCoords(worldX, worldZ, mapSize, mirrorMode, mapOffsetX);
+    const rot = getMirroredRotation(heading, '0.0', 'math.pi', mirrorMode);
+    coords.push({ x: mirrored.x.toFixed(2), y: '26', z: mirrored.z.toFixed(2), heading: rot.heading, pitch: rot.pitch, roll: rot.roll, isMirrored: true, mirrorPairId: pairId });
+  };
+
   const handleCanvasClick = (e) => {
     if (selectedUnit < 0 || selectedUnit >= units.length) return;
 
@@ -830,79 +861,23 @@ const deleteUnit = (index) => {
       return;
     }
 
-    if (mirrorMode === 'none') {
-      const emptyCoordIndex = newUnits[selectedUnit].coordinates.findIndex(c => !c.x && !c.z);
-      
-      if (emptyCoordIndex !== -1) {
-        newUnits[selectedUnit].coordinates[emptyCoordIndex] = {
-          x: worldX.toFixed(2),
-          y: '26',
-          z: worldZ.toFixed(2),
-          heading: 'math.pi',
-          pitch: '0.0',
-          roll: 'math.pi',
-          isMirrored: false,
-          mirrorPairId: null
-        };
-      } else {
-        newUnits[selectedUnit].coordinates.push({
-          x: worldX.toFixed(2),
-          y: '26',
-          z: worldZ.toFixed(2),
-          heading: 'math.pi',
-          pitch: '0.0',
-          roll: 'math.pi',
-          isMirrored: false,
-          mirrorPairId: null
-        });
-      }
-      
-      setUnits(newUnits);
+    // One wreck where the click is, or a scattered field of them: random
+    // spots in a disc, random headings, the units of the whole list mixed.
+    const count = Math.max(1, parseInt(scatterCount, 10) || 1);
+    if (count === 1) {
+      placeWreck(newUnits, selectedUnit, worldX, worldZ, 'math.pi');
     } else {
-      const mirrored = getMirroredCoords(worldX, worldZ, mapSize, mirrorMode, mapOffsetX);
-      const pairId = `mirror_${Date.now()}_${Math.random()}`;
-
-      const mirroredRotation = getMirroredRotation('math.pi', '0.0', 'math.pi', mirrorMode);
-      
-      const emptyCoordIndex = newUnits[selectedUnit].coordinates.findIndex(c => !c.x && !c.z);
-      
-      if (emptyCoordIndex !== -1) {
-        newUnits[selectedUnit].coordinates[emptyCoordIndex] = {
-          x: worldX.toFixed(2),
-          y: '26',
-          z: worldZ.toFixed(2),
-          heading: 'math.pi',
-          pitch: '0.0',
-          roll: 'math.pi',
-          isMirrored: false,
-          mirrorPairId: pairId
-        };
-      } else {
-        newUnits[selectedUnit].coordinates.push({
-          x: worldX.toFixed(2),
-          y: '26',
-          z: worldZ.toFixed(2),
-          heading: 'math.pi',
-          pitch: '0.0',
-          roll: 'math.pi',
-          isMirrored: false,
-          mirrorPairId: pairId
-        });
+      const radius = Math.max(1, parseFloat(scatterRadius) || 12);
+      const pool = newUnits.map((_, i) => i);
+      for (let k = 0; k < count; k++) {
+        const a = Math.random() * Math.PI * 2, d = radius * Math.sqrt(Math.random());
+        const x = Math.min(mapOffsetX + mapSizeNum, Math.max(mapOffsetX, worldX + Math.cos(a) * d));
+        const z = Math.min(mapOffsetY + mapSizeNum, Math.max(mapOffsetY, worldZ + Math.sin(a) * d));
+        const unitIdx = pool.length > 1 ? pool[Math.floor(Math.random() * pool.length)] : selectedUnit;
+        placeWreck(newUnits, unitIdx, x, z, (Math.random() * Math.PI * 2).toFixed(4));
       }
-      
-      newUnits[selectedUnit].coordinates.push({
-        x: mirrored.x.toFixed(2),
-        y: '26',
-        z: mirrored.z.toFixed(2),
-        heading: mirroredRotation.heading,
-        pitch: mirroredRotation.pitch,
-        roll: mirroredRotation.roll,
-        isMirrored: true,
-        mirrorPairId: pairId
-      });
-      
-      setUnits(newUnits);
     }
+    setUnits(newUnits);
   };
 
   // -- Markers -------------------------------------------------------------------
@@ -1464,11 +1439,17 @@ TypeClass = ${instanceName}`;
   // -- Preview slot — map canvas, markers, legend --------------------------------
 
   const mirrorControls = (
-    <MirrorDropdown
-      value={mirrorMode}
-      onChange={setMirrorMode}
-      triggerRef={mirrorModeRef}
-    />
+    <>
+      <Dropdown options={SCATTER_COUNTS} value={String(scatterCount)} onChange={setScatterCount} ariaLabel="Wrecks per click" />
+      {String(scatterCount) !== '1' && (
+        <Dropdown options={SCATTER_RADII} value={String(scatterRadius)} onChange={setScatterRadius} ariaLabel="Field radius" />
+      )}
+      <MirrorDropdown
+        value={mirrorMode}
+        onChange={setMirrorMode}
+        triggerRef={mirrorModeRef}
+      />
+    </>
   );
 
   const previewSlot = (
@@ -1490,6 +1471,7 @@ TypeClass = ${instanceName}`;
       readoutRef={coordReadoutRef}
       markers={markers}
       onMarkerDelete={(marker) => deleteCoordinate(marker.unitIdx, marker.coordIdx)}
+      mapSize={parseFloat(mapSize) || 1024}
       onMarkersMove={(list, dx, dz) => {
         const ms = parseFloat(mapSize) || 1024;
         setUnits(prev => editMarkedCoords(prev, list, 'unitIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));

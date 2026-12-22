@@ -820,6 +820,7 @@ TypeClass = ${pairName}`;
             containerRef={canvasContainerRef}
             markers={markers}
             onMarkerDelete={(marker) => deleteCoordinate(marker.entityIdx, marker.coordIdx)}
+            mapSize={parseFloat(mapSize) || 1024}
             onMarkersMove={(list, dx, dz) => {
               const ms = parseFloat(mapSize) || 1024;
               setEmitterCards(prev => editMarkedCoords(prev, list, 'entityIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));
