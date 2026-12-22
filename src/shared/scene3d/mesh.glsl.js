@@ -15,6 +15,12 @@
  * dissolve. Lighting comes from a map, or from Seton's Clutch without one.
  * The objects stand on the viewer's floor, not on the map, so the water
  * colouring stays off (surfaceElevation 0, as on a map without water).
+ *
+ * On a map (terrain3d/terrainScene.js setProps) the same shaders draw many
+ * copies at once: USE_INSTANCING takes each copy's place from three's
+ * instanceMatrix, in game coordinates, and GAME_SPACE mirrors z only for
+ * the projection, because that scene stores the map with z negated. The
+ * lighting stays in game space, where the map's sun direction is given.
  */
 
 /** Blueprint ShaderName → the ported technique, or null for the studio look. */
@@ -42,13 +48,18 @@ varying vec4 vTexcoord0;     // xy uv0, zw uv1
 varying vec3 vViewDirection;
 varying float vDepth;
 void main() {
-  vec4 world = modelMatrix * vec4(position, 1.0);
+#ifdef USE_INSTANCING
+  mat4 placed = modelMatrix * instanceMatrix;
+#else
+  mat4 placed = modelMatrix;
+#endif
+  vec4 world = placed * vec4(position, 1.0);
   vDepth = world.y - surfaceElevation;
   // mesh.fx: -mul(viewMatrix, mul(position, viewMatrix)), which is the
   // direction from the vertex to the camera
   vViewDirection = normalize(cameraPos - world.xyz);
   vTexcoord0 = vec4(uv, uv1);
-  mat3 rotationMatrix = mat3(modelMatrix);
+  mat3 rotationMatrix = mat3(placed);
 #ifdef VERTEX_NORMAL
   vNormal = normalize(rotationMatrix * normal);
 #else
@@ -56,7 +67,11 @@ void main() {
 #endif
   vTangent = rotationMatrix * tangent3;
   vBinormal = rotationMatrix * binormal3;
+#ifdef GAME_SPACE
+  gl_Position = projectionMatrix * viewMatrix * vec4(world.x, world.y, -world.z, 1.0);
+#else
   gl_Position = projectionMatrix * viewMatrix * world;
+#endif
 }
 `;
 

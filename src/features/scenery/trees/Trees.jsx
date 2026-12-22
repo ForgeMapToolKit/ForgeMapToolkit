@@ -108,7 +108,6 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('tm_mapSize', v),
   });
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
   const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
   // Starts, mass points and the map's own props, kept clear of trees.
@@ -150,6 +149,8 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
   const [selectedProp, setSelectedProp] = useState(0);
   const [propMarkers, setPropMarkers] = useState([]);
+  // the trees themselves stand on the 3D map, as the game will draw them
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, props: propMarkers });
 
   const [showBlueprintLibrary, setShowBlueprintLibrary] = useState(null);
   const [showColorPicker, setShowColorPicker] = useState(null);

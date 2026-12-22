@@ -18,6 +18,7 @@ import { createOrbit } from '../scene3d/orbit.js';
 import { WATER_VERTEX, WATER_FRAGMENT } from '../water3d/water2.glsl.js';
 import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
 import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
+import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor } from '../scene3d/mesh.glsl.js';
 
 /** Heightmap vertices per side at most; larger maps are sampled every n-th sample. */
 const MAX_GRID = 1024;
@@ -154,6 +155,98 @@ export function createTerrainScene(mount) {
   let pins = [];
   let pinMesh = null;
   const ray = new THREE.Raycaster();
+  // Props a tab is about to write (setProps), drawn with the game's prop
+  // shaders (scene3d/mesh.glsl.js) in the map's light, one instanced mesh
+  // per blueprint. propEnv is what setMap read for them.
+  let propGroups = [];
+  let propMeshes = [];
+  const propOwned = [];
+  let propEnv = null;
+  const propCam = new THREE.Vector3();
+  let propStats = { drawn: 0, skipped: [] };
+
+  function dropProps() {
+    propMeshes.forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); });
+    propMeshes = [];
+    propOwned.forEach((t) => t.dispose());
+    propOwned.length = 0;
+  }
+
+  // Bilinear, in map units: a prop stands where the terrain is, not on the
+  // nearest grid post.
+  function groundAt(x, z) {
+    const x0 = Math.floor(x), z0 = Math.floor(z), fx = x - x0, fz = z - z0;
+    const a = heightAt(x0, z0), b = heightAt(x0 + 1, z0), c = heightAt(x0, z0 + 1), d = heightAt(x0 + 1, z0 + 1);
+    return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+  }
+
+  function buildProps() {
+    dropProps();
+    propStats = { drawn: 0, skipped: [] };
+    if (!terrain || !propEnv || !propGroups.length) return;
+    const tex = (img) => {
+      if (!img) return null;
+      const t = dataTexture(img.data instanceof Uint8Array ? img.data : new Uint8Array(img.data), img.width, img.height);
+      propOwned.push(t);
+      return t;
+    };
+    const one = (rgba) => { const t = dataTexture(new Uint8Array(rgba), 1, 1, { mips: false }); propOwned.push(t); return t; };
+    const white = one([255, 255, 255, 255]), black = one([0, 0, 0, 0]), flatNormal = one([128, 128, 128, 128]);
+    const l = propEnv.lighting;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const g of propGroups) {
+      const d = g.mesh;
+      // The game's prop shaders need the tangent frame and the second uv set.
+      if (!d?.tangents || !d?.binormals || !d?.uvs1) { propStats.skipped.push(g.key); continue; }
+      if (!g.instances?.length) continue;
+      const tech = meshTechniqueFor(g.shaderName) || { mode: 'NORMAL_MAPPED', alphaRef: 0x80, blend: false };
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(d.positions, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(d.normals, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(d.uvs, 2));
+      geo.setAttribute('tangent3', new THREE.BufferAttribute(d.tangents, 3));
+      geo.setAttribute('binormal3', new THREE.BufferAttribute(d.binormals, 3));
+      geo.setAttribute('uv1', new THREE.BufferAttribute(d.uvs1, 2));
+      geo.setIndex(new THREE.BufferAttribute(d.indices, 1));
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: MESH_VERTEX,
+        fragmentShader: MESH_FRAGMENT,
+        defines: { [tech.mode]: 1, GAME_SPACE: 1 },
+        transparent: !!tech.blend,
+        side: THREE.DoubleSide,
+        uniforms: {
+          albedoSampler: { value: tex(g.texture) || white },
+          normalsSampler: { value: tex(g.normalTexture) || flatNormal },
+          specularSampler: { value: tex(g.specTexture) || black },
+          environmentSampler: { value: propEnv.cube },
+          WaterRampSampler: { value: propEnv.ramp || black },
+          sunDirection: { value: v3(l.sunDirection ?? [0, 1, 0]) },
+          sunDiffuse: { value: v3(l.sunColor ?? [1, 1, 1]) },
+          sunAmbient: { value: v3(l.sunAmbience ?? [0.2, 0.2, 0.2]) },
+          shadowFill: { value: v3(l.shadowFillColor ?? [0, 0, 0]) },
+          lightMultiplier: { value: l.lightingMultiplier ?? 1.5 },
+          surfaceElevation: { value: propEnv.surface },
+          abyssElevation: { value: propEnv.abyss },
+          alphaRef: { value: tech.alphaRef },
+          cameraPos: { value: propCam },
+        },
+      });
+      const inst = new THREE.InstancedMesh(geo, mat, g.instances.length);
+      // The bounds are in game space, the camera looks at the mirrored map.
+      inst.frustumCulled = false;
+      g.instances.forEach((o, i) => {
+        const k = (g.scale || 1) * (o.scale || 1);
+        q.setFromAxisAngle(up, o.heading || 0);
+        m.compose(p.set(o.x, groundAt(o.x, o.z), o.z), q, s.set(k, k, k));
+        inst.setMatrixAt(i, m);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      propMeshes.push(inst);
+      propStats.drawn += g.instances.length;
+      scene.add(inst);
+    }
+  }
 
   function dropPins() {
     if (!pinMesh) return;
@@ -186,6 +279,8 @@ export function createTerrainScene(mount) {
 
   function clearMap() {
     dropPins();
+    dropProps();
+    propEnv = null;
     if (terrain) scene.remove(terrain);
     if (water) scene.remove(water);
     terrainMat?.dispose(); waterMat?.dispose();
@@ -217,6 +312,7 @@ export function createTerrainScene(mount) {
     const p = camera.position;
     const fa = new THREE.Vector3(p.x, p.y, -p.z);
     terrainMat.uniforms.CameraPosition.value.copy(fa);
+    propCam.copy(fa);
     const withWater = showWater && water;
     if (withWater) {
       waterMat.uniforms.ViewPosition.value.copy(fa);
@@ -315,6 +411,14 @@ export function createTerrainScene(mount) {
       terrain = new THREE.Mesh(geometry, terrainMat);
       scene.add(terrain);
 
+      const envCube = res.cube ? cubeTexture(res.cube) : new THREE.CubeTexture();
+      owned.push(envCube);
+      propEnv = {
+        lighting: l, cube: envCube, ramp,
+        surface: hasWater ? elevation : 0,
+        abyss: hasWater ? (ws.elevationAbyss ?? 0) : 0,
+      };
+
       if (hasWater) {
         const cube = res.cube ? cubeTexture(res.cube) : new THREE.CubeTexture();
         owned.push(cube);
@@ -372,8 +476,17 @@ export function createTerrainScene(mount) {
       camera.updateProjectionMatrix();
       frameMap({ reset: true });
       buildPins();
+      buildProps();
       return { technique: res.technique, family: tech.family, exact: tech.exact, hasWater };
     },
+
+    /** Props on the ground, one entry per blueprint: [{ mesh, texture,
+     *  normalTexture, specTexture, shaderName, scale, instances: [{ x, z,
+     *  heading, scale }] }], positions in map units (scene3d/load.js shapes). */
+    setProps(groups) { propGroups = Array.isArray(groups) ? groups : []; buildProps(); return propStats; },
+
+    /** What the last setProps drew, and the blueprints it could not. */
+    propStats: () => propStats,
 
     /** Pins on the ground: [{ x, z, color, selected }] in map units. */
     setPins(list) { pins = Array.isArray(list) ? list : []; buildPins(); },

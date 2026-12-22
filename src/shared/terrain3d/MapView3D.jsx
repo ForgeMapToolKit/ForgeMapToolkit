@@ -11,15 +11,29 @@
  * says which part of the map that preview shows ({ size, offsetX, offsetY }
  * in map units); without it, the whole map.
  *
+ * `props` are props the tab is about to write ([{ x, z, heading, blueprint }]
+ * in map units): they stand on the map as the game draws them, loaded only
+ * once the 3D view is open (usePropModels.js).
+ *
  *   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
  *   <MapPreview … render3d={render3d} />
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMapTerrain } from './useMapTerrain.js';
+import { usePropModels } from './usePropModels.js';
 import './MapView3D.css';
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], onPick, extras = null }) {
+const NO_PROPS = [];
+
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, onPick, extras = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName });
+  const models = usePropModels(props, mapName);
+  const [drawn, setDrawn] = useState(null);
+  useEffect(() => {
+    const stats = t.sceneRef.current?.setProps(models.groups);
+    setDrawn(stats ? { ...stats } : null);
+  }, [models.groups, t.status, t.sceneRef]);
+  const placed = models.groups.reduce((n, g) => n + g.instances.length, 0);
   const down = useRef(null);
   const full = t.status?.size?.[0] || 0;
   const size = Number(frame?.size) || full || 1;
@@ -42,13 +56,18 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], onPick
   const st = t.status;
   return (
     <div className="mv3d">
-      <div ref={t.mountRef} className="mv3d-mount" onPointerDown={onPointerDown} onPointerUp={onPointerUp} />
+      <div ref={t.mountRef} className="mv3d-mount" data-props-drawn={drawn?.drawn ?? ''} onPointerDown={onPointerDown} onPointerUp={onPointerUp} />
       {t.failed && <div className="mv3d-note">3D view unavailable: no WebGL context</div>}
       {!t.failed && !mapFolder && <div className="mv3d-note">Pick a map to see it in 3D</div>}
       {!t.failed && st?.loading && <div className="mv3d-note">Loading the terrain…</div>}
       {!t.failed && st?.error && <div className="mv3d-note" role="alert">{st.error}</div>}
       <div className="mv3d-bar">
         {st?.technique && <span className="mv3d-tech">{st.technique}{st.exact === false ? ' · approximated' : ''}</span>}
+        {props.length > 0 && (
+          <span className="mv3d-props" title={models.missing.length ? `Not found: ${models.missing.join(', ')}` : undefined}>
+            {models.loading ? 'Loading props…' : `${placed.toLocaleString()} props${models.missing.length ? ` · ${models.missing.length} blueprint${models.missing.length > 1 ? 's' : ''} not found` : ''}`}
+          </span>
+        )}
         {extras}
         <button type="button" className="mv3d-btn" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
       </div>

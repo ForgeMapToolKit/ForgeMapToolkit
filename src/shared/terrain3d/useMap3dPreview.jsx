@@ -6,13 +6,13 @@ import { useCallback, useMemo } from 'react';
 import MapView3D from './MapView3D.jsx';
 import { finalizeMapName } from '../map-logic/mapGeometry.js';
 
-export default function useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX = 0, mapOffsetY = 0 }) {
+export default function useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX = 0, mapOffsetY = 0, props }) {
   const name = (mapName || '').trim();
   const root = (mapsFolderPath || settings?.mapsFolder || '').trim();
   const folderName = name ? finalizeMapName(name) : '';
   const mapFolder = folderName && root ? `${root}\\${folderName}` : '';
   const frame = useMemo(() => ({ size: mapSize, offsetX: mapOffsetX, offsetY: mapOffsetY }), [mapSize, mapOffsetX, mapOffsetY]);
   return useCallback(({ pins, onPick }) => (
-    <MapView3D mapFolder={mapFolder} mapName={folderName} frame={frame} pins={pins} onPick={onPick} />
-  ), [mapFolder, folderName, frame]);
+    <MapView3D mapFolder={mapFolder} mapName={folderName} frame={frame} pins={pins} props={props} onPick={onPick} />
+  ), [mapFolder, folderName, frame, props]);
 }

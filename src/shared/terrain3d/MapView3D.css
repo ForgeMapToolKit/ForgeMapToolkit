@@ -48,3 +48,4 @@
 }
 
 .mv3d-btn:hover { border-color: var(--ink-50); }
+.mv3d-props { color: var(--ink-80); }
