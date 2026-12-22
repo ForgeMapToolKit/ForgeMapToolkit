@@ -225,8 +225,11 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
       if (createdName) setMapName(createdName);
       await luxuryAlert({
         title:   'Biome Applied',
+        // What the main process did, not the plan: with the Props channel
+        // off the plan still counts instances it would remap.
         message: `${createdName || mapName} is now ${preset.label} — ${res.touched} field group(s) rewritten.`
-               + (propPlan.changedInstances ? `\n${propPlan.changedInstances} prop instance(s) remapped.` : ''),
+               + (res.report?.props?.remapped ? `\n${res.report.props.remapped} prop instance(s) remapped.` : '')
+               + (res.report?.props?.dropped ? `\n${res.report.props.dropped} prop instance(s) removed.` : ''),
         type: 'success',
       });
       await readBiome();
@@ -236,7 +239,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     } finally {
       setApplying(false); setApplyMsg('');
     }
-  }, [ready, newVersion, mapName, preset, patch, propPlan, resolveMap, readBiome, onRecordSnapshot, setMapName]);
+  }, [ready, newVersion, mapName, preset, patch, resolveMap, readBiome, onRecordSnapshot, setMapName]);
 
   // ── Capture the current map as a preset ───────────────────────────────────
   const capture = useCallback(async () => {
