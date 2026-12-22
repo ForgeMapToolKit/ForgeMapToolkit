@@ -15,6 +15,7 @@ import './skyGradient.js';
 import './textureImport.js';
 import './gradient.js';
 import './levels.js';
+import './autoLevel.js';
 import './curves.js';
 import './hsv.js';
 import './tint.js';

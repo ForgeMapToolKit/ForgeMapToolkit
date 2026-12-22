@@ -427,8 +427,12 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   }, [setGraph]);
 
   const onAddNode = useCallback((type) => {
+    // In view and clear of the palette, with a little scatter so several
+    // added in a row do not stack exactly.
+    const spot = graphCtl.current?.freeSpot?.() ?? [40, 210];
+    const pos = [spot[0] + Math.random() * 60, spot[1] + Math.random() * 60];
     setGraph(g => {
-      const { graph: ng, id } = addNode(g, type, [40 + Math.random() * 60, 210 + Math.random() * 60]);
+      const { graph: ng, id } = addNode(g, type, pos);
       queueMicrotask(() => { setSelectedIds(new Set([id])); setSelectedEdge(null); });
       return ng;
     });

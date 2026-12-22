@@ -134,6 +134,18 @@ export default function NodeGraph({
         if (p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom) return null;
         return [(p.x - r.left - view.x) / view.zoom, (p.y - r.top - view.y) / view.zoom];
       },
+      // A graph point in the visible part of the canvas, clear of the node
+      // palette that docks over its left edge: where a new node goes.
+      freeSpot() {
+        const el = rootRef.current;
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const dock = el.parentElement?.querySelector('.ne-palette-dock')?.getBoundingClientRect();
+        const left = Math.max(r.left, dock && dock.right > r.left && dock.left <= r.left ? dock.right : r.left);
+        const cx = left + Math.max(40, (r.right - left) * 0.3);
+        const cy = r.top + r.height * 0.4;
+        return [(cx - r.left - view.x) / view.zoom, (cy - r.top - view.y) / view.zoom];
+      },
       fit(ids = null) {
         const el = rootRef.current;
         const list = (ids && ids.length ? ids : Object.keys(graph.nodes)).filter(id => graph.nodes[id]);
