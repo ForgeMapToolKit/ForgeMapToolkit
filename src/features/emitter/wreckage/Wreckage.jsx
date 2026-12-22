@@ -16,6 +16,7 @@ import {
   ensureDir, writeFile, injectPropsLua,
   drawPlacementCanvas,
   usePersistentState, useMapInfo, useScmapPreview, useUndoHistory,
+  moveCoords, removeCoords, editMarkedCoords,
 } from '../../../shared/map-logic';
 import WreckageConfiguration from './Configuration.jsx';
 import WreckageUnits from './Units.jsx';
@@ -1482,7 +1483,12 @@ TypeClass = ${instanceName}`;
       readoutRef={coordReadoutRef}
       markers={markers}
       onMarkerDelete={(marker) => deleteCoordinate(marker.unitIdx, marker.coordIdx)}
-      markerTitle={(marker) => `${marker.unitType} - Click to delete`}
+      onMarkersMove={(list, dx, dz) => {
+        const ms = parseFloat(mapSize) || 1024;
+        setUnits(prev => editMarkedCoords(prev, list, 'unitIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));
+      }}
+      onMarkersDelete={(list) => setUnits(prev => editMarkedCoords(prev, list, 'unitIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: true })))}
+      markerTitle={(marker) => `${marker.unitType} — Click to delete, drag to move, Shift+click to pick several`}
       showPlaceholder={!previewImage && units.every(u => u.coordinates.every(c => !c.x))}
       placeholder="Click on canvas to place units"
       legendTitle="Unit Legend"

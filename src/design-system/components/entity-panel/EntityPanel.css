@@ -1323,3 +1323,15 @@
   color: var(--ink-72);
   border-bottom-color: color-mix(in srgb, var(--tab-color) 70%, var(--ink-35));
 }
+
+/* Picked with Shift+click; moved together by a drag, removed with Delete. */
+.ec-marker--picked {
+  outline: 2px dashed var(--ink-95);
+  outline-offset: 3px;
+}
+
+.ec-marker--moving {
+  transition: none;
+  cursor: grabbing;
+  opacity: 0.85;
+}

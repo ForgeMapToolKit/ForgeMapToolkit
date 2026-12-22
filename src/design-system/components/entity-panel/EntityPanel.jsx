@@ -481,6 +481,12 @@ export const MapPreview = ({
   readoutRef,
   markers = [],
   onMarkerDelete,
+  /* Optional. With it a marker can be dragged to a new place, Shift+click
+     picks several, and a drag on a picked one moves them all:
+     onMarkersMove(markers, dxPercent, dzPercent). Delete removes the picked
+     ones through onMarkersDelete(markers); Esc lets them go. */
+  onMarkersMove,
+  onMarkersDelete,
   markerTitle = () => '',
   showPlaceholder,
   placeholder,
@@ -504,6 +510,65 @@ export const MapPreview = ({
      it into the .preview-panel ancestor (set overflow:visible under the
      .wr-tab scope) so it can sit at the canvas edge and reach the void. */
   const [railHost, setRailHost] = useState(null);
+  const canMove = typeof onMarkersMove === 'function';
+  const [picked, setPicked] = useState(() => new Set());
+  const [drag, setDrag] = useState(null);
+  const dragRef = useRef(null);
+  const markerLayerRef = useRef(null);
+  const pickedMarkers = markers.filter((m) => picked.has(m.id));
+  const pickedRef = useRef(pickedMarkers);
+  pickedRef.current = pickedMarkers;
+
+  useEffect(() => {
+    if (!canMove) return undefined;
+    const onKey = (e) => {
+      if (!pickedRef.current.length) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.key === 'Escape') { setPicked(new Set()); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && onMarkersDelete) {
+        e.preventDefault();
+        onMarkersDelete(pickedRef.current);
+        setPicked(new Set());
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canMove, onMarkersDelete]);
+
+  const markerDown = (e, marker) => {
+    if (!canMove || e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const rect = markerLayerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const ids = picked.has(marker.id) ? new Set(picked) : new Set([marker.id]);
+    dragRef.current = { marker, ids, rect, x0: e.clientX, y0: e.clientY, shift: e.shiftKey, dx: 0, dz: 0, moved: false };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+  };
+  const markerMove = (e) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const px = e.clientX - d.x0;
+    const py = e.clientY - d.y0;
+    if (!d.moved && Math.hypot(px, py) < 4) return;
+    d.moved = true;
+    d.dx = (px / d.rect.width) * 100;
+    d.dz = (py / d.rect.height) * 100;
+    setDrag({ ids: d.ids, dx: d.dx, dz: d.dz });
+  };
+  const markerUp = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (!d) return;
+    if (d.moved) { onMarkersMove(markers.filter((m) => d.ids.has(m.id)), d.dx, d.dz); return; }
+    if (d.shift) {
+      setPicked((prev) => { const n = new Set(prev); if (n.has(d.marker.id)) n.delete(d.marker.id); else n.add(d.marker.id); return n; });
+      return;
+    }
+    onMarkerDelete(d.marker);
+  };
   useEffect(() => {
     if (!legendCollapsible) { setRailHost(null); return; }
     setRailHost(containerRef?.current?.closest('.preview-panel') || null);
@@ -549,22 +614,29 @@ export const MapPreview = ({
           <div className="ec-canvas-scan" aria-hidden="true" />
           <div className="ec-canvas-readout" ref={readoutRef}>X  -  Z</div>
 
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' }}>
-            {markers.map(marker => (
+          <div ref={markerLayerRef} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' }}>
+            {markers.map(marker => {
+              const moving = drag?.ids.has(marker.id);
+              return (
               <div
                 key={marker.id}
-                onClick={(e) => { e.stopPropagation(); onMarkerDelete(marker); }}
-                className={`ec-marker${marker.isSelected ? ' ec-marker--selected' : ''}`}
+                onClick={canMove ? (e) => e.stopPropagation() : (e) => { e.stopPropagation(); onMarkerDelete(marker); }}
+                onPointerDown={canMove ? (e) => markerDown(e, marker) : undefined}
+                onPointerMove={canMove ? markerMove : undefined}
+                onPointerUp={canMove ? markerUp : undefined}
+                onPointerCancel={canMove ? () => { dragRef.current = null; setDrag(null); } : undefined}
+                className={`ec-marker${marker.isSelected ? ' ec-marker--selected' : ''}${picked.has(marker.id) ? ' ec-marker--picked' : ''}${moving ? ' ec-marker--moving' : ''}`}
                 style={{
                   '--uc-color': marker.color,
-                  left: `${marker.x}%`,
-                  top: `${marker.z}%`,
+                  left: `${marker.x + (moving ? drag.dx : 0)}%`,
+                  top: `${marker.z + (moving ? drag.dz : 0)}%`,
                 }}
                 title={markerTitle(marker)}
               >
 
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {showPlaceholder && (

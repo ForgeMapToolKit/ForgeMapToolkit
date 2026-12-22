@@ -9,7 +9,7 @@ import EmitterLibraryOverlay from '../../../shared/libraries/emitter-library/Emi
 import { PropsHelp, PropsHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { MapPreview, MirrorDropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
-import { getMirroredCoords, kmLabel, ensureDir, writeFile, injectPropsLua, resolveToolkitEmitterPublicPaths, drawPlacementCanvas, usePersistentState, useMapInfo, useScmapPreview, useUndoHistory, } from '../../../shared/map-logic';
+import { getMirroredCoords, kmLabel, ensureDir, writeFile, injectPropsLua, resolveToolkitEmitterPublicPaths, drawPlacementCanvas, usePersistentState, useMapInfo, useScmapPreview, useUndoHistory, moveCoords, removeCoords, editMarkedCoords, } from '../../../shared/map-logic';
 import PropsConfiguration from './Configuration.jsx';
 import PropsPropList from './PropList.jsx';
 import PropsExport from './Export.jsx';
@@ -1136,7 +1136,12 @@ TypeClass = ${instanceName}`;
             containerRef={canvasContainerRef}
             markers={markers}
             onMarkerDelete={(marker) => deleteCoordinate(marker.propIdx, marker.coordIdx)}
-            markerTitle={(marker) => `${marker.propName} — Click to delete`}
+            onMarkersMove={(list, dx, dz) => {
+              const ms = parseFloat(mapSize) || 1024;
+              setProps(prev => editMarkedCoords(prev, list, 'propIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));
+            }}
+            onMarkersDelete={(list) => setProps(prev => editMarkedCoords(prev, list, 'propIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: true })))}
+            markerTitle={(marker) => `${marker.propName} — Click to delete, drag to move, Shift+click to pick several`}
             showPlaceholder={!previewImage && props.every(p => p.coordinates.every(c => !c.x))}
             placeholder="Click on canvas to place props"
             legendTitle="Prop Legend"

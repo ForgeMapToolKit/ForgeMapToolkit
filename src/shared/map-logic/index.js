@@ -3,6 +3,7 @@ export * from './scmapIO';
 export * from './mapCanvas';
 export { usePersistentState } from './usePersistentState';
 export { useUndoHistory } from './useUndoHistory';
+export { moveCoords, removeCoords, editMarkedCoords } from './coordEdit';
 export { useMapInfo } from './useMapInfo';
 export { useScmapPreview } from './useScmapPreview';
 export { loadImageChannel, sampleChannel } from './imageChannels';

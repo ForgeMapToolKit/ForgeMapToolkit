@@ -220,6 +220,9 @@ function SectionCanvas() {
       <Block title="Undo">
         <KV rows={[
           [<Tag>Ctrl+Z</Tag>, 'Takes back the last change to the cards: a placed or deleted point, a cleared list, an edited field.'],
+          [<Tag>Drag a point</Tag>, 'Moves it. Its mirrored point follows to the mirror position.'],
+          [<Tag>Shift+Click</Tag>, 'Picks a point without deleting it. Dragging a picked point moves all picked points together.'],
+          [<Tag>Delete</Tag>, 'Removes the picked points and their mirrored points. Esc lets them go.'],
           [<Tag>Ctrl+Y</Tag>, <>Puts it back again, as does <Tag>Ctrl+Shift+Z</Tag>.</>],
         ]} />
         <p>

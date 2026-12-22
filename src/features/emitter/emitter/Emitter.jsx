@@ -18,6 +18,7 @@ import {
   ensureDir, writeFile, injectPropsLua,
   resolveToolkitEmitterPublicPaths, drawPlacementCanvas,
   usePersistentState, useMapInfo, useScmapPreview, useUndoHistory,
+  moveCoords, removeCoords, editMarkedCoords,
 } from '../../../shared/map-logic';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
@@ -812,7 +813,12 @@ TypeClass = ${pairName}`;
             containerRef={canvasContainerRef}
             markers={markers}
             onMarkerDelete={(marker) => deleteCoordinate(marker.entityIdx, marker.coordIdx)}
-            markerTitle={(marker) => `${marker.label} — Click to delete`}
+            onMarkersMove={(list, dx, dz) => {
+              const ms = parseFloat(mapSize) || 1024;
+              setEmitterCards(prev => editMarkedCoords(prev, list, 'entityIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));
+            }}
+            onMarkersDelete={(list) => setEmitterCards(prev => editMarkedCoords(prev, list, 'entityIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: false })))}
+            markerTitle={(marker) => `${marker.label} — Click to delete, drag to move, Shift+click to pick several`}
             showPlaceholder={!previewImage && emitterCards.every(c => c.coordinates.every(coord => !coord.x))}
             placeholder="Click on canvas to place emitters"
             legendTitle="Emitter Legend"
