@@ -3,20 +3,21 @@ import '../../../design-system/index.css';
 import './Settings.css';
 import { SettingsHelp, SettingsHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
+import { TOOLS, CATEGORIES } from '../../../app/home/data/toolRegistry.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
+// Start Tab choices: every active tool by its navigation id, grouped as in
+// the navbar. Built from the registry so a new tab is offered without an
+// edit here, and no choice can name a route that does not exist.
+const TAB_GROUPS = CATEGORIES
+  .map(c => ({
+    label: c.navLabel || c.homeLabel,
+    options: TOOLS.filter(t => t.category === c.key && t.status === 'active').map(t => ({ value: t.id, label: t.label })),
+  }))
+  .filter(g => g.options.length > 0);
 const TAB_OPTIONS = [
-  { value: null,                label: 'Homepage (default)' },
-  { value: 'emitter',          label: 'Emitter' },
-  { value: 'wreckages',        label: 'Wreckages' },
-  { value: 'props',            label: 'Props' },
-  { value: 'treemap',          label: 'TreeMap' },
-  { value: 'rockerosion',      label: 'Rock Erosion' },
-  { value: 'civilians',        label: 'Civilians' },
-  { value: 'stars',            label: 'Stars' },
-  { value: 'skybox-generator', label: 'Skybox Generator' },
-  { value: 'scmap',            label: 'SCMAP Editor' },
-  { value: 'contributions',    label: 'Contributions' },
+  { value: null, label: 'Homepage (default)' },
+  ...TAB_GROUPS.flatMap(g => g.options),
 ];
 
 const MAP_SIZES = ['256', '512', '1024', '2048'];
@@ -674,10 +675,14 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
           <span className="st-sublabel">Which tab opens automatically on launch</span>
         </div>
         <div className="st-select-wrap">
-          <select className="st-select" value={settings.startTab ?? ''}
+          <select className="st-select"
+            value={TAB_OPTIONS.some(o => o.value === settings.startTab) ? settings.startTab : ''}
             onChange={e => set('startTab', e.target.value || null)}>
-            {TAB_OPTIONS.map(o => (
-              <option key={String(o.value)} value={o.value ?? ''}>{o.label}</option>
+            <option value="">{TAB_OPTIONS[0].label}</option>
+            {TAB_GROUPS.map(g => (
+              <optgroup key={g.label} label={g.label}>
+                {g.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </optgroup>
             ))}
           </select>
           <span className="st-select-arrow" />
@@ -837,13 +842,13 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
         value={!!settings.scanOnStartup}
         onChange={v => set('scanOnStartup', v)}
         label="Scan library on startup"
-        sublabel="Automatically re-scans gamedata when the app launches (respects cache age setting)"
+        sublabel="Re-scans gamedata when the app launches, once the library is older than the maximum age below"
       />
       <Divider />
       <div className="st-field">
         <div className="st-field-header">
           <label className="st-label">Library Cache Max Age (days)</label>
-          <span className="st-sublabel">Re-scan if cache is older than this — 0 = never expire</span>
+          <span className="st-sublabel">Used by Scan library on startup — 0 = re-scan at every start</span>
         </div>
         <NumericInput min={0} max={365}
           value={settings.cacheMaxAgeDays ?? 0}
@@ -854,7 +859,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
         value={settings.hardwareAccel !== false}
         onChange={v => set('hardwareAccel', v)}
         label="Hardware Acceleration"
-        sublabel="Disable only if you see GPU-related rendering glitches"
+        sublabel="Disable only if you see GPU-related rendering glitches — takes effect after a restart"
       />
       <Divider />
       <Toggle

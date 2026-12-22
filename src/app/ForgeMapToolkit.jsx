@@ -8,7 +8,10 @@ import MegaNavbar from './navbar/Navbar.jsx';
 import FirstRunModal from './chrome/FirstRunModal.jsx';
 import UpdateModal from './chrome/UpdateModal.jsx';
 import ScanProgressBanner from './chrome/ScanProgressBanner.jsx';
-import { renderTab, preloadTabs, loadTab, CHROMELESS_SECTIONS } from './tabRoutes.jsx';
+import { renderTab, preloadTabs, loadTab, hasTab, CHROMELESS_SECTIONS } from './tabRoutes.jsx';
+
+// Start-tab values older versions offered under ids that are not routes.
+const START_TAB_ALIASES = { scmap: 'scmaptool' };
 import { loadPersistedShared, persistShared, projectMapName } from './sharedState.js';
 import Footer from './footer/Footer.jsx';
 import './ForgeMapToolkit.css';
@@ -90,8 +93,12 @@ const ForgeMapToolkit = () => {
     electronAPI().invoke('settings-load').then(s => {
       setSettings(s);
       if (s.firstRun) setShowFirstRun(true);
-      // The start tab's chunk first, so it mounts in one go (see loadTab).
-      else if (s.startTab) loadTab(s.startTab).then(() => setActiveSection(s.startTab));
+      else if (s.startTab) {
+        // An id that is no route (an old 'civilians') opens the start screen
+        // rather than an empty page. The chunk first, so it mounts in one go.
+        const start = START_TAB_ALIASES[s.startTab] ?? s.startTab;
+        if (hasTab(start)) loadTab(start).then(() => setActiveSection(start));
+      }
     });
 
     electronAPI().invoke('library-load').then(data => {

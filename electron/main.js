@@ -60,6 +60,17 @@ require('./services/dds').register();
 require('./services/texture-scanner');
 registerSettingsIpc();
 
+// Settings → Performance → Hardware Acceleration. Chromium reads this once,
+// before the app is ready, so the toggle takes effect on the next start.
+try {
+  if (readSettings().hardwareAccel === false) {
+    app.disableHardwareAcceleration();
+    log.info('Hardware acceleration off (Settings → Performance)');
+  }
+} catch (e) {
+  log.warn('Could not read the hardware acceleration setting:', e.message);
+}
+
 // ── withPathGuard: inject readSettings + log ──────────────────────────────────
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -329,13 +340,29 @@ app.whenReady().then(() => {
 
   setTimeout(async () => {
     const settings = readSettings();
+    // Settings → Performance: "Scan library on startup" re-scans a library
+    // that already exists, when it is older than "Library Cache Max Age"
+    // (0 = on every start). A missing library is always scanned.
+    let reason = null;
     if (!fs.existsSync(LIBRARIES_FILE)) {
+      reason = 'No libraries.json found';
+    } else if (settings.scanOnStartup) {
+      const maxAgeDays = Number(settings.cacheMaxAgeDays) || 0;
+      const ageDays = (Date.now() - fs.statSync(LIBRARIES_FILE).mtimeMs) / 86_400_000;
+      if (maxAgeDays === 0 || ageDays > maxAgeDays) {
+        reason = `Scan on startup (library is ${ageDays.toFixed(1)} days old, limit ${maxAgeDays || 'none'})`;
+      }
+    }
+    if (reason) {
       const hasPath = settings.faInstallPath || settings.fafPath;
       if (hasPath) {
-        log.info('No libraries.json found \u2014 running startup auto-scan');
+        log.info(`${reason} \u2014 running startup scan`);
         notifyRenderer('library-scan-started', {});
         try {
-          const libs = await runFullScan(settings, {});
+          // A re-scan keeps the user's own emitter tags, as the re-scan after
+          // a path change in Settings does.
+          const customTags = readLibraries()?.customEmitterTags || {};
+          const libs = await runFullScan(settings, customTags);
           notifyRenderer('library-scan-complete', {
             success: true,
             counts: { emitters: libs.emitters.length, props: libs.props.length, units: libs.units.length },

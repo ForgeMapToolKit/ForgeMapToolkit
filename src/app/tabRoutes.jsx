@@ -160,6 +160,10 @@ export function loadTab(id) {
   return type?.load ? type.load().catch(() => {}) : Promise.resolve();
 }
 
+/** Whether a section id names something renderTab can show. */
+export const hasTab = (id) =>
+  typeof id === 'string' && (id.startsWith(FOOTER_PREFIX) || Object.hasOwn(TAB_ROUTES, id));
+
 export const renderTab = (id, ctx) => {
   let element;
   if (typeof id === 'string' && id.startsWith(FOOTER_PREFIX)) {
