@@ -133,7 +133,9 @@ Adding a tab touches exactly three places (TAB_CONTRACT §5), with the same `id`
 ### Removed on 2026-12-22
 
 - The Co-Op versioner tab (`tabs/CoOp/`, `electron/modules/coop-versioner.js`): it did not
-  build and was not routed.
+  build and was not routed. The v2 work it belonged to is kept outside the repo in
+  `FMT_v2/` (`CoopVersionerTab/`, `CoopVersioner_help.jsx`, an identical
+  `coop-versioner.js`), next to the guides; bring it back from there.
 - `electron/modules/footer-content.js`: its register function was never called;
   `file-ipc.js` serves `read-footer-article`.
 - `src/App.js`, `src/index.js`: leftovers of the create-react-app template.
