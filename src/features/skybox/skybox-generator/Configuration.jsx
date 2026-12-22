@@ -7,7 +7,7 @@
  * Neu (Editor Live-Bridge): der Badge lebt in shared/editor-bridge; Bridge-Props in
  * Configuration. Keine IPC-Aufrufe hier — Handler kommen als Props vom Parent.
  */
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { hexToRgbArr, SKYBOX_PRESET_COLORS } from './utils.js';
 import { ColorPicker } from '../../../design-system/components/color-picker/ColorPicker.jsx';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';

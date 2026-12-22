@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { luxuryConfirm } from '../../../design-system/components/notifications/notifications';
 import {
   EntityCard, EntityCardGrid, AddTile, CoordinateList, DropSlot, Dropdown,

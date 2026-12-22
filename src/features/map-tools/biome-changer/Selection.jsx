@@ -1,4 +1,3 @@
-import React from 'react';
 import { BIOME_CHANNELS } from '../../../shared/map-logic';
 
 /**

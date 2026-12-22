@@ -3,7 +3,6 @@
  *
  * Rein präsentational.
  */
-import React from 'react';
 import { EntityCardGrid, EntityCard, AddTile } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { PLANET_UV_COLORS } from './utils.js';
 

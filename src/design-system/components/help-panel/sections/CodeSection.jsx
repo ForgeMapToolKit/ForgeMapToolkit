@@ -20,7 +20,7 @@
  *   <CodeSection lang="bash" code="fmtk export --map mymap --output ./out" lineNumbers={false} />
  */
 
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import './sections.css';
 
 /* ══════════════════════════════════════════════════════════════════
@@ -82,8 +82,6 @@ function tokeniseLua(line) {
 }
 
 /* ── JSON ───────────────────────────────────────────────────────── */
-
-const JSON_BOOLEANS = new Set(['true', 'false', 'null']);
 
 function tokeniseJson(line) {
   const tokens = [];

@@ -1,4 +1,3 @@
-import React from 'react';
 import Settings from '../../features/system/settings/Settings.jsx';
 
 const FirstRunModal = ({ onDone, onSkip }) => (

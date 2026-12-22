@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import AddCustomProp from './AddCustomProp';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
@@ -268,9 +268,6 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
       return;
     }
 
-    // Validate: props with adjustments must have a name set
-    const unnamed = customProps.filter(p => p.adjustments && !p.customName?.trim() &&
-      !p.targetBpPath.split('/').pop().replace(/_prop\.bp$/i,''));
     // Also check for duplicate names
     const names = customProps.filter(p => p.adjustments).map(p =>
       p.customName?.trim() || p.targetBpPath.split('/').pop().replace(/_prop\.bp$/i,''));

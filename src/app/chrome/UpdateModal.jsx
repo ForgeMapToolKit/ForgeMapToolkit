@@ -1,4 +1,3 @@
-import React from 'react';
 import { electronAPI } from '../../ipc';
 
 const UpdateModal = ({ currentVersion, latestVersion, downloadUrl, onClose }) => (

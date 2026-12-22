@@ -28,9 +28,6 @@ function push(wc, type, text) {
 }
 
 /* eslint-disable no-control-regex -- ANSI escape sequences start with ESC */
-const ANSI_RE = /\x1b\[[0-9;]*m/g;
-const stripAnsi = s => String(s).replace(ANSI_RE, '');
-
 const HEADING_RE = /\x1b\[36m\x1b\[1m/; // C.cyan + C.bold
 const FLAG_RE    = /\x1b\[33m/;         // C.yellow
 const ACCENT_RE  = /\x1b\[36m/;         // C.cyan allein

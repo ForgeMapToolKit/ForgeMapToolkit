@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import './UnitLibrary.css';
 import { electronAPI } from '../../../ipc';
 
@@ -146,7 +146,7 @@ async function fetchSortOverrides() {
       }
     }
     return cleaned;
-  } catch (e) {
+  } catch {
     return {};
   }
 }
@@ -249,7 +249,7 @@ async function loadFactionIcon(factionId) {
     if (!ipc) return null;
     const res = await ipc.invoke('load-faction-icon', { name: key });
     if (res?.success) iconCache[key] = res.dataUrl;
-  } catch (e) {
+  } catch {
     // silently ignore — fallback icon will show
   }
   return iconCache[key];
@@ -302,7 +302,6 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOverrides, setSortOverrides] = useState({});
   const [blacklist, setBlacklist] = useState(new Set());
-  const [assetBaseUrl, setAssetBaseUrl] = useState('');
   const searchRef = useRef(null);
 
   useEffect(() => { searchRef.current?.focus(); }, []);
@@ -311,7 +310,6 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
   useEffect(() => {
     fetchSortOverrides().then(ov => setSortOverrides(ov));
     fetchBlacklist().then(bl => setBlacklist(bl));
-    try { const ipc = getIpcRenderer(); if (ipc) ipc.invoke('get-asset-base-url').then(r => { if (r?.baseUrl) setAssetBaseUrl(r.baseUrl); }); } catch(_) {}
   }, []);
 
   const factions = useMemo(() => {

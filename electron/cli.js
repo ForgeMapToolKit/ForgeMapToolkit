@@ -29,7 +29,7 @@
 const path      = require('path');
 const fs        = require('fs');
 const readline  = require('readline');
-const { execFile, spawn } = require('child_process');
+const { execFile } = require('child_process');
 
 const scmapUtils = require('./infra/scmap-files');
 const {
@@ -169,7 +169,7 @@ async function cmdRepack(pos, flags) {
   const mapName = pos[0];
   if (!mapName) throw new Error('Usage: repack <map-name> [--out <output.scmap>]');
 
-  const { scmapPath, bareMapName, mapFolder } = resolveMap(mapName);
+  const { scmapPath, bareMapName } = resolveMap(mapName);
 
   const unpackDir = flags.from
     ? path.resolve(flags.from)

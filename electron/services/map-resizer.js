@@ -18,8 +18,8 @@
 
 const path  = require('path');
 const fs    = require('fs');
-const { log, yieldTick } = require('../infra/logger');
-const { readSettings, SCMAP_DIR } = require('./settings');
+const { log } = require('../infra/logger');
+const { readSettings } = require('./settings');
 const { backupMapLua } = require('./backup');
 const scmapUtils = require('../domain/scmap');
 
@@ -812,7 +812,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
       { name: 'waterMap.dds',        srcW: fromSize/2, srcH: fromSize/2, dstW: toSize/2, dstH: toSize/2 },
     ];
 
-    for (const { name, srcW, srcH, dstW, dstH } of ddsFiles) {
+    for (const { name, dstW, dstH } of ddsFiles) {
       const ddsp = path.join(unpackFolder, name);
       if (!fs.existsSync(ddsp)) { log.debug(`[mr] ${name} not found — skipping`); continue; }
 
@@ -929,7 +929,7 @@ function _ddsJsFallback(ddsp, buf, actualW, actualH, dstW, dstH, name, resampleR
 }
 
 // ── scaleSaveLua ──────────────────────────────────────────────────────────────
-async function scaleSaveLua({ mapFolder, factor, toSize, scaleMarkers, scaleAreas }) {
+async function scaleSaveLua({ mapFolder, factor, scaleMarkers, scaleAreas }) {
   try {
     const files    = fs.readdirSync(mapFolder);
     const saveName = files.find(f => f.toLowerCase().endsWith('_save.lua'));

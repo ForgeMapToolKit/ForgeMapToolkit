@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import '../../index.css';
 
 /**
@@ -307,34 +307,6 @@ const LayoutW = ({
 
 // ─── Ghost tracker ────────────────────────────────────────────────────────────
 
-function useGhostRect(bodyRef, mainRef, columnRef) {
-  const [ghostRect, setGhostRect] = useState(null);
-
-  useEffect(() => {
-    const update = () => {
-      const main   = mainRef.current;
-      const column = columnRef.current;
-      const body   = bodyRef.current;
-      if (!main || !column || !body) return;
-      const mainBox   = main.getBoundingClientRect();
-      const columnBox = column.getBoundingClientRect();
-      const bodyBox   = body.getBoundingClientRect();
-      setGhostRect({
-        left:  mainBox.left - bodyBox.left,
-        width: columnBox.right - mainBox.left,
-      });
-    };
-
-    update();
-    const ro = new ResizeObserver(update);
-    [mainRef, columnRef, bodyRef].forEach(r => r.current && ro.observe(r.current));
-    window.addEventListener('resize', update);
-    return () => { ro.disconnect(); window.removeEventListener('resize', update); };
-  }, [bodyRef, mainRef, columnRef]);
-
-  return ghostRect;
-}
-
 // ─── TabLayout ────────────────────────────────────────────────────────────────
 
 const TabLayout = ({
@@ -400,7 +372,6 @@ const TabLayout = ({
   const bodyRef   = useRef(null);
   const mainRef   = useRef(null);
   const columnRef = useRef(null);
-  const ghostRect = useGhostRect(bodyRef, mainRef, columnRef);
 
   const renderLayout = () => {
     if (!currentSection) return null;

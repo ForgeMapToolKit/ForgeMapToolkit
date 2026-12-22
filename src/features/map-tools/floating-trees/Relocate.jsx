@@ -1,4 +1,3 @@
-import React from 'react';
 import { shortName } from './severity.js';
 
 /**

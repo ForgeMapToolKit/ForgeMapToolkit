@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, createContext, useContext, useCallback } from 'react';
+import { useState, useEffect, useRef, createContext, useContext, useCallback } from 'react';
 import '../design-system/modals-root.css';
 import { commitHistoryEntry } from '../shared/ScmapHistoryTracker.js';
 import HomeScreen from './home/HomeScreen.jsx';
@@ -190,11 +190,6 @@ electronAPI().invoke('check-update').then(res => {
 
   const handleRecordSnapshot = useCallback((tabId, mapName, snapBefore, snapAfter) => {
     commitHistoryEntry(tabId, mapName, snapBefore, snapAfter);
-  }, []);
-
-  // Restore a snapshot: merge snapshot keys back into sharedState
-  const handleRestoreSnapshot = useCallback((tabId, snapshot) => {
-    setSharedState(prev => ({ ...prev, ...snapshot }));
   }, []);
 
   const updateShared = (key, val) => setSharedState(prev => ({ ...prev, [key]: val }));

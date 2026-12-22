@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback, useMemo, useState } from 'react';
+import { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import './FooterContentViewer.css';
 import { electronAPI } from '../../../ipc';
 
@@ -75,7 +75,7 @@ function FooterContentViewer({
         }
         setRawHtml(text);
         setScriptTick((t) => t + 1);
-      } catch (e) {
+      } catch {
         setError(true);
       } finally {
         setLoading(false);

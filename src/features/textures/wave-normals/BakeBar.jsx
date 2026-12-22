@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * The bake action, docked to the bottom of the preview panel.

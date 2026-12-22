@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useMemo } from 'react';
+import { useRef, useEffect, useMemo } from 'react';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { BIOME_ROLES } from '../../../shared/map-logic';
 

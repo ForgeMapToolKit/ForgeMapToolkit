@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import HeaderRegister from './components/HeaderRegister.jsx';
 import ProjectionStage from './components/ProjectionStage.jsx';
 import ToolRail from './components/ToolRail.jsx';

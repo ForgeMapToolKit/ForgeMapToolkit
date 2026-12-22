@@ -9,7 +9,7 @@
  * Channels.jsx and Cards.jsx — re-check them there when those change.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import HelpConsole, { HelpButton } from '../../../design-system/components/help-panel/HelpPanel.jsx';
 import {
   WorkflowSection,

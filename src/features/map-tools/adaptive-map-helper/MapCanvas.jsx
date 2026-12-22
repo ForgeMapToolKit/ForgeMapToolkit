@@ -89,7 +89,6 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
     const src = hitKind==='mass' ? parsed.mass[hitKey] : parsed.hydro[hitKey];
     if (!src) return null;
     const pool = hitKind==='mass' ? parsed.mass : parsed.hydro;
-    const half = mapSize / 2;
 
     // Three possible mirror positions depending on map symmetry axis
     const candidates = [

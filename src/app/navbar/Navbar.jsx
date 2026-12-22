@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CATEGORIES, getToolsByCategory, getTool } from '../home/data/toolRegistry.js';
 import NavbarPanel from './navbar-panel/NavbarPanel.jsx';

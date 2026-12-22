@@ -126,8 +126,6 @@ function buildHeader({ width, height, mipCount, format }) {
 const COLOR_W0 = [1, 0, 2 / 3, 1 / 3];
 /** Weight of endpoint 0 for each BC4 index — 8-value mode. */
 const ALPHA8_W0 = [1, 0, 6 / 7, 5 / 7, 4 / 7, 3 / 7, 2 / 7, 1 / 7];
-/** …and 6-value mode; indices 6 and 7 are the absolute 0 and 255. */
-const ALPHA6_W0 = [1, 0, 4 / 5, 3 / 5, 2 / 5, 1 / 5];
 
 const q5 = v => Math.max(0, Math.min(31, Math.round((v * 31) / 255)));
 const q6 = v => Math.max(0, Math.min(63, Math.round((v * 63) / 255)));

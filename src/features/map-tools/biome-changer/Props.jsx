@@ -1,4 +1,3 @@
-import React from 'react';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { PROP_POLICIES } from '../../../shared/map-logic';
 

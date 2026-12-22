@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * TerrainType · Section 03 — Output.

@@ -1,4 +1,3 @@
-import React from 'react';
 import { FLOAT_VERDICT_LABEL } from '../../../shared/map-logic';
 import { severityClass, shortName } from './severity.js';
 

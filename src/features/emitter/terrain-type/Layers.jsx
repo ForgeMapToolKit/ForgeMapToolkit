@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import { useRef, useEffect } from 'react';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 /**

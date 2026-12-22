@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { EntityCard, EntityCardGrid, AddTile, Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { STYLE_OPTIONS, withRuleDefaults } from './placement.js';
 

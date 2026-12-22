@@ -144,7 +144,6 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   }, [setSpecs, loadSpec, activeId, setActiveId]);
 
   const addReferenceObject = useCallback((unitId) => {
-    const unit = REFERENCE_UNITS.find(u => u.id === unitId);
     const spec = { id: newId(), kind: 'reference', unitId, visible: true };
     setSpecs(list => [...list, spec]);
     setAssets(a => ({ ...a, [spec.id]: { loading: true, asset: null, error: null } }));

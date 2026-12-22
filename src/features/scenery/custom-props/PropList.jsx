@@ -1,4 +1,3 @@
-import React from 'react';
 import { EntityCard, EntityCardGrid, AddTile } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import PropPreviewImg from './PropPreviewImg.jsx';
 

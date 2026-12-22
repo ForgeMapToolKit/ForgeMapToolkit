@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { EntityCard, EntityCardGrid, AddTile, DropSlot } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 /* Collapsible per-card subsection — same idiom as RockErosion's RulePrefsBlock:

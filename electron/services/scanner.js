@@ -17,7 +17,7 @@ const { app, ipcMain } = require('electron');
 const { broadcast } = require('../infra/events');
 const { openArchive } = require('../infra/archives');
 const { log, yieldTick } = require('../infra/logger');
-const { readSettings, writeSettings, LIBRARIES_FILE, getGamedataPaths } = require('./settings');
+const { readSettings, LIBRARIES_FILE, getGamedataPaths } = require('./settings');
 
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -838,7 +838,7 @@ ipcMain.handle('library-invalidate', async () => {
  * Register library IPC handlers.
  * @param {{ log, readSettings, getGamedataPaths }} deps
  */
-function register(deps) {
+function register() {
   // handlers registered at module load time via ipcMain.handle above
 }
 

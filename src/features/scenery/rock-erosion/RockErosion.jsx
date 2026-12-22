@@ -1,5 +1,5 @@
 // ─── IMPORTS ────────────────────────────────────────────────────────────────
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './RockErosion.css';

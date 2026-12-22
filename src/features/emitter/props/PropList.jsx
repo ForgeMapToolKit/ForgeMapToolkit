@@ -1,4 +1,3 @@
-import React from 'react';
 import { luxuryConfirm } from '../../../design-system/components/notifications/notifications';
 import { EntityCard, EntityCardGrid, AddTile, CoordinateList, EmitterToggleBlock } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 

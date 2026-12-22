@@ -1,5 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import SlatRow from '../slat-row/SlatRow.jsx';
 import Register from '../register/Register.jsx';
 import './NavbarPanel.css';

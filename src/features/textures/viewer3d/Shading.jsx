@@ -15,7 +15,7 @@
  * switch — selection and freeze reset, the graph itself does not.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../../shared/texture-graph/engine/nodes/index.js'; // side-effect: populate the registry
 // Reuses the node-card/socket/wire vocabulary (.ne-*) that NodeGraph and
 // Inspector render — this pane never wears .node-editor-tab, so those rules

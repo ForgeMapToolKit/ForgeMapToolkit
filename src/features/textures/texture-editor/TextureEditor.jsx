@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, useCallback, useReducer } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback, useReducer } from 'react';
 import '../../../shared/texture-graph/TextureEditor.css';
 import '../../../shared/texture-graph/engine/nodes/index.js'; // side-effect: populate the registry
 

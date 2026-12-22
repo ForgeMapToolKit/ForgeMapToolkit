@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import '../../../design-system/index.css';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';

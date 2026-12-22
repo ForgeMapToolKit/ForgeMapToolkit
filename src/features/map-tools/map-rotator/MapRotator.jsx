@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import '../../../design-system/index.css';
 import '../../../design-system/shared.css';

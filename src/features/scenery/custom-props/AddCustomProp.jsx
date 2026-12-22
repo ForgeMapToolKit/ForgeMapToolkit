@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import './AddCustomProp.css';
 import { luxuryAlert } from '../../../design-system/components/notifications/notifications';
 import { DropSlot, ToggleSwitch } from '../../../design-system/components/entity-panel/EntityPanel';
@@ -224,16 +224,6 @@ function NumField({ label, value, onChange, min, step = 0.01 }) {
   );
 }
 
-// ── BpVal — display a parsed bp value ────────────────────────────────────────
-function BpVal({ label, value, wide }) {
-  return (
-    <div className={`acpo-bp-val${wide ? ' wide' : ''}`}>
-      <span className="acpo-bp-val-label">{label}</span>
-      <span className="acpo-bp-val-value">{String(value ?? '—')}</span>
-    </div>
-  );
-}
-
 // ── groupPropFiles ───────────────────────────────────────────────────────────
 // Given a list of _prop.bp files and all .scm / texture files in the same folder,
 // pairs each prop with its files using progressive-fallback name matching.
@@ -306,7 +296,7 @@ async function groupPropFiles(bpFiles, scmFiles, texFiles) {
 }
 
 // ── Main overlay ──────────────────────────────────────────────────────────────
-export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inline = false }) {
+export default function AddCustomPropOverlay({ onSaved, onClose, inline = false }) {
   // 'manual' | 'folder'
   const [inputMode, setInputMode] = useState('manual');
 
@@ -521,7 +511,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
   // ── Save: folder mode ────────────────────────────────────────────────────
   // Rebuild a prop.bp text with edited values, preserving the original structure
   // by doing targeted replacements on known keys.
-  const buildEditedBpText = (originalText, edits, propName) => {
+  const buildEditedBpText = (originalText, edits) => {
     if (!edits || Object.keys(edits).length === 0) return originalText;
     let t = originalText;
     const rep = (key, val) => { t = t.replace(new RegExp(`(${key}\\s*=\\s*)[\\d.eE+\\-]+`), `$1${val}`); };
@@ -662,11 +652,6 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
   };
 
   const handleSave = () => inputMode === 'folder' ? handleSaveFolder() : handleSaveManual();
-
-  const bpVals   = folderBp || {};
-  const hasBpData = folderBp && Object.entries(folderBp)
-    .filter(([k]) => !k.startsWith('_'))
-    .some(([, v]) => v !== undefined && v !== null);
 
   // ── Render ────────────────────────────────────────────────────────────────
   const OuterWrapper = ({ children }) => inline ? <>{children}</> : (

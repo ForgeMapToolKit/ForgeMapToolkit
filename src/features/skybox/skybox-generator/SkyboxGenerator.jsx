@@ -7,7 +7,7 @@
  * Nur: State/Hooks/Handler/Overlays/Render-Shell.
  * Keine Präsentationslogik — alles in Sektionsdateien.
  */
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import ReactDOM from 'react-dom';
 
 import '../../../design-system/shared.css';
@@ -21,7 +21,6 @@ import TabLayout                          from '../../../design-system/component
 // ── Libraries & Modals ───────────────────────────────────────────────────────
 import SkyboxLibrary, { fetchSkyboxLibrary } from '../../../shared/libraries/skybox-library/SkyboxLibrary';
 import { luxuryAlert }                       from '../../../design-system/components/notifications/notifications';
-import { generateReadme as buildReadme, writeReadme } from '../../../shared/readmeGenerator';
 
 // ── Sektions-Komponenten ──────────────────────────────────────────────────────
 import Configuration, { FullscreenDome, DomePreview } from './Configuration.jsx';
@@ -35,9 +34,7 @@ import Help                              from './Help.jsx';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 import {
-  hexToRgba,
   toHex,
-  parseWeights,
   uvRowsToOptions,
   uvRowsToWeights,
   buildStars,
@@ -53,8 +50,6 @@ import {
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
-// ─────────────────────────────────────────────────────────────────
-const ASSETS_RAW = 'https://raw.githubusercontent.com/ForgeMapToolKit/ForgeMapToolkit-Assets/main';
 const REF_SIZE   = 1024;
 
 // ══════════════════════════════════════════════════════════════════
@@ -165,7 +160,7 @@ const SkyboxGeneratorTab = ({
 
   // ── 2b. Abgeleiteter State ────────────────────────────────────
   // mapSize kommt AUSSCHLIESSLICH aus useMapInfo (Contract §3)
-  const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({
+  const { mapInfo, mapSize } = useMapInfo({
     mapName,
     mapsFolderPath,
     settings,

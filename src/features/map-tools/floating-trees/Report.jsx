@@ -1,4 +1,3 @@
-import React from 'react';
 import { FLOAT_VERDICT_LABEL } from '../../../shared/map-logic';
 
 // Looked up, not interpolated — see the note in Findings.jsx.

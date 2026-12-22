@@ -1,4 +1,3 @@
-import React from 'react';
 import { DropSlot, ToggleSwitch } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 /* ── CHANNEL_DEFS — the fixed, honest input contract ──────────────────

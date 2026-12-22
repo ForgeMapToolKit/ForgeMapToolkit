@@ -55,7 +55,7 @@ function resolveUserDataPath() {
   return path.join(os.homedir(), '.config', 'ForgeMapToolkit');
 }
 
-const { log, yieldTick, LOG_LEVELS, setVerboseIpc } = require('../infra/logger');
+const { log, LOG_LEVELS, setVerboseIpc } = require('../infra/logger');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FILE PATHS

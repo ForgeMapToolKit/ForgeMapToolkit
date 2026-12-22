@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { renderAnsi } from '../../../design-system/components/ansi/ansi.jsx';
 import { getAllHistory } from '../../../shared/ScmapHistoryTracker.js';
 import {

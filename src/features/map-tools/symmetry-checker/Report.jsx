@@ -1,4 +1,3 @@
-import React from 'react';
 
 // Looked up, not interpolated — see the note in Findings.jsx.
 const VERDICT_CLASS = {

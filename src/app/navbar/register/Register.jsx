@@ -1,4 +1,3 @@
-import React from 'react';
 import '../../../design-system/trace.css';
 import './Register.css';
 

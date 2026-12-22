@@ -11,7 +11,7 @@
 
 const path  = require('path');
 const fs    = require('fs');
-const { app, ipcMain, dialog } = require('electron');
+const { app, ipcMain } = require('electron');
 const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
 const scmapUtils = require('../infra/scmap-files');
@@ -127,7 +127,7 @@ ipcMain.handle('mr-duplicate-map-version', withPathGuard(
           if (entry.name.toLowerCase().endsWith('_scenario.lua')) {
             const mapVerPatched = text.replace(
               /(\bmap_version\s*=\s*)(\d+)/,
-              (m, pre, val) => `${pre}${newVersionNum}`
+              (m, pre) => `${pre}${newVersionNum}`
             );
             if (mapVerPatched !== text) { text = mapVerPatched; changed = true; }
           }
@@ -711,7 +711,7 @@ ipcMain.handle('preview-image-step', async (event, { step, mapName, width, heigh
 
     if (step === 'unpack') {
       // ── Step 1: unpack .scmap ─────────────────────────────────────────────
-      const res = await ipcMain.emit
+      await ipcMain.emit
         ? await new Promise((resolve) => {
             ipcMain.emit('scmap-unpack', { reply: resolve }, { scmapPath });
           })

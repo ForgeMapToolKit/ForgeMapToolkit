@@ -1,4 +1,3 @@
-import React from 'react';
 import PropPreviewImg from './PropPreviewImg.jsx';
 
 const FILE_TYPES = [

@@ -16,7 +16,6 @@ const { ipcMain, dialog, app } = require('electron');
 const path   = require('path');
 const fs     = require('fs');
 const https  = require('https');
-const crypto = require('crypto');
 // highlight.js serves only the guide editor, which is not routed yet (v2),
 // so it is a devDependency and is not packaged. Without it, saved guides
 // show their code blocks unhighlighted. Move it back to dependencies when
@@ -142,26 +141,6 @@ function readAsset(assetPath) {
   const filePath = safeResolve(ASSETS_ROOT, assetPath);
   if (!filePath || !fs.existsSync(filePath)) return null;
   return { filePath, ext: path.extname(filePath).toLowerCase().slice(1) };
-}
-
-function assetToDataUrl(assetPath) {
-  const asset = readAsset(assetPath);
-  if (!asset) return null;
-  const { filePath, ext } = asset;
-  const mimeMap = {
-    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-    gif: 'image/gif', webp: 'image/webp',
-    mp4: 'video/mp4', webm: 'video/webm', ogg: 'video/ogg', mov: 'video/quicktime',
-  };
-  const mime = mimeMap[ext];
-  if (!mime) return null;
-  return `data:${mime};base64,${fs.readFileSync(filePath).toString('base64')}`;
-}
-
-function assetToSvg(assetPath) {
-  const asset = readAsset(assetPath);
-  if (!asset || asset.ext !== 'svg') return null;
-  return fs.readFileSync(asset.filePath, 'utf-8');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

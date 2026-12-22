@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
+import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
 import './TextureEditor.css';
 import { DEFAULT_ADJUSTMENTS, adjHasChanges } from './adjustments';
 import { electronAPI } from '../../ipc';
@@ -172,7 +172,7 @@ const InfoBox = ({ title, children }) => (
 );
 
 // ── PropEditor ────────────────────────────────────────────────────────────────
-const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalProps, activePreviewUrl, onPassClick }, ref) {
+const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, activePreviewUrl, onPassClick }, ref) {
   // activePreviewUrl: overrides prop.previewUrl when a LOD sub-tab is active
   const resolvedPreviewUrl = activePreviewUrl ?? prop.previewUrl;
   // Session key for this specific prop's canvas history — include previewUrl so LOD tabs get separate caches
@@ -458,7 +458,6 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
 
   const canvasW = baseCanvas?.width  || 512;
   const canvasH = baseCanvas?.height || 512;
-  const hasCurrentAdj = adjHasChanges(adj);
 
   return (
     <div className="pte-editor">
@@ -1135,7 +1134,6 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
             srcAdj.gamma !== 100       && `Gamma ${srcAdj.gamma}`,
             srcAdj.tint?.opacity > 0   && `Tint ${srcAdj.tint.opacity}%`,
           ].filter(Boolean);
-          const passLabel = passChips.join(' · ') || 'Pass';
 
           const toggleTarget = (key) => setPassTargets(prev => {
             const next = new Set(prev);

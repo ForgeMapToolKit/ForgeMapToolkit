@@ -3,18 +3,16 @@
 // main.js — Electron entry point
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const { app, BrowserWindow, ipcMain, dialog, Menu, MenuItem, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, MenuItem, shell } = require('electron');
 const path = require('path');
 const fs   = require('fs');
-const https  = require('https');
-const scmapUtils = require('./domain/scmap');
 
 // Dev-server address — one constant, shared with vite.config.js and the dev CSP.
 const { DEV_ORIGIN, DEV_WS } = require('./dev-server');
 
 // ── Logger ZUERST laden ───────────────────────────────────────────────────────
 const {
-  log, LOG_FILE, LOG_LEVELS, logBuffer, yieldTick, instrumentIpc, bridgeRendererConsole,
+  log, LOG_FILE, LOG_LEVELS, instrumentIpc, bridgeRendererConsole,
   registerIpc: registerLoggerIpc,
   setLogLevel, setVerboseIpc,
 } = require('./infra/logger');
@@ -26,17 +24,14 @@ const {
 instrumentIpc(ipcMain);
 
 // ── Restliche Module ──────────────────────────────────────────────────────────
-const { isPathAllowed, withPathGuard: _withPathGuardBase } = require('./infra/security');
-
 const {
-  SETTINGS_FILE, LIBRARIES_FILE, CIVILIANS_FILE, SCMAP_DIR, GITHUB_REPO,
-  readSettings, writeSettings, scheduleAutosave,
-  copyDirSync, getRunnerPath, getNodeExe, getGamedataPaths,
+  LIBRARIES_FILE,
+  readSettings, scheduleAutosave,
   register: registerSettingsIpc,
 } = require('./services/settings');
 
-const { readLibraries, writeLibraries, runFullScan, notifyRenderer } = require('./services/scanner');
-const { readSkyboxCache, writeSkyboxCache, parseSkyboxFile }         = require('./services/skybox');
+const { readLibraries, runFullScan, notifyRenderer } = require('./services/scanner');
+require('./services/skybox');   // registers its IPC handlers on load
 
 // Side-effect modules — registrieren IPC-Handler beim require()
 require('./services/file-ipc');
@@ -70,11 +65,6 @@ try {
   }
 } catch (e) {
   log.warn('Could not read the hardware acceleration setting:', e.message);
-}
-
-// ── withPathGuard: inject readSettings + log ──────────────────────────────────
-function withPathGuard(pathExtractor, handler) {
-  return _withPathGuardBase(pathExtractor, handler, readSettings, log);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

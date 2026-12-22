@@ -57,7 +57,7 @@ export async function exportPlanetsJson({ mapName, mapsFolder, stars }) {
   return { fileName, mapFolderPath };
 }
 
-export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, settings, onRecordSnapshot }) {
+export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, onRecordSnapshot }) {
   const { finalName, mapFolderPath } = mapFolderPathFor(mapName, mapsFolder);
 
   const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });

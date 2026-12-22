@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { clamp01, exclusionZoneInfo } from './generation';
 
 const EX_RES = 800;

@@ -4,7 +4,7 @@
  * Interner State für activeSection — der Parent übergibt nur onClose.
  * Aufruf im Parent: {showHelp && <Help onClose={() => setShowHelp(false)} />}
  */
-import React, { useState } from 'react';
+import { useState } from 'react';
 import HelpConsole from '../../../design-system/components/help-panel/HelpPanel.jsx';
 import { CodeSection } from '../../../design-system/components/help-panel/sections/index.js';
 

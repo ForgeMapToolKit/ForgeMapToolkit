@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './Wreckage.css';
@@ -41,8 +41,6 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
 
   const [mapName,             setMapName]             = usePersistentState(s, 'wr_mapName', '', onSharedChange);
   const [mapsFolderPath,      setMapsFolderPath]      = usePersistentState(s, 'wr_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
-  const [emitterBpFolderPath, setEmitterBpFolderPath] = usePersistentState(s, 'wr_emitterBpFolderPath', '', onSharedChange);
-  const [emitters,            setEmitters]            = usePersistentState(s, 'wr_emitters', [''], onSharedChange);
   const [blueprintPaths,      setBlueprintPaths]      = usePersistentState(s, 'wr_blueprintPaths', [''], onSharedChange);
   const [blueprintPublicPaths, setBlueprintPublicPaths] = usePersistentState(s, 'wr_blueprintPublicPaths', {}, onSharedChange);
   const [units,               setUnits]               = usePersistentState(s, 'wr_units', [{ ...DEFAULT_UNIT, id: Date.now() }], onSharedChange);
@@ -81,23 +79,15 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
   const [unitLibrary, setUnitLibrary] = useState({ categories: [] });
   const [emitterLibrary, setEmitterLibrary] = useState([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
   const [showHelp, setShowHelp] = useState(false);
   const [activeSection, setActiveSection] = useState('config');
-  const [helpGuideSelected, setHelpGuideSelected] = useState(null);
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  const mapNameRef = useRef(null);
-  const mapSizeRef = useRef(null);
   const emittersRef = useRef(null);
-  const unitsRef = useRef(null);
   const canvasContainerRef = useRef(null);
   const coordReadoutRef = useRef(null);
   const mirrorModeRef = useRef(null);
-  const generateButtonRef = useRef(null);
   const mapNameValueRef = useRef(mapName);
   useEffect(() => { mapNameValueRef.current = mapName; }, [mapName]);
 
@@ -207,37 +197,8 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
 
   // -- Search --------------------------------------------------------------------
 
-  const handleSearch = (query) => {
-    setSearchQuery(query);
-    
-    if (!query.trim()) {
-      setSearchResults([]);
-      return;
-    }
-
-    const lowerQuery = query.toLowerCase().trim();
-    const results = [];
-
-    unitLibrary.categories?.forEach(category => {
-      category.units?.forEach(unit => {
-        const matchesName     = unit.name?.toLowerCase().includes(lowerQuery);
-        const matchesId       = unit.id?.toLowerCase().includes(lowerQuery);
-        const matchesLayer    = unit.layer?.toLowerCase().includes(lowerQuery);
-        const matchesSubLabel = unit.subLabel?.toLowerCase().includes(lowerQuery);
-        
-        if (matchesName || matchesId || matchesLayer || matchesSubLabel) {
-          results.push({ ...unit, categoryName: category.name });
-        }
-      });
-    });
-
-    setSearchResults(results);
-  };
-  
 
   // -- Library Adapters ---------------------------------------------------------
-
-const UNIT_PREVIEW_BASE_URL = 'https://forgemaptoolkit.github.io/ForgeMapToolkit-Assets/units/';
 
 const adaptUnitsToLibrary = (units = []) => {
   const FACTION_TAGS = ['uef','cybran','aeon','seraphim','nomads','operations','civilian','dev'];
@@ -357,7 +318,7 @@ const loadLibrariesFromIPC = async () => {
       setUnitLibrary({ categories: [] });
       setEmitterLibrary([]);
     }
-  } catch (err) {
+  } catch {
     setUnitLibrary({ categories: [] });
     setEmitterLibrary([]);
   } finally {
@@ -472,24 +433,6 @@ useEffect(() => {
   }, [units, selectedUnit, previewImage, mapSize, mirrorMode, mapOffsetX, mapOffsetY]);
 
   // -- Emitter Management -------------------------------------------------------
-
-  const addEmitter = () => {
-    setEmitters([...emitters, '']);
-  };
-
-  const updateEmitter = (index, value) => {
-    const newEmitters = [...emitters];
-    newEmitters[index] = value;
-    setEmitters(newEmitters);
-  };
-
-  const deleteEmitter = (index) => {
-    if (emitters.length === 1) {
-      setEmitters(['']);
-    } else {
-      setEmitters(emitters.filter((_, i) => i !== index));
-    }
-  };
 
   // -- Blueprint Path Management -------------------------------------------------
 
@@ -1007,7 +950,6 @@ const handleImageUpload = async (e) => {
   // -- IPC File Helpers ----------------------------------------------------------
 
   const copyFile    = async (src, dest)          => { const r = await electronAPI().invoke('copy-file',   { src, dest });         if (!r?.success) throw new Error(r?.error || 'copy-file failed'); };
-  const listDir     = async (dirPath)            => { const r = await electronAPI().invoke('list-dir',    { dirPath });           if (!r?.success) throw new Error(r?.error || 'list-dir failed'); return r.entries; };
 
   // -- Generate ------------------------------------------------------------------
 
@@ -1032,12 +974,6 @@ const handleImageUpload = async (e) => {
       
       const validEmitterPaths = blueprintPaths.filter(e => e.trim());
       
-      let totalUnitFiles = 0;
-      units.forEach((unit) => {
-        if (!unit.unitType) return;
-        const validCoords = unit.coordinates.filter(c => c.x && c.z);
-        totalUnitFiles += validCoords.length * 2;
-      });
       
       const mapFolderPath = `${mapsFolder}\\${finalMapName}`;
       const wreckagesDirPath = `${mapFolderPath}\\env\\props\\emitter\\wreckages`;
@@ -1048,7 +984,6 @@ const handleImageUpload = async (e) => {
         return;
       }
 
-      let filesCreated = 0;
       let emittersCopied = 0;
       let emittersFailed = [];
       const propsLuaEntries = []; // { path, x, z } für SCMAP props.lua
@@ -1080,7 +1015,7 @@ const handleImageUpload = async (e) => {
           try {
             await copyFile(src, `${emitterDestDir}\\${filename}`);
             emittersCopied++;
-          } catch (err) {
+          } catch {
             emittersFailed.push(filename);
           }
         }
@@ -1200,9 +1135,7 @@ ${instanceName} = Class(Prop) {
 TypeClass = ${instanceName}`;
           
           await writeFile(`${instanceDirPath}\\${instanceName}_prop.bp`, propContent);
-          filesCreated++;
           await writeFile(`${instanceDirPath}\\${instanceName}_script.lua`, scriptContent);
-          filesCreated++;
 
           const relInstancePath = instanceDirPath
             .replace(mapFolderPath, '')
@@ -1470,10 +1403,6 @@ TypeClass = ${instanceName}`;
     }
   };
 
-  // -- Live register readouts -----------------------------------------------
-  const wrTotalPoints  = units.reduce((s, u) => s + u.coordinates.filter(c => c.x && c.z).length, 0);
-  const wrEmitterCount = blueprintPaths.filter(p => p.trim()).length;
-
   // Live coordinate readout — written straight to the DOM (no re-render per
   // mousemove; the readout is an instrument needle, not React state)
   const handleCanvasMove = (e) => {
@@ -1590,22 +1519,16 @@ TypeClass = ${instanceName}`;
         setUnits(newUnits);
       }
       setShowUnitLibrary(false);
-      setSelectedCategory(null);
-      setSearchQuery('');
-      setSearchResults([]);
     }}
     onClose={() => {
       setShowUnitLibrary(false);
-      setSelectedCategory(null);
-      setSearchQuery('');
-      setSearchResults([]);
     }}
     onReload={async () => {
       setLibraryLoading(true);
       try {
         await electronAPI().invoke('library-scan');
         await loadLibrariesFromIPC();
-      } catch (e) {
+      } catch {
       } finally {
         setLibraryLoading(false);
       }

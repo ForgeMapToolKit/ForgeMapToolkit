@@ -17,7 +17,6 @@ const https = require('https');
 const { app, ipcMain } = require('electron');
 
 const { log }                                        = require('../infra/logger');
-const { readSettings }                               = require('./settings');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Cache

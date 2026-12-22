@@ -16,7 +16,7 @@
  * engine factory returns null and this renders the fallback instead.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './Scene3D.css';
 import { createScene3D } from './engine.js';
 

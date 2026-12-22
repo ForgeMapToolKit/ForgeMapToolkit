@@ -7,7 +7,7 @@
  * Enthält außerdem: YCurveEditor, RangeSlider, Toggle (lokale UI-Primitives).
  * Rein präsentational bis auf lokale Canvas-Zeichenlogik (Refs, kein persistenter State).
  */
-import React, {
+import {
   useState, useRef, useEffect, useCallback,
 } from 'react';
 import { Dropdown, DropSlot } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
@@ -191,7 +191,6 @@ const Stars = ({
   numStars, setNumStars, numClusters, setNumClusters,
   clusterSpread, setClusterSpread, clusterStdDev, setClusterStdDev,
   backgroundRatio, setBackgroundRatio, scaleMin, setScaleMin, scaleMax, setScaleMax,
-  uvOptions, uvWeights,
   uvRows, syncUvRows,
   yMode, setYMode, yMax, setYMax,
   yCenter, setYCenter, yStdDev, setYStdDev,

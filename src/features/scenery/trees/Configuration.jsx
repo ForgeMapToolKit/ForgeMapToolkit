@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 export default function TreesConfiguration({

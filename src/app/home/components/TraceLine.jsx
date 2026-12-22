@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * TraceLine — the filament. The emotional signature of the home screen.

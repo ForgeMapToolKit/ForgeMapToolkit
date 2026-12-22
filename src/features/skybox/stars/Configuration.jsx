@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import YCurveEditor from './YCurveEditor.jsx';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { Y_MODES } from './generation';

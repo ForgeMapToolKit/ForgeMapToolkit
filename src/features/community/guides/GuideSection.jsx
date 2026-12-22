@@ -4,15 +4,14 @@ import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import 'highlight.js/styles/github-dark.css';
 import {
-  GUIDE_CATEGORIES, GUIDES,
-  getGuidesByCategory, getCategoryById, getGuideById,
+  GUIDE_CATEGORIES,
+  getGuidesByCategory, getCategoryById,
   searchGuides,
 } from './guideData.js';
 import './GuideSection.css';
 import { electronAPI } from '../../../ipc';
 
 const TAB_COLOR = '#C86FFF';
-const ACCENT    = '#ff8c00';
 
 // ─── Strip emojis ─────────────────────────────────────────────────────────────
 const stripEmoji = (str) => {
@@ -439,14 +438,6 @@ function ComparisonBlock({ rows, assetCache, setAssetCache }) { return (
 );
 }
 
-function NavigationStyleBlock({ title, body }) { return (
-  <div className="gs-nav-style-block">
-    {title && <span className="gs-nav-style-title">{title}</span>}
-    {body  && <span className="gs-nav-style-body">{body}</span>}
-  </div>
-);
-}
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // HtmlEmbedBlock
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -620,7 +611,7 @@ function HtmlViewer({ htmlFile, onHeadingsReady }) {
         }
         setRawHtml(text);
         setScriptTick(t => t + 1);
-      } catch (e) {
+      } catch {
         setError(true);
       } finally {
         setLoading(false);
@@ -654,17 +645,6 @@ function HtmlViewer({ htmlFile, onHeadingsReady }) {
     const body = bodyMatch ? bodyMatch[1] : rawHtml;
     return headStyles + body;
   }, [rawHtml]);
-
-  const scrollToHeading = useCallback((text) => {
-    const body = bodyRef.current;
-    if (!body) return;
-    for (const el of body.querySelectorAll('h1,h2,h3')) {
-      if (el.textContent.trim() === text.trim()) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-    }
-  }, []);
 
   // ── Ctrl+F search helpers ─────────────────────────────────────────────────
   const clearMarks = useCallback(() => {
@@ -1208,26 +1188,6 @@ function CategoryThumbnail({ categoryId, color, guideThumb }) {
   );
 };
 
-// ─── Editor Thumbnail ─────────────────────────────────────────────────────────
-function EditorThumbnail() { return (
-  <div style={{ width:'100%', height:'100%', background:'#0e0e0e', overflow:'hidden' }}>
-    <svg viewBox="0 0 120 100" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-      <rect width="120" height="100" fill="#0e0e0e"/>
-      <rect x="20" y="20" width="80" height="60" rx="2" fill="#181818" stroke="#2a2a2a" strokeWidth="0.5"/>
-      <rect x="20" y="20" width="80" height="12" rx="2" fill="#141414" stroke="#2a2a2a" strokeWidth="0.5"/>
-      <rect x="24" y="24" width="16" height="4" rx="1" fill="#C86FFF" opacity="0.35"/>
-      <rect x="44" y="24" width="12" height="4" rx="1" fill="#2a2a2a"/>
-      <rect x="24" y="38" width="35" height="2" rx="0.5" fill="#333"/>
-      <rect x="24" y="43" width="55" height="2" rx="0.5" fill="#2a2a2a"/>
-      <rect x="24" y="48" width="45" height="2" rx="0.5" fill="#2a2a2a"/>
-      <rect x="24" y="53" width="30" height="2" rx="0.5" fill="#333"/>
-      <rect x="24" y="68" width="20" height="2" rx="0.5" fill="#C86FFF" opacity="0.2"/>
-      <line x1="68" y1="32" x2="68" y2="80" stroke="#2a2a2a" strokeWidth="0.5"/>
-    </svg>
-  </div>
-);
-}
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // Search view — renders results as guide cards
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1279,7 +1239,7 @@ function SearchView({ query, onOpenGuide }) {
 // MainMenuPanel — fixed left sidebar: category list
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function MainMenuPanel({ activeCatId, onSelectCategory, onOpenEditor, onGoHome, onGoMainMenu, hidden }) { return (
+function MainMenuPanel({ activeCatId, onSelectCategory, onOpenEditor, onGoMainMenu, hidden }) { return (
   <div className={`gs-layout-main${hidden ? ' gs-layout-main--hidden' : ''}`}>
     <div className="gs-layout-main-header">
       <div className="gs-layout-main-title">Guides</div>
@@ -1493,19 +1453,6 @@ function countWords(md) {
   return md.replace(/```[\s\S]*?```/g, '').trim().split(/\s+/).filter(Boolean).length;
 }
 
-function insertAtCursor(ta, before, after = '', savedStart, savedEnd) {
-  // execCommand('insertText') is unreliable in Electron/Chromium for controlled
-  // React textareas — it sometimes returns true but inserts nothing, and after a
-  // modal dialog the textarea loses focus so selectionStart/End reset to 0.
-  // Always use manual string-splice and accept pre-modal cursor positions.
-  const start = savedStart != null ? savedStart : ta.selectionStart;
-  const end   = savedEnd   != null ? savedEnd   : ta.selectionEnd;
-  const val   = ta.value;
-  const sel   = val.slice(start, end);
-  const newVal = val.slice(0, start) + before + sel + after + val.slice(end);
-  return { newVal, newCursor: start + before.length + sel.length };
-}
-
 function MdPreview({ md }) {
   const [assetCache, setAssetCache] = useState({});
 
@@ -1658,7 +1605,7 @@ function MdPreview({ md }) {
       </a>
     ),
     pre:  ({ children }) => <pre  className="gs-md-pre" data-line={nextLine()}>{children}</pre>,
-    code: ({ node, className, children, ...props }) => {
+    code: ({ node: _node, className, children, ...props }) => {
       const isBlock = Boolean(className);
       // For block code, rehype-highlight has already injected coloured <span>s
       // into `children` — just pass them through with the combined class list.
@@ -1824,7 +1771,7 @@ function PathInput({ value, onChange, placeholder, autoFocus, accept }) {
   };
 
   // Load on mount — but also retry on first keystroke if mount load returned empty
-  const ensureLoaded = async (currentValue) => {
+  const ensureLoaded = async () => {
     if (loadedRef.current) return allPaths;
     setLoading(true);
     const raw = await fetchAssetList();
@@ -2254,26 +2201,6 @@ const buildSyntaxOverlayHtml = (text) => {
   if (text.endsWith('\n')) html += '\u200B';
   return html;
 };
-// Merge syntax highlighting with search highlights in one overlay pass
-const buildCombinedOverlayHtml = (text, searchPositions, activeIdx, qLen) => {
-  // If no search active, just use syntax
-  if (!searchPositions || searchPositions.length === 0) {
-    return buildSyntaxOverlayHtml(text);
-  }
-  // We need to insert search highlight marks into the already-syntax-highlighted HTML.
-  // Easiest approach: build the syntax HTML first, then inject search marks at the
-  // correct CHARACTER positions by working on the raw text and inserting open/close tags.
-  // We do this by rebuilding in segments, wrapping each search hit with a mark.
-  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const syntaxHtml = buildSyntaxOverlayHtml(text);
-
-  // The syntax HTML has the same character structure as the raw text (just with span wrappers).
-  // We cannot easily re-insert at original positions after HTML escaping, so instead:
-  // Build search-only overlay that marks hits, and rely on the syntax overlay being the
-  // primary layer (rendered via a second overlay div).
-  // Return syntax as primary; the search marks layer is handled separately.
-  return syntaxHtml;
-};
 
 // ── Textarea search highlight overlay helper ──────────────────────────────
 const buildOverlayHtml = (text, positions, activeIdx, qLen) => {
@@ -2340,7 +2267,6 @@ function GuideEditor({ onClose }) {
   const [editorSearchTerm,  setEditorSearchTerm]  = useState('');
   const [editorSearchIdx,   setEditorSearchIdx]   = useState(0);
   const [editorSearchTotal, setEditorSearchTotal] = useState(0);
-  const [editorSearchPositions, setEditorSearchPositions] = useState([]);
   const editorSearchRef    = useRef(null);
   const editorSearchIdxRef = useRef(0);
   // ─────────────────────────────────────────────────────────────────────────
@@ -2453,7 +2379,7 @@ function GuideEditor({ onClose }) {
       });
     }
     if (mod && e.key === 'f') { e.preventDefault(); setEditorSearch(true); setTimeout(() => editorSearchRef.current?.focus(), 50); }
-    if (e.key === 'Escape') { setEditorSearch(false); setEditorSearchTerm(''); setEditorSearchTotal(0); setEditorSearchPositions([]); if (overlayRef.current) overlayRef.current.innerHTML = ''; }
+    if (e.key === 'Escape') { setEditorSearch(false); setEditorSearchTerm(''); setEditorSearchTotal(0); if (overlayRef.current) overlayRef.current.innerHTML = ''; }
     if (mod && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     if ((mod && e.key === 'y') || (mod && e.shiftKey && e.key === 'z')) { e.preventDefault(); redo(); }
     if (e.key === 'Enter' && mod) {
@@ -2482,7 +2408,6 @@ function GuideEditor({ onClose }) {
     if (!term) {
       setEditorSearchTotal(0);
       setEditorSearchIdx(0);
-      setEditorSearchPositions([]);
       if (ov) ov.innerHTML = '';
       return;
     }
@@ -2496,7 +2421,6 @@ function GuideEditor({ onClose }) {
       pos = found + 1;
     }
     setEditorSearchTotal(positions.length);
-    setEditorSearchPositions(positions);
     if (!positions.length) {
       editorSearchIdxRef.current = 0;
       setEditorSearchIdx(0);
@@ -3144,7 +3068,7 @@ function GuideEditor({ onClose }) {
             onChange={e => { setEditorSearchTerm(e.target.value); editorSearchApply(e.target.value, 0); }}
             onKeyDown={e => {
               if (e.key === 'Enter') { e.preventDefault(); editorSearchApply(editorSearchTerm, e.shiftKey ? -1 : 1); }
-              if (e.key === 'Escape') { setEditorSearch(false); setEditorSearchTerm(''); setEditorSearchTotal(0); setEditorSearchPositions([]); if (overlayRef.current) overlayRef.current.innerHTML = ''; }
+              if (e.key === 'Escape') { setEditorSearch(false); setEditorSearchTerm(''); setEditorSearchTotal(0); if (overlayRef.current) overlayRef.current.innerHTML = ''; }
             }}
             placeholder="Search in editor…"
             spellCheck={false}
@@ -3162,7 +3086,7 @@ function GuideEditor({ onClose }) {
           <button className="gs-viewer-search-nav" onClick={() => editorSearchApply(editorSearchTerm, 1)} title="Next">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width:11,height:11}}><path d="M9 18l6-6-6-6"/></svg>
           </button>
-          <button className="gs-viewer-search-close" onClick={() => { setEditorSearch(false); setEditorSearchTerm(''); setEditorSearchTotal(0); setEditorSearchPositions([]); if (overlayRef.current) overlayRef.current.innerHTML = ''; }} title="Close (Esc)">
+          <button className="gs-viewer-search-close" onClick={() => { setEditorSearch(false); setEditorSearchTerm(''); setEditorSearchTotal(0); if (overlayRef.current) overlayRef.current.innerHTML = ''; }} title="Close (Esc)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width:11,height:11}}><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>

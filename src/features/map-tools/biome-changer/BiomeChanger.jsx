@@ -8,7 +8,7 @@
 // one presentational component per section. All decisions come from
 // Shared/MapLogic/biomeLogic; the write is electron/modules/biome.js.
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import '../../../design-system/index.css';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';

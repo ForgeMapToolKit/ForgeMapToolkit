@@ -88,9 +88,7 @@ async function decodeDDSToPNG(ddsBuffer) {
   if (ddsBuffer.length < 128 || ddsBuffer.toString('ascii', 0, 4) !== 'DDS ') return null;
   const height = ddsBuffer.readUInt32LE(12);
   const width  = ddsBuffer.readUInt32LE(16);
-  const pitchOrLinear = ddsBuffer.readUInt32LE(20);
   const fourCC = ddsBuffer.readUInt32LE(84);
-  const pfFlags = ddsBuffer.readUInt32LE(80);
   const rgba = Buffer.alloc(width * height * 4, 0);
 
   // Uncompressed BGRA/BGR/BGRA (pfFlags & 0x40 = RGB, & 0x1 = alpha)
@@ -772,38 +770,6 @@ async function applyAdjustments(pngBuffer, adj) {
   return { data: pixels, width, height };
 }
 
-// ── Helper: determine source file paths for a prop ───────────────────────────
-// Given the prop's gamePath like "/env/Lava/props/Trees/Rock01_prop.bp",
-// and a game install path, find the actual files.
-// Returns { bp, scm, albedoPng, albedoDds } (may be null if not found)
-function resolveSourceFiles(prop, gameInstallPath) {
-  // prop.gamePath is like /env/Lava/props/Trees/Rock01_prop.bp
-  // prop.sourceFiles may already be set by library-scan
-  if (prop.sourceFiles) return prop.sourceFiles;
-
-  const gamePath = prop.gamePath || prop.id || '';
-  const bpPath = gamePath.startsWith('/') ? gamePath.slice(1) : gamePath;
-
-  // Derive texture path from bp path
-  // Convention: Rock01_prop.bp → Rock01_Albedo.dds  (or _albedo.dds, _Diffuse.dds)
-  const bpName = path.basename(bpPath, '_prop.bp').replace(/_prop$/, '');
-  const bpDir  = path.dirname(bpPath);
-
-  const candidates = [
-    `${bpName}_Albedo.dds`,
-    `${bpName}_albedo.dds`,
-    `${bpName}_Diffuse.dds`,
-    `${bpName}_diffuse.dds`,
-    `${bpName}.dds`,
-  ];
-
-  return {
-    bp:  path.join(gameInstallPath, bpPath),
-    scm: path.join(gameInstallPath, bpPath.replace('_prop.bp', '_prop.scm').replace('.bp', '.scm')),
-    albedoCandidates: candidates.map(c => path.join(gameInstallPath, bpDir, c)),
-  };
-}
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // Helper: patch AlbedoName entries in a .bp file block-by-block.
 //
@@ -1223,15 +1189,6 @@ ipcMain.handle('generate-prop-files', withPathGuard(
       //   Pine06_Big_GroupA_LOD2_albedo.dds → Pine06_Big_GroupA_LOD2_albedo.png
       // Both are adjusted with the same hue/saturation/brightness/contrast settings.
 
-      const hasAdj = adj && (
-        adj.hue !== 0 || adj.saturation !== 100 ||
-        adj.brightness !== 100 || adj.contrast !== 100 ||
-        (adj.gamma !== undefined && adj.gamma !== 100) ||
-        (adj.tint && adj.tint.opacity > 0) ||
-        (adj.selectiveColor?.enabled) ||
-        (adj.selection?.enabled) ||
-        (adj._hasBakedPasses === true)
-      );
       const bakedPngBuf = adj?._bakedImageDataUrl
         ? Buffer.from(adj._bakedImageDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64')
         : null;
@@ -1312,7 +1269,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
           ? null
           : originalProp.previewUrl.substring(0, originalProp.previewUrl.lastIndexOf('/') + 1);
 
-        for (const [lodN, { zipPath, realFilename }] of Object.entries(lodAlbedoOrigPaths)) {
+        for (const [lodN, { realFilename }] of Object.entries(lodAlbedoOrigPaths)) {
           const lodDestPath = path.join(targetDir, `${customBaseName}_LOD${lodN}_albedo.dds`);
 
           let lodUrl;
@@ -1648,7 +1605,7 @@ ipcMain.handle('save-custom-prop', async (event, { propName, files }) => {
 // `files` is a flat object: { [filename]: { name, data, encoding } }
 // File names are plain basenames (no subfolder path component).
 //
-ipcMain.handle('save-custom-prop-folder', async (event, { propName, propType, files, packTogether }) => {
+ipcMain.handle('save-custom-prop-folder', async (event, { propName, files, packTogether }) => {
   try {
     const appRoot = app.getAppPath();
     // All custom folder props live under public/props/

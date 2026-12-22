@@ -13,7 +13,6 @@
 
 const path  = require('path');
 const fs    = require('fs');
-const https = require('https');
 const { app, ipcMain, shell, BrowserWindow, clipboard } = require('electron');
 const { log, bridgeRendererConsole } = require('../infra/logger');
 const { safeStorage } = require('electron');
@@ -986,7 +985,7 @@ ipcMain.handle('open-folder', async (event, { folderPath }) => {
       log.warn('[open-folder] Blocked non-directory path:', resolved);
       return { success: false, error: 'Access denied: path is not a directory' };
     }
-  } catch (e) {
+  } catch {
     log.warn('[open-folder] Path does not exist:', resolved);
     return { success: false, error: 'Path does not exist or is not accessible' };
   }

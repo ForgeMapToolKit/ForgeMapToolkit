@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Field, Slider, Select, Readout, Toggle } from './Fields.jsx';
 import { nearestEngineTexture } from '../../../shared/ocean/faWater.js';
 import { electronAPI } from '../../../ipc';

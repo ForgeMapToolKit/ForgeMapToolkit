@@ -22,7 +22,6 @@
  *   />
  */
 
-import React from 'react';
 import './sections.css';
 
 export default function ShortcutsSection({ label, items = [] }) {

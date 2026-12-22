@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { hexToHsv, hsvToHex } from './colorMath.js';
 import './ColorPicker.css';

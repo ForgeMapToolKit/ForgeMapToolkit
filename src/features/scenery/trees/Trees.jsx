@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './Trees.css';
@@ -165,13 +165,13 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     return x - Math.floor(x);
   };
 
-  const isInExclusionZone = (x, y, data, w, h) => {
+  const isInExclusionZone = (x, y, data, w) => {
     if (!data) return false;
     const i = (y * w + x) * 4;
     return ((data.data[i] + data.data[i + 1] + data.data[i + 2]) / 3) > 128;
   };
 
-  const isInDetermineArea = (x, y, data, w, h) => {
+  const isInDetermineArea = (x, y, data, w) => {
     if (!data) return true;
     const i = (y * w + x) * 4;
     return ((data.data[i] + data.data[i + 1] + data.data[i + 2]) / 3) >= 127;
@@ -737,7 +737,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       let startIndex = 0;
       try {
         startIndex = propsStartIndex(await listDir(mapFolderPath));
-      } catch (e) {}
+      } catch {}
 
       // ── Either: write props.lua into mapRoot (no SCMAP) ───────────────────
       if (exportRawLua) {
@@ -760,10 +760,6 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
         }
 
         if (generateReadme) {
-          const now = new Date();
-          const dateStr = now.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
-          const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          const divider    = '='.repeat(80);
           const subDivider = '-'.repeat(80);
           const mapSizeNum = parseFloat(mapSize);
           const kmSize = ((mapSizeNum / 256) * 5).toFixed(mapSizeNum % 256 === 0 ? 0 : 1);
@@ -905,10 +901,6 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       if (!copyBackRes?.success) throw new Error('Failed to copy repacked .scmap back to map folder');
 
       if (generateReadme) {
-        const now = new Date();
-        const dateStr = now.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
-        const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        const divider    = '='.repeat(80);
         const subDivider = '-'.repeat(80);
         const mapSizeNum = parseFloat(mapSize);
         const kmSize = ((mapSizeNum / 256) * 5).toFixed(mapSizeNum % 256 === 0 ? 0 : 1);

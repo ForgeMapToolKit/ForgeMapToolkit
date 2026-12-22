@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   SLOT_PRESETS, BAND_MODES, tileMetres, tileOgrids,
 } from '../../../shared/ocean/faWater.js';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { getTool } from '../home/data/toolRegistry.js';
 import './Banner.css';
 

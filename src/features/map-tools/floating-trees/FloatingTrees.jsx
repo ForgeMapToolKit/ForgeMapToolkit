@@ -16,7 +16,7 @@
 // the verdict is Shared/MapLogic/floatingPropsLogic.js so the tolerance slider
 // re-judges a scanned map without touching disk again.
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './FloatingTrees.css';

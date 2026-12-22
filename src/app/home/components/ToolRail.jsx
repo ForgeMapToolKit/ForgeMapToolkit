@@ -1,4 +1,3 @@
-import React from 'react';
 import ToolSlat from './ToolSlat.jsx';
 import { CATEGORIES, getToolsByCategory } from '../data/toolRegistry.js';
 

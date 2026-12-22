@@ -1,4 +1,3 @@
-import React from 'react';
 import { getFooterContent } from '../footerContentRegistry.js';
 import FooterContentViewer from '../content-viewer/FooterContentViewer.jsx';
 import './FooterArticleTab.css';

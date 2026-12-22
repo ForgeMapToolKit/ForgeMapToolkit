@@ -16,7 +16,7 @@
  *                 contributor's profile when one is selected.
  */
 
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import '../../../design-system/index.css';

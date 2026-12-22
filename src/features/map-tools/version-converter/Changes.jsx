@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * The aside — what the selected conversion would do, block by block.

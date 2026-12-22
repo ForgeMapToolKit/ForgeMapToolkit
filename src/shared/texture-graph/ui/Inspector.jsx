@@ -1,4 +1,3 @@
-import React from 'react';
 import { getNodeDef, nodeColor } from '../engine/registry.js';
 import { ColorPicker } from '../../../design-system/components/color-picker/ColorPicker.jsx';
 import NumberField from './NumberField.jsx';

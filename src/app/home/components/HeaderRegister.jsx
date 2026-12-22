@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * HeaderRegister — top ruled register of the home screen.

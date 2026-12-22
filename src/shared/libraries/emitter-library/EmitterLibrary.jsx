@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import '../../../design-system/index.css';
 import './EmitterLibrary.css';
 import { electronAPI } from '../../../ipc';

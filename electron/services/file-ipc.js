@@ -16,7 +16,7 @@
 const path  = require('path');
 const fs    = require('fs');
 const https = require('https');
-const { app, ipcMain, dialog, shell } = require('electron');
+const { app, ipcMain, dialog } = require('electron');
 const { openArchive } = require('../infra/archives');
 
 const { log }                                                        = require('../infra/logger');
@@ -280,7 +280,7 @@ ipcMain.handle('read-guide', async (event, mdFile) => {
   }
   try {
     return fs.readFileSync(filePath, 'utf8');
-  } catch (e) {
+  } catch {
     log.warn('[read-guide] File not found:', filePath);
     return null;
   }
@@ -316,7 +316,7 @@ ipcMain.handle('read-footer-article', async (event, htmlFile) => {
     const text = fs.readFileSync(filePath, 'utf8');
     log.debug('[read-footer-article] Loaded:', filePath);
     return text;
-  } catch (e) {
+  } catch {
     log.warn('[read-footer-article] File not found:', filePath);
     return null;
   }

@@ -1,4 +1,3 @@
-import React from 'react';
 
 /**
  * ToolSlat — a single station on the TRACE rail.

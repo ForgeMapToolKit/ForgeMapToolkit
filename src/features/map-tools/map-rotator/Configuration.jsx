@@ -1,4 +1,3 @@
-import React from 'react';
 import RotationDial from './RotationDial.jsx';
 import { QUARTER_TURNS, normalizeAngle, isQuarterTurn, coverage } from './angles.js';
 import { kmLabel } from '../../../shared/map-logic/mapGeometry';

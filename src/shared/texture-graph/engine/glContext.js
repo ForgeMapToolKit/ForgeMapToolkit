@@ -228,8 +228,6 @@ export function createGLContext() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  const blitEntry = () => program(BLIT_FRAG);
-
   /** Read a target back as RGBA8. `flipY` gives top-down rows (DDS/export order). */
   function readPixels(target, { flipY = false } = {}) {
     const { w, h } = target;

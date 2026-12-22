@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import './PropsLibrary.css';
 import buildtimeIcon from '../../../../public/assets/icons/Library/time.js';
 import TextureEditor from '../../prop-texture-editor/TextureEditor';
@@ -16,12 +16,6 @@ const TYPE_ICON = {
   markers:    '',
 };
 function getTypeIcon(t) { return TYPE_ICON[t?.toLowerCase()] || '◈'; }
-
-function strColor(str) {
-  let h = 0;
-  for (let i = 0; i < (str || '').length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
-  return { color: `hsl(${h},52%,62%)`, glow: `hsla(${h},52%,62%,0.45)`, bg: `hsla(${h},52%,62%,0.08)` };
-}
 
 const SORT_OPTIONS = [
   { value: 'name-asc',    label: 'Name A→Z' },

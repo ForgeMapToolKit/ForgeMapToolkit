@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { getNodeDef, nodeColor } from '../engine/registry.js';
 
 /** Structural equality for an edge (matches disconnect's key fields). */
@@ -72,7 +72,7 @@ function edgePath(a, b) {
 
 export default function NodeGraph({
   graph, selectedIds, selectedEdge, frozenId, onToggleFreeze, onSelectNodes, onSelectEdge,
-  onMoveNode, onMoveNodes, onRemoveNode, onRemoveNodes, onConnect, onDisconnect,
+  onMoveNode, onMoveNodes, onRemoveNode, onConnect,
   onRenameNode, onCombineOutputs, onLinkDragEmpty,
   errorNodeId, errorMessage, compareA, compareB, onToggleCompare, onToggleBypass,
   onExport, controlRef = null,

@@ -37,7 +37,7 @@ const Viewport = React.forwardRef(function Viewport({
   w, h, status, onObjectDrag,
   frozenLabel, onUnfreeze,
   channel = 'rgba', onChannelChange,
-  compareActive, splitFrac = 0.5, onSplitChange,
+  compareActive, onSplitChange,
   compareALabel, compareBLabel, onExitCompare,
   tabs = [], activeTabIdx = 0, onSwitchTab, onAddTab, onCloseTab, onRenameTab,
 }, ref) {

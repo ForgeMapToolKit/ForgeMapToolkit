@@ -1,4 +1,3 @@
-import React from 'react';
 import { SPECTRUM_MODELS } from '../../../shared/ocean/spectrum.js';
 import { Field, Slider, Select, Toggle, Readout } from './Fields.jsx';
 

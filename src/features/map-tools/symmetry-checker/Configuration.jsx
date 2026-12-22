@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { SYMMETRY_MODE_OPTIONS, symmetryModeById } from '../../../shared/map-logic';
 

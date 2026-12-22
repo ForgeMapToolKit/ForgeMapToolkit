@@ -5,7 +5,7 @@
 // hooks and handlers here; each section is its own presentational component.
 // See docs/TERRAINTYPE_PLAN.md and docs/TAB_CONTRACT.md.
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './TerrainType.css';
@@ -42,7 +42,7 @@ const hexToRgb = (hex) => [
 ];
 const PALETTE_RGB = SLOT_PALETTE.map(hexToRgb);
 
-const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSnapshot = () => {} }) => {
+const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) => {
   const s = shared;
 
   const [mapName,        setMapName]        = usePersistentState(s, 'tt_mapName', '', onSharedChange);

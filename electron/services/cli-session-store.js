@@ -42,7 +42,7 @@ async function writeAll(sessions) {
 ipcMain.handle('cli-session-list', async () => {
   const sessions = await readAll();
   return sessions
-    .map(({ lines, ...meta }) => meta) // strip lines — the picker only needs metadata
+    .map(({ lines: _lines, ...meta }) => meta) // strip lines — the picker only needs metadata
     .sort((a, b) => new Date(b.endedAt) - new Date(a.endedAt));
 });
 

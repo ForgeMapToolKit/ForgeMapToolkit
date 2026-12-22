@@ -1,4 +1,3 @@
-import React from 'react';
 import { DropSlot } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 export default function TreesChannels({

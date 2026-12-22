@@ -26,7 +26,7 @@
  *   { id, label, hint, sectionIds: string[] }   sectionIds reference helpLinks ids
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Dropdown } from '../../entity-panel/EntityPanel.jsx';
 import './sections.css';
 import { electronAPI } from '../../../../ipc';

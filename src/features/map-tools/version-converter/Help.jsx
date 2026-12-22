@@ -8,7 +8,7 @@
  * --tab-color is already set by .version-converter-tab — the accent is inherited.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import HelpConsole, { HelpButton } from '../../../design-system/components/help-panel/HelpPanel.jsx';
 import { WorkflowSection, TroubleshootSection } from '../../../design-system/components/help-panel/sections/index.js';
 

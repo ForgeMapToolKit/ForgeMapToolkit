@@ -1,4 +1,3 @@
-import React from 'react';
 import useDdsPreview from '../../../shared/dds/useDdsPreview';
 
 // ── Small component: img that handles DDS preview URLs transparently ─────────

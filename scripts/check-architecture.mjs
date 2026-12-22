@@ -22,7 +22,7 @@
 //   folder names are kebab-case and every relative import names a file with
 //   its exact case, so the tree builds on case-sensitive file systems
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join, relative, dirname, posix } from 'node:path';
+import { join, relative, posix } from 'node:path';
 import { createRequire } from 'node:module';
 import { preloadIsCurrent } from './gen-ipc.mjs';
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './WaveNormals.css';

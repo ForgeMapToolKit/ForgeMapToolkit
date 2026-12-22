@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import '../../../design-system/index.css';
 import './Settings.css';
 import { SettingsHelp, SettingsHelpButton } from './Help.jsx';

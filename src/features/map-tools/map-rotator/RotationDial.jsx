@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import { useId } from 'react';
 import { normalizeAngle, isQuarterTurn, coverage, northGoesTo } from './angles.js';
 
 /**

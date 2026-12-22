@@ -7,7 +7,7 @@
 const fs   = require('fs');
 const path = require('path');
 const scmap = require('../domain/scmap');
-const { readDatastream, describeNonMap, emitDatastream, folderBlobs, parseLuaDataFile, luaSerialize, arrayToLuaObj, toArray, indexLuaToBin } = scmap;
+const { describeNonMap, emitDatastream, folderBlobs, parseLuaDataFile, luaSerialize, arrayToLuaObj, toArray, indexLuaToBin } = scmap;
 
 // ── readScmapSize ────────────────────────────────────────────────────────────
 // The map's true dimensions, read from the header alone. A full readDatastream

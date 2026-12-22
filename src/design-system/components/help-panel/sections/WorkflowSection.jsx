@@ -21,7 +21,7 @@
  * Step shape: { title: string, body: string | ReactNode }
  */
 
-import React, { useRef, useState, useMemo, useCallback, useLayoutEffect, useEffect } from 'react';
+import { useRef, useState, useMemo, useCallback, useLayoutEffect, useEffect } from 'react';
 import './sections.css';
 
 // cubic-bezier(0.16, 1, 0.3, 1): the same curve the cards' CSS transition uses.
@@ -120,7 +120,7 @@ function buildBranch(st, anchor) {
   ].join(' ');
 }
 
-export default function WorkflowSection({ label, steps = [], duration = 5 }) {
+export default function WorkflowSection({ steps = [], duration = 5 }) {
   const wrapRef  = useRef(null);
   const pathRef     = useRef(null);
   const sparkRef    = useRef(null);

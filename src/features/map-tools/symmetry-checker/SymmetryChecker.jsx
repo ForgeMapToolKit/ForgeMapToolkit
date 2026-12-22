@@ -9,7 +9,7 @@
 // section. The comparison maths lives in Shared/MapLogic/symmetryLogic.js so the
 // mode and tolerance controls re-judge a loaded map without touching disk again.
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './SymmetryChecker.css';

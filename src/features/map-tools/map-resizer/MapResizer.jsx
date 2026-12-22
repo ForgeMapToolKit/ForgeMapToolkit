@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import TabLayout         from '../../../design-system/components/tab-layout/TabLayout';
 import { OutputChecklist } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import '../../../design-system/index.css';

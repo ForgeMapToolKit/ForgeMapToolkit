@@ -1,4 +1,3 @@
-import React from 'react';
 import { SYMMETRY_VERDICT_LABEL, symmetryModeById } from '../../../shared/map-logic';
 
 /**

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 
 // Every tab is its own chunk, loaded when it is first opened: the start
 // screen no longer parses all 26 tabs. preloadTabs() loads the rest once the

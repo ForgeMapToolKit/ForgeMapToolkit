@@ -1,4 +1,3 @@
-import React from 'react';
 import { tileMetres } from '../../../shared/ocean/faWater.js';
 import { Slider, Select, Toggle, Options, Readout } from './Fields.jsx';
 

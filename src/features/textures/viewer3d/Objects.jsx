@@ -11,7 +11,7 @@
  * Rein präsentational: Props rein, JSX raus.
  */
 
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { REFERENCE_UNITS } from './referenceUnits.js';
 import { OGRID_METRES } from '../../../shared/ocean/faWater.js';
 

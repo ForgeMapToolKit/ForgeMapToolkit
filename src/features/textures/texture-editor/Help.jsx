@@ -9,7 +9,7 @@
  * this list in step when a node is added.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import HelpConsole, { HelpButton } from '../../../design-system/components/help-panel/HelpPanel.jsx';
 import { TroubleshootSection } from '../../../design-system/components/help-panel/sections/index.js';
 

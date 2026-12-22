@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import '../../../design-system/index.css';
 import './SkyboxLibrary.css';
 import { electronAPI } from '../../../ipc';
@@ -59,7 +59,7 @@ function SkyboxCard({ skybox, onClick }) {
 }
 
 // ── DetailView ────────────────────────────────────────────────────────────────
-function DetailView({ skybox, mapName, mapsFolderPath, onApply, onBack }) {
+function DetailView({ skybox, mapName, mapsFolderPath, onApply }) {
   const [carouselIndex, setCarouselIndex] = useState(0);
   const d = skybox.scmskyboxData?.Data || skybox.scmskyboxData?.data || {};
 

@@ -13,7 +13,7 @@
  * --tab-color is already set by .wr-tab — accent colour inherited automatically.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import HelpConsole, { HelpButton } from '../../../design-system/components/help-panel/HelpPanel.jsx';
 import {
   WorkflowSection,

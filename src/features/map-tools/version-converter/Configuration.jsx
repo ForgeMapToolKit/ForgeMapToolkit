@@ -1,4 +1,3 @@
-import React from 'react';
 import { kmLabel } from '../../../shared/map-logic/mapGeometry';
 import { VERSIONS, versionMeta, isUpgrade } from './versions.js';
 

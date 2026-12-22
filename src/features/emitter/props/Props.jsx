@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './Props.css';
@@ -64,7 +64,7 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
       const decoded = decodeURIComponent(href.replace(/^file:\/\/\//, ''));
       const appRoot = decoded.replace(/\/dist\/.*$/, '').replace(/\//g, '\\');
       setEmitterBpFolderPath(`${appRoot}\\public\\emitter`);
-    } catch (e) { /* ignore */ }
+    } catch { /* ignore */ }
   }, []);
 
 
@@ -74,7 +74,6 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   const [showColorPicker, setShowColorPicker] = useState(null);
   const [showBlueprintLibrary, setShowBlueprintLibrary] = useState(null);
   const [showEmitterLibrary, setShowEmitterLibrary] = useState(false);
-  const [emitterLibrary, setEmitterLibrary] = useState([]);
   const [showHelp, setShowHelp] = useState(false);
   const [coordsOpen, setCoordsOpen] = useState({});
 
@@ -98,52 +97,6 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
     { name: 'Association', color: '#FFFFFF', glow: 'rgba(255, 255, 255, 0.35)' },
     { name: 'Black', color: '#000000', glow: 'rgba(0, 0, 0, 0.35)' }
   ];
-
-// ─── LIBRARY LOADERS ─────────────────────────────────────────────────────
-const loadEmitterLibrary = async () => {
-  if (!emitterBpFolderPath) {
-    try {
-      const saved = localStorage.getItem('emitter_library');
-      if (saved) setEmitterLibrary(JSON.parse(saved));
-      else setEmitterLibrary([]);
-    } catch (e) {
-      setEmitterLibrary([]);
-    }
-    return;
-  }
-
-  try {
-    const collectBpFiles = async (dirPath, relativePrefix) => {
-      const res = await electronAPI().invoke('list-dir', { dirPath });
-      if (!res?.success) return [];
-      const results = [];
-      for (const entry of res.entries) {
-        if (entry.isDirectory) {
-          const sub = await collectBpFiles(
-            `${dirPath}\\${entry.name}`,
-            relativePrefix ? `${relativePrefix}/${entry.name}` : entry.name
-          );
-          results.push(...sub);
-        } else if (entry.name.endsWith('.bp')) {
-          const relPath = relativePrefix ? `${relativePrefix}/${entry.name}` : entry.name;
-          results.push({
-            name: entry.name.replace('.bp', ''),
-            path: relPath, 
-            category: relativePrefix || '',
-          });
-        }
-      }
-      return results;
-    };
-
-    const files = (await collectBpFiles(emitterBpFolderPath, '')).sort((a, b) => a.name.localeCompare(b.name));
-    setEmitterLibrary(files);
-    localStorage.setItem('emitter_library', JSON.stringify(files));
-  } catch (e) {
-    console.error('Error reading emitter folder:', e);
-    await luxuryAlert(`Error reading emitter.bp folder: ${e.message}`, 'Error', 'error');
-  }
-};
 
 const handlePropsLibraryConfirm = (selectedProps) => {
   const propIndex = showBlueprintLibrary;
@@ -685,7 +638,6 @@ const generateFiles = async () => {
       return;
     }
 
-    let filesCreated = 0;
     const propsLuaEntries = [];
 
     for (const prop of props) {
@@ -809,9 +761,7 @@ ${instanceName} = Class(Prop) {
 TypeClass = ${instanceName}`;
 
           await writeFile(`${instanceDirPath}\\${instanceName}_prop.bp`,    propContent);
-          filesCreated++;
           await writeFile(`${instanceDirPath}\\${instanceName}_script.lua`, scriptContent);
-          filesCreated++;
 
           const markerBpGamePath = `/maps/${finalMapName}/env/props/emitter/props/${bpBaseName}/${instanceName}/${instanceName}_prop.bp`;
           propsLuaEntries.push({ path: markerBpGamePath, x, z });

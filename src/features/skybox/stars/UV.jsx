@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DropSlot } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { UV_COLORS, parseUvOptions } from './generation';
 
