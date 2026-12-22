@@ -130,10 +130,10 @@ export function createOrbit(element, camera, onChange) {
      * added object silently threw away the orientation you had just found.
      * `reset: true` asks for the home angle explicitly.
      */
-    frame(center, radius, { reset = false } = {}) {
+    frame(center, radius, { reset = false, elevation: at = null, distance: far = 3.2 } = {}) {
       const r = Math.max(radius, 0.01);
       target.copy(center);
-      distance    = r * 3.2;
+      distance    = r * far;
       // Floored at a multiple of the near plane: a small object's `r * 0.05`
       // can fall below `camera.near`, which puts the orbit target — and every
       // bit of floor grid around it — inside the near-clip volume, so both the
@@ -141,8 +141,11 @@ export function createOrbit(element, camera, onChange) {
       minDistance = Math.max(r * 0.05, camera.near * 4);
       maxDistance = r * 200;
       if (reset) { azimuth = HOME_AZIMUTH; elevation = HOME_ELEVATION; }
+      if (at != null) elevation = Math.min(MAX_ELEVATION, Math.max(MIN_ELEVATION, at));
       apply();
     },
+    /** Turn around the target by `da` radians (an auto-turning view). */
+    turn(da) { azimuth += da; apply(); },
     get distance() { return distance; },
     get target() { return target; },
     dispose() {

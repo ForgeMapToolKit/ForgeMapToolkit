@@ -40,7 +40,7 @@ import { luxuryAlert } from '../../../design-system/components/notifications/not
 import Objects from './Objects.jsx';
 import Shading from './Shading.jsx';
 import { MapTerrainStage, MapTerrainPanel } from './MapTerrain.jsx';
-import { useMapTerrain } from '../../../shared/terrain3d/useMapTerrain.js';
+import { useMapTerrain, useTerrainProps } from '../../../shared/terrain3d/useMapTerrain.js';
 import { Viewer3DHelp, Viewer3DHelpButton } from './Help.jsx';
 
 import { loadAsset, loadLooseMesh } from '../../../shared/scene3d/load.js';
@@ -95,6 +95,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   const mapFolder = mapInfo?.ok && mapFolderName && settings.mapsFolder
     ? `${settings.mapsFolder.trim()}\\${mapFolderName}` : '';
   const terrain = useMapTerrain({ active: workspace === 'map', mapFolder, mapName: mapFolderName });
+  const terrainProps = useTerrainProps(terrain, mapFolderName);
 
   // ── Lokaler UI-State ──────────────────────────────────────────────────────
   const [showLibrary, setShowLibrary] = useState(false);
@@ -318,7 +319,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
 
           <div className="v3-disclaimer">{shadingText(shading, workspace)}</div>
 
-          <MapTerrainStage terrain={terrain} hidden={workspace !== 'map'} />
+          <MapTerrainStage terrain={terrain} props={terrainProps} hidden={workspace !== 'map'} />
         </div>
 
         {/* Both panes stay mounted for the life of the tab, same as Scene3D
@@ -346,6 +347,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
         <aside className="v3-side" hidden={workspace !== 'map'}>
           <MapTerrainPanel
             terrain={terrain}
+            props={terrainProps}
             mapName={mapName}
             onMapName={setMapName}
             mapExists={!!mapInfo?.ok}

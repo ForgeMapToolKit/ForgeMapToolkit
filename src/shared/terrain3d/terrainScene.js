@@ -21,7 +21,11 @@ import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
 import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
 import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR } from '../scene3d/mesh.glsl.js';
 import { createSky } from './sky.js';
-import { isAppActive } from '../appActivity.js';
+import { isAppActive, onAppActivity } from '../appActivity.js';
+
+// Water, clouds and an auto-turning camera are drawn at most this often; the
+// screen's 60 or 144 Hz buys nothing here and costs a frame's GPU and CPU each.
+const ANIMATION_FPS = 30;
 
 /** Heightmap vertices per side at most; larger maps are sampled every n-th sample. */
 const MAX_GRID = 1024;
@@ -138,11 +142,16 @@ export function createTerrainScene(mount) {
   });
   refraction.texture.colorSpace = THREE.NoColorSpace;
 
-  const orbit = createOrbit(renderer.domElement, camera, () => {});
+  // Every camera move restarts the loop; with nothing moving it stops.
+  const orbit = createOrbit(renderer.domElement, camera, () => kick());
   const owned = [];          // textures and geometry of the current map
   let terrain = null;
   let water = null;
   let sky = null;
+  let mapSky = null;        // the sky the .scmap names (setMap)
+  let skyOverride = null;   // a sky the Skybox tab is editing (setSky)
+  let turnRate = 0;         // radians a second, for setTurn
+  let lastDraw = 0;
   let terrainMat = null;
   let waterMat = null;
   let mapSize = [512, 512];
@@ -158,7 +167,7 @@ export function createTerrainScene(mount) {
   // camera matrices are the other.
   let dirty = true;
   const lastView = new THREE.Matrix4(), lastProj = new THREE.Matrix4();
-  const touch = () => { dirty = true; };
+  const touch = () => { dirty = true; kick(); };
   // Points a tab has placed, drawn as pins on the ground (setPins), and the
   // height lookup they stand on.
   let heightAt = () => 0;
@@ -210,6 +219,9 @@ export function createTerrainScene(mount) {
       // The game's prop shaders need the tangent frame and the second uv set.
       if (!d?.tangents || !d?.binormals || !d?.uvs1) { propStats.skipped.push(g.key); continue; }
       if (!g.instances?.length) continue;
+      // UniformScale 0: the game draws nothing (the Wreckages tab's markers,
+      // whose wreck the map script spawns).
+      if (g.scale === 0) { propStats.hidden = (propStats.hidden || 0) + g.instances.length; continue; }
       const tech = meshTechniqueFor(g.shaderName) || { mode: 'NORMAL_MAPPED', alphaRef: 0x80, blend: false };
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(d.positions, 3));
@@ -247,9 +259,22 @@ export function createTerrainScene(mount) {
       // The bounds are in game space, the camera looks at the mirrored map.
       inst.frustumCulled = false;
       g.instances.forEach((o, i) => {
-        const k = (g.scale || 1) * (o.scale || 1);
-        q.setFromAxisAngle(up, o.heading || 0);
-        m.compose(p.set(o.x, groundAt(o.x, o.z), o.z), q, s.set(k, k, k));
+        const k = Number.isFinite(g.scale) ? g.scale : 1;
+        if (o.rot) {
+          // A prop already on the map: the .scmap's own matrix, columns
+          // rotationX/Y/Z, its scale and its height.
+          const r = o.rot, sc = o.scale || [1, 1, 1];
+          m.set(
+            r[0] * sc[0] * k, r[3] * sc[1] * k, r[6] * sc[2] * k, o.x,
+            r[1] * sc[0] * k, r[4] * sc[1] * k, r[7] * sc[2] * k, Number.isFinite(o.y) ? o.y : groundAt(o.x, o.z),
+            r[2] * sc[0] * k, r[5] * sc[1] * k, r[8] * sc[2] * k, o.z,
+            0, 0, 0, 1,
+          );
+        } else {
+          const ks = k * (o.scale || 1);
+          q.setFromAxisAngle(up, o.heading || 0);
+          m.compose(p.set(o.x, groundAt(o.x, o.z), o.z), q, s.set(ks, ks, ks));
+        }
         inst.setMatrixAt(i, m);
       });
       inst.instanceMatrix.needsUpdate = true;
@@ -303,7 +328,7 @@ export function createTerrainScene(mount) {
   }
 
   function resize() {
-    dirty = true;
+    touch();
     const w = Math.max(1, mount.clientWidth), h = Math.max(1, mount.clientHeight);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -314,14 +339,17 @@ export function createTerrainScene(mount) {
   const ro = new ResizeObserver(resize);
   ro.observe(mount);
   resize();
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) loop(); });
+  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); });
   io.observe(mount);
+  const offActivity = onAppActivity(() => kick());
 
   function draw(now) {
     // The game clocks water in sim ticks, ten a second (FAF editor
     // FaWaterShader: _Time.y * 10); in seconds the waves crawl ten times slow.
     if (last != null) time += ((now - last) / 1000) * 10 * speed;
+    if (last != null && turnRate) orbit.turn(((now - last) / 1000) * turnRate);
     last = now;
+    lastDraw = now;
     renderer.setClearColor(0x0b0e12, 1);
     if (!terrain) { renderer.setRenderTarget(null); renderer.clear(); return; }
     camera.updateMatrixWorld();
@@ -358,30 +386,49 @@ export function createTerrainScene(mount) {
     }
   }
 
-  function loop() {
-    cancelAnimationFrame(frame);
-    const tick = (now) => {
-      if (!visible || document.hidden) { last = null; return; }
-      camera.updateMatrixWorld();
-      // water and clouds move only while the window is in front
-      const animated = isAppActive() && ((showWater && water) || sky?.stats?.cirrus > 0);
-      const moved = !lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix);
-      if (animated || moved || dirty) {
-        dirty = false;
-        lastView.copy(camera.matrixWorld);
-        lastProj.copy(camera.projectionMatrix);
-        draw(now);
-      } else {
-        last = now;   // the water clock does not jump when it is shown again
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-  }
-  loop();
+  // Something moves on its own: water or clouds with the clock running, or
+  // the camera turning, and only while the window is in front.
+  const animating = () => isAppActive() && !!terrain
+    && (!!turnRate || (speed > 0 && ((showWater && water) || sky?.stats?.cirrus > 0)));
 
-  function frameMap({ reset = false } = {}) {
-    orbit.frame(center, Math.max(mapSize[0], mapSize[1]) * 0.42, { reset });
+  // The loop runs only while something changes: a still view costs nothing,
+  // not even a callback a frame. kick() restarts it.
+  function tick(now) {
+    frame = 0;
+    if (!visible || document.hidden) { last = null; return; }
+    camera.updateMatrixWorld();
+    const animated = animating();
+    const moved = !lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix);
+    if (moved || dirty || (animated && now - lastDraw >= 1000 / ANIMATION_FPS - 2)) {
+      dirty = false;
+      draw(now);
+      camera.updateMatrixWorld();
+      lastView.copy(camera.matrixWorld);
+      lastProj.copy(camera.projectionMatrix);
+    } else if (!animated) {
+      last = null;   // the water clock does not jump when it moves again
+    }
+    if (animated || moved) frame = requestAnimationFrame(tick);
+  }
+  function kick() { if (!frame) frame = requestAnimationFrame(tick); }
+  kick();
+
+  // The first frames after new textures and shaders come out empty while the
+  // GPU process takes them in; a view that draws only on change would keep
+  // that empty frame. A few more draws over the next second settle it.
+  let settleTimer = 0;
+  function settle() {
+    clearTimeout(settleTimer);
+    let n = 0;
+    const step = () => { touch(); if (++n < 4) settleTimer = setTimeout(step, 300); };
+    settleTimer = setTimeout(step, 120);
+  }
+
+  // horizon: low over the map, so the sky above it fills most of the view.
+  function frameMap({ reset = false, horizon = false } = {}) {
+    const r = Math.max(mapSize[0], mapSize[1]) * 0.42;
+    if (horizon) orbit.frame(center, r, { elevation: 0.1, distance: 1.9 });
+    else orbit.frame(center, r, { reset });
   }
 
   return {
@@ -511,16 +558,18 @@ export function createTerrainScene(mount) {
       camera.near = Math.max(0.5, Math.max(w, h) / 20000);
       camera.updateProjectionMatrix();
       frameMap({ reset: true });
-      sky = createSky(res.sky);
+      mapSky = res.sky || null;
+      sky = createSky(skyOverride || mapSky);
       buildPins();
       buildProps();
+      settle();
       return { technique: res.technique, family: tech.family, exact: tech.exact, hasWater, sky: sky?.stats || null };
     },
 
     /** Props on the ground, one entry per blueprint: [{ mesh, texture,
      *  normalTexture, specTexture, shaderName, scale, instances: [{ x, z,
      *  heading, scale }] }], positions in map units (scene3d/load.js shapes). */
-    setProps(groups) { touch(); propGroups = Array.isArray(groups) ? groups : []; buildProps(); return propStats; },
+    setProps(groups) { touch(); propGroups = Array.isArray(groups) ? groups : []; buildProps(); settle(); return propStats; },
 
     /** What the last setProps drew, and the blueprints it could not. */
     propStats: () => propStats,
@@ -539,15 +588,29 @@ export function createTerrainScene(mount) {
       return hit ? { x: hit.point.x, z: -hit.point.z } : null;
     },
 
+    /** Draw this sky (the skyBox fields plus albedoImage / cirrusImage)
+     *  instead of the map's own; null gives the map's back. */
+    setSky(s) {
+      skyOverride = s || null;
+      sky?.dispose();
+      sky = terrain ? createSky(skyOverride || mapSky) : null;
+      settle();
+      return sky?.stats || null;
+    },
     setWaterVisible(on) { touch(); showWater = !!on; },
-    setSpeed(s) { speed = s; },
+    /** The clock of the water and clouds: 0 stops it, 1 is the game's. */
+    setSpeed(s) { speed = s; touch(); },
+    /** Turn the camera around the map, radians a second; 0 stops. */
+    setTurn(rate) { turnRate = Number(rate) || 0; touch(); },
     frame: (opts) => { touch(); frameMap(opts); },
 
     dispose() {
       cancelAnimationFrame(frame);
+      clearTimeout(settleTimer);
       visible = false;
       ro.disconnect();
       io.disconnect();
+      offActivity();
       orbit.dispose();
       clearMap();
       refraction.dispose();

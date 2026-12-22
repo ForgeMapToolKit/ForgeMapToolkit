@@ -18,22 +18,16 @@
  *   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
  *   <MapPreview … render3d={render3d} />
  */
-import { useEffect, useRef, useState } from 'react';
-import { useMapTerrain } from './useMapTerrain.js';
-import { usePropModels } from './usePropModels.js';
+import { useEffect, useRef } from 'react';
+import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
 import './MapView3D.css';
 
 const NO_PROPS = [];
 
 export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, onPick, onHover, extras = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName });
-  const models = usePropModels(props, mapName);
-  const [drawn, setDrawn] = useState(null);
-  useEffect(() => {
-    const stats = t.sceneRef.current?.setProps(models.groups);
-    setDrawn(stats ? { ...stats } : null);
-  }, [models.groups, t.status, t.sceneRef]);
-  const placed = models.groups.reduce((n, g) => n + g.instances.length, 0);
+  const models = useTerrainProps(t, mapName, props);
+  const { drawn, placed } = models;
   const down = useRef(null);
   const full = t.status?.size?.[0] || 0;
   const size = Number(frame?.size) || full || 1;
@@ -82,12 +76,18 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
       <div className="mv3d-bar">
         {st?.technique && <span className="mv3d-tech">{st.technique}{st.exact === false ? ' · approximated' : ''}</span>}
         {st?.sky && <span className="mv3d-tech" title="The map's sky: sky.fx's dome, planets and cirrus clouds" data-sky-decals={st.sky.decals}>Sky · {st.sky.decals} planets{st.sky.cirrus ? ' · clouds' : ''}</span>}
-        {props.length > 0 && (
+        {(props.length > 0 || (t.showProps && models.onMap > 0)) && (
           <span className="mv3d-props" title={models.missing.length ? `Not found: ${models.missing.join(', ')}` : undefined}>
             {models.loading ? 'Loading props…' : `${placed.toLocaleString()} props${models.missing.length ? ` · ${models.missing.length} blueprint${models.missing.length > 1 ? 's' : ''} not found` : ''}`}
           </span>
         )}
         {extras}
+        {models.onMap > 0 && (
+          <button type="button" className="mv3d-btn" aria-pressed={t.showProps} onClick={() => t.setShowProps(!t.showProps)}
+            title={`The ${models.onMap.toLocaleString()} props already on the map`}>
+            {t.showProps ? 'Hide map props' : 'Show map props'}
+          </button>
+        )}
         <button type="button" className="mv3d-btn" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
       </div>
     </div>

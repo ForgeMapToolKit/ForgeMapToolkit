@@ -11,8 +11,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { loadAsset } from '../scene3d/load.js';
 
 const cache = new Map();   // `${mapName}|${bp}` → Promise<asset | null>
+let cachedMap = null;
 
 function assetFor(bp, mapName) {
+  // Only the map in view keeps its models: another map drops the last one's,
+  // meshes and textures alike, so the session never collects every map seen.
+  if ((mapName || '') !== cachedMap) { cache.clear(); cachedMap = mapName || ''; }
   const key = `${mapName || ''}|${bp.toLowerCase()}`;
   if (!cache.has(key)) {
     cache.set(key, loadAsset(bp, { mapName }).catch(() => null));
@@ -20,14 +24,19 @@ function assetFor(bp, mapName) {
   return cache.get(key);
 }
 
-/** markers: [{ x, z, heading, blueprint, scale? }] in map units. */
+/**
+ * markers: [{ x, z, heading, blueprint, scale? }] in map units, or a prop
+ * already on the map: [{ x, y, z, rot: [9], scale: [3], blueprint }].
+ */
 export function usePropModels(markers, mapName) {
   const byBp = useMemo(() => {
     const map = new Map();
     for (const m of markers || []) {
       if (!m?.blueprint) continue;
       if (!map.has(m.blueprint)) map.set(m.blueprint, []);
-      map.get(m.blueprint).push({ x: m.x, z: m.z, heading: m.heading, scale: m.scale });
+      map.get(m.blueprint).push(m.rot
+        ? { x: m.x, y: m.y, z: m.z, rot: m.rot, scale: m.scale }
+        : { x: m.x, z: m.z, heading: m.heading, scale: m.scale });
     }
     return map;
   }, [markers]);

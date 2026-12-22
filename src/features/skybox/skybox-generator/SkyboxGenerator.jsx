@@ -665,12 +665,15 @@ const configProps = {
     subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
     cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets]);
 
+  const skyMapName = mapName?.trim() ? finalizeMapName(mapName) : null;
+  const skyMapFolder = mapInfo?.ok && skyMapName && mapsFolderPath?.trim() ? `${mapsFolderPath.trim()}\\${skyMapName}` : null;
   const skyBlock = (
     <div className="ctrl-block">
       <div className="mp-subtitle">Sky in 3D</div>
       <SkyView3D
         sky={skyObject}
-        mapName={mapName?.trim() ? finalizeMapName(mapName) : null}
+        mapName={skyMapName}
+        mapFolder={skyMapFolder}
         expanded={skyExpanded}
         onToggleExpand={() => setSkyExpanded(v => !v)}
       />

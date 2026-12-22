@@ -192,9 +192,29 @@ async function loadTerrain(mapFolder, mapName) {
     ramp: ramp && { width: ramp.width, height: ramp.height, data: ramp.data },
     waves: waves.map(img),
     sky,
+    props: mapProps(data.props),
     missing,
     shaders,
   };
+}
+
+// The map's own props, as the 3D view places them: blueprint, position, the
+// rotation matrix's three columns and the scale, exactly as the .scmap
+// stores them. Rounded, because a large map carries tens of thousands.
+function mapProps(props) {
+  const r = (v) => Math.round(v * 1e4) / 1e4;
+  const out = [];
+  for (const p of props || []) {
+    if (!p?.path) continue;
+    const [x, y, z] = p.position;
+    out.push({
+      blueprint: p.path,
+      x: r(x), y: r(y), z: r(z),
+      rot: [...p.rotationX, ...p.rotationY, ...p.rotationZ].map(r),
+      scale: p.scale.map(r),
+    });
+  }
+  return out;
 }
 
 // The last terrain loaded, kept for a minute. The 3D view loads it again on

@@ -4,23 +4,37 @@
  * sky.js (the port of effects/sky.fx) fed with the skyBox block the Skybox
  * tab would write into the map: the dome with its horizon and zenith
  * colours, the planets and stars cut from the albedo atlas, and the cirrus
- * layers drifting at the game's speed. Drag looks around, the wheel zooms.
+ * layers drifting at the game's speed.
  *
- *   <SkyView3D sky={buildSkyboxObject(...)} mapName="My_Map.v0001" />
+ * With a map named, the map's own terrain stands under that sky (the 3D
+ * Viewer's terrain scene, terrainScene.js, with the tab's sky in place of the
+ * map's); "Hide terrain" shows the bare sky. The clock runs at the game's
+ * speed, faster (4×, 16×) to see the clouds travel, or stops; "Turn" turns
+ * the view slowly on its own. Drag looks around (around the map, with the
+ * terrain), the wheel zooms.
+ *
+ *   <SkyView3D sky={buildSkyboxObject(...)} mapName="My_Map.v0001" mapFolder="…\\My_Map.v0001" />
  *
  * The textures are loaded by path ('node-editor-load-texture': the game's
  * archives, or the map's own folder for a /maps/ path) and kept until the
  * path changes; the numbers rebuild the sky on every change, which is cheap.
- * It only draws while it changes or the clouds move, and the clouds stop
- * while the window is behind another one (shared/appActivity.js).
+ * It draws only while something changes or moves, at most 30 times a second,
+ * and nothing moves while the window is behind another one
+ * (shared/appActivity.js).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { createSky } from './sky.js';
+import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
 import { isAppActive, onAppActivity } from '../appActivity.js';
 import { electronAPI } from '../../ipc';
 import './SkyView3D.css';
+
+const RATES = [1, 4, 16];
+const SKY_TURN = 0.05;       // radians a second: a full turn in about two minutes
+const TERRAIN_TURN = 0.06;
+const ANIMATION_FPS = 30;
 
 function fromBase64(b64) {
   const bin = atob(b64);
@@ -49,21 +63,100 @@ function useSkyTexture(path, mapName) {
 /**
  * Expanded, the view moves to the document body: a tab aside sits under a
  * transformed ancestor, where position: fixed stays inside the aside. The
- * move remounts it, which costs one GL context and the texture reads.
+ * move remounts the canvas, which costs one GL context and the texture
+ * reads; the controls' state lives here and survives it.
  */
 export default function SkyView3D(props) {
-  const view = <SkyCanvas {...props} />;
+  const [terrainOn, setTerrainOn] = useState(true);
+  const [playing, setPlaying] = useState(true);
+  const [rate, setRate] = useState(1);
+  const [turning, setTurning] = useState(false);
+  const controls = { terrainOn, setTerrainOn, playing, setPlaying, rate, setRate, turning, setTurning };
+  const view = <SkyCanvas {...props} controls={controls} />;
   return props.expanded
     ? createPortal(<div className="sky3d-overlay">{view}</div>, document.body)
     : view;
 }
 
-function SkyCanvas({ sky, mapName = null, expanded = false, onToggleExpand = null }) {
-  const mountRef = useRef(null);
-  const ctx = useRef(null);
+function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, onToggleExpand = null, controls }) {
   const albedoImage = useSkyTexture(sky?.albedo, mapName);
   const cirrusImage = useSkyTexture(sky?.cirrusTexture, mapName);
+  const full = useMemo(() => (sky ? { ...sky, albedoImage, cirrusImage } : null), [sky, albedoImage, cirrusImage]);
   const [info, setInfo] = useState(null);
+  const { terrainOn, setTerrainOn, playing, setPlaying, rate, setRate, turning, setTurning } = controls;
+  const withTerrain = terrainOn && !!mapFolder;
+  const speed = playing ? rate : 0;
+
+  // Escape leaves the expanded view
+  useEffect(() => {
+    if (!expanded || !onToggleExpand) return undefined;
+    const key = (e) => { if (e.key === 'Escape') onToggleExpand(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [expanded, onToggleExpand]);
+
+  const nextRate = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
+  const text = info?.error ? info.error
+    : info?.loading ? 'Loading the terrain…'
+    : `${info?.decals ?? 0} decals · ${info?.cirrus ? (speed ? 'clouds moving' : 'clouds stopped') : 'no cirrus'}${withTerrain && info?.map ? ` · ${info.map}` : ''}`;
+
+  return (
+    <div className={`sky3d${expanded ? ' sky3d--expanded' : ''}`} data-sky-mode={withTerrain ? 'terrain' : 'sky'}>
+      {withTerrain
+        ? <TerrainSky key={mapFolder} sky={full} mapFolder={mapFolder} mapName={mapName} speed={speed} turn={turning ? TERRAIN_TURN : 0} onInfo={setInfo} />
+        : <BareSky sky={full} speed={speed} turn={turning ? SKY_TURN : 0} onInfo={setInfo} />}
+      <div className="sky3d-bar">
+        <span className="sky3d-info" role={info?.error ? 'alert' : undefined}>{text}</span>
+      </div>
+      <div className="sky3d-tools">
+        <button type="button" className="sky3d-btn" aria-pressed={!playing} onClick={() => setPlaying(!playing)}
+          title={playing ? 'Stop the clouds' : 'Let the clouds move again'}>{playing ? 'Pause' : 'Play'}</button>
+        <button type="button" className="sky3d-btn" onClick={() => setRate(nextRate)}
+          title={`The clouds at ${rate}× the game's speed; click for ${nextRate}×`}>{rate}×</button>
+        <button type="button" className="sky3d-btn" aria-pressed={turning} onClick={() => setTurning(!turning)}
+          title="Turn the view slowly on its own">Turn</button>
+        <button type="button" className="sky3d-btn" aria-pressed={withTerrain} disabled={!mapFolder}
+          onClick={() => setTerrainOn(!terrainOn)}
+          title={mapFolder ? (withTerrain ? "Hide the map's terrain" : "Show the map's terrain under the sky") : 'Name a map to see its terrain under the sky'}>
+          {withTerrain ? 'Hide terrain' : 'Show terrain'}
+        </button>
+        {onToggleExpand && (
+          <button type="button" className="sky3d-btn" onClick={onToggleExpand}>{expanded ? 'Close' : '⤢ Expand'}</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The map's terrain and props under the tab's sky: the 3D Viewer's scene, framed low. */
+function TerrainSky({ sky, mapFolder, mapName, speed, turn, onInfo }) {
+  const t = useMapTerrain({ active: true, mapFolder, mapName });
+  useTerrainProps(t, mapName);   // the map's own props stand on it too
+  const { setSpeed } = t;
+  const framed = useRef(false);
+  const loaded = !!t.status?.scmap;
+
+  useEffect(() => {
+    const stats = t.sceneRef.current?.setSky(sky);
+    if (t.failed) onInfo({ error: 'No WebGL context available.' });
+    else if (t.status?.error) onInfo({ error: t.status.error });
+    else if (!loaded) onInfo({ loading: true });
+    else onInfo({ decals: stats?.decals ?? 0, cirrus: stats?.cirrus ?? 0, map: t.status.scmap });
+  }, [sky, t.status, t.failed, t.sceneRef, loaded, onInfo]);
+
+  useEffect(() => {
+    if (loaded && !framed.current) { framed.current = true; t.sceneRef.current?.frame({ horizon: true }); }
+  }, [loaded, t.sceneRef]);
+  useEffect(() => { setSpeed(speed); }, [speed, setSpeed]);
+  useEffect(() => { t.sceneRef.current?.setTurn(turn); }, [turn, t.status, t.sceneRef]);
+
+  return <div ref={t.mountRef} className="sky3d-mount" />;
+}
+
+/** The sky alone, seen from the middle of the map. */
+function BareSky({ sky, speed, turn, onInfo }) {
+  const mountRef = useRef(null);
+  const ctx = useRef(null);
 
   // ── renderer, camera and the loop: once ──
   useEffect(() => {
@@ -72,7 +165,7 @@ function SkyCanvas({ sky, mapName = null, expanded = false, onToggleExpand = nul
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
-      setInfo({ error: 'No WebGL context available.' });
+      onInfo({ error: 'No WebGL context available.' });
       return undefined;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -80,12 +173,18 @@ function SkyCanvas({ sky, mapName = null, expanded = false, onToggleExpand = nul
     mount.appendChild(renderer.domElement);
     const camera = new THREE.PerspectiveCamera(70, 1, 1, 10);
     camera.rotation.order = 'YXZ';
-    const c = { renderer, camera, sky: null, yaw: 0, pitch: 0.18, time: 0, last: null, dirty: true, frame: 0, visible: true };
+    const c = { renderer, camera, sky: null, yaw: 0, pitch: 0.18, time: 0, last: null, lastDraw: 0, dirty: true, frame: 0, visible: true, speed: 1, turn: 0 };
     ctx.current = c;
 
+    const animating = () => isAppActive() && (!!c.turn || (c.speed > 0 && !!c.sky?.stats.cirrus));
     const draw = (now) => {
-      if (c.last != null && c.sky?.stats.cirrus && isAppActive()) c.time += ((now - c.last) / 1000) * 10;
+      if (c.last != null && isAppActive()) {
+        const dt = (now - c.last) / 1000;
+        c.time += dt * 10 * c.speed;
+        c.yaw += dt * c.turn;
+      }
       c.last = now;
+      c.lastDraw = now;
       camera.rotation.set(c.pitch, c.yaw, 0);
       camera.updateMatrixWorld();
       if (c.sky) c.sky.render(renderer, camera, c.time);
@@ -94,8 +193,9 @@ function SkyCanvas({ sky, mapName = null, expanded = false, onToggleExpand = nul
     const tick = (now) => {
       c.frame = 0;
       if (!c.visible || document.hidden) { c.last = null; return; }
-      const animated = !!c.sky?.stats.cirrus && isAppActive();
-      if (animated || c.dirty) { c.dirty = false; draw(now); } else c.last = now;
+      const animated = animating();
+      if (c.dirty || (animated && now - c.lastDraw >= 1000 / ANIMATION_FPS - 2)) { c.dirty = false; draw(now); }
+      else if (!animated) c.last = null;
       if (animated) c.frame = requestAnimationFrame(tick);
     };
     c.kick = () => { c.dirty = true; if (!c.frame) c.frame = requestAnimationFrame(tick); };
@@ -153,37 +253,26 @@ function SkyCanvas({ sky, mapName = null, expanded = false, onToggleExpand = nul
       renderer.domElement.remove();
       ctx.current = null;
     };
-  }, []);
+  }, [onInfo]);
 
-  // Escape leaves the expanded view
+  // the clock and the turn
   useEffect(() => {
-    if (!expanded || !onToggleExpand) return undefined;
-    const key = (e) => { if (e.key === 'Escape') onToggleExpand(); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [expanded, onToggleExpand]);
+    const c = ctx.current;
+    if (!c) return;
+    c.speed = speed;
+    c.turn = turn;
+    c.kick();
+  }, [speed, turn]);
 
   // ── the sky itself: rebuilt from the numbers and the two textures ──
   useEffect(() => {
     const c = ctx.current;
     if (!c) return;
     c.sky?.dispose();
-    c.sky = sky ? createSky({ ...sky, albedoImage, cirrusImage }) : null;
-    setInfo(c.sky ? { decals: c.sky.stats.decals, cirrus: c.sky.stats.cirrus } : { error: 'No skybox to draw.' });
+    c.sky = sky ? createSky(sky) : null;
+    onInfo(c.sky ? { decals: c.sky.stats.decals, cirrus: c.sky.stats.cirrus } : { error: 'No skybox to draw.' });
     c.kick();
-  }, [sky, albedoImage, cirrusImage]);
+  }, [sky, onInfo]);
 
-  return (
-    <div className={`sky3d${expanded ? ' sky3d--expanded' : ''}`}>
-      <div className="sky3d-mount" ref={mountRef} />
-      <div className="sky3d-bar">
-        {info?.error
-          ? <span>{info.error}</span>
-          : <span>{info?.decals ?? 0} decals · {info?.cirrus ? 'cirrus moving' : 'no cirrus'} · drag to look, wheel to zoom</span>}
-        {onToggleExpand && (
-          <button type="button" className="sky3d-btn" onClick={onToggleExpand}>{expanded ? 'Close' : '⤢ Expand'}</button>
-        )}
-      </div>
-    </div>
-  );
+  return <div className="sky3d-mount" ref={mountRef} />;
 }

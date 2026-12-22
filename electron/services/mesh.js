@@ -365,9 +365,11 @@ const num = (text, key) => {
   const m = new RegExp(`\\b${key}\\s*=\\s*(-?[\\d.]+(?:[eE][+-]?\\d+)?)`).exec(text);
   return m ? parseFloat(m[1]) : null;
 };
+// Lua strings take either quote: the game's own blueprints use '…', many map
+// and mod blueprints "…".
 const str = (text, key) => {
-  const m = new RegExp(`\\b${key}\\s*=\\s*'([^']*)'`).exec(text);
-  return m ? m[1] : null;
+  const m = new RegExp(`\\b${key}\\s*=\\s*(?:'([^']*)'|"([^"]*)")`).exec(text);
+  return m ? (m[1] ?? m[2]) : null;
 };
 
 /** The balanced `{ … }` groups directly inside the `LODs = { … }` table. */

@@ -141,10 +141,11 @@ const Help = ({ onClose }) => {
               overwrites — so a second run without a fixed seed gives a completely different sky.
             </Step>
             <Step index="④" title="Look at the Sky in 3D"
-              notes={['Drag to look around, the wheel zooms', 'Expand fills the window', 'Clouds drift at the game\'s speed']}>
+              notes={['Drag to look around, the wheel zooms', 'Expand fills the window, Escape closes it', 'Pause stops the clouds; 4× and 16× speed them up', 'Turn turns the view on its own', 'Hide terrain shows the bare sky']}>
               The aside draws the sky the inject would write with the game's own sky shader
               (sky.fx): the dome, the planets and stars from the albedo atlas and the moving
-              cirrus. A sky that looks wrong there will look wrong in-game.
+              cirrus, over the named map's own terrain. A sky that looks wrong there will
+              look wrong in-game.
             </Step>
             <Step index="⑤" title="Keep cirrusMult Between 1 and 2">
               The shader multiplies four channel samples together. Values well above 2 push the

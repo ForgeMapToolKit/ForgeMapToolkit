@@ -30,7 +30,7 @@ const FAMILY_TEXT = {
   T301: 'Terrain301NormalsPS + Terrain301AlbedoPS',
 };
 
-export function MapTerrainStage({ terrain, hidden }) {
+export function MapTerrainStage({ terrain, props, hidden }) {
   const { status } = terrain;
   return (
     <div className="v3-terrain" hidden={hidden}>
@@ -49,12 +49,12 @@ export function MapTerrainStage({ terrain, hidden }) {
       <div className="v3-viewport-actions">
         <button className="ctrl-btn-meta" onClick={terrain.frame} title="Fit the view to the whole map">Frame</button>
       </div>
-      <div className="v3-disclaimer">Game shaders · no shadows, decals or props</div>
+      <div className="v3-disclaimer" data-props-drawn={props?.drawn?.drawn ?? ''}>Game shaders · no shadows or decals</div>
     </div>
   );
 }
 
-export function MapTerrainPanel({ terrain, mapName, onMapName, mapExists }) {
+export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists }) {
   const { status } = terrain;
   return (
     <section className="v3-panel">
@@ -95,6 +95,18 @@ export function MapTerrainPanel({ terrain, mapName, onMapName, mapExists }) {
               </div>
             </>
           ) : <div className="v3-note">This map has no water.</div>}
+
+          <div className="ctrl-subtitle">Props</div>
+          {props?.onMap > 0 ? (
+            <>
+              <Switch value={terrain.showProps} onChange={terrain.setShowProps} label="Show the map's props" />
+              <div className="v3-note" title={props.missing.length ? `Not found: ${props.missing.join(', ')}` : undefined}>
+                {!terrain.showProps ? `${props.onMap.toLocaleString()} props on the map, hidden.`
+                  : props.loading ? 'Loading the prop models…'
+                  : `${(props.drawn?.drawn ?? props.placed).toLocaleString()} of ${props.onMap.toLocaleString()} drawn with the game's prop shaders${props.drawn?.hidden ? ` · ${props.drawn.hidden} invisible in the game too (UniformScale 0)` : ''}${props.missing.length ? ` · ${props.missing.length} blueprint${props.missing.length > 1 ? 's' : ''} not found` : ''}.`}
+              </div>
+            </>
+          ) : <div className="v3-note">This map has no props.</div>}
 
           <div className="ctrl-subtitle">Game shaders</div>
           <ul className="v3-shader-list">
