@@ -18,6 +18,9 @@ import { setDdsCacheSize } from '../shared/dds/useDdsPreview';
 import Footer from './footer/Footer.jsx';
 import './ForgeMapToolkit.css';
 import { electronAPI } from '../ipc';
+import { startGrainClock } from '../shared/appActivity.js';
+
+startGrainClock();
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // LIBRARY CONTEXT

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HAZE_VERT, HAZE_FRAG } from './haze.glsl.js';
+import { isAppActive, onAppActivity } from '../../../shared/appActivity.js';
 
 /**
  * createAtmosphereEngine — the imperative core behind AtmosphereLayer.
@@ -121,7 +122,11 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
 
   let raf = 0;
   let last = performance.now();
+  let lastDraw = 0;
   let running = true;
+  // The drift is slow; 30 frames a second look the same as the screen's
+  // 60–144 and cost a third to a fifth. Behind another window it stops.
+  const FRAME_MS = 1000 / 30;
 
   const renderFrame = (dt) => {
     if (!isStatic) uniforms.uTime.value += dt * TIME_SCALE;
@@ -132,16 +137,24 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
 
   const frame = (now) => {
     if (!running) return;
-    const dt = Math.min((now - last) / 1000, 0.05); // clamp tab-switch spikes
-    last = now;
-    renderFrame(dt);
+    if (!isAppActive()) { raf = 0; return; }   // onAppActivity restarts it
+    if (now - lastDraw >= FRAME_MS - 1) {
+      const dt = Math.min((now - last) / 1000, 0.05); // clamp tab-switch spikes
+      last = now;
+      lastDraw = now;
+      renderFrame(dt);
+    }
     raf = requestAnimationFrame(frame);
   };
 
+  let offActivity = null;
   if (isStatic) {
     renderFrame(0); // single frame; no continuous loop
   } else {
     raf = requestAnimationFrame(frame);
+    offActivity = onAppActivity((on) => {
+      if (on && running && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    });
   }
 
   // three rebuilds its state after a restored context; a static haze also
@@ -205,6 +218,7 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
     dispose() {
       running = false;
       cancelAnimationFrame(raf);
+      offActivity?.();
       ro.disconnect();
       geometry.dispose();
       material.dispose();

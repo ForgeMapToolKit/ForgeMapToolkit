@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { createOrbit } from '../scene3d/orbit.js';
+import { isAppActive, onAppActivity } from '../appActivity.js';
 import { WATER_VERTEX, WATER_FRAGMENT, FLOOR_VERTEX, FLOOR_FRAGMENT } from './water2.glsl.js';
 
 /** Edge of the water and floor planes, in world units: past the horizon of any view. */
@@ -188,6 +189,7 @@ export function createWaterScene(mount) {
   resize();
 
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) loop(); });
+  const offActivity = onAppActivity((on) => { if (on && visible && !frame) loop(); });
   io.observe(mount);
 
   function draw(now) {
@@ -223,6 +225,8 @@ export function createWaterScene(mount) {
     const tick = (now) => {
       if (!visible || document.hidden) { last = null; return; }
       draw(now);
+      // behind another window the last frame stays; onAppActivity resumes
+      if (!isAppActive()) { last = null; frame = 0; return; }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -322,6 +326,7 @@ export function createWaterScene(mount) {
 
     dispose() {
       cancelAnimationFrame(frame);
+      offActivity();
       visible = false;
       ro.disconnect();
       io.disconnect();

@@ -21,6 +21,7 @@ import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
 import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
 import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR } from '../scene3d/mesh.glsl.js';
 import { createSky } from './sky.js';
+import { isAppActive } from '../appActivity.js';
 
 /** Heightmap vertices per side at most; larger maps are sampled every n-th sample. */
 const MAX_GRID = 1024;
@@ -362,7 +363,8 @@ export function createTerrainScene(mount) {
     const tick = (now) => {
       if (!visible || document.hidden) { last = null; return; }
       camera.updateMatrixWorld();
-      const animated = (showWater && water) || sky?.stats?.cirrus > 0;
+      // water and clouds move only while the window is in front
+      const animated = isAppActive() && ((showWater && water) || sky?.stats?.cirrus > 0);
       const moved = !lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix);
       if (animated || moved || dirty) {
         dirty = false;

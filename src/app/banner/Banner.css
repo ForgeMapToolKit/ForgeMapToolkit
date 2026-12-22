@@ -60,8 +60,11 @@
   pointer-events: none;
   opacity: 0.05;
   background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0"/></filter><rect width="320" height="320" filter="url(%23g)"/></svg>');
-  animation: bnr-grain-shift 0.9s steps(2) infinite;
+  /* stepped by startGrainClock (shared/appActivity.js), not an animation */
 }
+html[data-grain="1"] .bnr-grain { transform: translate(-1.2%, 0.8%); }
+html[data-grain="2"] .bnr-grain { transform: translate(0.6%, -1.1%); }
+html[data-grain="3"] .bnr-grain { transform: translate(-0.8%, -0.5%); }
 
 @keyframes bnr-grain-shift {
   0%   { transform: translate(0, 0); }
