@@ -41,7 +41,7 @@
   border-radius: 50%;
   background: linear-gradient(135deg, var(--tab-color) 0%, color-mix(in srgb, var(--tab-color) 85%, transparent) 100%);
   border: 3px solid color-mix(in srgb, var(--tab-color) 40%, transparent);
-  color: #000000;
+  color: var(--text-on-accent);
   font-size: 1.6rem;
   font-weight: 700;
   cursor: pointer;
@@ -84,6 +84,8 @@
   font-size: 0.82rem;
   resize: vertical;
 }
+.sb-textarea.is-dragover { outline: 1px solid var(--tab-color); }
+.sb-field-help--err { color: var(--status-err); font-style: normal; }
 
 /* UV Options row — one row per entry: index, X, Y, Z, W, Weight, delete. */
 .sb-uv-row {
@@ -115,25 +117,27 @@
   grid-template-columns: repeat(2, 1fr);
   gap: var(--space-xs);
 }
+/* A resting preset is a surface, not a frame (§5); the --tab-color ring is
+   drawn only for hover/active, inset so the button never changes size. */
 .sb-cirrus-preset-btn {
-  background: transparent;
-  border: 1px solid var(--line-ghost-border);
+  background: var(--surface-ghost);
+  border: none;
   color: var(--ink-55);
-  padding: 8px 12px;
+  padding: var(--space-xs) var(--space-sm);
   font-family: var(--font-display);
   font-size: var(--text-xs);
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: border-color var(--dur-base) linear, color var(--dur-base) linear, background var(--dur-base) linear;
+  transition: box-shadow var(--dur-base) linear, color var(--dur-base) linear, background var(--dur-base) linear;
 }
 .sb-cirrus-preset-btn:hover {
-  border-color: var(--skybox-generator-color);
-  color: var(--skybox-generator-color);
+  box-shadow: inset 0 0 0 1px var(--tab-color);
+  color: var(--tab-color);
 }
 .sb-cirrus-preset-btn.active {
-  border-color: var(--skybox-generator-color);
-  color: var(--skybox-generator-color);
-  background: color-mix(in srgb, var(--skybox-generator-color) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--tab-color);
+  color: var(--tab-color);
+  background: color-mix(in srgb, var(--tab-color) 10%, transparent);
 }
 .sb-cirrus-preset-custom-row {
   display: flex;
@@ -144,8 +148,7 @@
 .sb-cirrus-save-preset-panel {
   margin-top: var(--space-sm);
   padding: var(--space-sm);
-  border: 1px solid var(--line-ghost-border);
-  background: rgba(0, 0, 0, 0.2);
+  border-left: 1px solid var(--line-medium);
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
@@ -158,15 +161,56 @@
   align-items: start;
   margin-bottom: 7px;
   padding: 9px 11px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid color-mix(in srgb, var(--layer-color, transparent) 16%, transparent);
-  border-left-width: 3px;
-  border-left-style: solid;
+  background: color-mix(in srgb, var(--shade-pure) 28%, transparent);
+  /* One edge in the layer's data colour (§7 Role 2) — no neutral frame. */
+  border-left: 3px solid var(--layer-color, transparent);
   transition: box-shadow 0.2s ease;
 }
 .sb-cirrus-layer-box:hover {
   box-shadow: 0 0 14px -4px var(--layer-color, transparent);
 }
+
+/* Layer read-out inside the box — ids, bars and the arrow carry the layer's
+   data colour; values stay neutral ink. */
+.sb-ci-head { display: flex; align-items: center; gap: var(--space-xs); margin-bottom: var(--space-xs); }
+.sb-ci-id {
+  font-family: var(--font-mono); font-weight: var(--weight-bold); font-size: var(--text-lg);
+  color: var(--layer-color, var(--ink-55));
+}
+.sb-ci-row { display: flex; align-items: center; gap: 6px; margin-bottom: var(--space-2xs); }
+.sb-ci-row--last { margin-bottom: var(--space-xs); }
+.sb-ci-label {
+  font-size: var(--text-2xs); letter-spacing: var(--track-snug); text-transform: uppercase;
+  color: var(--ink-28);
+}
+.sb-ci-label--fixed { width: 40px; }
+.sb-ci-bar {
+  flex-shrink: 0; height: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--layer-color, var(--ink-40));
+  opacity: 0.75;
+}
+.sb-ci-val { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-55); }
+.sb-ci-val--block { display: block; margin-top: 1px; }
+.sb-ci-stats { display: flex; gap: var(--space-md); }
+.sb-ci-arrow { display: flex; align-items: center; justify-content: center; height: 52px; }
+
+/* Masking chain — one ghost surface, no edge (§5). */
+.sb-ci-chain {
+  margin-top: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--sheen-022);
+  font-size: var(--text-sm); line-height: 1.9;
+}
+.sb-ci-chain-title {
+  margin-bottom: var(--space-2xs);
+  font-size: var(--text-2xs); font-weight: var(--weight-semi);
+  letter-spacing: var(--track-snug); text-transform: uppercase;
+  color: var(--ink-35);
+}
+.sb-ci-chain-op   { margin: 0 var(--space-2xs); color: var(--ink-22); }
+.sb-ci-chain-mult { font-family: var(--font-mono); color: var(--tab-color); }
+.sb-ci-chain-note { margin-left: 6px; font-size: var(--text-2xs); color: var(--ink-35); }
 
 /* ── 5. Output summary + Lua preview ─────────────────────────────── */
 
@@ -182,7 +226,7 @@
   align-items: center;
   justify-content: center;
   padding: 32px;
-  background: rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, var(--shade-pure) 55%, transparent);
   backdrop-filter: blur(4px);
   animation: skyboxDomeFadeIn 0.2s cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -201,7 +245,7 @@
   background: var(--surface-face-a);
   border: 1px solid color-mix(in srgb, var(--tab-color) 28%, transparent);
   box-shadow:
-    0 32px 80px rgba(0, 0, 0, 0.9),
+    0 32px 80px color-mix(in srgb, var(--shade-pure) 90%, transparent),
     0 0 60px var(--tab-glow),
     inset 0 1px 0 var(--line-medium);
   overflow: hidden;
@@ -263,7 +307,7 @@
   width: 100%;
   height: 4px;
   background: linear-gradient(to right,
-    var(--skybox-generator-color) 0%, var(--skybox-generator-color) var(--fill, 0%),
+    var(--tab-color) 0%, var(--tab-color) var(--fill, 0%),
     var(--ink-16) var(--fill, 0%), var(--ink-16) 100%);
   border: none;
   outline: none;
@@ -276,26 +320,26 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--skybox-generator-color);
-  border: 2px solid rgba(0, 0, 0, 0.6);
-  box-shadow: 0 0 8px var(--skybox-generator-glow), 0 0 0 1px rgba(255,255,255,0.1);
+  background: var(--tab-color);
+  border: 2px solid color-mix(in srgb, var(--shade-pure) 60%, transparent);
+  box-shadow: 0 0 8px var(--tab-glow), 0 0 0 1px var(--line-strong);
   cursor: pointer;
   transition: box-shadow 0.2s, transform 0.15s, background 0.2s;
 }
-.sb-range::-webkit-slider-thumb:hover { box-shadow: 0 0 14px var(--skybox-generator-glow), 0 0 0 2px var(--skybox-generator-color); transform: scale(1.2); }
-.sb-range:active::-webkit-slider-thumb { transform: scale(1.3); box-shadow: 0 0 20px var(--skybox-generator-glow), 0 0 0 2px var(--skybox-generator-color); }
+.sb-range::-webkit-slider-thumb:hover { box-shadow: 0 0 14px var(--tab-glow), 0 0 0 2px var(--tab-color); transform: scale(1.2); }
+.sb-range:active::-webkit-slider-thumb { transform: scale(1.3); box-shadow: 0 0 20px var(--tab-glow), 0 0 0 2px var(--tab-color); }
 .sb-range::-moz-range-thumb {
   width: 14px; height: 14px; border-radius: 50%;
-  background: var(--skybox-generator-color);
-  border: 2px solid rgba(0, 0, 0, 0.6);
-  box-shadow: 0 0 8px var(--skybox-generator-glow);
+  background: var(--tab-color);
+  border: 2px solid color-mix(in srgb, var(--shade-pure) 60%, transparent);
+  box-shadow: 0 0 8px var(--tab-glow);
   cursor: pointer;
   transition: box-shadow 0.2s, transform 0.15s;
 }
-.sb-range::-moz-range-thumb:hover { box-shadow: 0 0 14px var(--skybox-generator-glow); transform: scale(1.2); }
-.sb-range::-moz-range-progress { background: var(--skybox-generator-color); height: 4px; }
+.sb-range::-moz-range-thumb:hover { box-shadow: 0 0 14px var(--tab-glow); transform: scale(1.2); }
+.sb-range::-moz-range-progress { background: var(--tab-color); height: 4px; }
 .sb-range::-moz-range-track { background: var(--ink-16); height: 4px; }
-.sb-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--skybox-generator-color); outline-offset: 2px; }
+.sb-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--tab-color); outline-offset: 2px; }
 
 /* ── 10. Stars sub-widgets ────────────────────────────────────────── */
 
@@ -303,32 +347,36 @@
 .sb-st-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; gap: 12px; }
 
 .sb-st-ex-header-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+/* Zone row — one edge in the zone's data colour (§7 Role 2: the same red the
+   canvas draws the zone in), no generic frame. Selection adds a faint wash of
+   that same colour instead of a four-sided outline. */
 .sb-st-ex-info {
-  display: flex; align-items: center; gap: 12px;
-  margin-bottom: 14px;
-  padding: 9px 14px;
-  background: rgba(255, 50, 50, 0.06);
-  border: 1px solid rgba(255, 50, 50, 0.18);
+  --zone-color: rgb(255, 64, 64); /* the zone red the canvas draws */
+  display: flex; align-items: center; gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  border-left: 1px solid color-mix(in srgb, var(--zone-color) 45%, transparent);
   font-size: 0.8rem;
+  cursor: pointer;
 }
-.sb-st-ex-info-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 80, 80, 0.8); white-space: nowrap; }
-.sb-st-ex-info-code { font-family: var(--font-mono); font-size: 0.8rem; color: rgba(255, 150, 150, 0.9); }
+.sb-st-ex-info.is-selected {
+  border-left-color: color-mix(in srgb, var(--zone-color) 90%, transparent);
+  background: color-mix(in srgb, var(--zone-color) 6%, transparent);
+}
+.sb-st-ex-info-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: color-mix(in srgb, var(--zone-color) 80%, transparent); white-space: nowrap; }
+.sb-st-ex-info-code { font-family: var(--font-mono); font-size: 0.8rem; color: color-mix(in srgb, var(--zone-color) 55%, var(--ink-100)); }
 /* Capped: the aside column is a fixed 560-820px — a full-width square canvas
    would dominate it, especially with UV Visualization stacked right below. */
 .sb-st-ex-wrap { overflow: hidden; position: relative; width: 100%; max-width: 560px; aspect-ratio: 1 / 1; margin: 0 auto; }
 .sb-st-ex-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-/* Pending-zone notice — the machined "station" background + top-edge
-   phosphor tick, same mechanic as .ctrl-option/.station (signals "this
-   needs a decision" instead of a flat colour-tinted box). */
+/* Pending-zone notice — accent-tinted surface + top-edge phosphor tick; the
+   tick is its one edge, so no neutral frame around it (§5). */
 .sb-st-ex-confirm-bar {
   position: relative;
   display: flex; align-items: center; gap: var(--space-md);
   margin-bottom: var(--space-md);
   padding: var(--space-sm) var(--space-md);
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--tab-color) 8%, transparent),
-    rgba(255,255,255,0.006));
-  border: 1px solid var(--ink-14);
+  background: linear-gradient(180deg, var(--surface-accent-ghost), transparent);
 }
 .sb-st-ex-confirm-bar::before {
   content: '';
@@ -350,8 +398,8 @@
 .sb-st-uv-grid {
   position: absolute; inset: 0; pointer-events: none;
   background-image:
-    repeating-linear-gradient(to right, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 25%),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 25%);
+    repeating-linear-gradient(to right, var(--line-soft) 0, var(--line-soft) 1px, transparent 1px, transparent 25%),
+    repeating-linear-gradient(to bottom, var(--line-soft) 0, var(--line-soft) 1px, transparent 1px, transparent 25%);
 }
 .sb-st-uv-corner-label {
   position: absolute;
@@ -370,8 +418,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid var(--marker-color, #3b76ff);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--marker-color, #3b76ff) 65%, transparent);
+  border: 1.5px solid var(--marker-color, var(--tab-color));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--marker-color, var(--tab-color)) 65%, transparent);
   transition: box-shadow 0.2s ease;
 }
 .sb-st-uv-marker-badge {
@@ -381,9 +429,9 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: rgba(10, 10, 14, 0.85);
-  border: 1.5px solid var(--marker-color, #3b76ff);
-  color: var(--marker-color, #3b76ff);
+  background: var(--surface-overlay);
+  border: 1.5px solid var(--marker-color, var(--tab-color));
+  color: var(--marker-color, var(--tab-color));
   font-family: var(--font-mono);
   font-weight: 600;
   font-size: 0.72rem;
@@ -403,8 +451,8 @@
 .sb-st-curve-grid {
   position: absolute; inset: 0;
   background-image:
-    repeating-linear-gradient(to right, rgba(255,255,255,0.03) 0, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 12.5%),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,0.03) 0, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 12.5%);
+    repeating-linear-gradient(to right, var(--surface-ghost) 0, var(--surface-ghost) 1px, transparent 1px, transparent 12.5%),
+    repeating-linear-gradient(to bottom, var(--surface-ghost) 0, var(--surface-ghost) 1px, transparent 1px, transparent 12.5%);
 }
 .sb-st-curve-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 
@@ -460,7 +508,7 @@
   outline-offset: 2px;
 }
 
-.skybox-tab ::selection { background: var(--skybox-generator-color); color: #000; }
+.skybox-tab ::selection { background: var(--tab-color); color: var(--text-on-accent); }
 
 .skybox-tab input[type=number]::-webkit-inner-spin-button,
 .skybox-tab input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

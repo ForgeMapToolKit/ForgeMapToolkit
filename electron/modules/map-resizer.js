@@ -41,6 +41,17 @@ function withPathGuard(pathExtractor, handler) {
 // KERN-FUNKTIONEN (headless-nutzbar, kein IPC/Electron)
 // ═══════════════════════════════════════════════════════════════════════════
 
+// ── describeScmapFile ────────────────────────────────────────────────────────
+// Plain-language reason why `scmapPath` is not a map, or null when it is. Reads
+// the header only — a real .scmap runs to hundreds of megabytes.
+function describeScmapFile(scmapPath) {
+  const head = Buffer.alloc(64);
+  const fd   = fs.openSync(scmapPath, 'r');
+  let bytes  = 0;
+  try { bytes = fs.readSync(fd, head, 0, 64, 0); } finally { fs.closeSync(fd); }
+  return scmapUtils.describeNonMap(head.subarray(0, bytes));
+}
+
 // ── findScmap ────────────────────────────────────────────────────────────────
 async function findScmap(mapFolder) {
   if (!fs.existsSync(mapFolder)) {
@@ -55,20 +66,221 @@ async function findScmap(mapFolder) {
   // A path that exists is not yet a map. FAF ships 18-byte placeholder .scmap
   // files for co-op missions whose real map data lives in the game archives, and
   // callers copy a whole map version on the strength of this result — so a non-map
-  // has to fail here rather than three steps later. Only the header is read; a real
-  // .scmap runs to hundreds of megabytes.
-  const head = Buffer.alloc(64);
-  const fd   = fs.openSync(scmapPath, 'r');
-  let bytes  = 0;
-  try { bytes = fs.readSync(fd, head, 0, 64, 0); } finally { fs.closeSync(fd); }
-  const notMap = scmapUtils.describeNonMap(head.subarray(0, bytes));
+  // has to fail here rather than three steps later.
+  const notMap = describeScmapFile(scmapPath);
   if (notMap) {
     log.warn(`[mr] Unusable .scmap ${scmapPath}: ${notMap}`);
-    return { success: false, error: notMap };
+    // notMap distinguishes "this file is not a map" from "nothing is there", so a
+    // caller can offer the co-op workspace path instead of just reporting a failure.
+    return { success: false, error: notMap, notMap: true };
   }
 
   log.info(`[mr] Found .scmap: ${scmapPath}`);
   return { success: true, scmapPath };
+}
+
+// ── resolveScenarioScmap ─────────────────────────────────────────────────────
+// A co-op mission owns its _save.lua and _script.lua but not its terrain: the
+// ground it plays on is named by `map = '/maps/<folder>/<name>.scmap'` in its
+// _scenario.lua and ships with the campaign, while the .scmap sitting in the
+// mission folder is an 18-byte stub. This resolves that VFS path to a real file.
+//
+// The renderer never supplies the source path — it comes from the scenario file
+// and the configured install root — so it is resolved here rather than crossing
+// the IPC boundary, where it would have to be guarded against the caller.
+function resolveScenarioScmap(mapFolder) {
+  const entries  = fs.readdirSync(mapFolder);
+  const scenario = entries.find(f => f.toLowerCase().endsWith('_scenario.lua'));
+  if (!scenario) {
+    return { error: 'No _scenario.lua in this folder, so nothing names the terrain it uses.' };
+  }
+
+  const lua = fs.readFileSync(path.join(mapFolder, scenario), 'utf8');
+  const m   = lua.match(/\bmap\s*=\s*['"]([^'"]+\.scmap)['"]/i);
+  if (!m) return { error: `No map = '…scmap' entry in ${scenario}.` };
+
+  // "/maps/X1CA_001/X1CA_001.scmap" → "X1CA_001/X1CA_001.scmap"
+  const vfs = m[1].replace(/\\/g, '/').replace(/^\/+/, '');
+  const rel = vfs.replace(/^maps\//i, '');
+
+  const st    = readSettings();
+  const roots = [];
+  if (st.mapsFolder) roots.push(st.mapsFolder);
+  if (st.faInstallPath) {
+    // faInstallPath is meant to be the installation root (terraintype.js joins
+    // 'gamedata' onto it). A hand-edited settings.json often points at gamedata
+    // itself, so its parent is tried too rather than failing on a stale setting.
+    roots.push(path.join(st.faInstallPath, 'maps'));
+    roots.push(path.join(path.dirname(st.faInstallPath), 'maps'));
+  }
+
+  for (const root of roots) {
+    const candidate = path.join(root, rel);
+    if (fs.existsSync(candidate)) return { scmapPath: candidate, vfsPath: '/' + vfs, scenarioFile: scenario };
+  }
+  return { error: `The terrain this mission uses (/${vfs}) is not under the maps folder or the ` +
+                  `FA install. Check faInstallPath in Settings — it must be the installation ` +
+                  `root, not its gamedata folder.` };
+}
+
+// ── copyMapFolder ────────────────────────────────────────────────────────────
+// Recursive copy inside the maps tree, for callers that want a working copy at a
+// name of their own choosing rather than at the next version number. Refuses to
+// write into an existing folder: a workspace is created once, and a second run
+// must not quietly eat the edits made in the first.
+//
+// A map folder names itself in its own Lua — `save`, `script` and the rest are
+// absolute VFS paths carrying the folder name. Copied verbatim they would still
+// address the *source* folder, so the copy would load the original's save.lua and
+// every edit made here would be invisible. So they are repointed at the copy.
+// `mr-duplicate-map-version` does the same thing for a version bump; this covers
+// the case where the copy lands somewhere else instead.
+async function copyMapFolder(srcFolder, destFolder) {
+  try {
+    if (!fs.existsSync(srcFolder)) return { success: false, error: `Map folder not found: ${srcFolder}` };
+    if (fs.existsSync(destFolder)) return { success: false, error: `Already exists: ${destFolder}` };
+
+    const copyDir = (src, dst) => {
+      fs.mkdirSync(dst, { recursive: true });
+      for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+        const a = path.join(src, entry.name);
+        const b = path.join(dst, entry.name);
+        if (entry.isDirectory()) copyDir(a, b); else fs.copyFileSync(a, b);
+      }
+    };
+    copyDir(srcFolder, destFolder);
+
+    // "/maps/<source folder>/" → "/maps/<copy, relative to the maps root>/"
+    const st      = readSettings();
+    const srcBase = path.basename(srcFolder);
+    let   rel     = null;
+    if (st.mapsFolder) {
+      const r = path.relative(st.mapsFolder, destFolder);
+      if (r && !r.startsWith('..') && !path.isAbsolute(r)) rel = r;
+    }
+    const destVfs = '/maps/' + (rel ?? path.basename(destFolder)).replace(/\\/g, '/') + '/';
+    const srcVfs  = new RegExp('/maps/' + srcBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/', 'gi');
+
+    let patched = 0;
+    const repoint = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) { repoint(full); continue; }
+        if (!entry.name.toLowerCase().endsWith('.lua')) continue;
+        const text = fs.readFileSync(full, 'utf8');
+        const next = text.replace(srcVfs, destVfs);
+        if (next !== text) { fs.writeFileSync(full, next, 'utf8'); patched++; }
+      }
+    };
+    repoint(destFolder);
+
+    log.info(`[mr] Copied ${srcFolder} → ${destFolder} (repointed ${patched} lua file(s) at ${destVfs})`);
+    return { success: true, destFolder, vfsDir: destVfs, luaPatched: patched };
+  } catch (err) {
+    log.error('[mr] copyMapFolder failed:', err);
+    return { success: false, error: err.message };
+  }
+}
+
+// ── refreshChecksums ─────────────────────────────────────────────────────────
+// A map folder that ships a checksums.md5 carries a manifest of its own files.
+// Editing the map leaves that manifest describing files that no longer exist in
+// that form — after a rotation, three of Fort Clarke's fifteen entries no longer
+// match. This rewrites it so the folder agrees with itself again.
+//
+// Only ever rewrites a manifest that is already there; a map without one does not
+// get one, because its absence is part of how that map is shipped.
+async function refreshChecksums(mapFolder) {
+  try {
+    const manifest = path.join(mapFolder, 'checksums.md5');
+    if (!fs.existsSync(manifest)) return { success: true, skipped: true, entries: 0 };
+
+    const crypto = require('crypto');
+    const lines  = [];
+    for (const name of fs.readdirSync(mapFolder).sort()) {
+      if (name.toLowerCase() === 'checksums.md5') continue;
+      const full = path.join(mapFolder, name);
+      if (!fs.statSync(full).isFile()) continue;
+      const hash = crypto.createHash('md5').update(fs.readFileSync(full)).digest('hex');
+      lines.push(`${hash}  ${name}`);
+    }
+    fs.writeFileSync(manifest, lines.join('\r\n') + '\r\n', 'utf8');
+    log.info(`[mr] checksums.md5 rewritten for ${mapFolder} (${lines.length} entries)`);
+    return { success: true, skipped: false, entries: lines.length };
+  } catch (err) {
+    log.error('[mr] refreshChecksums failed:', err);
+    return { success: false, error: err.message };
+  }
+}
+
+// ── swapPlaceholderScmap ─────────────────────────────────────────────────────
+// Makes a co-op mission folder editable, by replacing its placeholder .scmap
+// with the campaign terrain its _scenario.lua points at, and then pointing that
+// scenario at the copy it just made.
+//
+// Run this on a *copy*. It touches neither the original mission folder nor the
+// campaign map — those keep every byte and every path they had.
+//
+// Inside the copy, one line does change: `map =`. It has to. Leaving it on
+// /maps/X1CA_001/X1CA_001.scmap would mean the copy's own terrain is never the
+// terrain the game loads, so editing it — rotating, resizing, repainting — would
+// have no effect whatsoever. The copy exists to be worked on, and a mission that
+// reads its terrain from somewhere else cannot be. Only that one assignment is
+// rewritten; the `<LOC X1CA_002_description>` string keys elsewhere in a mission
+// look like paths and are not, so nothing else is touched.
+async function swapPlaceholderScmap(mapFolder) {
+  try {
+    if (!fs.existsSync(mapFolder)) return { success: false, error: `Map folder not found: ${mapFolder}` };
+
+    const files = fs.readdirSync(mapFolder).filter(f => f.toLowerCase().endsWith('.scmap'));
+    if (!files.length) return { success: false, error: `No .scmap found in: ${mapFolder}` };
+    const targetPath = path.join(mapFolder, files[0]);
+
+    // Only ever overwrite a placeholder. Running this on a map that has its own
+    // terrain would destroy it, so a real header is a refusal, not a no-op.
+    if (!describeScmapFile(targetPath)) {
+      return { success: false, error: 'This map already has real terrain — there is no placeholder to replace.' };
+    }
+
+    const resolved = resolveScenarioScmap(mapFolder);
+    if (resolved.error) return { success: false, error: resolved.error };
+
+    const sourceNotMap = describeScmapFile(resolved.scmapPath);
+    if (sourceNotMap) {
+      return { success: false, error: `${resolved.vfsPath} is not a map either — ${sourceNotMap}` };
+    }
+
+    fs.copyFileSync(resolved.scmapPath, targetPath);
+    const bytes = fs.statSync(targetPath).size;
+    log.info(`[mr] Placeholder replaced: ${targetPath} ← ${resolved.scmapPath} (${bytes} bytes)`);
+
+    // Point the scenario at the terrain now sitting in this folder. The VFS path
+    // is the folder's position under the maps root, so a copy nested in
+    // maps/coop/ addresses as /maps/coop/<name>/<file>.scmap.
+    const st  = readSettings();
+    let rel   = null;
+    if (st.mapsFolder) {
+      const r = path.relative(st.mapsFolder, mapFolder);
+      if (r && !r.startsWith('..') && !path.isAbsolute(r)) rel = r;
+    }
+    const mapLine = '/maps/' + (rel ?? path.basename(mapFolder)).replace(/\\/g, '/') + '/' + files[0];
+
+    const scenarioPath = path.join(mapFolder, resolved.scenarioFile);
+    const lua     = fs.readFileSync(scenarioPath, 'utf8');
+    const patched = lua.replace(/(\bmap\s*=\s*)(['"])[^'"]+\.scmap\2/i, `$1$2${mapLine}$2`);
+    if (patched === lua) {
+      return { success: false, error: `Could not rewrite the map = line in ${resolved.scenarioFile}. ` +
+                                      `The terrain was copied in, but the mission would still load ` +
+                                      `${resolved.vfsPath}, so editing it would have no effect.` };
+    }
+    fs.writeFileSync(scenarioPath, patched, 'utf8');
+    log.info(`[mr] ${resolved.scenarioFile}: map = ${resolved.vfsPath} → ${mapLine}`);
+
+    return { success: true, source: resolved.scmapPath, vfsPath: resolved.vfsPath, bytes, mapLine };
+  } catch (err) {
+    log.error('[mr] swapPlaceholderScmap failed:', err);
+    return { success: false, error: err.message };
+  }
 }
 
 // ── duplicateMapVersion ───────────────────────────────────────────────────────
@@ -128,6 +340,79 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
 
     const rawLua = fs.readFileSync(dataLuaPath, 'utf8');
     const data   = scmapUtils.parseLuaDataFile(rawLua);
+
+    // ── Verify the source size before any of it is used as a buffer index ─────
+    // `fromSize` and `factor` are computed in the renderer and arrive over IPC.
+    // Every resample below turns `fromSize` into offsets into heightmap.raw and
+    // the masks, so a wrong one does not merely produce a wrong map:
+    //
+    //   too large  → reads past the end of the buffer. A map whose save.lua drew
+    //                RECTANGLE(0.5, 0.5, 1024.5, 1024.5) used to yield fromSize
+    //                1025, and the heightmap pass died with "The value of
+    //                'offset' is out of range … Received 2103300".
+    //   zero       → srcW-1 is -1, so the nearest-neighbour copy asks for source
+    //                offset -1: "The value of 'sourceStart' is out of range …
+    //                Received -1". Any map with RECTANGLE(0,0,0,0) did this.
+    //   too small  → no error at all. It resamples a corner of the map and writes
+    //                it out as the whole thing, which is the worst of the three.
+    //
+    // The unpacked folder knows the real answer twice over — data.size came out of
+    // the .scmap header, and heightmap.raw is (size+1)² shorts on disk — so the
+    // claim is checked against the file rather than trusted.
+    const declaredSize = luaObjToArray(data.size).map(Number);
+    let srcW = declaredSize[0];
+    let srcH = declaredSize[1];
+
+    const hmPathCheck = path.join(unpackFolder, 'heightmap.raw');
+    if (fs.existsSync(hmPathCheck)) {
+      const measured = Math.sqrt(fs.statSync(hmPathCheck).size / 2) - 1;
+      if (Number.isInteger(measured) && measured > 0) {
+        if (srcW !== measured || srcH !== measured) {
+          // A square heightmap outranks data.size: it is the buffer being indexed.
+          if (srcW !== srcH) {
+            log.warn(`[mr] data.lua says ${srcW}×${srcH} but heightmap.raw measures ${measured}²`);
+          }
+          srcW = srcH = measured;
+        }
+      }
+    }
+
+    if (!Number.isInteger(srcW) || srcW <= 0 || !Number.isInteger(srcH) || srcH <= 0) {
+      throw new Error(
+        `Could not determine the source size of this map: the unpacked data.lua reports ` +
+        `${JSON.stringify(declaredSize)} and heightmap.raw does not settle it. Nothing was changed.`
+      );
+    }
+
+    if (srcW !== srcH) {
+      // Every pass here is written for one number, and SIZE_OPTIONS only offers
+      // square targets, so a rectangular map would be squashed rather than resized.
+      throw new Error(
+        `This map is ${srcW}×${srcH}, not square. The resizer scales both axes by one ` +
+        `factor, so it would distort the terrain rather than resize it. Nothing was changed.`
+      );
+    }
+
+    if (srcW !== fromSize) {
+      throw new Error(
+        `Source size mismatch: the resize was set up for a ${fromSize}×${fromSize} map, but ` +
+        `this .scmap is ${srcW}×${srcW}. Re-read the map info and try again — resizing on the ` +
+        `wrong source size corrupts the terrain. Nothing was changed.`
+      );
+    }
+
+    // factor is applied to props, decals, markers and heights in steps that run
+    // outside this function, so a factor that disagrees with the sizes would scale
+    // the terrain and its contents by different amounts.
+    const expectedFactor = toSize / fromSize;
+    if (!Number.isFinite(factor) || Math.abs(factor - expectedFactor) > 1e-9) {
+      throw new Error(
+        `Scale factor mismatch: ${fromSize} → ${toSize} is ×${expectedFactor}, but the resize ` +
+        `was set up with ×${factor}. Nothing was changed.`
+      );
+    }
+
+    log.info(`[mr] source verified: ${srcW}×${srcH} → ${toSize}×${toSize} (×${factor})`);
 
     data.size = [toSize, toSize];
 
@@ -294,6 +579,44 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
           fs.writeFileSync(fpath, serializeLuaArray(arr), 'utf8');
           log.info(`[mr] ${fname}: ${arr.length} decals scaled`);
         }
+      }
+    }
+
+    // ── Wave generators ───────────────────────────────────────────────────────
+    // Scaled unconditionally, like the water elevation further down and unlike the
+    // toggled layers: a wave generator is not decoration sitting on the map, it is
+    // the water surface itself. Its y IS the elevation the water sits at, so when
+    // the elevation is halved and the generator is not, every wave in the map stays
+    // behind at the old sea level — half the old elevation above the new surface,
+    // which in game reads as waves hanging in the air. x and z scale for the same
+    // reason props do, and the velocity with them, so waves keep crossing the map at
+    // the same relative speed instead of twice as fast.
+    let wavesScaled = 0;
+    {
+      const scaleVec = (v) => {
+        if (!v) return;
+        v[1] = (v[1] || 0) * factor;
+        v[2] = (v[2] || 0) * factor;
+        v[3] = (v[3] || 0) * factor;
+      };
+      const scaleOne = (wg) => { scaleVec(wg.position); scaleVec(wg.velocity); wavesScaled++; };
+
+      const waveFiles = fs.readdirSync(unpackFolder)
+        .filter(f => /^waveGenerators\d*\.lua$/i.test(f));
+
+      if (waveFiles.length) {
+        for (const fname of waveFiles) {
+          const fpath = path.join(unpackFolder, fname);
+          const arr   = luaObjToArray(scmapUtils.parseLuaDataFile(fs.readFileSync(fpath, 'utf8')));
+          arr.forEach(scaleOne);
+          fs.writeFileSync(fpath, serializeLuaArray(arr), 'utf8');
+          log.info(`[mr] ${fname}: ${arr.length} wave generators scaled`);
+        }
+      } else if (data.waveGenerators) {
+        const arr = luaObjToArray(data.waveGenerators);
+        arr.forEach(scaleOne);
+        data.waveGenerators = arr.reduce((obj, v, i) => { obj[i + 1] = v; return obj; }, {});
+        log.info(`[mr] data.lua: ${arr.length} wave generators scaled`);
       }
     }
 
@@ -589,7 +912,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
     }
 
     log.info('[mr] Scale-scmap complete');
-    return { success: true, propsScaled, decalsScaled, normalsScaled, texturesScaled, fogScaled, waterScaled };
+    return { success: true, propsScaled, decalsScaled, normalsScaled, texturesScaled, fogScaled, waterScaled, wavesScaled };
 
   } catch (err) {
     log.error('[mr] scaleScmap failed:', err);
@@ -724,6 +1047,21 @@ function register() {
   // duplicateMapVersion() does not do). Registering it here too would throw
   // "Attempted to register a second handler" once both modules are required.
 
+  _ipcMain.handle('mr-copy-map-folder', withPathGuard(
+    ({ srcFolder, destFolder }) => [srcFolder, destFolder],
+    async (event, { srcFolder, destFolder }) => copyMapFolder(srcFolder, destFolder)
+  ));
+
+  _ipcMain.handle('mr-refresh-checksums', withPathGuard(
+    ({ mapFolder }) => [mapFolder],
+    async (event, { mapFolder }) => refreshChecksums(mapFolder)
+  ));
+
+  _ipcMain.handle('mr-swap-placeholder-scmap', withPathGuard(
+    ({ mapFolder }) => [mapFolder],
+    async (event, { mapFolder }) => swapPlaceholderScmap(mapFolder)
+  ));
+
   _ipcMain.handle('mr-scale-scmap', withPathGuard(
     ({ unpackFolder }) => [unpackFolder],
     async (event, args) => scaleScmap(args)
@@ -747,6 +1085,11 @@ module.exports = {
   register,
   // Headless-API
   findScmap,
+  describeScmapFile,
+  resolveScenarioScmap,
+  copyMapFolder,
+  refreshChecksums,
+  swapPlaceholderScmap,
   duplicateMapVersion,
   scaleScmap,
   scaleSaveLua,

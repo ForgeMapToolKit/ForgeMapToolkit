@@ -31,7 +31,13 @@ export function useMapInfo({ mapName, mapsFolderPath, settings, onMapSize }) {
     const mapFolderPath = folder + '\\' + finalizeMapName(name);
     window.electronAPI.invoke('read-map-info', { mapFolderPath }).then(res => {
       if (res?.success) {
-        setMapInfo({ ok: true, mapSize: res.mapSize, km: res.km, playableSize: res.playableSize, playableKm: res.playableKm });
+        // width/height/square come from the .scmap header — a handful of shipped
+        // maps are rectangular (Balmy is 512×256), and a tab that assumes square
+        // needs to be able to see that rather than find out halfway through.
+        setMapInfo({ ok: true, mapSize: res.mapSize, km: res.km,
+                     playableSize: res.playableSize, playableKm: res.playableKm,
+                     width: res.width, height: res.height, square: res.square,
+                     scmapVersion: res.scmapVersion, sizeFrom: res.sizeFrom });
         setMapSize(String(res.playableSize));
         setMapOffsetX(res.x1); setMapOffsetY(res.y1);
         onMapSize?.(String(res.playableSize));

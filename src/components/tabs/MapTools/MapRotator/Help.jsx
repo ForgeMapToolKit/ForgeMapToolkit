@@ -148,14 +148,14 @@ function SectionLayers() {
           ['Water masks',     <><Tag>waterFoamMask</Tag>, <Tag>waterFlatness</Tag> and <Tag>waterDepthBiasMask</Tag> at half resolution.</>],
           ['previewImage',    'The minimap thumbnail baked into the .scmap, so the map picker shows the rotated map.'],
           ['Props',           <>Position rotates about the centre and all three rotation vectors rotate with it. Doing it as vectors rather than as a heading is correct whether the stored triple is the matrix' rows or its columns — both reduce to the same operation. Prop <Tag>scale</Tag> is untouched.</>],
-          ['Decals',          <>Position rotates; the turn is subtracted from the euler-Y heading. Decal <Tag>scale</Tag> is a size, not a direction, so it stays.</>],
+          ['Decals',          <>Position rotates and the turn is <em>added</em> to the euler-Y heading — measured against six shipped maps whose decals are 4-fold symmetric, so each decal's partner is itself turned 90°. <Tag>rotation.x</Tag> and <Tag>.z</Tag> are left alone: a map turn provably does not change them. Decal <Tag>scale</Tag> is a size, not a direction, so it stays.</>],
           ['Wave generators', <>Position, <Tag>rotation</Tag> and <Tag>velocity</Tag>, plus the four water wave-texture scroll directions in <Tag>waterSettings</Tag>.</>],
         ]} />
       </Block>
       <Block title="Inside _save.lua">
         <KV rows={[
-          ['Markers',     <>Every <Tag>VECTOR3</Tag> position, snapped back onto the half-grid the editor uses, and every <Tag>orientation</Tag>.</>],
-          ['Units',       <>Pre-placed units and civilians: <Tag>Position</Tag> and <Tag>Orientation</Tag>.</>],
+          ['Markers',     <>Every <Tag>VECTOR3</Tag> position, snapped back onto the half-grid the editor uses. A marker's <Tag>orientation</Tag> is <strong>HPR</strong> — heading, pitch, roll — so only the first component turns; pitch and roll are left exactly as they were. That ordering is why the Camera Info markers keep their downward tilt instead of ending up on their backs.</>],
+          ['Units',       <>Pre-placed units and civilians: <Tag>Position</Tag>, and <Tag>Orientation</Tag> — which, unlike a marker's, carries its heading in the <em>middle</em> component. The two fields look alike and are not the same layout.</>],
           ['Areas',       <>A <Tag>RECTANGLE</Tag> has no orientation, so a rotated one is written as the bounding box of its four rotated corners, clamped to the map. On a quarter turn that is the same rectangle turned; on any other angle it grows.</>],
         ]} />
       </Block>

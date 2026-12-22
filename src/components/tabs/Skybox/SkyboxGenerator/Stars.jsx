@@ -471,8 +471,7 @@ export const StarsAside = ({
         {exEnabled && exclusionZones.length > 0 && (
           <div style={{marginBottom:'12px'}}>
             {exclusionZones.map((zone,i)=>(
-              <div key={i} className="sb-st-ex-info"
-                style={{cursor:'pointer',marginBottom:'6px',outline:i===selectedZoneIdx?'1px solid rgba(255,80,80,0.5)':'none'}}
+              <div key={i} className={`sb-st-ex-info${i===selectedZoneIdx?' is-selected':''}`}
                 onClick={()=>setSelectedZoneIdx(i===selectedZoneIdx?null:i)}>
                 <span className="sb-st-ex-info-label">Zone {i+1}</span>
                 {i===selectedZoneIdx&&<code className="sb-st-ex-info-code">{zoneWorldCoords(zone)}</code>}

@@ -5,11 +5,6 @@
   --tab-glow:        var(--props-glow);
   --tab-glow-strong: var(--props-glow-strong);
 
-  --theme-accent:       var(--props-color);
-  --theme-glow:         var(--props-glow);
-  --theme-glow-strong:  var(--props-glow-strong);
-  --theme-glow-intense: var(--props-glow-strong);
-
   background-color: var(--surface-canvas);
   /* flex / overflow:hidden / dot-grid inherited from .trace-tab */
 }
@@ -39,12 +34,12 @@
 .props-tab a:focus-visible,
 .props-tab button:focus-visible,
 .props-tab input:focus-visible {
-  outline: 2px solid var(--props-color);
+  outline: 2px solid var(--tab-color);
   outline-offset: 5px;
 }
 
 .props-tab ::selection {
-  background: var(--props-color);
+  background: var(--tab-color);
   color: var(--bg-primary);
 }
 
@@ -62,78 +57,59 @@
 /* Uses shared .btn-toggle — no custom styles needed here */
 
 
-/* ── 13. CANVAS ──────────────────────────────────────────────────────────── */
+/* ── 13. IMPORT-FROM-MAP DIALOG ──────────────────────────────────────────── */
+/* One surface, no border (§5). Chunk rows are the shared .ctrl-toggle-row
+   switches; Cancel is Leise (.ctrl-btn-meta), Import the block's single
+   Secondary CTA (.ftr-preview-readmore). */
 
-.props-canvas-container  { position: relative; margin: 0 auto; background: rgba(0,0,0,0.6); overflow: hidden; border: 1px solid rgba(255,255,255,0.08); box-shadow: inset 0 0 60px rgba(0,0,0,0.8); }
+.props-import-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--surface-scrim);
+  z-index: var(--z-overlay);
+}
+
+.props-import-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 420px;
+  max-width: 600px;
+  padding: var(--space-xl);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-lg);
+  z-index: calc(var(--z-overlay) + 1);
+}
+
+.props-import-hint {
+  margin: var(--space-xs) 0 var(--space-lg);
+  font-family: var(--font-display);
+  font-size: var(--text-body-sm);
+  color: var(--ink-40);
+}
+
+.props-import-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+/* Chunk names are file names — keep their case, set them in mono. */
+.props-import-chunk {
+  font-family: var(--font-mono);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.props-import-actions {
+  justify-content: flex-end;
+  margin-top: var(--space-xl);
+}
 
 
 /* ── 19. RESPONSIVE ──────────────────────────────────────────────────────── */
 
 @media (max-width: 1400px) {
   .props-tab .tab-col-detail { position: relative; top: 0; }
-}
-
-
-/* ── 21. HELP ADVANCED + HELP INFO — PROPS-COLOR OVERRIDES ──────────────── */
-/* Mirror of Wreckage.css pattern: only override accent-colored text, not layout */
-
-.props-tab .help-adv-card-features li::before { color: var(--props-color); }
-.props-tab .help-adv-card-features li:hover   { border-left-color: var(--props-color); padding-left: 28px; color: var(--text-primary); }
-.props-tab .help-adv-card-features strong      { color: var(--props-color); }
-
-.props-tab .help-adv-ts-q strong               { color: var(--props-color); }
-
-.props-tab .help-adv-note strong               { color: var(--props-color); }
-
-.props-tab .help-adv-file-item.folder          { color: var(--props-color); }
-.props-tab .help-adv-file-item.highlight       { color: #ffffff; }
-
-.props-tab .help-adv-code-label                { color: rgba(165,232,1,0.45); }
-
-.props-tab .help-adv-practice-card h4          { color: var(--props-color); }
-
-.props-tab .help-info-details-list li strong   { color: var(--props-color); }
-.props-tab .help-info-note strong              { color: var(--props-color); }
-
-.props-tab .help-adv-ts-q {
-  background:  rgba(165,232,1,0.03);
-  border-left: 3px solid rgba(165,232,1,0.25);
-}
-
-
-/* ── 22. CODE BLOCKS ─────────────────────────────────────────────────────── */
-
-.props-tab .help-adv-code-sample,
-.props-tab .emitter-help-adv-code-sample {
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid var(--ink-12);
-  border-radius: 6px;
-  padding: 14px 18px;
-  margin-top: 10px;
-  overflow-x: auto;
-}
-
-.props-tab .emitter-help-adv-code-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgba(165,232,1,0.45);
-  margin-bottom: 8px;
-}
-
-.props-tab .help-adv-code-sample pre,
-.props-tab .help-adv-code-sample code,
-.props-tab .help-adv-code-block,
-.props-tab .help-adv-code-block code,
-.props-tab .emitter-help-adv-code-sample,
-.props-tab .emitter-help-adv-code-sample pre,
-.props-tab .emitter-help-adv-code-sample code {
-  font-family: 'Courier New', 'Consolas', monospace !important;
-  font-size: 0.82rem !important;
-  color: var(--ink-80) !important;
-  background: transparent !important;
-  white-space: pre;
-  line-height: 1.7;
-  margin: 0;
 }

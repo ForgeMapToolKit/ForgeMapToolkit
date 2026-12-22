@@ -5,7 +5,7 @@ import '../../../Shared/trace.css';
 import TabLayout                                        from '../../../Shared/Ui/TabLayout/TabLayout';
 import { useFileDrop, FileDragOverlay, DropSlot }      from '../../../Shared/Ui/EntityPanel/EntityPanel.jsx';
 import './Scmap.css';
-import ScmapHelpModal from '../../HelpModals/Scmap_help.jsx';
+import { ScmapHelp, ScmapHelpButton } from './Help.jsx';
 
 const getFilePath = (file) => {
   try { if (window.electronAPI?.getPathForFile) return window.electronAPI.getPathForFile(file); } catch (_) {}
@@ -25,11 +25,8 @@ export default function ScmapTool({ settings }) {
   const [packing,    setPacking]    = useState(null);
   const [packStatus, setPackStatus] = useState(null); // null | { ok, text }
 
-  // ── Help modal state ──────────────────────────────────────────────
-  const [showHelp,        setShowHelp]        = useState(false);
-  const [activeHelpTab,   setActiveHelpTab]   = useState('main');
-  const [helpSelected,    setHelpSelected]    = useState(null);
-  const [activeAdvSubTab, setActiveAdvSubTab] = useState('workflow');
+  // ── Help state ────────────────────────────────────────────────────
+  const [showHelp, setShowHelp] = useState(false);
 
   // ── Global drag ───────────────────────────────────────────────────
   const { isDragging, dropHandlers } = useFileDrop({
@@ -195,23 +192,7 @@ export default function ScmapTool({ settings }) {
       className={`scmap-tab trace-tab${isDragging ? ' scmap-global-drag' : ''}`}
       {...dropHandlers}
     >
-      <button
-        className="help-btn"
-        onClick={() => { setShowHelp(h => !h); setHelpSelected(null); }}
-        title="Help Guide"
-      >?</button>
-
-      {showHelp && (
-        <ScmapHelpModal
-          onClose={() => setShowHelp(false)}
-          activeTab={activeHelpTab}
-          setActiveTab={t => { setActiveHelpTab(t); setHelpSelected(null); }}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-          activeAdvSubTab={activeAdvSubTab}
-          setActiveAdvSubTab={setActiveAdvSubTab}
-        />
-      )}
+      <ScmapHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
 
       {isDragging && (
         <FileDragOverlay
@@ -265,6 +246,13 @@ export default function ScmapTool({ settings }) {
           </div>
         </div>
       </TabLayout>
+
+      <ScmapHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={sectionMeta.label}
+        mapContext={srcName || ''}
+      />
     </div>
   );
 }

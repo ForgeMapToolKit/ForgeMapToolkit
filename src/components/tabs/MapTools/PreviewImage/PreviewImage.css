@@ -57,7 +57,7 @@
   align-items: center;
   gap:         16px;
   padding:     12px 16px;
-  background:  linear-gradient(180deg, rgba(255,255,255,0.022), rgba(255,255,255,0.004));
+  background:  linear-gradient(180deg, var(--sheen-022), var(--sheen-004));
   transition:  background var(--dur-slow) var(--ease-decay), opacity var(--dur-slow) var(--ease-decay);
   position:    relative;
 }
@@ -74,13 +74,13 @@
   transition: opacity var(--dur-slow) var(--ease-decay), background var(--dur-slow) var(--ease-decay), box-shadow var(--dur-slow) var(--ease-decay);
 }
 
-.pi-step--running { background: linear-gradient(180deg, color-mix(in srgb, var(--tab-color) 8%, transparent), rgba(255,255,255,0.006)); }
+.pi-step--running { background: linear-gradient(180deg, color-mix(in srgb, var(--tab-color) 8%, transparent), var(--sheen-006)); }
 .pi-step--running::before { opacity: 1; background: var(--tab-color); box-shadow: 0 0 10px var(--tab-glow); }
 
-.pi-step--done { background: linear-gradient(180deg, color-mix(in srgb, var(--status-ok) 6%, transparent), rgba(255,255,255,0.004)); }
+.pi-step--done { background: linear-gradient(180deg, color-mix(in srgb, var(--status-ok) 6%, transparent), var(--sheen-004)); }
 .pi-step--done::before { opacity: 1; background: var(--status-ok); box-shadow: 0 0 8px color-mix(in srgb, var(--status-ok) 50%, transparent); }
 
-.pi-step--error { background: linear-gradient(180deg, color-mix(in srgb, var(--status-err) 8%, transparent), rgba(255,255,255,0.006)); }
+.pi-step--error { background: linear-gradient(180deg, color-mix(in srgb, var(--status-err) 8%, transparent), var(--sheen-006)); }
 .pi-step--error::before { opacity: 1; background: var(--status-err); box-shadow: 0 0 8px color-mix(in srgb, var(--status-err) 50%, transparent); }
 
 .pi-step-num {
@@ -140,9 +140,8 @@
   margin-top:  var(--space-lg);
   padding:     16px 20px;
   background:  color-mix(in srgb, var(--status-warn) 7%, transparent);
-  border:      1px solid color-mix(in srgb, var(--status-warn) 30%, transparent);
   border-left: 4px solid var(--status-warn);
-  color:       color-mix(in srgb, var(--status-warn) 75%, #fff);
+  color:       color-mix(in srgb, var(--status-warn) 75%, var(--ink-100));
   font-size:   0.88rem;
   line-height: 1.7;
 }
@@ -150,9 +149,8 @@
 
 .pi-warn-box--danger {
   background:  color-mix(in srgb, var(--status-err) 7%, transparent);
-  border-color: color-mix(in srgb, var(--status-err) 30%, transparent);
   border-left-color: var(--status-err);
-  color:       color-mix(in srgb, var(--status-err) 75%, #fff);
+  color:       color-mix(in srgb, var(--status-err) 75%, var(--ink-100));
 }
 .pi-warn-box--danger strong { color: var(--status-err); }
 
@@ -160,9 +158,8 @@
   margin-top:  var(--space-lg);
   padding:     16px 20px;
   background:  color-mix(in srgb, var(--status-err) 7%, transparent);
-  border:      1px solid color-mix(in srgb, var(--status-err) 30%, transparent);
   border-left: 4px solid var(--status-err);
-  color:       color-mix(in srgb, var(--status-err) 75%, #fff);
+  color:       color-mix(in srgb, var(--status-err) 75%, var(--ink-100));
   font-size:   0.88rem;
   line-height: 1.7;
 }
@@ -181,7 +178,7 @@
    (compound selector to outrank the shared rule) without touching the
    base .ec-canvas-wrap style every other tab's canvas relies on. */
 .ec-canvas-wrap.pi-preview-wrap {
-  background: radial-gradient(125% 125% at 50% 0%, #0e0e0e 0%, var(--surface-canvas) 70%);
+  background: radial-gradient(125% 125% at 50% 0%, var(--surface-rail) 0%, var(--surface-canvas) 70%);
 }
 
 .pi-preview-img {
@@ -216,8 +213,3 @@
     transition-duration: 0.01ms !important;
   }
 }
-
-/* Note: PreviewImage_help.jsx's mockup reuses .pi-resolution-grid/.pi-spinner/
-   .pi-step-label/.pi-step-num/.pi-steps for its own illustration — same
-   classes as the live tab (unlike Stars/MapResizer, nothing here went
-   orphaned; both consumers still actively use these rules). */

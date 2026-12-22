@@ -13,6 +13,7 @@
  * sections.css for how each piece maps onto those primitives.
  *
  * Props:
+ *   toolName?       string                 the tab's display name (e.g. "Wreckage") — prefixes report titles/context
  *   contextLabel?   string                 tab section active when Help opened (prefills "Where did it happen?")
  *   mapContext?     string                 loaded map name/version — attached as silent metadata, never asked for
  *   helpLinks       {id,label,hint}[]      Help Register destinations for the "I don't know how…" path
@@ -51,9 +52,14 @@ function emptyForm(contextLabel) {
   };
 }
 
-function buildTitle(form) {
+// "Wreckage · Configuration" — the tool and the section, whichever are known.
+function contextOf(toolName, where) {
+  return [toolName, where].filter(Boolean).join(' · ') || 'FMT';
+}
+
+function buildTitle(form, toolName) {
   const goal = (form.goal || '').trim();
-  if (!goal) return 'Wreckage — unexpected behavior';
+  if (!goal) return `${toolName || 'FMT'} — unexpected behavior`;
   return goal.length > 72 ? `${goal.slice(0, 69)}…` : goal;
 }
 
@@ -61,7 +67,7 @@ function frequencyLabel(id) {
   return FREQUENCY_OPTIONS.find(f => f.id === id)?.label || id;
 }
 
-function buildIssueBody({ form, contextLabel, mapContext, appVersion, os }) {
+function buildIssueBody({ form, toolName, contextLabel, mapContext, appVersion, os }) {
   return [
     `**I was trying to:** ${form.goal.trim() || '—'}`,
     '',
@@ -73,19 +79,19 @@ function buildIssueBody({ form, contextLabel, mapContext, appVersion, os }) {
     `**Happens:** ${frequencyLabel(form.frequency)}`,
     '',
     '---',
-    `*Context: FMT ${appVersion} · ${os} · ${form.where || contextLabel || 'Wreckage'}${mapContext ? ` · ${mapContext}` : ''}*`,
+    `*Context: FMT ${appVersion} · ${os} · ${contextOf(toolName, form.where || contextLabel)}${mapContext ? ` · ${mapContext}` : ''}*`,
     '',
     '_The log will follow as a file — the folder opens next, please drag it in as an attachment on a comment._',
   ].join('\n');
 }
 
-function buildDiscordMessage({ form, contextLabel, mapContext, discordHandle }) {
+function buildDiscordMessage({ form, toolName, contextLabel, mapContext, discordHandle }) {
   const lines = [
     discordHandle,
     `I was trying to: ${form.goal.trim() || '—'}`,
     `Steps: ${form.steps.trim() || '—'}`,
     `What happened instead: ${form.actual.trim() || '—'}`,
-    `Happens: ${frequencyLabel(form.frequency)} — Context: ${form.where || contextLabel || 'Wreckage'}${mapContext ? ` (${mapContext})` : ''}`,
+    `Happens: ${frequencyLabel(form.frequency)} — Context: ${contextOf(toolName, form.where || contextLabel)}${mapContext ? ` (${mapContext})` : ''}`,
     '📎 Log attached.',
   ];
   return lines.join('\n').slice(0, 1900);
@@ -101,6 +107,7 @@ async function openLogFolder() {
 }
 
 export default function TroubleshootSection({
+  toolName = '',
   contextLabel = '',
   mapContext = '',
   helpLinks = [],
@@ -148,10 +155,10 @@ export default function TroubleshootSection({
     try { appVersion = await window.electronAPI.invoke('settings-get-version'); } catch (_) {}
     const os = (typeof navigator !== 'undefined' && navigator.userAgent.match(/\(([^)]+)\)/)?.[1]) || 'unknown OS';
 
-    const title = buildTitle(form);
+    const title = buildTitle(form, toolName);
 
     if (form.target === 'github') {
-      const body = buildIssueBody({ form, contextLabel, mapContext, appVersion, os });
+      const body = buildIssueBody({ form, toolName, contextLabel, mapContext, appVersion, os });
 
       let auth = { connected: false };
       try { auth = await window.electronAPI.invoke('github-auth-status'); } catch (_) {}
@@ -182,7 +189,7 @@ export default function TroubleshootSection({
         });
       }
     } else {
-      const message = buildDiscordMessage({ form, contextLabel, mapContext, discordHandle });
+      const message = buildDiscordMessage({ form, toolName, contextLabel, mapContext, discordHandle });
       try { await window.electronAPI.invoke('clipboard-write-text', message); } catch (_) {}
       await openLogFolder();
       setSubmit({
@@ -191,7 +198,7 @@ export default function TroubleshootSection({
         links: [],
       });
     }
-  }, [form, contextLabel, mapContext, repoSlug, discordHandle]);
+  }, [form, toolName, contextLabel, mapContext, repoSlug, discordHandle]);
 
   return (
     <div className="hs-section hs-tr">
@@ -362,7 +369,7 @@ export default function TroubleshootSection({
               </div>
 
               <div className="ctrl-mapinfo hs-tr-meta">
-                Attached: log file (as attachment) · {form.where || contextLabel || 'Wreckage'}{mapContext ? ` · ${mapContext}` : ''}
+                Attached: log file (as attachment) · {contextOf(toolName, form.where || contextLabel)}{mapContext ? ` · ${mapContext}` : ''}
               </div>
 
               <button

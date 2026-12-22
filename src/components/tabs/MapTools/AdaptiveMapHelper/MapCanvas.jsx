@@ -170,7 +170,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
     >
       <svg width={size.w} height={size.h} style={{display:'block',position:'absolute',inset:0}}>
         {/* Map bg */}
-        <polygon points={mapCorners.map(c=>`${c.cx},${c.cy}`).join(' ')} fill="#0c1018" stroke="rgba(255,140,0,0.2)" strokeWidth={1.5}/>
+        <polygon points={mapCorners.map(c=>`${c.cx},${c.cy}`).join(' ')} fill="#0c1018" strokeWidth={1.5} style={{stroke:'color-mix(in srgb, var(--tab-color) 20%, transparent)'}}/>
         {/* Preview image as map background */}
         {previewDataUrl && (() => {
           const tl=w2s(0,0), tr=w2s(mapSize,0), bl=w2s(0,mapSize), br=w2s(mapSize,mapSize);
@@ -197,7 +197,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           return <g key={key} opacity={0.95}>
             {col&&<circle cx={cx} cy={cy} r={h+4} fill={col} opacity={0.3}/>}
             <circle cx={cx} cy={cy} r={h+3} fill="none"
-              stroke={isPop?'#ff8c00':isHov?'#ffffff':col||'rgba(100,181,246,0.5)'}
+              style={{stroke:isPop?'var(--tab-color)':isHov?'#ffffff':col||'rgba(100,181,246,0.5)'}}
               strokeWidth={isPop||isHov?2:1}/>
             <image href={ICON_MASS} x={cx-h} y={cy-h} width={iSz} height={iSz} style={{imageRendering:'pixelated'}}/>
             {camera.zoom>2.8&&<text x={cx} y={cy-h-5} textAnchor="middle" fill="#c9d1d9" fontSize={8} fontFamily="monospace">{key.padStart(2,'0')}</text>}
@@ -213,7 +213,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           return <g key={key} opacity={0.95}>
             {col&&<circle cx={cx} cy={cy} r={h+4} fill={col} opacity={0.3}/>}
             <rect x={cx-h-3} y={cy-h-3} width={iSz+6} height={iSz+6} rx={2} fill="none"
-              stroke={isPop?'#ff8c00':isHov?'#ffffff':col||'rgba(129,199,132,0.5)'}
+              style={{stroke:isPop?'var(--tab-color)':isHov?'#ffffff':col||'rgba(129,199,132,0.5)'}}
               strokeWidth={isPop||isHov?2:1}/>
             <image href={ICON_ENERGY} x={cx-h} y={cy-h} width={iSz} height={iSz} style={{imageRendering:'pixelated'}}/>
             {camera.zoom>2.8&&<text x={cx} y={cy-h-5} textAnchor="middle" fill="#c9d1d9" fontSize={8} fontFamily="monospace">H{key}</text>}
@@ -242,7 +242,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           const label=hover.kind==='mass'?`Mass ${hover.key}`:`Hydro ${hover.key}`;
           const sub=a?(a.army||a.type||'assigned'):'click to assign';
           return <g>
-            <rect x={cx+14} y={cy-26} width={152} height={36} rx={2} fill="#0a0a0a" stroke="rgba(255,140,0,0.3)" strokeWidth={1}/>
+            <rect x={cx+14} y={cy-26} width={152} height={36} rx={2} fill="#0a0a0a" strokeWidth={1} style={{stroke:'color-mix(in srgb, var(--tab-color) 30%, transparent)'}}/>
             <text x={cx+20} y={cy-11} fill="#e6edf3" fontSize={11} fontFamily="monospace">{label}</text>
             <text x={cx+20} y={cy+4}  fill="#888"    fontSize={9}  fontFamily="monospace">{sub}</text>
           </g>;
@@ -315,8 +315,8 @@ function AssignPopup({ popup, current, armyList, armyColors, containerSize, onAs
               <button key={army} className={`amh-assign-pop-btn${active?' active':''}`}
                 style={{'--army-color':col}}
                 onClick={()=>onAssign(spawnType,army,undefined)}>
-                <img src={getAcuIcon(idx)} alt="" style={{width:14,height:14,imageRendering:'pixelated'}}/>
-                <span style={{flex:1}}>{army}</span>
+                <img src={getAcuIcon(idx)} alt="" className="amh-assign-pop-icon"/>
+                <span className="amh-assign-pop-name">{army}</span>
                 {active&&<span style={{color:col}}>✓</span>}
               </button>
             );

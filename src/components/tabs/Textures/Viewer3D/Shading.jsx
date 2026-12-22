@@ -17,9 +17,11 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../TextureEditor/engine/nodes/index.js'; // side-effect: populate the registry
-// Reuses the node-card/socket/wire/toolbox vocabulary (.ne-*) as-is — this
-// pane never wears .node-editor-tab, so those rules inherit --tab-color from
-// .viewer3d-tab instead of the Texture Editor's own accent.
+// Reuses the node-card/socket/wire vocabulary (.ne-*) that NodeGraph and
+// Inspector render — this pane never wears .node-editor-tab, so those rules
+// inherit --tab-color from .viewer3d-tab instead of the Texture Editor's own
+// accent. The toolbox markup written here uses its own .v3-palette-* rules
+// (Viewer3D.css), mirroring the editor's dock.
 import '../TextureEditor/TextureEditor.css';
 
 import { createGLContext } from '../TextureEditor/engine/glContext.js';
@@ -250,7 +252,7 @@ const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTex
       </div>
 
       <div className="v3-shading-row">
-        <div className="ne-graph-zone v3-shading-graph-zone">
+        <div className="v3-shading-graph-zone">
           <NodeGraph
             graph={graph}
             selectedIds={selectedIds}
@@ -277,15 +279,15 @@ const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTex
             onExport={onExport}
           />
 
-          <div className="ne-palette-dock">
-            <div className="ne-panel-title">Toolbox</div>
+          <div className="v3-palette-dock">
+            <div className="v3-palette-title">Toolbox</div>
             {palette.map(({ cat, defs }) => (
-              <div key={cat} className="ne-palette-cat">
-                <div className="ne-palette-cat-label" style={{ color: categoryColor(cat) }}>{cat}</div>
-                <div className="ne-palette-items">
+              <div key={cat} className="v3-palette-cat">
+                <div className="v3-palette-cat-label" style={{ color: categoryColor(cat) }}>{cat}</div>
+                <div className="v3-palette-items">
                   {defs.map(d => (
                     <button
-                      key={d.type} className="station ne-palette-item"
+                      key={d.type} className="station v3-palette-item"
                       style={{ color: categoryColor(d.category) }}
                       onClick={() => onAddNode(d.type)}
                     >

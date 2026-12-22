@@ -25,7 +25,7 @@ import { generateReadme as buildReadme, writeReadme } from '../../../../../utils
 import { luxuryAlert, luxuryConfirm }                from '../../../Shared/Ui/Notifications/notifications';
 
 // ── Help ──────────────────────────────────────────────────────────────────────
-import EmitterHelpModal from '../../HelpModals/Emitter_help.jsx';
+import { EmitterHelp, EmitterHelpButton } from './Help.jsx';
 
 // ── Sections ──────────────────────────────────────────────────────────────────
 import EmitterConfiguration from './Configuration.jsx';
@@ -33,6 +33,8 @@ import EmitterEmitters      from './Emitters.jsx';
 import EmitterExport        from './Export.jsx';
 
 // ── Defaults ──────────────────────────────────────────────────────────────────
+
+const EM_SECTION_LABELS = { config: 'Configuration', emitters: 'Emitters', export: 'Export' };
 
 const DEFAULT_RANDOMNESS = { poissonRadius: 0 };
 
@@ -188,9 +190,6 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [showHelp,     setShowHelp]     = useState(false);
-  const [activeHelpTab,      setActiveHelpTab]      = useState('emittertab');
-  const [emitterHelpSelected, setEmitterHelpSelected] = useState(null);
-  const [activeAdvSubTab,    setActiveAdvSubTab]    = useState('workflow');
 
   const canvasRef    = useRef(null);
   const fileInputRef = useRef(null);
@@ -775,21 +774,8 @@ TypeClass = ${pairName}`;
       )}
 
       {/* ── Help button ── */}
-      {!showHelp && !showEmitterLibrary && (
-        <button className="help-btn" onClick={() => setShowHelp(true)} title="Toggle Help Overlay">?</button>
-      )}
-
-      {/* ── Help modal ── */}
-      {showHelp && (
-        <EmitterHelpModal
-          onClose={() => setShowHelp(false)}
-          activeTab={activeHelpTab}
-          setActiveTab={(t) => { setActiveHelpTab(t); setEmitterHelpSelected(null); }}
-          helpSelected={emitterHelpSelected}
-          setHelpSelected={setEmitterHelpSelected}
-          activeAdvSubTab={activeAdvSubTab}
-          setActiveAdvSubTab={setActiveAdvSubTab}
-        />
+      {!showEmitterLibrary && (
+        <EmitterHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
       )}
 
       {/* ── WorkspaceConsole shell ── */}
@@ -844,6 +830,13 @@ TypeClass = ${pairName}`;
         {activeSection === 'emitters' && <EmitterEmitters {...emittersProps} />}
         {activeSection === 'export'   && <EmitterExport {...exportProps} />}
       </TabLayout>
+
+      <EmitterHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={EM_SECTION_LABELS[activeSection] || ''}
+        mapContext={mapName}
+      />
     </div>
   );
 };

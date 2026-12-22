@@ -65,8 +65,8 @@
 /* Echte Zustände (⚠ / ✔ / ✖) bleiben an den Status-Tokens — unabhängig
    von der Deko-Akzentfarbe, damit eine echte Warnung nicht optisch mit
    einem hervorgehobenen Command-Namen verschmilzt. */
-.cli-line--ok      { color: var(--status-ok, #4ADE80); }
-.cli-line--warn    { color: var(--status-warn, #FBBF24); }
+.cli-line--ok      { color: var(--status-ok); }
+.cli-line--warn    { color: var(--status-warn); }
 
 /* Deko-Akzente — bewusst von --status-* entkoppelt, sonst kollabieren
    Heading/Flag/Accent auf denselben Ton, sobald --status-accent /

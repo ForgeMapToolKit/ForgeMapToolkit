@@ -27,6 +27,18 @@ class BinReader {
   readBytes(n) {
     if (n === 0) return Buffer.alloc(0);
     if (n < 0)   throw new Error(`readBytes: negative n=${n} at offset ${this.offset}`);
+    // slice() past the end returns a SHORT buffer rather than failing, so a
+    // truncated file used to be discovered several fields later by whichever check
+    // happened to trip first — Ice_Floes.scmap, which stops half way through its
+    // heightmap, reported "Missing null terminator after heightmap". Say what is
+    // actually wrong, at the point where it becomes wrong.
+    if (this.offset + n > this.buf.length) {
+      throw new Error(
+        `Truncated .scmap: needed ${n} byte(s) at offset ${this.offset} but the file ` +
+        `ends at ${this.buf.length} (${this.offset + n - this.buf.length} byte(s) short). ` +
+        `The file is incomplete — most often a download or copy that did not finish.`
+      );
+    }
     const slice = this.buf.slice(this.offset, this.offset + n);
     this.offset += n;
     return slice;
@@ -443,6 +455,72 @@ function describeNonMap(buf) {
          + `${JSON.stringify(buf.slice(0, 4).toString('latin1'))}. This is not a .scmap file.`;
   }
   return null;
+}
+
+// ── readScmapSize ────────────────────────────────────────────────────────────
+// The map's true dimensions, read from the header alone. A full readDatastream
+// on a 1024 map allocates hundreds of megabytes to answer a question that lives
+// in the first few bytes, so callers that only need the size use this instead.
+//
+// The size in the header is a measurement of the terrain that follows it — the
+// heightmap is (size+1)² shorts, the masks (size/2)² bytes — which is what makes
+// it authoritative. `size = {W, H}` in _scenario.lua is a separate claim written
+// by the map's author, and the two do disagree in shipped maps.
+//
+// Reports the dimensions as they are, including the rectangular maps that exist in
+// the wild (Balmy is 512×256, adaptive_islet 2048×1024) — deciding what to do about
+// a non-square map belongs to the caller, not here.
+//
+// Returns { size, width, height, square, version } or { error } — never throws for a
+// file that merely is not a map. `size` is the width, and meaningful only when
+// `square` is true.
+function readScmapSize(scmapPath) {
+  let fd;
+  try { fd = fs.openSync(scmapPath, 'r'); }
+  catch (e) { return { error: `Cannot open ${path.basename(scmapPath)}: ${e.message}` }; }
+
+  try {
+    // 16B magic | f32 width | f32 height | 6B padding | i32 previewLen + preview
+    // | i32 version | i32 sizeX | i32 sizeY
+    // 64 bytes because describeNonMap needs that much to tell a placeholder from a
+    // damaged header; the size field itself lives in the first 34.
+    const head  = Buffer.alloc(64);
+    const bytes = fs.readSync(fd, head, 0, 64, 0);
+
+    const notMap = describeNonMap(head.subarray(0, bytes));
+    if (notMap) return { error: notMap };
+
+    const previewLen = head.readInt32LE(30);
+    // A corrupt length would seek past the end and read nothing; bound it rather
+    // than trusting the file to be honest about its own preview.
+    if (previewLen < 0 || previewLen > 64 * 1024 * 1024) {
+      return { error: `Invalid preview length ${previewLen} in ${path.basename(scmapPath)}.` };
+    }
+
+    const tail = Buffer.alloc(12);
+    if (fs.readSync(fd, tail, 0, 12, 34 + previewLen) < 12) {
+      return { error: `${path.basename(scmapPath)} ends before its size field — truncated file.` };
+    }
+
+    const version = tail.readInt32LE(0);
+    const width   = tail.readInt32LE(4);
+    const height  = tail.readInt32LE(8);
+
+    // Guards the arithmetic downstream: every resample derives buffer offsets from
+    // these numbers, so a nonsensical one has to stop here rather than surface as an
+    // out-of-range Buffer error three steps later.
+    const sane = (n) => Number.isInteger(n) && n > 0 && n <= 65536;
+    if (!sane(width) || !sane(height)) {
+      return { error: `${path.basename(scmapPath)} reports a size of ${width}×${height}, ` +
+                      `which cannot be a map — the file is damaged or not a .scmap.` };
+    }
+
+    return { size: width, width, height, square: width === height, version };
+  } catch (e) {
+    return { error: `Cannot read the header of ${path.basename(scmapPath)}: ${e.message}` };
+  } finally {
+    try { fs.closeSync(fd); } catch (_) {}
+  }
 }
 
 function readDatastream(buf) {
@@ -955,21 +1033,63 @@ function readFolderFiles(folderPath) {
   return files;
 }
 
+// ── Blob access ──────────────────────────────────────────────────────────────
+// The packer needs the same binary payloads whether they are lying in an unpacked
+// folder or still in memory from readDatastream. Both shapes go through this
+// accessor so the field order below exists exactly once: a version converter that
+// re-emitted the layout itself would be a second copy of it to keep in step.
+//
+//   get(name)  -> Buffer | null    one payload (heightmap, textureMaskLow, ...)
+//   list(name) -> Buffer[] | null  the two variable-length sets (arbitrary,
+//                                  utilityTextures)
+
+function folderBlobs(files) {
+  return {
+    get(name) {
+      return files[name]        || files[name+'.raw'] || files[name+'.dds'] ||
+             files[name+'.tga'] || files[name+'.png'] || null;
+    },
+    list(name) { return files[name] || null; },
+  };
+}
+
+function memoryBlobs(data) {
+  const payload = (entry) => {
+    if (!entry) return null;
+    // readDatastream turns an INDEX blob into Lua source so the filenames in it are
+    // readable; the file format wants the binary form back.
+    if (entry.format === 'lua') {
+      const idx  = parseLuaDataFile(entry.data.toString('utf8'));
+      const keys = Object.keys(idx).map(Number).sort((a, b) => a - b);
+      return indexLuaToBin(keys.map(k => idx[k]));
+    }
+    return entry.data;
+  };
+  return {
+    get(name)  { return payload(data[name]); },
+    list(name) { return Array.isArray(data[name]) ? data[name].map(payload) : null; },
+  };
+}
+
+// Pack an unpacked folder back into a .scmap Buffer.
 function writeDatastream(folderPath) {
   const files = readFolderFiles(folderPath);
   const data  = files['data.lua'];
   if (!data) throw new Error('data.lua not found in folder');
+  return emitDatastream(data, folderBlobs(files));
+}
 
+// Pack a parsed map back into a .scmap Buffer without ever touching the disk.
+// `data` is what readDatastream returned, with its blobs still attached — so this
+// must run before exportScmapData, which strips them out as it writes them.
+function writeDatastreamFromData(data) {
+  return emitDatastream(data, memoryBlobs(data));
+}
+
+function emitDatastream(data, blobs) {
   const w = new BinWriter();
 
-  function getFile(name) {
-    if (files[name])         return files[name];
-    if (files[name+'.raw'])  return files[name+'.raw'];
-    if (files[name+'.dds'])  return files[name+'.dds'];
-    if (files[name+'.tga'])  return files[name+'.tga'];
-    if (files[name+'.png'])  return files[name+'.png'];
-    return null;
-  }
+  const getFile = (name) => blobs.get(name);
 
   // vec helpers that accept both JS arrays and Lua {1:x,2:y,...} objects
   const wv2 = (v) => w.vec2(toVec(v));
@@ -1160,7 +1280,7 @@ function writeDatastream(folderPath) {
 
   // Normal map / arbitrary
   const normalFile    = getFile('normalMap');
-  const arbitraryList = files['arbitrary'];
+  const arbitraryList = blobs.list('arbitrary');
   if (normalFile) {
     w.int(1);
     w.intFile(normalFile);
@@ -1185,7 +1305,7 @@ function writeDatastream(folderPath) {
 
   // waterMap / utilityTextures
   const waterMapFile   = getFile('waterMap');
-  const utilityTexList = files['utilityTextures'];
+  const utilityTexList = blobs.list('utilityTextures');
   if (waterMapFile) {
     w.int(1);
     w.intFile(waterMapFile);
@@ -1269,4 +1389,6 @@ function writeDatastream(folderPath) {
 // PUBLIC API
 // ═══════════════════════════════════════════════════════════════════════════
 
-module.exports = { readDatastream, describeNonMap, exportScmapData, writeDatastream, parseLuaDataFile, luaSerialize };
+module.exports = { readDatastream, describeNonMap, readScmapSize, exportScmapData,
+                   writeDatastream, writeDatastreamFromData,
+                   parseLuaDataFile, luaSerialize, SUPPORTED_VERSIONS };

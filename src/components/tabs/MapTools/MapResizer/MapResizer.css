@@ -71,7 +71,7 @@
 .mr-scale-arrow--up    svg,
 .mr-scale-arrow--up    .mr-scale-factor    { color: var(--tab-color); }
 .mr-scale-arrow--down  svg,
-.mr-scale-arrow--down  .mr-scale-factor    { color: rgba(255, 160, 80, 0.85); }
+.mr-scale-arrow--down  .mr-scale-factor    { color: var(--status-warn-text); }   /* shrinking drops terrain — §7 Role 3 */
 .mr-scale-arrow--neutral svg,
 .mr-scale-arrow--neutral .mr-scale-factor  { color: var(--ink-20); }
 
@@ -130,27 +130,16 @@
 .station:hover .mr-size-desc,
 .station.active .mr-size-desc { color: var(--ink-38); }
 
-/* ── 7. Same-size warning ────────────────────────────────────────────────────── */
+/* ── 7. Same-size / non-square warning ───────────────────────────────────────── */
+/* §5 status container: one warn edge + a warn wash, no four-sided box. */
 .mr-same-size-warning {
   margin-top:  14px;
   padding:     10px 16px;
-  background:  rgba(255, 200, 80, 0.06);
-  border:      1px solid rgba(255, 200, 80, 0.22);
-  border-left: 3px solid rgba(255, 200, 80, 0.6);
-  color:       rgba(255, 200, 80, 0.8);
+  background:  var(--status-warn-wash);
+  border-left: 2px solid var(--status-warn-edge);
+  color:       var(--status-warn-text);
   font-size:   0.82rem;
   line-height: 1.5;
-}
-
-/* ── 8. Scale options stack ──────────────────────────────────────────────────── */
-/* No longer used by the live tab (scale toggles now render as
-   .ctrl-toggle-row inside the aside) — kept only because
-   MapResizer_help.jsx's static mockup still reuses this class. */
-.mr-options-stack {
-  display:        flex;
-  flex-direction: column;
-  gap:            16px;
-  margin-top:     12px;
 }
 
 /* ── 9. Accessibility ────────────────────────────────────────────────────────── */

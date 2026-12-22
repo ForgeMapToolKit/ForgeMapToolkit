@@ -51,6 +51,7 @@ require('./modules/symmetry');
 require('./modules/floating-props');
 require('./modules/map-resizer').register();
 require('./modules/map-rotator').register();
+require('./modules/scmap-convert').register();
 require('./modules/biome').register();
 require('./modules/preview');
 require('./modules/cli-runner');

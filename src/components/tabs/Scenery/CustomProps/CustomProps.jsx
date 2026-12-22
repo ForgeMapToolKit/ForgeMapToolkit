@@ -5,9 +5,9 @@ import '../../../Shared/trace.css';
 import './CustomProps.css';
 import { luxuryAlert, luxuryConfirm } from '../../../Shared/Ui/Notifications/notifications';
 import PropsLibraryOverlay from '../../../Shared/Libraries/PropsLibrary/PropsLibrary';
-import { adjHasChanges, DEFAULT_ADJUSTMENTS } from './TextureEditor/TextureAdjustModal';
+import { adjHasChanges, DEFAULT_ADJUSTMENTS } from './TextureEditor/adjustments';
 import TextureEditor from './TextureEditor/TextureEditor';
-import CustomPropsHelpModal from '../../HelpModals/CustomProps_help.jsx';
+import { CustomPropsHelp, CustomPropsHelpButton } from './Help.jsx';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
 import { usePersistentState, useMapInfo } from '../../../Shared/MapLogic';
 import { generateReadme as buildReadme, writeReadme } from '../../../../../utils/readmeGenerator';
@@ -15,6 +15,12 @@ import CustomPropsConfiguration from './Configuration.jsx';
 import PropList from './PropList.jsx';
 import PropDetail from './PropDetail.jsx';
 import CustomPropsExport from './Export.jsx';
+
+const CPT_SECTIONS = [
+  { id: 'props',  index: '01', label: 'Props',    desc: 'Set the target map, then add custom props from library or drag-and-drop and configure textures.' },
+  { id: 'export', index: '02', label: 'Export',   desc: 'Choose export options and generate the custom prop file sets.' },
+  { id: 'add',    index: '03', label: 'Add Prop', desc: 'Create a new custom prop — drop a folder or fill in details manually to save it to the global library.' },
+];
 
 // ════════════════════════════════════════════════════════════════════════════
 export default function CustomPropsTab({ settings, shared = {}, onSharedChange = () => {} }) {
@@ -65,9 +71,6 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
   };
 
   const [showHelp,        setShowHelp]        = useState(false);
-  const [activeHelpTab,   setActiveHelpTab]   = useState('main');
-  const [helpSelected,    setHelpSelected]    = useState(null);
-  const [activeAdvSubTab, setActiveAdvSubTab] = useState('workflow');
 
   useEffect(() => {
     if (!settings) return;
@@ -489,18 +492,6 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
   return (
     <div className="cpt-tab trace-tab">
 
-      {showHelp && (
-        <CustomPropsHelpModal
-          onClose={() => setShowHelp(false)}
-          activeTab={activeHelpTab}
-          setActiveTab={(t) => { setActiveHelpTab(t); setHelpSelected(null); }}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-          activeAdvSubTab={activeAdvSubTab}
-          setActiveAdvSubTab={setActiveAdvSubTab}
-        />
-      )}
-
       {showLibrary && (
         <PropsLibraryOverlay
           mapName={mapName}
@@ -525,15 +516,11 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
       )}
 
       {!showLibrary && !showTextureEditor && (
-        <button className="help-btn" onClick={() => setShowHelp(!showHelp)} title="Help Guide">?</button>
+        <CustomPropsHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
       )}
 
       <TabLayout
-        sections={[
-          { id: 'props',  index: '01', label: 'Props',    desc: 'Set the target map, then add custom props from library or drag-and-drop and configure textures.', count: customProps.length || undefined },
-          { id: 'export', index: '02', label: 'Export',   desc: 'Choose export options and generate the custom prop file sets.' },
-          { id: 'add',    index: '03', label: 'Add Prop', desc: 'Create a new custom prop — drop a folder or fill in details manually to save it to the global library.' },
-        ]}
+        sections={CPT_SECTIONS.map(s => s.id === 'props' ? { ...s, count: customProps.length || undefined } : s)}
         activeSection={activeSection}
         onSelect={setActiveSection}
         navLabel="Custom Props navigation"
@@ -594,6 +581,13 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
           />
         )}
       </TabLayout>
+
+      <CustomPropsHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={CPT_SECTIONS.find(s => s.id === activeSection)?.label || ''}
+        mapContext={mapName}
+      />
     </div>
   );
 }

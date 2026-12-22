@@ -93,13 +93,13 @@ export default function PropDetail({ entry }) {
             {(adjustments.tint?.opacity > 0 || adjustments.selectiveColor?.enabled || adjustments.selection?.enabled) && (
               <div className="cpt-badge-row">
                 {adjustments.tint?.opacity > 0 && (
-                  <span className="cpt-prop-badge custom">Tint · {adjustments.tint.opacity}%</span>
+                  <span className="cpt-prop-badge is-custom">Tint · {adjustments.tint.opacity}%</span>
                 )}
                 {adjustments.selectiveColor?.enabled && (
-                  <span className="cpt-prop-badge custom">Selective Color</span>
+                  <span className="cpt-prop-badge is-custom">Selective Color</span>
                 )}
                 {adjustments.selection?.enabled && (
-                  <span className="cpt-prop-badge custom">Color Selection</span>
+                  <span className="cpt-prop-badge is-custom">Color Selection</span>
                 )}
               </div>
             )}
@@ -132,12 +132,12 @@ export default function PropDetail({ entry }) {
         <div className="ctrl-block">
           <div className="mp-subtitle">
             Pass 2 — Custom
-            <span className="cpt-prop-badge custom cpt-subtitle-badge">output</span>
+            <span className="cpt-prop-badge is-custom cpt-subtitle-badge">output</span>
           </div>
           <div className="cpt-pass-dir cpt-pass-dir-custom">{customDir}/</div>
           <div className="cpt-pass-files">
             {CUSTOM_FILE_TYPES.map(f => (
-              <div key={f.ext} className="cpt-pass-file custom">
+              <div key={f.ext} className="cpt-pass-file is-custom">
                 <div className="cpt-pass-file-info">
                   <span className="cpt-pass-file-name">{customBase}{f.ext}</span>
                   <span className="cpt-pass-file-label">{f.label}</span>

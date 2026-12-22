@@ -46,6 +46,16 @@
   animation: none;
 }
 
+/* ── Tab identity — registry accent surfaced as --tab-color (§5). The
+   compact first-run variant renders outside .stc-root, so it maps too. ── */
+
+.stc-root,
+.stc-firstrun {
+  --tab-color:       var(--settings-color);
+  --tab-glow:        var(--settings-glow);
+  --tab-glow-strong: var(--settings-glow-strong);
+}
+
 /* ── Root surface — same plate as banner and home screen ──────────── */
 
 .stc-root {
@@ -54,9 +64,9 @@
   --stc-rise:  cubic-bezier(0.55, 0, 0.15, 1);
   --stc-decay: cubic-bezier(0.2, 0.55, 0.35, 1);
 
-  --stc-accent: var(--settings-color, #ffffff);
-  --stc-warn:   #ff8c00;
-  --stc-ok:     rgba(0, 200, 100, 0.55);
+  --stc-accent: var(--tab-color);
+  --stc-warn:   var(--status-warn);
+  --stc-ok:     var(--status-ok);
 
   position: relative;
   display: flex;
@@ -66,7 +76,7 @@
   background: var(--surface-stage);
   background-image: radial-gradient(circle, var(--sheen-022) 1px, transparent 1px);
   background-size: 28px 28px;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--font-display);
   -webkit-font-smoothing: antialiased;
   color: var(--text-2);
 }
@@ -198,15 +208,15 @@
 }
 
 @keyframes stc-lamp {
-  0%   { background: rgba(255,255,255,0.1); box-shadow: none; }
-  35%  { background: var(--stc-accent);     box-shadow: 0 0 10px var(--settings-glow-strong, rgba(255,255,255,0.3)); }
-  100% { background: rgba(255,255,255,0.1); box-shadow: none; }
+  0%   { background: var(--ink-11); box-shadow: none; }
+  35%  { background: var(--stc-accent);     box-shadow: 0 0 10px var(--tab-glow-strong); }
+  100% { background: var(--ink-11); box-shadow: none; }
 }
 
 .stc-rail-slat:hover .stc-slat-tick,
 .stc-rail-slat.active .stc-slat-tick {
   background: var(--stc-accent);
-  box-shadow: 0 0 10px var(--settings-glow-strong, rgba(255,255,255,0.3));
+  box-shadow: 0 0 10px var(--tab-glow-strong);
   transition-duration: 0.06s; /* electric ignition */
 }
 
@@ -215,19 +225,19 @@
   font-size: 0.62rem;
   font-weight: 500;
   letter-spacing: 0.1em;
-  color: rgba(255,255,255,0.28);
+  color: var(--ink-28);
   transition: color 0.3s linear;
 }
 
 .stc-rail-slat:hover .stc-slat-index,
-.stc-rail-slat.active .stc-slat-index { color: rgba(255,255,255,0.6); }
+.stc-rail-slat.active .stc-slat-index { color: var(--ink-60); }
 
 /* Labels — hidden in the collapsed strip, printed by the extension */
 .stc-slat-label {
   font-size: 0.64rem;
   font-weight: 600;
   letter-spacing: 0.22em;
-  color: rgba(255,255,255,0.32);
+  color: var(--ink-30);
   clip-path: inset(0 100% 0 0);
   transition: clip-path 0.3s var(--stc-out), color 0.3s linear;
   transition-delay: calc(var(--slat-i) * 22ms);
@@ -238,8 +248,8 @@
   clip-path: inset(0 0 0 0);
 }
 
-.stc-rail-slat:hover .stc-slat-label  { color: rgba(255,255,255,0.85); transition-delay: 0ms; }
-.stc-rail-slat.active .stc-slat-label { color: #ffffff; }
+.stc-rail-slat:hover .stc-slat-label  { color: var(--ink-85); transition-delay: 0ms; }
+.stc-rail-slat.active .stc-slat-label { color: var(--ink-100); }
 
 /* Warning lamp — visible even when collapsed (sits near the tick) */
 .stc-slat-warn {
@@ -251,7 +261,7 @@
   height: 4px;
   border-radius: 50%;
   background: var(--stc-warn);
-  box-shadow: 0 0 6px rgba(255,140,0,0.6);
+  box-shadow: 0 0 6px var(--status-warn);
   opacity: 0.8;
 }
 
@@ -261,7 +271,7 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-top: 1px solid rgba(255,255,255,0.07);
+  border-top: 1px solid var(--line-medium);
 }
 
 .stc-commit-btn {
@@ -283,16 +293,16 @@
   flex-shrink: 0;
   width: 2px;
   height: 16px;
-  background: rgba(255,255,255,0.08);
+  background: var(--line-ghost-border);
   transition: background 0.3s linear, box-shadow 0.3s linear;
 }
 .stc-commit.is-dirty .stc-commit-lamp {
   background: var(--stc-warn);
-  box-shadow: 0 0 12px rgba(255,140,0,0.55);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--status-warn) 55%, transparent);
 }
 .stc-commit.is-saved .stc-commit-lamp {
-  background: rgba(0,200,100,0.8);
-  box-shadow: 0 0 12px rgba(0,200,100,0.4);
+  background: var(--status-ok);
+  box-shadow: 0 0 12px var(--status-ok-dim);
 }
 
 /* Count — readable in the collapsed strip */
@@ -302,24 +312,24 @@
   font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: rgba(255,255,255,0.22);
+  color: var(--ink-22);
   transition: color 0.3s linear;
 }
 .stc-commit.is-dirty .stc-commit-count { color: var(--stc-warn); }
-.stc-commit.is-saved .stc-commit-count { color: rgba(0,200,100,0.8); }
+.stc-commit.is-saved .stc-commit-count { color: var(--status-ok); }
 
 .stc-commit-label {
   font-size: 0.6rem;
   font-weight: 600;
   letter-spacing: 0.2em;
-  color: rgba(255,255,255,0.25);
+  color: var(--ink-25);
   clip-path: inset(0 100% 0 0);
   transition: clip-path 0.3s var(--stc-out), color 0.3s linear;
 }
 .stc-rail:hover .stc-commit-label,
 .stc-rail--open .stc-commit-label { clip-path: inset(0 0 0 0); }
 .stc-commit.is-dirty .stc-commit-label { color: var(--stc-warn); }
-.stc-commit.is-saved .stc-commit-label { color: rgba(0,200,100,0.8); }
+.stc-commit.is-saved .stc-commit-label { color: var(--status-ok); }
 
 .stc-commit-discard {
   align-self: flex-start;
@@ -332,7 +342,7 @@
   font-size: 0.56rem;
   font-weight: 500;
   letter-spacing: 0.2em;
-  color: rgba(255,255,255,0.25);
+  color: var(--ink-25);
   cursor: pointer;
   clip-path: inset(0 100% 0 0);
   transition: clip-path 0.3s var(--stc-out), color 0.2s linear;
@@ -340,7 +350,7 @@
 }
 .stc-rail:hover .stc-commit-discard,
 .stc-rail--open .stc-commit-discard { clip-path: inset(0 0 0 0); }
-.stc-commit-discard:hover { color: rgba(255,255,255,0.6); border-bottom-color: rgba(255,255,255,0.2); }
+.stc-commit-discard:hover { color: var(--ink-60); border-bottom-color: var(--ink-20); }
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -357,8 +367,8 @@
 
 .stc-plate::-webkit-scrollbar { width: 4px; }
 .stc-plate::-webkit-scrollbar-track { background: transparent; }
-.stc-plate::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); }
-.stc-plate::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.35); }
+.stc-plate::-webkit-scrollbar-thumb { background: var(--ink-18); }
+.stc-plate::-webkit-scrollbar-thumb:hover { background: var(--ink-35); }
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -380,7 +390,7 @@
   justify-content: space-between;
   height: 44px;
   flex-shrink: 0;
-  border-bottom: 1px solid rgba(255,255,255,0.07);
+  border-bottom: 1px solid var(--line-medium);
   user-select: none;
 }
 
@@ -389,7 +399,7 @@
   font-weight: 600;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.13);
+  color: var(--ink-13);
 }
 
 .stc-ledger-status { display: flex; align-items: center; }
@@ -399,12 +409,12 @@
   font-weight: 400;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.17);
+  color: var(--ink-17);
   padding: 0 10px;
-  border-right: 1px solid rgba(255,255,255,0.06);
+  border-right: 1px solid var(--line-faint);
 }
 .stc-status-part:last-child { border-right: none; padding-right: 0; }
-.stc-status-part.warn { color: rgba(255,140,0,0.65); }
+.stc-status-part.warn { color: color-mix(in srgb, var(--status-warn) 65%, transparent); }
 
 .stc-status-link {
   background: none;
@@ -413,7 +423,7 @@
   cursor: pointer;
   transition: color 0.2s linear;
 }
-.stc-status-link:hover { color: rgba(255,255,255,0.6); }
+.stc-status-link:hover { color: var(--ink-60); }
 
 /* Ghost designation — the machine's resident type */
 .stc-ghost {
@@ -424,7 +434,7 @@
   font-weight: 700;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.028);
+  color: var(--sheen-028);
   line-height: 1;
   pointer-events: none;
   user-select: none;
@@ -450,7 +460,7 @@
   padding: 0 8px 0 0;
   background: none;
   border: none;
-  border-bottom: 1px solid rgba(255,255,255,0.055);
+  border-bottom: 1px solid var(--sheen-055);
   cursor: pointer;
   text-align: left;
   white-space: nowrap;
@@ -460,18 +470,18 @@
   animation-delay: calc(var(--row-i) * 55ms + 120ms);
 }
 
-.stc-row:hover { background: rgba(255,255,255,0.018); }
+.stc-row:hover { background: var(--sheen-022); }
 
 /* Tick — full-height phosphor strip at the row's left edge */
 .stc-row-tick {
   width: 2px;
   height: 18px;
-  background: rgba(255,255,255,0.08);
+  background: var(--line-ghost-border);
   transition: background 0.6s var(--stc-decay), box-shadow 0.6s var(--stc-decay);
 }
 .stc-row:hover .stc-row-tick {
   background: var(--stc-accent);
-  box-shadow: 0 0 10px var(--settings-glow-strong, rgba(255,255,255,0.3));
+  box-shadow: 0 0 10px var(--tab-glow-strong);
   transition-duration: 0.06s;
 }
 
@@ -479,32 +489,32 @@
   font-size: 0.66rem;
   font-weight: 500;
   letter-spacing: 0.12em;
-  color: rgba(255,255,255,0.22);
+  color: var(--ink-22);
   transition: color 0.3s linear;
 }
-.stc-row:hover .stc-row-index { color: rgba(255,255,255,0.5); }
+.stc-row:hover .stc-row-index { color: var(--ink-50); }
 
 .stc-row-label {
   font-size: 0.86rem;
   font-weight: 600;
   letter-spacing: 0.18em;
-  color: rgba(255,255,255,0.55);
+  color: var(--ink-55);
   transition: color 0.3s linear;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.stc-row:hover .stc-row-label { color: #ffffff; transition-duration: 0.1s; }
+.stc-row:hover .stc-row-label { color: var(--ink-100); transition-duration: 0.1s; }
 
 .stc-row-desc {
   font-size: 0.64rem;
   font-weight: 400;
   letter-spacing: 0.06em;
-  color: rgba(255,255,255,0.18);
+  color: var(--ink-18);
   overflow: hidden;
   text-overflow: ellipsis;
   transition: color 0.3s linear;
 }
-.stc-row:hover .stc-row-desc { color: rgba(255,255,255,0.34); }
+.stc-row:hover .stc-row-desc { color: var(--ink-35); }
 
 /* Live status readout — the row's instrument value */
 .stc-row-status {
@@ -515,8 +525,8 @@
   text-transform: uppercase;
 }
 .stc-row-status.ok   { color: var(--stc-ok); }
-.stc-row-status.warn { color: rgba(255,140,0,0.75); }
-.stc-row-status.dim  { color: rgba(255,255,255,0.2); }
+.stc-row-status.warn { color: color-mix(in srgb, var(--status-warn) 75%, transparent); }
+.stc-row-status.dim  { color: var(--ink-20); }
 
 /* Baseline trace — the pen draws under the engaged row */
 .stc-row-trace {
@@ -550,7 +560,7 @@
   font-weight: 600;
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.16);
+  color: var(--ink-16);
   margin-bottom: 14px;
   clip-path: inset(0 100% 0 0);
   animation: stc-print 0.2s var(--stc-out) 0.1s forwards;
@@ -570,7 +580,7 @@
   letter-spacing: 0.1em;
   line-height: 1;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.92);
+  color: var(--ink-92);
   white-space: nowrap;
   clip-path: inset(0 100% 0 0);
   animation: stc-print 0.35s var(--stc-out) 0.15s forwards;
@@ -591,7 +601,7 @@
 .stc-trace-line {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(255,255,255,0.3), transparent 75%);
+  background: linear-gradient(90deg, var(--ink-30), transparent 75%);
   opacity: 0.4;
   transform: scaleX(0);
   transform-origin: left center;
@@ -601,7 +611,7 @@
 .stc-trace-hot {
   position: absolute;
   inset: -1px 0;
-  background: linear-gradient(90deg, rgba(255,255,255,0.9), transparent 60%);
+  background: linear-gradient(90deg, var(--ink-92), transparent 60%);
   filter: blur(0.4px);
   transform: scaleX(0);
   transform-origin: left center;
@@ -620,7 +630,7 @@
   font-weight: 400;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.22);
+  color: var(--ink-22);
   animation: stc-fade-in 0.4s linear 0.45s both;
 }
 
@@ -639,16 +649,15 @@
   font-weight: 400;
   line-height: 1.8;
   letter-spacing: 0.04em;
-  color: rgba(255,255,255,0.45);
+  color: var(--ink-45);
   max-width: 560px;
 }
 
+/* No framing box (§5): each tile is one surface, separated by a gutter. */
 .stc-donate-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1px; /* tiles share hairline edges like rail groups */
-  background: rgba(255,255,255,0.055);
-  border: 1px solid rgba(255,255,255,0.055);
+  gap: var(--space-2xs);
 }
 
 .stc-donate-tile {
@@ -659,7 +668,7 @@
   gap: 8px;
   min-height: 168px;
   padding: 20px 22px 18px;
-  background: #0a0a0b;
+  background: var(--sheen-022);
   border: none;
   cursor: pointer;
   text-align: left;
@@ -673,14 +682,14 @@
 
 .stc-donate-tile:hover:not(:disabled) {
   transform: translateY(-5px);
-  background: #0d0d0f;
+  background: var(--sheen-040);
 }
 
 /* Channel tick — desaturated at rest, ignites in the brand hue */
 .stc-donate-tick {
   width: 22px;
   height: 2px;
-  background: rgba(255,255,255,0.14);
+  background: var(--ink-14);
   margin-bottom: 6px;
   transition: background 0.6s var(--stc-decay), box-shadow 0.6s var(--stc-decay);
 }
@@ -694,24 +703,24 @@
   font-size: 0.6rem;
   font-weight: 500;
   letter-spacing: 0.14em;
-  color: rgba(255,255,255,0.2);
+  color: var(--ink-20);
 }
 
 .stc-donate-label {
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.18em;
-  color: rgba(255,255,255,0.6);
+  color: var(--ink-60);
   transition: color 0.2s linear;
 }
-.stc-donate-tile:hover:not(:disabled) .stc-donate-label { color: #ffffff; }
+.stc-donate-tile:hover:not(:disabled) .stc-donate-label { color: var(--ink-100); }
 
 .stc-donate-desc {
   font-size: 0.64rem;
   font-weight: 400;
   line-height: 1.6;
   letter-spacing: 0.04em;
-  color: rgba(255,255,255,0.24);
+  color: var(--ink-25);
 }
 
 .stc-donate-action {
@@ -719,10 +728,10 @@
   font-size: 0.58rem;
   font-weight: 600;
   letter-spacing: 0.24em;
-  color: rgba(255,255,255,0.22);
+  color: var(--ink-22);
   transition: color 0.2s linear;
 }
-.stc-donate-tile:hover:not(:disabled) .stc-donate-action { color: rgba(255,255,255,0.7); }
+.stc-donate-tile:hover:not(:disabled) .stc-donate-action { color: var(--ink-70); }
 
 /* Pending channel — coming-soon grammar from the tool rail */
 .stc-donate-tile.is-pending {
@@ -737,7 +746,7 @@
   font-weight: 400;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.16);
+  color: var(--ink-16);
 }
 
 
@@ -747,13 +756,13 @@
 
 .stc-firstrun {
   padding: 20px 32px 8px;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--font-display);
 }
 
 .stc-firstrun-footer {
   margin-top: 24px;
   padding-top: 18px;
-  border-top: 1px solid rgba(255,255,255,0.07);
+  border-top: 1px solid var(--line-medium);
 }
 
 
@@ -772,19 +781,19 @@
 
 .st-label {
   display: block;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.72);
+  color: var(--ink-72);
 }
 
 .st-sublabel {
   font-size: 0.64rem;
   font-weight: 400;
   letter-spacing: 0.03em;
-  color: rgba(255,255,255,0.28);
+  color: var(--ink-28);
   line-height: 1.6;
 }
 
@@ -795,16 +804,14 @@
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  padding: 1px 7px;
-  border: 1px solid rgba(255,255,255,0.1);
-  color: rgba(255,255,255,0.22);
+  color: var(--ink-28);
   vertical-align: middle;
 }
 
 /* Divider — hairline, not a box edge */
 .st-divider {
   height: 1px;
-  background: linear-gradient(90deg, rgba(255,255,255,0.07), transparent 85%);
+  background: linear-gradient(90deg, var(--line-medium), transparent 85%);
   margin: 4px 0;
 }
 
@@ -814,12 +821,12 @@
 
 .st-path-input {
   width: 100%;
-  background: rgba(255,255,255,0.02);
+  background: var(--sheen-022);
   border: none;
-  border-bottom: 1px solid rgba(255,255,255,0.12);
+  border-bottom: 1px solid var(--ink-12);
   border-radius: 0;
   padding: 10px 34px 10px 12px;
-  color: rgba(255,255,255,0.75);
+  color: var(--ink-72);
   font-size: 11px;
   font-family: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
   letter-spacing: 0.025em;
@@ -828,11 +835,11 @@
   box-sizing: border-box;
 }
 .st-path-input:focus {
-  border-bottom-color: rgba(255,255,255,0.5);
-  background: rgba(255,255,255,0.035);
+  border-bottom-color: var(--ink-50);
+  background: var(--sheen-040);
 }
-.st-path-input.is-set { border-bottom-color: rgba(0,200,100,0.3); }
-.st-path-input::placeholder { color: rgba(255,255,255,0.16); }
+.st-path-input.is-set { border-bottom-color: color-mix(in srgb, var(--status-ok) 50%, transparent); }
+.st-path-input::placeholder { color: var(--ink-16); }
 
 .st-status-dot {
   position: absolute;
@@ -842,8 +849,8 @@
   border-radius: 50%;
   pointer-events: none;
 }
-.st-status-dot.ok  { background: rgba(0,200,100,0.8); box-shadow: 0 0 6px rgba(0,200,100,0.5); }
-.st-status-dot.bad { background: #cc4444; box-shadow: 0 0 6px rgba(200,60,60,0.5); }
+.st-status-dot.ok  { background: var(--status-ok); box-shadow: 0 0 6px var(--status-ok-dim); }
+.st-status-dot.bad { background: var(--status-err); box-shadow: 0 0 6px color-mix(in srgb, var(--status-err) 60%, transparent); }
 
 /* ── Derived path — a quiet readout strip ────────────────────────── */
 .st-derived-path {
@@ -852,24 +859,24 @@
   gap: 10px;
   margin: 6px 0 4px;
   padding: 5px 12px;
-  background: rgba(255,255,255,0.02);
-  border-left: 2px solid rgba(255,255,255,0.1);
+  background: var(--sheen-022);
+  border-left: 2px solid var(--ink-11);
   max-width: 100%;
   overflow: hidden;
 }
 .st-derived-label {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.56rem;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.4);
+  color: var(--ink-40);
   white-space: nowrap;
   flex-shrink: 0;
 }
 .st-derived-path code {
   font-size: 10px;
-  color: rgba(255,255,255,0.25);
+  color: var(--ink-25);
   font-family: 'JetBrains Mono', 'Cascadia Code', monospace;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -881,10 +888,8 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.2);
+  color: var(--ink-28);
   flex-shrink: 0;
-  border: 1px solid rgba(255,255,255,0.08);
-  padding: 1px 5px;
 }
 
 /* ── Scan block ───────────────────────────────────────────────────── */
@@ -894,33 +899,33 @@
   justify-content: space-between;
   gap: 24px;
   padding: 18px 20px;
-  background: rgba(255,255,255,0.02);
-  border: 1px solid rgba(255,255,255,0.07);
+  background: var(--sheen-022);
   margin: 8px 0 4px;
 }
 .st-scan-info { flex: 1; min-width: 0; }
 .st-scan-title {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.72);
+  color: var(--ink-72);
   margin-bottom: 6px;
 }
 .st-scan-desc {
   font-size: 0.64rem;
   font-weight: 400;
-  color: rgba(255,255,255,0.28);
+  color: var(--ink-28);
   line-height: 1.7;
 }
 
-/* Spinner */
+/* design-lint-allow: §5 functional box — a spinner's ring IS the control's
+   mechanism (track + moving arc), not decorative chrome. */
 .st-spinner {
   display: inline-block;
   width: 11px; height: 11px;
-  border: 1.5px solid rgba(255,255,255,0.2);
-  border-top-color: rgba(255,255,255,0.8);
+  border: 1.5px solid var(--ink-20);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: stSpin 0.7s linear infinite;
 }
@@ -938,8 +943,8 @@
   margin-top: 8px;
   border-left: 2px solid currentColor;
 }
-.st-scan-result.ok  { color: rgba(0,200,100,0.75); background: rgba(0,200,100,0.04); }
-.st-scan-result.err { color: #cc5555; background: rgba(200,60,60,0.05); }
+.st-scan-result.ok  { color: var(--status-ok); background: var(--status-ok-wash); }
+.st-scan-result.err { color: var(--status-err-muted); background: var(--status-err-wash); }
 .st-result-dot {
   width: 5px; height: 5px;
   border-radius: 50%;
@@ -948,7 +953,7 @@
   box-shadow: 0 0 8px currentColor;
 }
 .st-result-note {
-  color: rgba(255,255,255,0.15);
+  color: var(--ink-15);
   font-weight: 400;
   font-size: 0.58rem;
   margin-left: 4px;
@@ -963,22 +968,22 @@
 }
 .st-select {
   width: 100%;
-  background: rgba(255,255,255,0.02);
+  background: var(--sheen-022);
   border: none;
-  border-bottom: 1px solid rgba(255,255,255,0.12);
+  border-bottom: 1px solid var(--ink-12);
   border-radius: 0;
   padding: 10px 36px 10px 12px;
-  color: rgba(255,255,255,0.75);
+  color: var(--ink-72);
   font-size: 11.5px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   letter-spacing: 0.04em;
   outline: none;
   cursor: pointer;
   appearance: none;
   transition: border-color 0.2s linear, background 0.2s linear;
 }
-.st-select:focus { border-bottom-color: rgba(255,255,255,0.5); background: rgba(255,255,255,0.035); }
-.st-select option { background: #101012; color: rgba(255,255,255,0.8); }
+.st-select:focus { border-bottom-color: var(--ink-50); background: var(--sheen-040); }
+.st-select option { background: var(--surface-face-b); color: var(--ink-80); }
 .st-select-arrow {
   position: absolute;
   right: 14px; top: 50%;
@@ -986,57 +991,68 @@
   width: 0; height: 0;
   border-left: 4px solid transparent;
   border-right: 4px solid transparent;
-  border-top: 5px solid rgba(255,255,255,0.4);
+  border-top: 5px solid var(--ink-40);
   pointer-events: none;
 }
 
 /* ── Number input ─────────────────────────────────────────────────── */
 .st-number-input {
   width: 96px;
-  background: rgba(255,255,255,0.02);
+  background: var(--sheen-022);
   border: none;
-  border-bottom: 1px solid rgba(255,255,255,0.12);
+  border-bottom: 1px solid var(--ink-12);
   border-radius: 0;
   padding: 10px 12px;
-  color: rgba(255,255,255,0.8);
+  color: var(--ink-80);
   font-size: 13px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   outline: none;
   transition: border-color 0.2s linear, background 0.2s linear;
   text-align: center;
 }
-.st-number-input:focus { border-bottom-color: rgba(255,255,255,0.5); background: rgba(255,255,255,0.035); }
+.st-number-input:focus { border-bottom-color: var(--ink-50); background: var(--sheen-040); }
+
+/* Custom-interval row under the autosave chips */
+.st-custom-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.st-custom-row .st-sublabel { white-space: nowrap; }
+
+/* Derived path printed directly under a free-text field */
+.st-derived-path--below { margin-top: 6px; }
+
+/* Inline warning inside a sublabel (§7 Role 3) */
+.st-inline-warn { color: var(--status-warn-text); margin-left: 6px; font-weight: 600; }
 
 /* Inline number pair */
 .st-inline-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
 
 /* ── Chip selector — slat segments ───────────────────────────────── */
-.st-chip-row { display: flex; flex-wrap: wrap; gap: 1px; }
+/* No box per segment (§5): bare text at rest, the selected one rides on a
+   single --tab-color bottom edge — the same "value on a line" grammar as
+   the inputs. */
+.st-chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); }
 
 .st-chip {
-  padding: 9px 18px;
+  padding: 9px 0;
   border-radius: 0;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.62rem;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   cursor: pointer;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(255,255,255,0.015);
-  color: rgba(255,255,255,0.3);
-  transition: color 0.2s linear, border-color 0.2s linear, background 0.2s linear, box-shadow 0.2s linear;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--ink-30);
+  transition: color 0.2s linear, border-color 0.2s linear;
   position: relative;
 }
 .st-chip:hover {
-  border-color: rgba(255,255,255,0.22);
-  color: rgba(255,255,255,0.65);
+  color: var(--ink-65);
 }
 .st-chip.active {
-  border-color: rgba(255,255,255,0.45);
-  color: #ffffff;
-  background: rgba(255,255,255,0.05);
-  box-shadow: inset 0 -2px 0 -1px rgba(255,255,255,0.6);
+  border-bottom-color: var(--tab-color);
+  color: var(--ink-100);
 }
 
 /* ── Machined switch (stc namespace — st-toggle-* belongs to Skybox) */
@@ -1049,18 +1065,20 @@
   user-select: none;
 }
 
+/* design-lint-allow: §5 functional box — the switch track IS the control's
+   mechanism (the pole travels inside it), same exception as .ctrl-toggle. */
 .stc-switch {
   flex-shrink: 0;
   width: 38px;
   height: 18px;
-  border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--ink-14);
+  background: var(--sheen-022);
   position: relative;
   transition: border-color 0.25s linear, background 0.25s linear;
 }
 .stc-switch.on {
-  border-color: rgba(255,255,255,0.4);
-  background: rgba(255,255,255,0.06);
+  border-color: var(--ink-40);
+  background: var(--line-faint);
 }
 
 /* The pole — a square block that travels, no bounce */
@@ -1070,30 +1088,30 @@
   left: 3px;
   width: 10px;
   height: 10px;
-  background: rgba(255,255,255,0.25);
+  background: var(--ink-25);
   transition: left 0.26s cubic-bezier(0.55, 0, 0.15, 1), background 0.26s linear, box-shadow 0.26s linear;
 }
 .stc-switch.on .stc-switch-pole {
   left: 23px;
-  background: #ffffff;
-  box-shadow: 0 0 10px rgba(255,255,255,0.45);
+  background: var(--tab-color);
+  box-shadow: 0 0 10px var(--tab-glow-strong);
 }
 
-.stc-switch-row:hover .stc-switch { border-color: rgba(255,255,255,0.3); }
+.stc-switch-row:hover .stc-switch { border-color: var(--ink-30); }
 
 .stc-switch-text { display: flex; flex-direction: column; gap: 3px; }
 .stc-switch-label {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.72);
+  color: var(--ink-72);
 }
 .stc-switch-sub {
   font-size: 0.64rem;
   font-weight: 400;
-  color: rgba(255,255,255,0.28);
+  color: var(--ink-28);
   line-height: 1.6;
 }
 
@@ -1106,7 +1124,7 @@
 .st-factory-warn {
   font-size: 0.7rem;
   letter-spacing: 0.04em;
-  color: rgba(255,160,60,0.85);
+  color: var(--status-warn-text);
 }
 .st-factory-actions {
   display: flex;
@@ -1121,21 +1139,20 @@
   justify-content: space-between;
   margin: 0 72px 32px;
   padding: 12px 20px;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid rgba(255,255,255,0.12);
-  font-family: 'Space Grotesk', sans-serif;
+  background: var(--surface-ghost);
+  font-family: var(--font-display);
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.7);
+  color: var(--ink-70);
 }
 
 /* ── Loading ──────────────────────────────────────────────────────── */
 .st-loading {
   padding: 80px;
   text-align: center;
-  color: rgba(255,255,255,0.18);
-  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink-18);
+  font-family: var(--font-display);
   font-size: 12px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -1143,121 +1160,56 @@
 
 
 /* ══════════════════════════════════════════════════════════════════
-   BUTTONS — shared system (also used by Skybox tabs; keep stable)
+   BUTTONS — §5 hierarchy. Secondary actions use the shared Normal
+   (.ctrl-btn-add) and Leise destructive (.ctrl-btn-danger) primitives;
+   only the one Secondary CTA per block is local.
    ══════════════════════════════════════════════════════════════════ */
 
+/* Secondary CTA (§5 level 2) — --tab-color border, no fill. One per block:
+   Scan Libraries in Game Paths, Save & Continue in the first-run modal. */
 .st-settings-btn {
   position:       relative;
-  overflow:       hidden;
   display:        inline-flex;
   align-items:    center;
   gap:            10px;
   padding:        13px 32px;
-  background:     rgba(255, 255, 255, 0.05);
-  border:         1px solid rgba(255, 255, 255, 0.18);
-  border-radius:  2px;
-  color:          #ffffff;
-  font-family:    'Space Grotesk', 'Poppins', sans-serif;
+  background:     none;
+  border:         1px solid var(--tab-color);
+  border-radius:  0;
+  color:          var(--tab-color);
+  font-family:    var(--font-display);
   font-size:      11.5px;
   font-weight:    600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   cursor:         pointer;
-  transition:     all 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+  transition:     background var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) linear, color var(--dur-base) linear;
   white-space:    nowrap;
   flex-shrink:    0;
   align-self:     flex-start;
 }
-.st-settings-btn::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 100%);
-  opacity: 0;
-  transition: opacity 0.35s cubic-bezier(0.23, 1, 0.32, 1);
-  z-index: 0;
-}
-.st-settings-btn::after {
-  content: '';
-  position: absolute;
-  bottom: 0; left: 0; right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
-  opacity: 0;
-  transition: opacity 0.35s ease;
-}
-.st-settings-btn > * { position: relative; z-index: 1; }
 .st-settings-btn:hover:not(:disabled) {
-  background:   rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.4);
-  color:        #ffffff;
-  box-shadow:   0 0 24px rgba(255,255,255,0.12), 0 4px 20px rgba(0,0,0,0.5);
+  background:   color-mix(in srgb, var(--tab-color) 8%, transparent);
+  box-shadow:   0 0 24px var(--tab-glow);
 }
-.st-settings-btn:hover:not(:disabled)::before { opacity: 1; }
-.st-settings-btn:hover:not(:disabled)::after  { opacity: 1; }
 .st-settings-btn:disabled { opacity: 0.25; cursor: not-allowed; }
 .st-settings-btn.is-loading { opacity: 0.6; }
 
-/* Saved state */
+/* Saved — §7 Role 3 success feedback replaces the identity colour. */
 .st-settings-btn.saved {
-  background:   rgba(58, 170, 96, 0.12);
-  border-color: rgba(58, 170, 96, 0.45);
-  color:        #5acc80;
-  box-shadow:   0 0 16px rgba(58,170,96,0.2);
-}
-.st-settings-btn.saved::before { opacity: 0; }
-
-/* Ghost button */
-.st-settings-btn-ghost {
-  display:        inline-flex;
-  align-items:    center;
-  gap:            8px;
-  padding:        10px 22px;
-  background:     transparent;
-  border:         1px solid rgba(255, 255, 255, 0.1);
-  border-radius:  2px;
-  color:          var(--text-3);
-  font-family:    'Space Grotesk', 'Poppins', sans-serif;
-  font-size:      11px;
-  font-weight:    500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor:         pointer;
-  transition:     all 0.25s ease;
-  white-space:    nowrap;
-  flex-shrink:    0;
-}
-.st-settings-btn-ghost:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-  color:        rgba(255, 255, 255, 0.85);
-  background:   rgba(255, 255, 255, 0.04);
+  border-color: var(--status-ok);
+  color:        var(--status-ok);
 }
 
-/* Danger button */
-.st-settings-btn-danger {
-  display:        inline-flex;
-  align-items:    center;
-  gap:            8px;
-  padding:        10px 22px;
-  background:     transparent;
-  border:         1px solid rgba(255, 60, 60, 0.25);
-  border-radius:  2px;
-  color:          rgba(255, 100, 100, 0.7);
-  font-family:    'Space Grotesk', 'Poppins', sans-serif;
-  font-size:      11px;
-  font-weight:    500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor:         pointer;
-  transition:     all 0.25s ease;
-  white-space:    nowrap;
-}
-.st-settings-btn-danger:hover {
-  background:   rgba(255, 60, 60, 0.08);
-  border-color: rgba(255, 60, 60, 0.55);
-  color:        #ff6060;
-  box-shadow:   0 0 14px rgba(255, 60, 60, 0.15);
-}
+/* Shared primitives inside Settings — states the primitives don't carry. */
+.stc-root .ctrl-btn-add:disabled,
+.stc-firstrun .ctrl-btn-add:disabled { opacity: 0.35; cursor: not-allowed; }
+.st-path-row .ctrl-btn-add { flex-shrink: 0; }
+
+/* Confirm step of the factory reset — the committed destructive action
+   holds its feedback red at rest (§7 Role 3) instead of only on hover. */
+.st-factory-actions .ctrl-btn-danger.is-confirm { color: var(--status-err-muted); }
+.st-factory-actions .ctrl-btn-danger.is-confirm:hover { color: var(--status-err-bright); }
 
 
 
@@ -1265,10 +1217,10 @@
    MISC — selection, focus, responsive
    ══════════════════════════════════════════════════════════════════ */
 
-.stc-root ::selection { background: rgba(255,255,255,0.85); color: #000; }
+.stc-root ::selection { background: var(--ink-85); color: var(--shade-pure); }
 
 .stc-root *:focus-visible {
-  outline: 1px solid rgba(255, 255, 255, 0.7);
+  outline: 1px solid var(--ink-70);
   outline-offset: 2px;
 }
 

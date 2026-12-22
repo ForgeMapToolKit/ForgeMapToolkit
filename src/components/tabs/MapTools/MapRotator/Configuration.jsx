@@ -1,6 +1,7 @@
 import React from 'react';
 import RotationDial from './RotationDial.jsx';
 import { QUARTER_TURNS, normalizeAngle, isQuarterTurn, coverage } from './angles.js';
+import { kmLabel } from '../../../Shared/MapLogic/mapGeometry';
 
 /**
  * Section 01 — pick the map and the angle.
@@ -11,7 +12,9 @@ const Configuration = ({
   mapName, setMapName,
   angle, setAngle,
   angleDraft, setAngleDraft,
-  mapInfo, scmapError, running,
+  mapInfo, mapSize, scmapError, running,
+  canPrepare, preparing, onPrepare,
+  workspaceTarget, setWorkspaceTarget,
 }) => {
   const a       = normalizeAngle(angle);
   const quarter = isQuarterTurn(a);
@@ -45,9 +48,9 @@ const Configuration = ({
           {mapInfo?.ok && !scmapError && (
             <div className="mrot-mapline">
               <span className="mrot-mapline-key">Grid</span>
-              <span className="mrot-mapline-val">{mapInfo.mapSize} × {mapInfo.mapSize}</span>
+              <span className="mrot-mapline-val">{mapSize} × {mapSize}</span>
               <span className="mrot-mapline-key">Size</span>
-              <span className="mrot-mapline-val">{mapInfo.km}</span>
+              <span className="mrot-mapline-val">{kmLabel(mapSize)} km</span>
             </div>
           )}
 
@@ -56,6 +59,53 @@ const Configuration = ({
               letting the run fail halfway through. */}
           {mapInfo?.ok && scmapError && (
             <div className="mrot-note mrot-note--warn">{scmapError}</div>
+          )}
+
+          {/* The way out of that warning: the mission's terrain belongs to the
+              campaign and cannot be edited, but a copy of the mission folder can
+              hold it. Rotating builds that copy on its own, so what is left to
+              choose here is where it goes. Offered only for a placeholder — a
+              missing folder or a corrupt file has no such route. */}
+          {mapInfo?.ok && canPrepare && (
+            <div className="mrot-prepare">
+              <div className="mrot-prepare-lead">
+                The campaign terrain stays untouched — it is shared with every other mission
+                that names it. Rotating therefore works in a copy: the whole mission folder,
+                with that terrain in place of the placeholder and the scenario pointed at it,
+                so the copy plays on terrain it owns. <strong>Rotate builds it for you</strong>;
+                below is only where it should go, and a button for making the copy on its own
+                when the next step is another tab.
+              </div>
+
+              <div className="ctrl-option-group">
+                {[
+                  { id: 'version', label: 'New version',
+                    desc: 'Beside the original, at the next free .vNNNN' },
+                  { id: 'coop',    label: 'maps\\coop\\',
+                    desc: 'Nested, so the client map list never shows it' },
+                ].map(opt => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`ctrl-option${workspaceTarget === opt.id ? ' active' : ''}`}
+                    onClick={() => !preparing && setWorkspaceTarget(opt.id)}
+                    disabled={preparing}
+                  >
+                    <span className="ctrl-option-label">{opt.label}</span>
+                    <span className="ctrl-option-desc">{opt.desc}</span>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="ctrl-btn-meta"
+                onClick={onPrepare}
+                disabled={preparing}
+              >
+                {preparing ? 'Creating copy…' : 'Create working copy only'}
+              </button>
+            </div>
           )}
         </div>
       </div>

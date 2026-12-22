@@ -46,8 +46,8 @@ npm run lint:design       # enforces docs/TAB_UI_CONTRACT.md — see below
 `npm run lint:design <TabName>` filters to one tab. It exits 1 on ORPHAN or FOREIGN
 findings; BOXED and LITERAL are reported but non-fatal.
 
-> The repo currently has **104 pre-existing ESLint errors** (undefined vars in three help
-> modals, regex escapes). `npm run lint` is not green and was not green before. Don't
+> The repo currently has **60 pre-existing ESLint errors** (mostly regex escapes; 27 of
+> them in `electron/modules/map-resizer.js`; measured 2026-10-30). `npm run lint` is not green and was not green before. Don't
 > treat a red run as something you caused — compare against the baseline.
 
 ## Read before writing code
@@ -98,13 +98,12 @@ question. `docs/README.md` is the index. The short version:
   Editor's route id, its token prefix and its IPC prefix; it is also a persisted value in
   user settings. Same for `treemap` (label *TreeMap*, folder `Trees`).
 - **Dead code that still looks live:** `src/components/tabs/CoOp/` (broken imports, not
-  routed), `electron/modules/footer-content.js` (its register function is never called),
-  `tabs/HelpModals/Wreckage_help.jsx` (superseded by `Wreckage/Help.jsx`). Check
-  `tabRoutes.jsx` before assuming a tab is live.
+  routed), `electron/modules/footer-content.js` (its register function is never called).
+  Check `tabRoutes.jsx` before assuming a tab is live.
 - **`build/` is gitignored but referenced** by `package.json`
   (`win.signtoolOptions.sign`), so `npm run electron:build` fails on a fresh clone.
-- **Two help systems coexist.** `shared/Ui/HelpPanel` is the target (4 tabs); 13 tabs still
-  use the legacy `tabs/HelpModals/*_help.jsx`. New work uses `HelpPanel`.
+- **Help is `HelpPanel` only.** Every tab with help has its own `Help.jsx` on
+  `shared/Ui/HelpPanel`; the legacy `tabs/HelpModals/` is gone. Don't reintroduce modals.
 
 ## Writing docs in this repo
 

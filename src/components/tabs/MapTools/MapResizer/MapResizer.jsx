@@ -6,7 +6,7 @@ import '../../../Shared/shared.css';
 import '../../../Shared/trace.css';
 import './MapResizer.css';
 import { luxuryAlert, luxuryConfirm } from '../../../Shared/Ui/Notifications/notifications';
-import MapResizerHelpModal from '../../HelpModals/MapResizer_help.jsx';
+import { MapResizerHelp, MapResizerHelpButton } from './Help.jsx';
 import { usePersistentState, useMapInfo, finalizeMapName } from '../../../Shared/MapLogic';
 
 // ── Size Options ───────────────────────────────────────────────────────────────
@@ -94,9 +94,6 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   const [running,         setRunning]         = useState(false);
   const [activeSection,   setActiveSection]   = useState('configuration');
   const [showHelp,        setShowHelp]        = useState(false);
-  const [activeHelpTab,   setActiveHelpTab]   = useState('guide');
-  const [helpSelected,    setHelpSelected]    = useState(null);
-  const [activeAdvSubTab, setActiveAdvSubTab] = useState('workflow');
 
   // ── Auto-read map info ────────────────────────────────────────────────────────
 
@@ -115,7 +112,12 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
 
   const factor    = mapInfo?.ok ? targetSize / mapInfo.mapSize : null;
   const sameSize  = factor === 1;
-  const canResize = mapInfo?.ok && !running && !sameSize;
+  // A few shipped maps are rectangular (Balmy 512×256, adaptive_islet 2048×1024).
+  // Every pass in the resizer scales both axes by one factor and the target sizes
+  // are all square, so such a map would be squashed rather than resized. The main
+  // process refuses it either way — this just says so before the user commits.
+  const nonSquare = mapInfo?.ok && mapInfo.square === false;
+  const canResize = mapInfo?.ok && !running && !sameSize && !nonSquare;
 
   // ── Resize Handler ────────────────────────────────────────────────────────────
 
@@ -269,7 +271,7 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       index: '02',
       label: 'Output',
       desc:  'Set the version behaviour and resize the map.',
-      done:  mapInfo?.ok && !running && !sameSize,
+      done:  canResize,
     },
   ];
 
@@ -311,7 +313,15 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
               ))}
             </div>
 
-            {sameSize && mapInfo?.ok && (
+            {nonSquare && (
+              <div className="mr-same-size-warning">
+                This map is {mapInfo.width}×{mapInfo.height}, not square. The resizer
+                scales both axes by one factor, so it would distort the terrain
+                rather than resize it.
+              </div>
+            )}
+
+            {sameSize && mapInfo?.ok && !nonSquare && (
               <div className="mr-same-size-warning">
                 Target equals current size — choose a different size.
               </div>
@@ -377,21 +387,15 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         {sectionContent[activeSection]}
       </TabLayout>
 
-      {/* ── Help Button ── */}
-      <button className="help-btn" onClick={() => setShowHelp(true)} title="Help">?</button>
+      {/* ── Help ── */}
+      <MapResizerHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
 
-      {/* ── Help Modal ── */}
-      {showHelp && (
-        <MapResizerHelpModal
-          onClose={() => setShowHelp(false)}
-          activeTab={activeHelpTab}
-          setActiveTab={(t) => { setActiveHelpTab(t); setHelpSelected(null); }}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-          activeAdvSubTab={activeAdvSubTab}
-          setActiveAdvSubTab={setActiveAdvSubTab}
-        />
-      )}
+      <MapResizerHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={sections.find(sec => sec.id === activeSection)?.label || ''}
+        mapContext={mapName}
+      />
     </div>
   );
 };

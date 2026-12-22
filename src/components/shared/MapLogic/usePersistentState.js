@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 /**
  * useState variant that mirrors every change into the tab's shared store via
@@ -14,13 +14,17 @@ import { useState } from 'react';
  */
 export function usePersistentState(shared, key, initial, onSharedChange) {
   const [value, setValue] = useState(shared?.[key] ?? initial);
+  const latest = useRef(value);
+  latest.current = value;
 
+  // onSharedChange sets the parent's state, so it must not run inside a setValue updater:
+  // React runs updaters while rendering this component ("Cannot update a component while
+  // rendering a different component"). The ref keeps back-to-back functional updates chained.
   const set = (next) => {
-    setValue(prev => {
-      const resolved = typeof next === 'function' ? next(prev) : next;
-      onSharedChange(key, resolved);
-      return resolved;
-    });
+    const resolved = typeof next === 'function' ? next(latest.current) : next;
+    latest.current = resolved;
+    setValue(resolved);
+    onSharedChange(key, resolved);
   };
 
   return [value, set];

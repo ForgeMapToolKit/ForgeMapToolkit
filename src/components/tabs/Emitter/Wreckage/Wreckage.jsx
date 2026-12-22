@@ -30,40 +30,6 @@ const DEFAULT_UNIT = {
   color: `hsl(${Math.random() * 360}, 70%, 60%)`
 };
 
-// -- RotationSlideshow --------------------------------------------------------
-
-const RotationSlideshow =({ label, images, captions }) => {
-  const [idx, setIdx] = React.useState(0);
-
-  React.useEffect(() => {
-    const t = setInterval(() => setIdx(i => (i + 1) % images.length), 2500);
-    return () => clearInterval(t);
-  }, [images.length]);
-
-  const src = `./assets/help/${images[idx]}.png`;
-
-  return (
-    <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', overflow: 'hidden' }}>
-      <div style={{ padding: '10px 14px', borderBottom: '1px solid rgba(255,255,255,0.07)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: '0.85rem', color: '#fff' }}>{label}</span>
-        <div style={{ display: 'flex', gap: '5px' }}>
-          {images.map((_, i) => (
-            <div key={i} onClick={() => setIdx(i)} style={{ width: '7px', height: '7px', borderRadius: '50%', background: i === idx ? '#fff' : 'rgba(255,255,255,0.2)', cursor: 'pointer', transition: 'background 0.2s' }} />
-          ))}
-        </div>
-      </div>
-      <img
-        src={src}
-        alt={captions[images[idx]]}
-        style={{ width: '100%', display: 'block', aspectRatio: '4/3', objectFit: 'cover' }}
-      />
-      <div style={{ padding: '8px 14px', fontSize: '0.78rem', color: 'rgba(255,255,255,0.45)', fontStyle: 'italic', minHeight: '32px' }}>
-        {captions[images[idx]]}
-      </div>
-    </div>
-  );
-};
-
 // -- Component -----------------------------------------------------------------
 
 const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSnapshot = () => {} }) => {
@@ -107,11 +73,8 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
   const [showColorPicker, setShowColorPicker] = useState(null);
   const [showUnitLibrary, setShowUnitLibrary] = useState(false);
   const [showEmitterLibrary, setShowEmitterLibrary] = useState(false);
-  const [showBlueprintLibrary, setShowBlueprintLibrary] = useState(false);
   const [unitLibrary, setUnitLibrary] = useState({ categories: [] });
   const [emitterLibrary, setEmitterLibrary] = useState([]);
-  const [blueprintLibrary, setBlueprintLibrary] = useState({ categories: [] });
-  const [selectedBlueprints, setSelectedBlueprints] = useState([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -376,20 +339,6 @@ const adaptUnitsToLibrary = (units = []) => {
 const adaptEmittersToLibrary = (emitters = []) =>
   emitters.map(e => ({ name: e.name || e.id, path: e.gamePath || e.id, tags: e.tags }));
 
-const adaptPropsToLibrary = (props = []) => {
-  const categoryMap = {};
-  for (const p of props) {
-    const typeTag = p.tags?.find(t => ['trees','rocks','wreckages','structures','vegetation','markers','misc'].includes(t));
-    const catName = typeTag ? typeTag.charAt(0).toUpperCase() + typeTag.slice(1) : 'Misc';
-    if (!categoryMap[catName]) categoryMap[catName] = [];
-    categoryMap[catName].push({ name: p.name || p.id, path: p.gamePath || p.id, tags: p.tags });
-  }
-  const categories = Object.entries(categoryMap)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, props]) => ({ name, count: props.length, props }));
-  return { categories };
-};
-
   // -- Library Loader ------------------------------------------------------------
 
 const loadLibrariesFromIPC = async () => {
@@ -399,16 +348,13 @@ const loadLibrariesFromIPC = async () => {
     if (data?.scanned) {
       setUnitLibrary(adaptUnitsToLibrary(data.units));
       setEmitterLibrary(adaptEmittersToLibrary(data.emitters));
-      setBlueprintLibrary(adaptPropsToLibrary(data.props));
     } else {
       setUnitLibrary({ categories: [] });
       setEmitterLibrary([]);
-      setBlueprintLibrary({ categories: [] });
     }
   } catch (err) {
     setUnitLibrary({ categories: [] });
     setEmitterLibrary([]);
-    setBlueprintLibrary({ categories: [] });
   } finally {
     setLibraryLoading(false);
   }
@@ -416,33 +362,6 @@ const loadLibrariesFromIPC = async () => {
 
 const loadUnitLibrary = loadLibrariesFromIPC;
 
-  // -- Library Upload (manual override) -----------------------------------------
-
-  const handleLibraryUpload = async (e, type) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const data = JSON.parse(text);
-
-      if (type === 'unit') {
-        setUnitLibrary(data.categories ? data : adaptUnitsToLibrary(data.units || data));
-        await luxuryAlert(
-          `Loaded ${data.categories?.length || 0} categories`,
-          'Success', 'success'
-        );
-      } else if (type === 'emitter') {
-        setEmitterLibrary(Array.isArray(data) ? data : adaptEmittersToLibrary(data.emitters || []));
-        await luxuryAlert(`Loaded ${Array.isArray(data) ? data.length : data.emitters?.length || 0} emitters`, 'Success', 'success');
-      } else if (type === 'blueprint') {
-        setBlueprintLibrary(data.categories ? data : adaptPropsToLibrary(data.props || data));
-        await luxuryAlert(`Loaded blueprint library`, 'Success', 'success');
-      }
-    } catch (error) {
-      await luxuryAlert(`Error loading library file: ${error.message}`, 'Error', 'error');
-    }
-  };
 
   
 
@@ -495,42 +414,6 @@ const loadUnitLibrary = loadLibrariesFromIPC;
     });
 
     setShowEmitterLibrary(false);
-  };
-
-  // -- Blueprint Selection -------------------------------------------------------
-
-  const toggleBlueprintSelection = (emitter) => {
-    setSelectedBlueprints(prev => {
-      const isSelected = prev.some(e => e.path === emitter.path);
-      if (isSelected) {
-        return prev.filter(e => e.path !== emitter.path);
-      } else {
-        return [...prev, emitter];
-      }
-    });
-  };
-
-  // -- Blueprint Confirm ---------------------------------------------------------
-
-  const confirmBlueprintSelection = () => {
-    if (selectedBlueprints.length === 0) return;
-
-    const newBlueprintPaths = [...blueprintPaths].filter(p => p.trim() !== '');
-    
-    selectedBlueprints.forEach(emitter => {
-      if (!newBlueprintPaths.includes(emitter.path)) {
-        newBlueprintPaths.push(emitter.path);
-      }
-    });
-
-    if (!newBlueprintPaths.some(p => p === '')) {
-      newBlueprintPaths.push('');
-    }
-
-    setBlueprintPaths(newBlueprintPaths);
-    setShowBlueprintLibrary(false);
-    setSelectedBlueprints([]);
-    setSelectedCategory(null);
   };
 
   // -- Unit Name Migration -------------------------------------------------------
@@ -1167,7 +1050,7 @@ const handleImageUpload = async (e) => {
       let emittersFailed = [];
       const propsLuaEntries = []; // { path, x, z } f�r SCMAP props.lua
 
-      // -- Copy toolkit emitters (public/emitter/*) ? map/env/props/emitter/ ----
+      // -- Copy toolkit emitters (public/emitter/) ? map/env/props/emitter/ ----
       // blueprintPublicPaths may be empty after app restart (not persisted).
       // Rebuild missing entries on-the-fly from the current emitterLibrary scan.
       const resolvedPublicPaths = { ...blueprintPublicPaths };
@@ -1687,7 +1570,7 @@ TypeClass = ${instanceName}`;
 
   return (
     <div className="wr-tab trace-tab">
-      {!showUnitLibrary && !showEmitterLibrary && !showBlueprintLibrary && (
+      {!showUnitLibrary && !showEmitterLibrary && (
         <WreckageHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
       )}
 
@@ -1736,65 +1619,6 @@ TypeClass = ${instanceName}`;
     accentGlow="var(--wreckages-glow)"
   />
 )}
-
-
-
-      {showBlueprintLibrary && (
-        <>
-          <div className="wr-lib-overlay" onClick={() => setShowBlueprintLibrary(false)} />
-          <div className="wr-lib-sidebar">
-            <div className="wr-lib-header">
-              <span className="wr-lib-title">Emitter Library</span>
-              <button className="help-modal-close" onClick={() => setShowBlueprintLibrary(false)}>�</button>
-            </div>
-
-            <div className="wr-lib-body">
-              <div style={{ marginBottom: '16px' }}>
-                <label className="action-button action-button--full" style={{ display: 'flex', justifyContent: 'center', cursor: 'pointer' }}>
-                  Load Library JSON
-                  <input type="file" accept=".json" onChange={(e) => handleLibraryUpload(e, 'blueprint')} style={{ display: 'none' }} />
-                </label>
-              </div>
-
-              {selectedBlueprints.length > 0 && (
-                <div className="wr-selection-bar">
-                  <span>{selectedBlueprints.length} emitter(s) selected</span>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button className="action-button" onClick={() => setSelectedBlueprints([])}>Clear All</button>
-                    <button className="button-solid button-solid--accent" onClick={confirmBlueprintSelection}>Add to Config</button>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                {blueprintLibrary && blueprintLibrary.length > 0 ? (
-                  blueprintLibrary.map((emitter, idx) => {
-                    const isSelected = selectedBlueprints.some(e => e.path === emitter.path);
-                    return (
-                      <div
-                        key={idx}
-                        className={`wr-emitter-row${isSelected ? ' selected' : ''}`}
-                        onClick={() => toggleBlueprintSelection(emitter)}
-                      >
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div className="wr-emitter-name">{emitter.name}</div>
-                          <div className="wr-emitter-path">{emitter.path}</div>
-                        </div>
-                        {isSelected && <span className="wr-check">?</span>}
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="wr-empty-state">
-                    <p>No emitter library loaded.</p>
-                    <p>Upload a library JSON file to get started.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
 
 
       {/* -- Console shell � generic gold-standard layout ---------------- */}

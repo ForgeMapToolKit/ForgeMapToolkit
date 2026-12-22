@@ -241,7 +241,7 @@ function SectionLimits() {
           ['Terrain shader',     'It decides how the masks blend; swapping it would change the texture layout, not the palette.'],
           ['Terrain type',       'The material layer under units — that is the TerrainType tab.'],
           ['Markers & areas',    'Nothing in save.lua or scenario.lua is read or written here.'],
-          ['Contour interval',   'A reading aid tied to the map&apos;s height range.'],
+          ['Contour interval',   "A reading aid tied to the map's height range."],
         ]} />
       </Block>
       <Block title="Safety">

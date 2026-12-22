@@ -29,7 +29,7 @@ export default function WreckageUnits({
       <div className="ctrl-subtitle">Units</div>
       <div className="ctrl-content">
 
-        <div className="ctrl-action-row" style={{ justifyContent: 'space-between' }}>
+        <div className="ctrl-action-row ctrl-action-row--between">
           <button className="ctrl-btn-add" onClick={handleImportFromMap}
             title="Import wreckages from the current map's _script.lua and _save.lua">
             Import from Map

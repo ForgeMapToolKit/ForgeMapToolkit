@@ -5,7 +5,7 @@ import './Trees.css';
 import { luxuryAlert, luxuryConfirm } from '../../../Shared/Ui/Notifications/notifications';
 import { generateReadme as buildReadme, writeReadme } from '../../../../../utils/readmeGenerator';
 import PropsLibraryOverlay from '../../../Shared/Libraries/PropsLibrary/PropsLibrary';
-import TreesHelpModal from '../../HelpModals/Trees_help.jsx';
+import { TreesHelp, TreesHelpButton } from './Help.jsx';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
 import { MapPreview, MirrorDropdown } from '../../../Shared/Ui/EntityPanel/EntityPanel.jsx';
 import {
@@ -136,9 +136,6 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
   const [seed, setSeed] = useState(Date.now());
   const [showHelp, setShowHelp] = useState(false);
-  const [activeHelpTab, setActiveHelpTab] = useState('help-guide');
-  const [helpGuideSelected, setHelpGuideSelected] = useState(null);
-  const [activeAdvancedSubTab, setActiveAdvancedSubTab] = useState('workflow');
   const [activeSection, setActiveSection] = useState('config');
 
   const [selectedProp, setSelectedProp] = useState(0);
@@ -1111,6 +1108,13 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     />
   );
 
+  const sections = [
+    { id: 'config',   index: '01', label: 'Configuration', desc: 'Set the map name and global density, diffusion and grid parameters.', done: !!mapName.trim() },
+    { id: 'channels', index: '02', label: 'Channels',       desc: 'Upload the density map, treeline heightmap and exclusion zone masks.', done: !!densityMap },
+    { id: 'props',    index: '03', label: 'Props',          desc: 'Define prop cards with blueprints and per-card overrides, then generate.', count: propMarkers.length, done: propCards.some(c => c.blueprintPaths.some(p => p.trim())) },
+    { id: 'export',   index: '04', label: 'Export',         desc: 'Configure export options and generate the files.' },
+  ];
+
   return (
     <div className="treemap-tab trace-tab">
 
@@ -1125,28 +1129,11 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       )}
 
       {showBlueprintLibrary === null && (
-        <button className="help-btn" onClick={() => setShowHelp(true)} title="Toggle Help Overlay">?</button>
-      )}
-
-      {showHelp && (
-        <TreesHelpModal
-          onClose={() => setShowHelp(false)}
-          activeHelpTab={activeHelpTab}
-          setActiveHelpTab={setActiveHelpTab}
-          helpGuideSelected={helpGuideSelected}
-          setHelpGuideSelected={setHelpGuideSelected}
-          activeAdvancedSubTab={activeAdvancedSubTab}
-          setActiveAdvancedSubTab={setActiveAdvancedSubTab}
-        />
+        <TreesHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
       )}
 
       <TabLayout
-        sections={[
-          { id: 'config',   index: '01', label: 'Configuration', desc: 'Set the map name and global density, diffusion and grid parameters.', done: !!mapName.trim() },
-          { id: 'channels', index: '02', label: 'Channels',       desc: 'Upload the density map, treeline heightmap and exclusion zone masks.', done: !!densityMap },
-          { id: 'props',    index: '03', label: 'Props',          desc: 'Define prop cards with blueprints and per-card overrides, then generate.', count: propMarkers.length, done: propCards.some(c => c.blueprintPaths.some(p => p.trim())) },
-          { id: 'export',   index: '04', label: 'Export',         desc: 'Configure export options and generate the files.' },
-        ]}
+        sections={sections}
         activeSection={activeSection}
         onSelect={setActiveSection}
         asideSlot={previewSlot}
@@ -1156,6 +1143,13 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       >
         {sectionContent[activeSection]}
       </TabLayout>
+
+      <TreesHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={sections.find(sec => sec.id === activeSection)?.label || ''}
+        mapContext={mapName}
+      />
     </div>
   );
 };

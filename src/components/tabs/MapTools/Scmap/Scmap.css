@@ -39,7 +39,7 @@
 }
 .scmap-hint b {
   font-weight: var(--weight-medium);
-  color: color-mix(in srgb, var(--tab-color) 80%, #fff);
+  color: color-mix(in srgb, var(--tab-color) 80%, var(--ink-100));
 }
 
 
@@ -102,7 +102,7 @@
   color: var(--ink-22);
 }
 .scmap-credits a {
-  color: color-mix(in srgb, var(--tab-color) 70%, #fff);
+  color: color-mix(in srgb, var(--tab-color) 70%, var(--ink-100));
   text-decoration: none;
   font-weight: var(--weight-semi);
   transition: color var(--dur-base) linear, text-shadow var(--dur-base) linear;
@@ -119,5 +119,5 @@
   word-break:  break-all;
   border-left: 2px solid;
 }
-.scmap-status--ok  { color: var(--status-ok);  border-color: var(--status-ok);  background: rgba(0, 220, 130, 0.04); }
-.scmap-status--err { color: var(--status-err); border-color: var(--status-err); background: rgba(255, 70, 70, 0.04); }
+.scmap-status--ok  { color: var(--status-ok);  border-color: var(--status-ok);  background: var(--status-ok-wash); }
+.scmap-status--err { color: var(--status-err); border-color: var(--status-err); background: var(--status-err-wash); }

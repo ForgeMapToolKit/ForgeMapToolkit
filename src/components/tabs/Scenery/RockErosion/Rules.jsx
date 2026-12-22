@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { EntityCard, EntityCardGrid, AddTile, Dropdown } from '../../../Shared/Ui/EntityPanel/EntityPanel.jsx';
+import { STYLE_OPTIONS, withRuleDefaults } from './placement.js';
 
 const PREF_OPTIONS = [
   { value: 'ignore',     label: 'Ignore' },
@@ -8,10 +9,29 @@ const PREF_OPTIONS = [
 ];
 
 const CHANNEL_ROWS = [
-  { key: 'slope',     label: 'Slope' },
-  { key: 'flow',      label: 'Flow Accumulation' },
-  { key: 'curvature', label: 'Curvature' },
+  { key: 'slope',      label: 'Slope' },
+  { key: 'flow',       label: 'Flow Accumulation' },
+  { key: 'curvature',  label: 'Curvature' },
+  { key: 'deposition', label: 'Deposition / Sediment' },
 ];
+
+/* ── NumberField — one labelled number input inside a rule card ── */
+
+function NumberField({ label, value, placeholder, min = 0, max, title, onChange }) {
+  return (
+    <div className="ctrl-field" title={title}>
+      <div className="ctrl-label">{label}</div>
+      <input
+        type="number" min={min} max={max}
+        className="ctrl-input"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>
+  );
+}
 
 /* ── ChannelPrefRow — one channel's Ignore/Prefer Low/Prefer High + Strength ── */
 
@@ -29,7 +49,8 @@ function ChannelPrefRow({ label, pref, hasChannel, onChange }) {
       <input
         type="number" min="0" max="100"
         className="ctrl-input re-pref-strength"
-        placeholder="50"
+        placeholder="100"
+        title="0 = no influence · 50 = linear · 100 = hard black/white cut at mid-grey"
         disabled={disabled}
         value={pref.strength}
         onChange={(e) => onChange({ ...pref, strength: e.target.value })}
@@ -47,12 +68,12 @@ function ChannelPrefRow({ label, pref, hasChannel, onChange }) {
 function RulePrefsBlock({ rule, hasChannel, onUpdatePref }) {
   const [open, setOpen] = useState(true);
   return (
-    <div onClick={e => e.stopPropagation()} style={{ marginTop: 'var(--space-xl)' }}>
+    <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
       <div className="trace-subsection" onClick={() => setOpen(o => !o)}>
-        Channel Preferences
+        {rule.style === 'rockfall' ? 'Landing Filter (Gaea masks)' : 'Channel Preferences'}
       </div>
       {open && (
-        <div style={{ marginTop: 'var(--space-sm)' }}>
+        <div className="trace-subsection-body">
           {CHANNEL_ROWS.map(row => (
             <ChannelPrefRow
               key={row.key}
@@ -82,13 +103,13 @@ export default function RockErosionRules({
         <div className="ctrl-content">
 
           {rules.length >= 1 && (
-            <div className="ctrl-action-row" style={{ justifyContent: 'flex-end' }}>
+            <div className="ctrl-action-row ctrl-action-row--end">
               <button className="ctrl-btn-danger" onClick={deleteAllRules}>Delete All</button>
             </div>
           )}
 
           <EntityCardGrid>
-            {rules.map((rule, idx) => (
+            {rules.map((storedRule, idx) => { const rule = withRuleDefaults(storedRule); return (
               <EntityCard
                 key={rule.id}
                 index={idx}
@@ -117,9 +138,9 @@ export default function RockErosionRules({
                   </div>
 
                   {/* Blueprint Paths */}
-                  <div style={{ marginTop: 'var(--space-xl)' }} onClick={e => e.stopPropagation()}>
+                  <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
                     <div className="trace-subsection">Blueprint Paths</div>
-                    <div className="ctrl-row-gap" style={{ marginTop: 'var(--space-sm)' }}>
+                    <div className="ctrl-row-gap trace-subsection-body">
                       {rule.blueprintPaths.map((path, pathIdx) => (
                         <div key={pathIdx} className="ctrl-row">
                           <input
@@ -134,10 +155,51 @@ export default function RockErosionRules({
                         </div>
                       ))}
                     </div>
-                    <div className="ctrl-action-row" style={{ marginTop: 'var(--space-sm)' }}>
+                    <div className="ctrl-action-row trace-subsection-body">
                       <button className="ftr-preview-readmore" onClick={(e) => { e.stopPropagation(); onOpenBlueprintLibrary(idx); }}>Library</button>
                     </div>
                   </div>
+
+                  {/* Style */}
+                  <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
+                    <div className="trace-subsection">Placement Style</div>
+                    <div className="trace-subsection-body">
+                      <Dropdown
+                        options={STYLE_OPTIONS}
+                        value={rule.style}
+                        onChange={(style) => updateRule(idx, 'style', style)}
+                        ariaLabel="Placement style"
+                      />
+                    </div>
+                    <div className="field-hint" style={{ marginTop: 'var(--space-xs)' }}>
+                      {rule.style === 'rockfall'
+                        ? 'Rocks break off the cliffs of the loaded map and roll out below them; big ones farther. Needs the .scmap.'
+                        : 'Rocks wherever the masks below allow, one per kept grid cell.'}
+                    </div>
+                  </div>
+
+                  {rule.style === 'rockfall' && (
+                    <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
+                      <div className="trace-subsection">Rockfall</div>
+                      <div className="re-density-grid trace-subsection-body">
+                        <NumberField label="Rocks (per side)" value={rule.count} placeholder="150"
+                          title="Rocks on one side of the map; the mirror adds the same number on the other"
+                          onChange={(v) => updateRule(idx, 'count', v)} />
+                        <NumberField label="Cliff Angle °" value={rule.cliffAngle} placeholder="35" max={89}
+                          title="Ground steeper than this sheds rock"
+                          onChange={(v) => updateRule(idx, 'cliffAngle', v)} />
+                        <NumberField label="Runout" value={rule.runout} placeholder="50" max={100}
+                          title="How far rocks roll out past the cliff foot (0–100); heavier blueprints roll farther"
+                          onChange={(v) => updateRule(idx, 'runout', v)} />
+                        <NumberField label="Rocks per Event" value={rule.clump} placeholder="6" min={1}
+                          title="Rocks dropped by one rockfall: higher = fewer, bigger debris fans with gaps between them"
+                          onChange={(v) => updateRule(idx, 'clump', v)} />
+                        <NumberField label="Spacing" value={rule.spacing} placeholder="1"
+                          title="Minimum gap between rocks in world units, scaled up for heavier blueprints"
+                          onChange={(v) => updateRule(idx, 'spacing', v)} />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Channel Preferences */}
                   <RulePrefsBlock
@@ -147,9 +209,10 @@ export default function RockErosionRules({
                   />
 
                   {/* Density / Diffusion */}
-                  <div style={{ marginTop: 'var(--space-xl)' }} onClick={e => e.stopPropagation()}>
+                  {rule.style === 'scatter' && (
+                  <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
                     <div className="trace-subsection">Density &amp; Diffusion</div>
-                    <div className="re-density-grid" style={{ marginTop: 'var(--space-sm)' }}>
+                    <div className="re-density-grid trace-subsection-body">
                       <div className="ctrl-field">
                         <div className="ctrl-label">Density</div>
                         <input
@@ -172,12 +235,16 @@ export default function RockErosionRules({
                           onClick={(e) => e.stopPropagation()}
                         />
                       </div>
+                      <NumberField label="Spacing" value={rule.spacing} placeholder="1"
+                        title="Minimum gap between rocks in world units, scaled up for heavier blueprints"
+                        onChange={(v) => updateRule(idx, 'spacing', v)} />
                     </div>
                   </div>
+                  )}
 
                 </>)}
               </EntityCard>
-            ))}
+            ); })}
             <AddTile label="Add Placement Rule" onClick={addRule} />
           </EntityCardGrid>
 

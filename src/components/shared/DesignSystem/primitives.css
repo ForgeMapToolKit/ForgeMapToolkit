@@ -82,10 +82,11 @@
 }
 
 /* Flush variant — cancels the staircase indent back to column edge.
-   Use when content (e.g. a full-width canvas) must not be indented. */
+   Use when content (e.g. a full-width canvas) must not be indented.
+   Dropping the padding IS the cancel; a negative margin on top of it
+   used to pull the content a second stair-width off-canvas. */
 .ctrl-content--flush {
   padding-left: 0;
-  margin-left: calc(-1 * var(--stair-content));
 }
 
 /* Subtitle flush — removes staircase padding-left for narrow contexts
@@ -253,8 +254,11 @@
 }
 
 /* Secondary CTA — canonical. Matches .ftr-preview-readmore in the footer.
-   One button. Same class. Used everywhere a primary overlay is triggered. */
-.ftr-preview-readmore {
+   One button. Same class. Used everywhere a primary overlay is triggered.
+   .ctrl-btn-library is the tab-surface name for the same rule (TAB_UI_CONTRACT
+   §5) — it was documented but never defined until both names shared it. */
+.ftr-preview-readmore,
+.ctrl-btn-library {
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -282,7 +286,8 @@
 
 /* Accent fill — wipes in left→right on hover (TRACE sweep), instead of an
    instant flood. Sits behind the label (z-index below content via isolation). */
-.ftr-preview-readmore::before {
+.ftr-preview-readmore::before,
+.ctrl-btn-library::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -293,35 +298,53 @@
   transition: transform var(--dur-base) var(--ease-out),
               background var(--dur-fast) linear;
 }
-.ftr-preview-readmore:hover {
+.ftr-preview-readmore:hover,
+.ctrl-btn-library:hover {
   border-color: var(--tab-color, var(--ink-60));
   color: var(--text-on-accent);
   transform: translateY(-1px);
   /* Neutral depth only — no colored bloom (§7: accent isn't flooded/glowed). */
   box-shadow: 0 var(--space-2xs) var(--space-md) calc(var(--space-2xs) * -1) rgba(0,0,0,0.7);
 }
-.ftr-preview-readmore:hover::before {
+.ftr-preview-readmore:hover::before,
+.ctrl-btn-library:hover::before {
   transform: scaleX(1);          /* fill wipes in left→right */
 }
-.ftr-preview-readmore:active {
+.ftr-preview-readmore:active,
+.ctrl-btn-library:active {
   /* Press into near-black — colour recedes, only a hint of accent remains. */
   border-color: color-mix(in srgb, var(--tab-color) 50%, transparent);
   color: var(--tab-color);
   transform: translateY(0) scale(0.98);
   box-shadow: none;
 }
-.ftr-preview-readmore:active::before {
+.ftr-preview-readmore:active::before,
+.ctrl-btn-library:active::before {
   background: color-mix(in srgb, var(--tab-color) 20%, #000);
 }
-.ftr-preview-readmore svg {
+.ftr-preview-readmore svg,
+.ctrl-btn-library svg {
   width: var(--size-icon-md);
   height: var(--size-icon-md);
   flex-shrink: 0;
   transition: transform var(--dur-fast) var(--ease-out);
 }
-.ftr-preview-readmore:hover svg {
+.ftr-preview-readmore:hover svg,
+.ctrl-btn-library:hover svg {
   transform: translateX(var(--space-2xs));
 }
+
+/* Disabled — the border dims to neutral and the sweep never fires. */
+.ftr-preview-readmore:disabled,
+.ctrl-btn-library:disabled {
+  border-color: var(--ink-16);
+  color: var(--ink-28);
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+.ftr-preview-readmore:disabled::before,
+.ctrl-btn-library:disabled::before { transform: scaleX(0); }
 
 /* Leise DESTRUCTIVE TEXT — block-level destructive action with a label (e.g.
    "Delete All"). Same visual weight as .ctrl-btn-add but the hover accent is
@@ -402,6 +425,8 @@
   gap: var(--space-lg);
   margin-top: var(--space-sm);
 }
+.ctrl-action-row--end     { justify-content: flex-end; }
+.ctrl-action-row--between { justify-content: space-between; }
 
 
 /* ═══ §5b  OPTION PICKER ════════════════════════════════════════════
@@ -414,6 +439,9 @@
   flex-direction: column;
   gap: var(--space-sm);
 }
+/* Side-by-side variant for 2–3 short peer choices; options share the width. */
+.ctrl-option-group--row { flex-direction: row; }
+.ctrl-option-group--row > .ctrl-option { flex: 1; }
 
 .ctrl-option {
   position: relative;

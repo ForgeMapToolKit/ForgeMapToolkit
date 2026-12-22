@@ -8,7 +8,9 @@
 // under them does not, and they hang in the air; the uphill ones sink into the
 // mountain. Both come out of one measurement.
 //
-// Read-only by design: nothing here writes to the map. Thin orchestration per
+// Read-only except for one step: Move to Ground plans new spots for the flagged
+// props without writing, and only its commit button writes them into the
+// .scmap, with the original kept beside it for Undo. Thin orchestration per
 // docs/TAB_CONTRACT.md — state, hooks and handlers here, one component per
 // section. The measurement is `floatprops-scan` (main process, geometry only);
 // the verdict is Shared/MapLogic/floatingPropsLogic.js so the tolerance slider
@@ -18,7 +20,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import '../../../Shared/shared.css';
 import '../../../Shared/trace.css';
 import './FloatingTrees.css';
-import { luxuryAlert } from '../../../Shared/Ui/Notifications/notifications';
+import { luxuryAlert, luxuryConfirm } from '../../../Shared/Ui/Notifications/notifications';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
 import { MapPreview, Dropdown } from '../../../Shared/Ui/EntityPanel/EntityPanel.jsx';
 import {
@@ -31,6 +33,7 @@ import { FloatingTreesHelp, FloatingTreesHelpButton } from './Help.jsx';
 import FloatingTreesConfiguration from './Configuration.jsx';
 import FloatingTreesFindings from './Findings.jsx';
 import FloatingTreesPlacements from './Placements.jsx';
+import FloatingTreesRelocate from './Relocate.jsx';
 import FloatingTreesReport from './Report.jsx';
 
 const api = () => window.electronAPI;
@@ -63,6 +66,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
   const [includeUnderwater, setIncludeUnderwater] = usePersistentState(s, 'ft_includeUnderwater', false, onSharedChange);
   const [overlayMode,    setOverlayMode]    = usePersistentState(s, 'ft_overlayMode', 'hotspots', onSharedChange);
   const [legendCollapsed, setLegendCollapsed] = usePersistentState(s, 'ft_legendCollapsed', false, onSharedChange);
+  const [moveBuried,     setMoveBuried]     = usePersistentState(s, 'ft_moveBuried', false, onSharedChange);
 
   const { mapInfo } = useMapInfo({
     mapName, mapsFolderPath, settings,
@@ -80,6 +84,10 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
   const [activeSection, setActiveSection] = useState('config');
   const [selectedHotspot, setSelectedHotspot] = useState(null);
   const [openFinding, setOpenFinding] = useState(null);
+  const [plan,        setPlan]        = useState(null);   // floatprops-relocate result, not yet written
+  const [fixBusy,     setFixBusy]     = useState(null);   // 'plan' | 'apply' | 'undo' | null
+  const [fixError,    setFixError]    = useState(null);   // { at: 'plan' | 'write', message }
+  const [lastFix,     setLastFix]     = useState(null);   // { mapFolderPath, backupPath, moved }
 
   const canvasRef = useRef(null);
   const canvasContainerRef = useRef(null);
@@ -126,6 +134,95 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
 
   const { findings, byBlueprint, hotspots, counts, verdict, effectiveTolerance } = judged;
 
+  // ── Move to Ground ──────────────────────────────────────────────────────────
+  // Floating props and props off their own terrain are moved. A prop that is
+  // only buried stays unless asked for: a rock sunk into a cliff is usually
+  // the mapper's intent, not a defect (see Help → Fixing It).
+  const movable = useMemo(
+    () => findings.filter(f => f.floatingObjects.length || f.anchorDrift || (moveBuried && f.buriedObjects.length)),
+    [findings, moveBuried],
+  );
+  const buriedOnly = findings.filter(f => !f.floatingObjects.length && !f.anchorDrift).length;
+
+  // A plan is only true of the scan and the verdict it was made from.
+  useEffect(() => {
+    setPlan(null);
+    setFixError(null);
+  }, [scan, effectiveTolerance, includeUnderwater, includeSingles, moveBuried]);
+
+  const planMoves = useCallback(async () => {
+    setFixBusy('plan');
+    setFixError(null);
+    setPlan(null);
+    try {
+      const res = await api().invoke('floatprops-relocate', {
+        mapFolderPath,
+        indices: movable.map(f => f.index),
+        tolerance: effectiveTolerance,
+      });
+      if (!res?.success) throw new Error(res?.error || 'floatprops-relocate failed');
+      setPlan(res);
+    } catch (err) {
+      setFixError({ at: 'plan', message: err.message });
+    } finally {
+      setFixBusy(null);
+    }
+  }, [mapFolderPath, movable, effectiveTolerance]);
+
+  const applyMoves = useCallback(async () => {
+    if (!plan?.moves?.length) return;
+    const ok = await luxuryConfirm({
+      title: 'Move Props in Map',
+      message: `${plan.moves.length.toLocaleString()} prop(s) will be moved in ${plan.scmapName}.\n\n` +
+               `The original is kept beside it as ${plan.scmapName}.floatfix.bak, and Undo Move puts it back. ` +
+               'The FAF Map Editor has to be closed.',
+      confirmLabel: 'Move Props',
+    });
+    if (!ok) return;
+    setFixBusy('apply');
+    setFixError(null);
+    try {
+      const res = await api().invoke('floatprops-apply', { mapFolderPath, moves: plan.moves });
+      if (!res?.success) throw new Error(res?.error || 'floatprops-apply failed');
+      setLastFix({ mapFolderPath, backupPath: res.backupPath, moved: res.moved });
+      // Spent: the file no longer matches it, so it must not be offered again.
+      setPlan(null);
+      // The proof is the next scan: measured from disk, judged by the same verdict.
+      await runScan();
+    } catch (err) {
+      setFixError({ at: 'write', message: err.message });
+    } finally {
+      setFixBusy(null);
+    }
+  }, [plan, mapFolderPath, runScan]);
+
+  const undoFix = useCallback(async () => {
+    if (!lastFix) return;
+    const backupName = lastFix.backupPath.split(/[\\/]/).pop();
+    const ok = await luxuryConfirm({
+      title: 'Undo Move',
+      message: `Put ${backupName} back as the map's .scmap?\n\n` +
+               'Anything saved into the map since the move is undone with it.',
+      confirmLabel: 'Restore',
+    });
+    if (!ok) return;
+    setFixBusy('undo');
+    setFixError(null);
+    try {
+      const res = await api().invoke('floatprops-undo', {
+        mapFolderPath: lastFix.mapFolderPath, backupPath: lastFix.backupPath,
+      });
+      if (!res?.success) throw new Error(res?.error || 'floatprops-undo failed');
+      setLastFix(null);
+      setPlan(null);
+      await runScan();
+    } catch (err) {
+      setFixError({ at: 'write', message: err.message });
+    } finally {
+      setFixBusy(null);
+    }
+  }, [lastFix, runScan]);
+
   // ── Overlay canvas ──────────────────────────────────────────────────────────
   useEffect(() => {
     const cv = canvasRef.current;
@@ -138,6 +235,32 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
 
     const toPx = (v) => (v / scan.size[0]) * size;
     const hue = (severity) => (severity >= FLOAT_OBVIOUS ? INK_BAD : INK_WARN);
+
+    if (plan && activeSection === 'ground') {
+      // Planned moves: a leader from where each prop stands to where it would
+      // go, and a red dot on every prop that found no spot and stays.
+      for (const m of plan.moves) {
+        const x0 = toPx(m.from[0]), z0 = toPx(m.from[2]);
+        const x1 = toPx(m.to[0]),   z1 = toPx(m.to[2]);
+        ctx.strokeStyle = `${INK_WARN}0.6)`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x0, z0);
+        ctx.lineTo(x1, z1);
+        ctx.stroke();
+        ctx.fillStyle = `${INK_WARN}0.95)`;
+        ctx.beginPath();
+        ctx.arc(x1, z1, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const u of plan.unplaced) {
+        ctx.fillStyle = `${INK_BAD}0.95)`;
+        ctx.beginPath();
+        ctx.arc(toPx(u.position[0]), toPx(u.position[2]), 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return;
+    }
 
     if (overlayMode === 'hotspots') {
       // A ring the size of the affected area, so the mapper sees how much ground
@@ -184,7 +307,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
       ctx.arc(x, z, 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, [scan, findings, hotspots, overlayMode, previewImage, selectedHotspot]);
+  }, [scan, findings, hotspots, overlayMode, previewImage, selectedHotspot, plan, activeSection]);
 
   // ── Report ──────────────────────────────────────────────────────────────────
   const reportText = useMemo(() => {
@@ -239,7 +362,8 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
     { id: 'config',     index: '01', label: 'Configuration', desc: 'Pick the map and how much air counts as floating.',              done: !!scan },
     { id: 'findings',   index: '02', label: 'Findings',      desc: 'The verdict, and the places on the map worth visiting.',         done: !!scan && !counts.props },
     { id: 'placements', index: '03', label: 'Placements',    desc: 'Which asset keeps failing, and the worst individual props.',     done: !!scan && !counts.props },
-    { id: 'report',     index: '04', label: 'Report',        desc: 'The full result as text — copy it or write it beside the map.',   done: false },
+    { id: 'ground',     index: '04', label: 'Move to Ground', desc: 'Move every flagged prop to the nearest spot where it stands on its ground.', done: !!lastFix && !counts.props },
+    { id: 'report',     index: '05', label: 'Report',        desc: 'The full result as text — copy it or write it beside the map.',   done: false },
   ];
 
   const sectionContent = {
@@ -268,6 +392,19 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
         hasScan={!!scan}
         byBlueprint={byBlueprint} findings={findings}
         openFinding={openFinding} onOpenFinding={setOpenFinding}
+      />
+    ),
+    ground: (
+      <FloatingTreesRelocate
+        hasScan={!!scan}
+        flagged={movable.length}
+        buriedOnly={buriedOnly}
+        moveBuried={moveBuried} setMoveBuried={setMoveBuried}
+        tolerance={effectiveTolerance}
+        plan={plan} busy={fixBusy} error={fixError}
+        onPlan={planMoves} onApply={applyMoves}
+        lastFix={lastFix?.mapFolderPath === mapFolderPath ? lastFix : null}
+        onUndo={undoFix}
       />
     ),
     report: (

@@ -236,11 +236,9 @@
    lines a Subtitle up under a local Title far to the column's left —
    this section has no local Title of its own, the Help Console's own
    fixed hero above already plays that role (HelpPanel.jsx's .hc-hero).
-   Its content uses .hs-tr-body, a plain flush column, rather than
-   .ctrl-content--flush: that primitive cancels its indent with a
-   negative margin-left sized for a wide rail-adjacent column, which
-   pushes content off-canvas in narrower contexts (confirmed live in the
-   History tab) — not safe to reuse here. Every clickable tile (weiche,
+   Its content uses .hs-tr-body, a plain flush column. (It predates the
+   fix to .ctrl-content--flush, which used to double-cancel its indent
+   with a negative margin and push content off-canvas.) Every clickable tile (weiche,
    categories, help links) is .station — the one selection-tile
    primitive used everywhere else in the app, not a boxless list found
    nowhere else. The back-row mirrors FooterContentViewer's fcv-back-row.

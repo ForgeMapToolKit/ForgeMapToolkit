@@ -4,14 +4,21 @@ import { OutputChecklist } from '../../../Shared/Ui/EntityPanel/EntityPanel.jsx'
 /**
  * Section 02 — version behaviour and the commit action.
  */
-const Output = ({ canRotate, running, createNewVersion, setCreateNewVersion, onRotate, angle }) => (
+const Output = ({ canRotate, blocked, running, createNewVersion, setCreateNewVersion, onRotate, angle }) => (
   <div className="ctrl-col">
+    {/* The button can only say so much. When something is in the way, say what
+        it is here — the condition that blocks the run is set in section 01, and
+        without this you would have to go looking for it. */}
+    {blocked && (
+      <div className="mrot-note mrot-note--warn">{blocked.text}</div>
+    )}
+
     <OutputChecklist
       ready={canRotate}
       onCommit={onRotate}
       commitLabel={running ? 'Rotating…' : `Rotate Map ${angle}°`}
       commitAriaLabel={`Rotate the map ${angle} degrees clockwise`}
-      notReadyText={running ? '●' : 'Not Ready'}
+      notReadyText={running ? '●' : (blocked?.short ?? 'Not Ready')}
       optionsLabel="Version"
       filesLabel="Rotate"
       items={[

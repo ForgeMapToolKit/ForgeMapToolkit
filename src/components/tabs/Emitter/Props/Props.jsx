@@ -6,7 +6,7 @@ import { luxuryAlert, luxuryConfirm } from '../../../Shared/Ui/Notifications/not
 import { generateReadme as buildReadme, writeReadme } from '../../../../../utils/readmeGenerator';
 import PropsLibraryOverlay from '../../../Shared/Libraries/PropsLibrary/PropsLibrary.jsx';
 import EmitterLibraryOverlay from '../../../Shared/Libraries/EmitterLibrary/EmitterLibrary.jsx';
-import PropsHelpModal from '../../HelpModals/Props_help.jsx';
+import { PropsHelp, PropsHelpButton } from './Help.jsx';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
 import { MapPreview, MirrorDropdown } from '../../../Shared/Ui/EntityPanel/EntityPanel.jsx';
 import { getMirroredCoords, kmLabel, ensureDir, writeFile, injectPropsLua, resolveToolkitEmitterPublicPaths, drawPlacementCanvas, usePersistentState, useMapInfo, useScmapPreview, } from '../../../Shared/MapLogic';
@@ -71,10 +71,6 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   const [showEmitterLibrary, setShowEmitterLibrary] = useState(false);
   const [emitterLibrary, setEmitterLibrary] = useState([]);
   const [showHelp, setShowHelp] = useState(false);
-const [activeHelpTab, setActiveHelpTab] = useState('help-guide');
-const [activeEmitterHelpSubTab, setActiveEmitterHelpSubTab] = useState('smart');
-const [helpGuideSelected, setHelpGuideSelected] = useState(null);
-const [activeAdvancedSubTab, setActiveAdvancedSubTab] = useState('workflow');
   const [coordsOpen, setCoordsOpen] = useState({});
 
   const canvasRef = useRef(null);
@@ -612,7 +608,7 @@ const generateFiles = async () => {
       finalMapName += '.v0001';
     }
 
-    // ── Copy toolkit emitters (public/emitter/*) → map/env/props/emitter/ ────
+    // ── Copy toolkit emitters (public/emitter/) → map/env/props/emitter/ ────
     // emitterPublicPaths only contains source=toolkit entries — map-custom
     // and vanilla emitters are already on the map or in game files, skip them.
     const emitterDestDir = `${mapsFolder}\\${finalMapName}\\env\\props\\emitter`;
@@ -1093,46 +1089,47 @@ TypeClass = ${instanceName}`;
     generateReadme, setGenerateReadme, exportRawLua, setExportRawLua,
   };
 
+  const ptSections = [
+    { id: 'config',   index: '01', label: 'Configuration', desc: 'Set the map name and assign emitter blueprints.', done: !!(mapName.trim() && emitters.some(p => p.trim())) },
+    { id: 'props',    index: '02', label: 'Props',         desc: 'Define prop types and place coordinates on the map canvas.', count: props.reduce((n, p) => n + p.coordinates.filter(c => c.x && c.z).length, 0), done: props.some(p => p.coordinates.some(c => c.x && c.z)) },
+    { id: 'export',   index: '03', label: 'Export',        desc: 'Generate prop marker files and inject them into the .scmap.' },
+  ];
+
   return (
     <div className="props-tab trace-tab">
       {/* ── Props Import Modal ── */}
       {showPropsImportModal && (
         <>
-          <div
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000 }}
-            onClick={() => setShowPropsImportModal(false)}
-          />
-          <div style={{
-            position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-            background: 'var(--surface-2, #1a1a2e)', border: '1px solid rgba(255,255,255,0.15)',
-            borderRadius: '12px', padding: '28px', zIndex: 1001, minWidth: '420px', maxWidth: '600px',
-          }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: '1rem', color: '#fff', letterSpacing: '0.08em' }}>
-              SELECT PROPS CHUNKS
-            </h3>
-            <p style={{ margin: '0 0 20px', fontSize: '0.82rem', color: 'rgba(255,255,255,0.45)' }}>
+          <div className="props-import-scrim" onClick={() => setShowPropsImportModal(false)} />
+          <div className="props-import-dialog" role="dialog" aria-modal="true" aria-labelledby="props-import-title">
+            <div className="ctrl-subtitle" id="props-import-title">Select Props Chunks</div>
+            <p className="props-import-hint">
               All active by default. Deselect chunks you don't want to import.
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '24px' }}>
+            <div className="props-import-list">
               {propsImportChunks.map((chunk, i) => (
-                <div key={i} className={`check-row${chunk.active ? ' checked' : ''}`}
-                  onClick={() => setPropsImportChunks(prev => prev.map((c, j) => j === i ? { ...c, active: !c.active } : c))}>
-                  <div className="check-box">
-                    {chunk.active && <div className="check-tick" />}
-                  </div>
-                  <span className="check-label" style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
-                    {chunk.name}
-                    <span style={{ marginLeft: 8, color: 'rgba(255,255,255,0.3)', fontSize: '0.75rem' }}>
-                      ({(chunk.content.match(/path\s*=/g) || []).length} entries)
+                <button
+                  key={i}
+                  type="button"
+                  className={`ctrl-toggle-row${chunk.active ? ' on' : ''}`}
+                  role="switch"
+                  aria-checked={chunk.active}
+                  onClick={() => setPropsImportChunks(prev => prev.map((c, j) => j === i ? { ...c, active: !c.active } : c))}
+                >
+                  <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
+                  <span className="ctrl-toggle-text">
+                    <span className="ctrl-toggle-label props-import-chunk">{chunk.name}</span>
+                    <span className="ctrl-toggle-sub">
+                      {(chunk.content.match(/path\s*=/g) || []).length} entries
                     </span>
                   </span>
-                </div>
+                </button>
               ))}
             </div>
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-              <button className="action-button" onClick={() => setShowPropsImportModal(false)}>Cancel</button>
-              <button className="button-solid button-solid--accent" onClick={handleConfirmPropsImport}>
-                ✓ Import ({propsImportChunks.filter(c => c.active).length} chunk(s))
+            <div className="ctrl-action-row props-import-actions">
+              <button className="ctrl-btn-meta" onClick={() => setShowPropsImportModal(false)}>Cancel</button>
+              <button className="ftr-preview-readmore" onClick={handleConfirmPropsImport}>
+                Import ({propsImportChunks.filter(c => c.active).length} chunk(s))
               </button>
             </div>
           </div>
@@ -1161,28 +1158,11 @@ TypeClass = ${instanceName}`;
 
 
       {showBlueprintLibrary === null && !showEmitterLibrary && (
-        <button className="help-btn" onClick={() => setShowHelp(true)} title="Help">?</button>
-      )}
-
-      {showHelp && (
-        <PropsHelpModal
-          onClose={() => setShowHelp(false)}
-          activeHelpTab={activeHelpTab}
-          setActiveHelpTab={setActiveHelpTab}
-          helpGuideSelected={helpGuideSelected}
-          setHelpGuideSelected={setHelpGuideSelected}
-          activeAdvancedSubTab={activeAdvancedSubTab}
-          setActiveAdvancedSubTab={setActiveAdvancedSubTab}
-          mirrorMode={mirrorMode}
-        />
+        <PropsHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
       )}
 
       <TabLayout
-        sections={[
-          { id: 'config',   index: '01', label: 'Configuration', desc: 'Set the map name and assign emitter blueprints.', done: !!(mapName.trim() && emitters.some(p => p.trim())) },
-          { id: 'props',    index: '02', label: 'Props',         desc: 'Define prop types and place coordinates on the map canvas.', count: props.reduce((n, p) => n + p.coordinates.filter(c => c.x && c.z).length, 0), done: props.some(p => p.coordinates.some(c => c.x && c.z)) },
-          { id: 'export',   index: '03', label: 'Export',        desc: 'Generate prop marker files and inject them into the .scmap.' },
-        ]}
+        sections={ptSections}
         activeSection={activePtSection}
         onSelect={setActivePtSection}
         asideSlot={
@@ -1229,6 +1209,13 @@ TypeClass = ${instanceName}`;
 
         {activePtSection === 'export' && <PropsExport {...exportProps} />}
       </TabLayout>
+
+      <PropsHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={ptSections.find(s => s.id === activePtSection)?.label || ''}
+        mapContext={mapName}
+      />
     </div>
   );
 };

@@ -1,0 +1,198 @@
+/* ══════════════════════════════════════════════════════════════════════════════
+   VERSION CONVERTER TAB — feature-only CSS
+   Primitives (buttons, inputs, toggles, subsection-head) live in
+   shared/DesignSystem/primitives.css — not re-declared here.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Root ─────────────────────────────────────────────────────────────────── */
+.version-converter-tab {
+  --tab-color:       var(--versionconverter-color);
+  --tab-glow:        var(--versionconverter-glow);
+  --tab-glow-strong: var(--versionconverter-glow-strong);
+  /* flex / overflow:hidden / dot-grid inherited from .trace-tab */
+  color:       var(--ink-72);
+  font-family: var(--font-display);
+}
+
+/* ── 2. Map readout line ─────────────────────────────────────────────────────── */
+.vc-mapline {
+  display:     flex;
+  align-items: baseline;
+  gap:         var(--space-xs);
+  margin-top:  var(--space-sm);
+  flex-wrap:   wrap;
+}
+
+.vc-mapline-key {
+  font-size:      var(--text-xs);
+  font-weight:    var(--weight-bold);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color:          var(--ink-28);
+}
+
+.vc-mapline-val {
+  font-size:    var(--text-lg);
+  font-weight:  var(--weight-medium);
+  color:        var(--ink-72);
+  margin-right: var(--space-sm);
+}
+
+/* ── 3. Version picker ───────────────────────────────────────────────────────── */
+.vc-version-grid {
+  display:               grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:                   var(--space-xs);
+}
+
+/* .station carries the lift / hover / active treatment; these rules add only
+   the stacked typography. */
+.vc-version-btn {
+  position:       relative;
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  padding:        var(--space-sm) var(--space-xs);
+  font-family:    var(--font-display);
+}
+
+.vc-version-btn:disabled {
+  pointer-events: none;
+  opacity:        0.35;
+}
+
+.vc-version-value {
+  font-family:   var(--font-display);
+  font-size:     1.35rem;
+  font-weight:   var(--weight-bold);
+  line-height:   1;
+  margin-bottom: var(--space-3xs);
+  color:         var(--ink-55);
+  transition:    color var(--dur-slow) var(--ease-decay);
+}
+.station:hover .vc-version-value,
+.station.active .vc-version-value { color: var(--ink-100); }
+
+.vc-version-label {
+  font-size:      var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color:          var(--ink-22);
+  text-align:     center;
+  transition:     color var(--dur-slow) var(--ease-decay);
+}
+.station:hover .vc-version-label,
+.station.active .vc-version-label { color: var(--ink-38); }
+
+/* The version the map already is. Marked rather than disabled: picking it is a
+   legitimate way to ask "what would change?" and get told nothing would. */
+.vc-version-tag {
+  margin-top:     var(--space-3xs);
+  font-size:      var(--text-xs);
+  font-weight:    var(--weight-bold);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color:          var(--tab-color);
+}
+
+.vc-version-desc {
+  margin:      var(--space-md) 0 0;
+  font-size:   var(--text-lg);
+  line-height: 1.55;
+  color:       var(--ink-38);
+}
+
+/* ── 4. Notes ────────────────────────────────────────────────────────────────── */
+/* Signal, not chrome: a wash plus a left rule in the matching status hue, no
+   neutral box (TAB_UI_CONTRACT §5). */
+.vc-note-inline {
+  margin-top:  var(--space-sm);
+  padding:     var(--space-xs) var(--space-md);
+  font-size:   var(--text-lg);
+  line-height: 1.55;
+  color:       var(--ink-38);
+}
+
+.vc-note-inline strong { font-weight: var(--weight-bold); }
+
+.vc-note-inline--warn {
+  color:       var(--status-warn-text);
+  background:  var(--status-warn-wash);
+  border-left: 2px solid var(--status-warn-edge);
+}
+
+.vc-note-inline--ok {
+  color:       var(--status-ok);
+  background:  var(--status-ok-wash);
+  border-left: 2px solid var(--status-ok);
+}
+
+/* ── 5. Aside — the plan ─────────────────────────────────────────────────────── */
+.vc-aside-empty {
+  margin:      var(--space-sm) 0 0;
+  font-size:   var(--text-sm);
+  line-height: 1.55;
+  color:       var(--ink-28);
+}
+
+/* One entry per block the conversion adds or drops. The two levels are the whole
+   point of the panel, so they are told apart by hue and by the sign in front of
+   the title, not by hue alone. */
+.vc-note {
+  margin-top:  var(--space-sm);
+  padding:     var(--space-xs) var(--space-md);
+  border-left: 2px solid var(--ink-20);
+}
+
+.vc-note-title {
+  display:        flex;
+  align-items:    baseline;
+  gap:            var(--space-2xs);
+  font-size:      var(--text-sm);
+  font-weight:    var(--weight-bold);
+  letter-spacing: var(--track-snug);
+  text-transform: uppercase;
+  color:          var(--ink-55);
+}
+
+.vc-note-sign {
+  font-size:   var(--text-lg);
+  line-height: 1;
+}
+
+.vc-note-text {
+  margin-top:  var(--space-3xs);
+  font-size:   var(--text-sm);
+  line-height: 1.55;
+  color:       var(--ink-38);
+}
+
+.vc-note--info {
+  background:        var(--status-ok-wash);
+  border-left-color: var(--status-ok);
+}
+.vc-note--info .vc-note-title,
+.vc-note--info .vc-note-sign { color: var(--status-ok); }
+
+.vc-note--loss {
+  background:        var(--status-warn-wash);
+  border-left-color: var(--status-warn-edge);
+}
+.vc-note--loss .vc-note-title,
+.vc-note--loss .vc-note-sign { color: var(--status-warn-text); }
+
+/* ── 6. Accessibility ────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .version-converter-tab *,
+  .version-converter-tab *::before,
+  .version-converter-tab *::after {
+    animation-duration:        0.01ms !important;
+    animation-iteration-count: 1      !important;
+    transition-duration:       0.01ms !important;
+  }
+}
+
+/* ── 7. Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .vc-version-grid { grid-template-columns: 1fr; }
+}

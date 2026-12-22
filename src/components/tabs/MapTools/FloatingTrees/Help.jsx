@@ -79,8 +79,10 @@ function SectionOverview() {
           switchable off in Configuration if you only care about groups.
         </p>
         <p>
-          It is <strong>read-only</strong>. Nothing is written into the map; the
-          only output is a text report you can save beside it.
+          Scanning is <strong>read-only</strong>. The one step that writes into
+          the map is <Tag>Move to Ground</Tag>, and only after you have seen the
+          planned moves and confirmed them. The original <Tag>.scmap</Tag> is
+          kept beside the map for Undo.
         </p>
       </Block>
     </Section>
@@ -96,7 +98,7 @@ function SectionWorkflow() {
           { title: 'Scan the map', body: 'Enter the map name and hit Scan. The .scmap is read once, then every distinct prop blueprint is resolved to its LOD0 mesh and split into the objects it holds — a 20 km map is around a hundred thousand objects. The measurement itself is fast; the first scan of a session also pays for opening the game\'s asset archives, so expect a few seconds then and well under one afterwards. A map that references an asset which cannot be found is the slow case, because a miss has to look in every archive before giving up.' },
           { title: 'Start at the hotspots', body: 'Findings opens with places, not props. Nearby offenders are clustered, so one bad cliff edge is one row instead of twenty coordinates. Click a row to ring it on the map.' },
           { title: 'Check which asset is failing', body: 'Placements leads with By Asset. If one blueprint accounts for most of the findings, the fix is usually the asset — a smaller group, or single trees — rather than the terrain.' },
-          { title: 'Fix in the editor', body: 'Flatten the ground under the group, move the prop off the edge, or swap it. See the Fixing It section for which applies.' },
+          { title: 'Move them to ground, or fix in the editor', body: 'Move to Ground shifts every floating prop to the nearest spot where it passes the same test, after you confirm. For anything it cannot place, flatten the ground under the group, move the prop off the edge, or swap it. See the Fixing It section for which applies.' },
           { title: 'Re-scan and save', body: 'Scan again to confirm, then copy the report or write it into the map folder as <MapName>_floating_trees.txt.' },
         ]}
       />
@@ -190,6 +192,20 @@ function SectionFixing() {
           ['One prop, badly off',        'Move or delete it. Groups sitting half over a drop rarely look right at any elevation.'],
           ['Origin drift reported',      <>Do <em>not</em> reshape the terrain — the ground is current and the prop is stale. Re-drop the prop so the editor re-snaps it.</>],
           ['Buried but not floating',    'Usually harmless and sometimes intentional. Judge it in game before spending time on it — a partly sunk trunk reads as undergrowth.'],
+        ]} />
+      </Block>
+      <Block title="Move to Ground">
+        <p>
+          Searches outward from each floating prop, in rings half a unit apart
+          and up to 32 units away, for the nearest spot where every object of the
+          prop passes the same test at the current tolerance. The prop moves
+          there and is dropped onto the terrain; rotation and scale stay.
+        </p>
+        <KV rows={[
+          ['Skipped spots', 'Where another prop already stands (trunk footprints may not overlap), outside the playable area, under water, or on a mass, hydro or spawn marker.'],
+          ['Buried props',  <>Left alone unless you switch them on, for the reason above. A prop off its own terrain is always included: its own spot, re-dropped, is the first one tried.</>],
+          ['No spot found', 'The prop stays where it is and is listed. Those are the ones to fix by hand.'],
+          ['Writing',       <>Refused while the FAF Map Editor is running, since its next save would undo the move. The original is kept as <Tag>&lt;name&gt;.scmap.floatfix.bak</Tag>, and Undo Move puts it back. The tab re-scans after either.</>],
         ]} />
       </Block>
       <Block title="A Note on Re-Scanning">

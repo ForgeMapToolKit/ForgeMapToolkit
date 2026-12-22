@@ -11,9 +11,9 @@
    Import order:  shared.css  →  trace.css  →  Trees.css
 
    Removed: the map-info readout (§3) and the tab's own help modal (§7–§9,
-   `treemap-help-*` plus a generic `help-*` vocabulary). The old header claimed
-   both were "still consumed by Trees_help.jsx" — they were not. Trees_help.jsx
-   renders the shared `help-adv-*` classes, and nothing rendered `tm-map-info`.
+   `treemap-help-*` plus a generic `help-*` vocabulary). Help now lives in
+   Help.jsx on the shared HelpPanel (`hc-*` classes, HelpConsole.css), and
+   nothing rendered `tm-map-info`.
    ============================================================================= */
 
 
@@ -99,8 +99,8 @@
 }
 
 .treemap-tab ::selection {
-  background: var(--treemap-color);
-  color: #000;
+  background: var(--tab-color);
+  color: var(--text-on-accent);
 }
 
 input[type=number]::-webkit-inner-spin-button,

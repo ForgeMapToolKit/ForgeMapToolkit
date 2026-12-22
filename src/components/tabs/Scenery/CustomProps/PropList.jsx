@@ -161,7 +161,7 @@ export default function PropList({
                           : (prop.gamePath || prop.id).split('/').pop()}
                       </span>
                       <div className="cpt-badge-row">
-                        <span className={`cpt-prop-badge${hasAdj ? ' custom' : ''}`}>
+                        <span className={`cpt-prop-badge${hasAdj ? ' is-custom' : ''}`}>
                           {hasAdj ? 'custom texture' : 'original'}
                         </span>
                         {isLinkSource && (

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import '../../../Shared/shared.css';
 import '../../../Shared/trace.css';
 import './AdaptiveMapHelper.css';
-import AMHHelpModal from '../../HelpModals/AdaptiveMapHelper_help.jsx';
+import { AdaptiveMapHelperHelp, AdaptiveMapHelperHelpButton } from './Help.jsx';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
 import { OutputChecklist } from '../../../Shared/Ui/EntityPanel/EntityPanel.jsx';
 import { usePersistentState, useMapInfo, useScmapPreview } from '../../../Shared/MapLogic';
@@ -13,6 +13,12 @@ import {
   parseSaveLua, generateOptionsLua, generateScriptLua, generateTablesLua,
   ARMY_COLORS,
 } from './luaGenerators';
+
+const SECTIONS = [
+  { id: 'canvas', index: '01', label: 'Canvas', desc: 'Assign mass and hydrocarbon markers to armies on the map.' },
+  { id: 'export', index: '02', label: 'Export',  desc: 'Choose export options and generate the adaptive map files.' },
+  { id: 'tables', index: '03', label: 'Tables',  desc: 'Generated tables.lua / options.lua / script.lua output.' },
+];
 
 // ── Main Component ───────────────────────────────────────────────────────────
 export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=()=>{} }) {
@@ -40,9 +46,6 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   const [generateReadme, setGenerateReadme] = useState(settings?.generateReadme !== false);
   const [metaOpen,       setMetaOpen]       = useState(false);
   const [showHelp,       setShowHelp]       = useState(false);
-  const [activeHelpTab,  setActiveHelpTab]  = useState('guide');
-  const [helpSelected,   setHelpSelected]   = useState(null);
-  const [helpAdvSubTab,  setHelpAdvSubTab]  = useState('overview');
 
   // Check whether the current mapName already has the adaptive_ prefix
   const isAlreadyAdaptive = (() => {
@@ -356,30 +359,11 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
 
   return (
     <div className="amh-tab trace-tab">
-
-      {/* ── Help button — shared.css .help-btn ── */}
-      <button className="help-btn" onClick={() => setShowHelp(h => !h)} title="Help Guide">?</button>
-
-      {/* ── Help modal ── */}
-      {showHelp && (
-        <AMHHelpModal
-          onClose={() => setShowHelp(false)}
-          activeTab={activeHelpTab}
-          setActiveTab={t => { setActiveHelpTab(t); setHelpSelected(null); }}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-          helpAdvSubTab={helpAdvSubTab}
-          setHelpAdvSubTab={setHelpAdvSubTab}
-        />
-      )}
+      <AdaptiveMapHelperHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
 
       <TabLayout
         layoutMode="w"
-        sections={[
-          { id: 'canvas', index: '01', label: 'Canvas', desc: 'Assign mass and hydrocarbon markers to armies on the map.' },
-          { id: 'export', index: '02', label: 'Export',  desc: 'Choose export options and generate the adaptive map files.' },
-          { id: 'tables', index: '03', label: 'Tables',  desc: 'Generated tables.lua / options.lua / script.lua output.' },
-        ]}
+        sections={SECTIONS}
         activeSection={activeSection}
         onSelect={setActiveSection}
         navLabel="Adaptive Map Helper navigation"
@@ -460,6 +444,13 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
           </div>
         )}
       </TabLayout>
+
+      <AdaptiveMapHelperHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={SECTIONS.find(sec => sec.id === activeSection)?.label || ''}
+        mapContext={mapName}
+      />
     </div>
   );
 }

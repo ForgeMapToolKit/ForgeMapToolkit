@@ -22,7 +22,7 @@ import '../../../Shared/trace.css';
 import '../../../Shared/DesignSystem/index.css';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
 import './Contributions.css';
-import ContributionsHelpModal from '../../HelpModals/Contributions_help.jsx';
+import { ContributionsHelp, ContributionsHelpButton } from './Help.jsx';
 
 // ── File → base64 ─────────────────────────────────────────────────────────────
 function readBase64(file) {
@@ -108,12 +108,20 @@ function StatusBadge({ status }) {
   return <span className={`ct-status ${status}`}>{c.label}</span>;
 }
 
+// ── Variant → class lookups ───────────────────────────────────────────────────
+// Full class names instead of `prefix-${variant}` templates, so every class
+// the JSX can emit is greppable and visible to design-lint. 'neutral' maps to
+// no modifier: the base dropzone / label styling is the neutral state.
+const TIER_SIZE_CLASS = { sm: 'ct-tier-sm', md: 'ct-tier-md' };
+const FOLDER_DZ_CLASS = { ok: 'ct-folder-dz--ok', warn: 'ct-folder-dz--warn', error: 'ct-folder-dz--error' };
+const STATUS_LABEL_CLASS = { ok: 'ct-status-label--ok', warn: 'ct-status-label--warn', error: 'ct-status-label--error' };
+
 // ── Tier Badge ────────────────────────────────────────────────────────────────
 function TierBadge({ tier, size = 'sm' }) {
   if (!tier) return null;
   return (
     <span
-      className={`ct-tier-badge ct-tier-${size}`}
+      className={['ct-tier-badge', TIER_SIZE_CLASS[size]].filter(Boolean).join(' ')}
       style={{ color: tier.color, borderColor: tier.color + '44', background: tier.color + '12' }}
     >
       {tier.label}
@@ -124,7 +132,7 @@ function TierBadge({ tier, size = 'sm' }) {
 // ── GitHub Auth Panel ─────────────────────────────────────────────────────────
 function GitHubAuthPanel({ authState, onConnect, onDisconnect }) {
   if (!authState) return (
-    <div className="ct-auth-panel ct-auth-disconnected">
+    <div className="ct-auth-panel">
       <div className="ct-auth-gh-icon">
         <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
@@ -139,12 +147,12 @@ function GitHubAuthPanel({ authState, onConnect, onDisconnect }) {
         <span className="ct-auth-perk">Achievements</span>
         <span className="ct-auth-perk">Verified</span>
       </div>
-      <button className="ct-auth-btn connect" onClick={onConnect}>Connect</button>
+      <button className="ftr-preview-readmore" onClick={onConnect}>Connect</button>
     </div>
   );
 
   if (authState.status === 'polling') return (
-    <div className="ct-auth-panel ct-auth-polling">
+    <div className="ct-auth-panel">
       <div className="ct-auth-polling-main">
         <div className="ct-auth-polling-label">Open in your browser and enter the code below:</div>
         <a className="ct-auth-url" href="https://github.com/login/device" target="_blank" rel="noreferrer">github.com/login/device</a>
@@ -154,13 +162,13 @@ function GitHubAuthPanel({ authState, onConnect, onDisconnect }) {
         <button className="ct-auth-copy" onClick={() => navigator.clipboard?.writeText(authState.code)}>Copy</button>
       </div>
       <div className="ct-auth-polling-status"><span className="ct-auth-spinner" /> Waiting…</div>
-      <button className="ct-auth-btn cancel" onClick={onDisconnect}>Cancel</button>
+      <button className="ctrl-btn-danger" onClick={onDisconnect}>Cancel</button>
     </div>
   );
 
   return (
-    <div className="ct-auth-panel ct-auth-connected">
-      <div className="ct-auth-gh-avatar connected">
+    <div className="ct-auth-panel">
+      <div className="ct-auth-gh-avatar">
         {authState.avatarUrl
           ? <img src={authState.avatarUrl} alt={authState.username} className="ct-auth-avatar-img" />
           : <span>{authState.username.slice(0, 2).toUpperCase()}</span>}
@@ -174,7 +182,7 @@ function GitHubAuthPanel({ authState, onConnect, onDisconnect }) {
         <span className="ct-auth-perk active">Achievements</span>
         <span className="ct-auth-perk active">Verified</span>
       </div>
-      <button className="ct-auth-btn disconnect" onClick={onDisconnect}>Disconnect</button>
+      <button className="ctrl-btn-danger" onClick={onDisconnect}>Disconnect</button>
     </div>
   );
 }
@@ -299,7 +307,7 @@ function FolderDropZone({ folderName, fileList, onFolder, detail, variant = 'neu
 
   return (
     <div
-      className={['ct-dropzone ct-folder-dz', dragging ? 'dragging' : '', folderName ? 'has-file' : '', folderName ? `ct-folder-dz--${variant}` : ''].filter(Boolean).join(' ')}
+      className={['ct-dropzone ct-folder-dz', dragging ? 'dragging' : '', folderName ? 'has-file' : '', folderName ? FOLDER_DZ_CLASS[variant] : ''].filter(Boolean).join(' ')}
       onDrop={handleDrop}
       onDragOver={e => { e.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
@@ -660,7 +668,7 @@ function SkyboxUploadForm({ name, setName }) {
       </div>
       {folderParsed?.scmskybox && (
         <div className="ct-section">
-          <label className={`ct-section-label accent ct-status-label--${folderVariant}`}>DETECTED FILES</label>
+          <label className={['ct-section-label accent', STATUS_LABEL_CLASS[folderVariant]].filter(Boolean).join(' ')}>DETECTED FILES</label>
           <DetectedList items={[
             ['scmskybox', folderParsed.scmskybox],
             ['albedo',    folderParsed.albedo],
@@ -1200,7 +1208,7 @@ function AssetDetailModal({ asset, contributors, onClose, onNavigateTab, autoSwi
   return (
     <div className="ct-modal-backdrop" onClick={onClose}>
       <div className="ct-modal" onClick={e => e.stopPropagation()}>
-        <button className="ct-modal-close" onClick={onClose}>×</button>
+        <button className="ctrl-btn-close ct-modal-close" onClick={onClose} aria-label="Close">×</button>
 
         <div className="ct-modal-preview">
           {allPreviews.length > 0
@@ -1425,7 +1433,7 @@ function useUploadSection({ authState, onConnectGitHub, onDisconnectGitHub }) {
           <button className="ct-success-connect-btn" onClick={onConnectGitHub}>Connect GitHub</button>
         </div>
       )}
-      <button className="ct-success-again" onClick={reset}>Submit another</button>
+      <button className="ctrl-btn-add ct-mt-sm" onClick={reset}>Submit another</button>
     </div>
   );
 
@@ -1456,8 +1464,12 @@ function useUploadSection({ authState, onConnectGitHub, onDisconnectGitHub }) {
             : !current.ready ? 'Fill in the Single or Merged Folder fields above.'
             : `Ready — PR submitted as "${effectiveUsername}" (GitHub verified)`}
         </span>
-        <button className={`ct-btn-submit${canSubmit ? ' ready' : ''}`} onClick={handleSubmit} disabled={!canSubmit || submitting}>
-          {submitting ? 'Creating PR…' : `Submit ${TYPE_META[assetType].label}`}
+        {/* Primary action — the system TraceLine (TAB_UI_CONTRACT §5 level 1). */}
+        <button className="commit-button" onClick={handleSubmit} disabled={!canSubmit || submitting}>
+          <span className="commit-button-label">{submitting ? 'Creating PR…' : `Submit ${TYPE_META[assetType].label}`}</span>
+          <span className="commit-button-status">{canSubmit ? 'Ready' : 'Not ready'}</span>
+          <span className="commit-button-bloom" aria-hidden="true" />
+          <span className="commit-button-line" aria-hidden="true" />
         </button>
       </div>
     </>
@@ -1477,45 +1489,6 @@ function useUploadSection({ authState, onConnectGitHub, onDisconnectGitHub }) {
   };
 }
 
-// ── Widget (home-screen preview card, outside the tab's own theming scope) ───
-export function ContributionsWidget({ onOpenTab }) {
-  const { contributors } = useGHData();
-  const approved = contributors.reduce((s, c) => s + c.approved, 0);
-  const top3     = [...contributors].sort((a, b) => b.approved - a.approved).slice(0, 3);
-
-  return (
-    <div className="ct-widget" onClick={onOpenTab}>
-      <div className="ct-widget-head">
-        <span className="ct-widget-label">Community Assets</span>
-        <span className="ct-widget-open">open</span>
-      </div>
-      <div className="ct-widget-stats">
-        <div className="ct-widget-stat">
-          <span className="ct-widget-stat-val">{approved}</span>
-          <span className="ct-widget-stat-label">APPROVED</span>
-        </div>
-        <div className="ct-widget-stat">
-          <span className="ct-widget-stat-val ct-widget-stat-val--soft">{contributors.length}</span>
-          <span className="ct-widget-stat-label">CONTRIBUTORS</span>
-        </div>
-      </div>
-      {top3.length > 0 ? (
-        <div className="ct-widget-top">
-          <span className="ct-widget-top-label">TOP:</span>
-          {top3.map(c => (
-            <div key={c.username} className="ct-widget-top-item">
-              <div className="ct-widget-top-avatar">{c.avatar}</div>
-              <span className="ct-widget-top-name">{c.username}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="ct-widget-empty">No contributions yet — be the first!</div>
-      )}
-    </div>
-  );
-}
-
 // ── Main tab ───────────────────────────────────────────────────────────────────
 const SECTIONS = [
   { id: 'upload',      index: '01', label: 'Upload',      desc: 'Submit a prop, skybox, emitter or texture for review.' },
@@ -1528,9 +1501,6 @@ export default function ContributionsTab({ onNavigateTab }) {
   const [selectedUser,    setSelectedUser]    = useState(null);
   const [authState,       setAuthState]       = useState(null);
   const [showHelp,        setShowHelp]        = useState(false);
-  const [activeHelpTab,   setActiveHelpTab]   = useState('upload');
-  const [helpSelected,    setHelpSelected]    = useState(null);
-  const [activeAdvSubTab, setActiveAdvSubTab] = useState('workflow');
   const pollRef = useRef(null);
   const { contributors } = useGHData();
   const totalApproved = contributors.reduce((s, c) => s + c.approved, 0);
@@ -1584,19 +1554,7 @@ export default function ContributionsTab({ onNavigateTab }) {
     <div className="ct-tab trace-tab">
 
       {!selectedUser && (
-        <button className="help-btn" onClick={() => setShowHelp(h => !h)} title="Help Guide">?</button>
-      )}
-
-      {showHelp && (
-        <ContributionsHelpModal
-          onClose={() => setShowHelp(false)}
-          activeTab={activeHelpTab}
-          setActiveTab={(t) => { setActiveHelpTab(t); setHelpSelected(null); }}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-          activeAdvSubTab={activeAdvSubTab}
-          setActiveAdvSubTab={setActiveAdvSubTab}
-        />
+        <ContributionsHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
       )}
 
       <TabLayout
@@ -1643,6 +1601,12 @@ export default function ContributionsTab({ onNavigateTab }) {
           ? <ContributorProfile user={selectedUser} onBack={() => setSelectedUser(null)} />
           : <Leaderboard onSelectUser={setSelectedUser} />}
       </TabLayout>
+
+      <ContributionsHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={SECTIONS.find(s => s.id === section)?.label || ''}
+      />
     </div>
   );
 }

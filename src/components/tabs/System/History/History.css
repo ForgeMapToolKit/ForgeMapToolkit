@@ -10,20 +10,23 @@
    and stays local to this tab.
    ══════════════════════════════════════════════════════════════════ */
 
-.hist-tab {
+.hist-tab,
+.lua-modal-backdrop {   /* the Lua editor is portalled to <body>, outside .hist-tab */
   --tab-color:       var(--history-color);
   --tab-glow:        var(--history-glow);
   --tab-glow-strong: var(--history-glow-strong);
 
+  /* Diff palette — §7 Role 2 data colour (what happened to a file), so the
+     three hues stay literal; every wash/edge below is derived from them. */
   --diff-add:        #3fb950;
-  --diff-add-bg:     rgba(63,  185, 80,  0.10);
-  --diff-add-border: rgba(63,  185, 80,  0.28);
+  --diff-add-bg:     color-mix(in srgb, var(--diff-add) 10%, transparent);
+  --diff-add-border: color-mix(in srgb, var(--diff-add) 28%, transparent);
   --diff-rem:        #f85149;
-  --diff-rem-bg:     rgba(248, 81,  73,  0.10);
-  --diff-rem-border: rgba(248, 81,  73,  0.28);
+  --diff-rem-bg:     color-mix(in srgb, var(--diff-rem) 10%, transparent);
+  --diff-rem-border: color-mix(in srgb, var(--diff-rem) 28%, transparent);
   --diff-mod:        #7dd3fc;
-  --diff-mod-bg:     rgba(125, 211, 252, 0.07);
-  --diff-mod-border: rgba(125, 211, 252, 0.22);
+  --diff-mod-bg:     color-mix(in srgb, var(--diff-mod) 7%, transparent);
+  --diff-mod-border: color-mix(in srgb, var(--diff-mod) 22%, transparent);
   /* flex / overflow:hidden / grain inherited from .trace-tab */
 }
 
@@ -54,16 +57,19 @@
 }
 
 /* ── Filter pills ─────────────────────────────────────────────────── */
+/* Bare text at rest; the active filter carries one bottom edge in the
+   source tab's colour (--pill-c, §7 Role 2 data) — one edge, no box. */
 .hist-filter-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs);
+  gap: var(--space-2xs) var(--space-md);
 }
 
 .hist-filter-pill {
-  padding: 5px 14px;
+  padding: var(--space-2xs) 0;
   background: none;
-  border: 1px solid var(--line-ghost-border);
+  border: none;
+  border-bottom: 1px solid transparent;
   color: var(--ink-28);
   font-family: var(--font-display);
   font-size: var(--text-3xs);
@@ -71,17 +77,14 @@
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
   cursor: pointer;
-  transition: color var(--dur-base) linear, border-color var(--dur-base) linear, background var(--dur-base) linear;
+  transition: color var(--dur-base) linear, border-color var(--dur-base) linear;
 }
 .hist-filter-pill:hover {
-  border-color: var(--line-strong);
   color: var(--ink-55);
 }
 .hist-filter-pill.active {
-  background: color-mix(in srgb, var(--pill-c, var(--tab-color)) 10%, transparent);
-  border-color: color-mix(in srgb, var(--pill-c, var(--tab-color)) 45%, transparent);
+  border-bottom-color: var(--pill-c, var(--tab-color));
   color: var(--pill-c, var(--tab-color));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--pill-c, var(--tab-color)) 30%, transparent);
 }
 
 /* ── Entry register ───────────────────────────────────────────────── */
@@ -137,10 +140,9 @@
   flex-wrap: wrap;
 }
 
+/* Source tool — bare text in its data colour (§7 Role 2); the hue already
+   is the signal, a wash + border on every row would be box soup (§5). */
 .hist-source-badge {
-  padding: 1px 8px;
-  background: color-mix(in srgb, var(--pill-c, var(--tab-color)) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--pill-c, var(--tab-color)) 30%, transparent);
   color: var(--pill-c, var(--tab-color));
   font-family: var(--font-display);
   font-size: var(--text-3xs);
@@ -229,6 +231,8 @@
   border-radius: 50%;
   flex-shrink: 0;
   margin-top: 5px;
+  background: var(--source-c, var(--tab-color));
+  box-shadow: 0 0 10px var(--source-c, var(--tab-color));
 }
 
 .hist-detail-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -250,13 +254,12 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-.hist-tab-badge {
+/* Which tool wrote the snapshot — the source's data colour, not History's
+   --tab-color (§7: Role 2, never Role 1). Bare text, no box (§5). */
+.hist-detail-source {
   flex-shrink: 0;
   align-self: flex-start;
-  padding: 5px 12px;
-  background: color-mix(in srgb, var(--tab-color) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tab-color) 25%, transparent);
-  color: var(--tab-color);
+  color: var(--source-c, var(--tab-color));
   font-family: var(--font-display);
   font-size: var(--text-3xs);
   font-weight: var(--weight-semi);
@@ -271,16 +274,16 @@
   margin-top: var(--space-sm);
   flex-wrap: wrap;
 }
+/* Data-coloured wash only (§5 one surface) — the hue is the signal. */
 .hist-summary-pill {
-  padding: 3px 11px;
+  padding: var(--space-3xs) var(--space-sm);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  font-weight: 700;
-  border: 1px solid;
+  font-weight: var(--weight-bold);
 }
-.hist-summary-pill.add { color: var(--diff-add); background: var(--diff-add-bg); border-color: var(--diff-add-border); }
-.hist-summary-pill.rem { color: var(--diff-rem); background: var(--diff-rem-bg); border-color: var(--diff-rem-border); }
-.hist-summary-pill.mod { color: var(--diff-mod); background: var(--diff-mod-bg); border-color: var(--diff-mod-border); }
+.hist-summary-pill.add { color: var(--diff-add); background: var(--diff-add-bg); }
+.hist-summary-pill.rem { color: var(--diff-rem); background: var(--diff-rem-bg); }
+.hist-summary-pill.mod { color: var(--diff-mod); background: var(--diff-mod-bg); }
 
 .hist-detail-nochange {
   font-family: var(--font-display);
@@ -298,12 +301,12 @@
 .hist-detail-scroll::-webkit-scrollbar { width: 3px; }
 .hist-detail-scroll::-webkit-scrollbar-thumb { background: var(--ink-16); }
 
+/* Sections are separated by the gap alone — a border-bottom on every
+   repeated section is the line soup §4 forbids. */
 .hist-detail-section {
   padding: var(--space-xl) 0;
-  border-bottom: 1px solid var(--line-soft);
 }
 .hist-detail-section:first-child { padding-top: 0; }
-.hist-detail-section:last-child { border-bottom: none; }
 
 /* Section label — same leading-tick language as .ctrl-card-section,
    parametrised by the semantic add/rem/mod colour (a data role, not
@@ -332,14 +335,13 @@
   font-family: var(--font-mono);
   font-size: var(--text-3xs);
   font-weight: var(--weight-regular);
-  padding: 1px 7px;
+  letter-spacing: var(--track-snug);
   color: var(--section-c, var(--ink-28));
-  border: 1px solid color-mix(in srgb, var(--section-c, var(--ink-28)) 35%, transparent);
 }
 
 /* ── File change row ──────────────────────────────────────────────── */
 .hist-file-row {
-  background: rgba(255,255,255,0.022);
+  background: var(--sheen-022);
   border-left: 2px solid var(--line-faint);
   margin-bottom: 6px;
   overflow: hidden;
@@ -358,11 +360,16 @@
   user-select: none;
 }
 
+.hist-file-header.is-interactive { cursor: pointer; }
+
 .hist-file-dot {
   width: 6px; height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
 }
+.hist-file-row.add .hist-file-dot { background: var(--diff-add); }
+.hist-file-row.rem .hist-file-dot { background: var(--diff-rem); }
+.hist-file-row.mod .hist-file-dot { background: var(--diff-mod); }
 
 .hist-file-name {
   font-family: var(--font-mono);
@@ -374,6 +381,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* Kind badge — data-coloured wash, no border (§5 one surface). */
 .hist-file-badge {
   padding: 2px 9px;
   font-family: var(--font-display);
@@ -381,18 +389,15 @@
   font-weight: var(--weight-semi);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  border: 1px solid;
   flex-shrink: 0;
 }
-.hist-file-badge.add { color: var(--diff-add); background: var(--diff-add-bg); border-color: var(--diff-add-border); }
-.hist-file-badge.rem { color: var(--diff-rem); background: var(--diff-rem-bg); border-color: var(--diff-rem-border); }
-.hist-file-badge.mod { color: var(--diff-mod); background: var(--diff-mod-bg); border-color: var(--diff-mod-border); }
+.hist-file-badge.add { color: var(--diff-add); background: var(--diff-add-bg); }
+.hist-file-badge.rem { color: var(--diff-rem); background: var(--diff-rem-bg); }
+.hist-file-badge.mod { color: var(--diff-mod); background: var(--diff-mod-bg); }
 
+/* Category — Leise metadata, bare text. */
 .hist-file-cat {
   font-size: var(--text-3xs);
-  padding: 2px 9px;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid var(--line-medium);
   color: var(--ink-25);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
@@ -407,7 +412,9 @@
   flex-shrink: 0;
 }
 .hist-file-size-sep { color: var(--ink-12); margin: 0 4px; }
-.hist-file-size-delta { margin-left: 5px; font-weight: 700; }
+.hist-file-size.add, .hist-file-size-delta.add { color: var(--diff-add); }
+.hist-file-size.rem, .hist-file-size-delta.rem { color: var(--diff-rem); }
+.hist-file-size-delta { margin-left: 5px; font-weight: var(--weight-bold); }
 
 .hist-file-chevron {
   width: 6px;
@@ -420,21 +427,21 @@
 }
 .hist-file-chevron.open { transform: rotate(45deg); }
 
+/* "click to edit" — a hint repeated on every Lua row, so bare text: a
+   tab-colour box per row would break the §5 one-box-per-block dosage. */
 .hist-file-action-hint {
-  padding: 2px 9px;
   font-size: var(--text-3xs);
   font-weight: var(--weight-semi);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
   font-family: var(--font-display);
-  color: color-mix(in srgb, var(--tab-color) 55%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tab-color) 18%, transparent);
+  color: var(--ink-28);
   flex-shrink: 0;
   pointer-events: none;
+  transition: color var(--dur-base) linear;
 }
 .hist-file-row:hover .hist-file-action-hint {
   color: var(--tab-color);
-  border-color: color-mix(in srgb, var(--tab-color) 40%, transparent);
 }
 
 .hist-file-body { border-top: 1px solid var(--line-soft); }
@@ -445,16 +452,14 @@
   font-size: var(--text-3xs);
   font-family: var(--font-mono);
   padding: 2px 9px;
-  background: rgba(255,255,255,0.02);
-  border: 1px solid var(--line-soft);
+  background: var(--sheen-022);
   color: var(--ink-18);
 }
 
-/* ── Info card ────────────────────────────────────────────────────── */
+/* ── Info card — one surface, no border (§5) ──────────────────────── */
 .hist-info-card {
   padding: var(--space-md) var(--space-lg);
-  background: rgba(255,255,255,0.02);
-  border: 1px solid var(--line-medium);
+  background: var(--sheen-022);
   display: flex;
   gap: var(--space-sm);
   align-items: flex-start;
@@ -465,9 +470,9 @@
 .hist-info-text strong { color: var(--ink-55); font-weight: var(--weight-semi); }
 
 /* ── Undo / restore action bar ───────────────────────────────────── */
+/* One edge (the top hairline) separates the bar from its file row. */
 .hist-undo-bar {
   border-top: 1px solid var(--line-soft);
-  background: rgba(0, 0, 0, 0.15);
 }
 .hist-undo-bar--flush { border-top: none; background: none; }
 
@@ -522,33 +527,9 @@
 }
 .hist-undo-bar-confirm-icon { font-size: var(--text-sm); color: var(--status-warn); flex-shrink: 0; }
 .hist-undo-bar-confirm-actions { display: flex; gap: var(--space-sm); flex-shrink: 0; }
-.hist-undo-bar-yes {
-  padding: var(--space-sm) var(--space-lg);
-  background: color-mix(in srgb, var(--tab-color) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tab-color) 40%, transparent);
-  color: var(--tab-color);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-  transition: background var(--dur-base) linear, border-color var(--dur-base) linear;
-}
-.hist-undo-bar-yes:hover {
-  background: color-mix(in srgb, var(--tab-color) 22%, transparent);
-  border-color: color-mix(in srgb, var(--tab-color) 65%, transparent);
-}
-.hist-undo-bar-no {
-  padding: var(--space-sm) var(--space-md);
-  background: none;
-  border: 1px solid var(--line-ghost-border);
-  color: var(--ink-40);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semi);
-  cursor: pointer;
-  transition: color var(--dur-base) linear, border-color var(--dur-base) linear;
-}
-.hist-undo-bar-no:hover { color: var(--ink-70); border-color: var(--line-strong); }
+/* Confirm is the shared Secondary CTA (.ctrl-btn-library), Cancel the
+   Leise .ctrl-btn-meta — centred against it. */
+.hist-undo-bar-confirm-actions .ctrl-btn-meta { align-self: center; }
 
 .hist-undo-bar-status {
   display: flex;
@@ -562,6 +543,8 @@
 }
 .hist-undo-bar--flush .hist-undo-bar-status { padding: var(--space-sm) 0; }
 .hist-undo-bar-status.running { color: var(--ink-40); animation: hist-undo-pulse 1s ease-in-out infinite; }
+/* design-lint-allow: §5 functional box — a spinner's ring IS the control's
+   mechanism (track + moving arc), not decorative chrome. */
 .hist-undo-bar-spinner {
   width: 12px; height: 12px;
   border: 2px solid var(--ink-15);
@@ -590,7 +573,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 7px 14px;
-  background: rgba(255,255,255,0.014);
+  background: var(--sheen-014);
   border-bottom: 1px solid var(--line-soft);
 }
 .hist-diff-stats { display: flex; gap: 14px; align-items: center; }
@@ -624,6 +607,8 @@
   text-transform: uppercase;
 }
 .hist-diff-col-label .dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+.hist-diff-col-label.before .dot { background: var(--diff-rem); }
+.hist-diff-col-label.after  .dot { background: var(--diff-add); }
 .hist-diff-col-label.before { color: var(--diff-rem); border-right: 1px solid var(--line-soft); }
 .hist-diff-col-label.after  { color: var(--diff-add); }
 
@@ -631,13 +616,13 @@
 .hist-diff-table { display: grid; grid-template-columns: 1fr 1fr; min-width: 100%; }
 
 .hist-drow-l, .hist-drow-r { display: flex; align-items: stretch; min-width: 0; }
-.hist-drow-l { border-right: 1px solid rgba(255,255,255,0.04); }
+.hist-drow-l { border-right: 1px solid var(--sheen-040); }
 .hist-drow-l.rem   { background: var(--diff-rem-bg); }
 .hist-drow-l.equal { background: transparent; }
-.hist-drow-l.empty { background: rgba(0,0,0,0.2); }
+.hist-drow-l.empty { background: color-mix(in srgb, var(--shade-pure) 20%, transparent); }
 .hist-drow-r.add   { background: var(--diff-add-bg); }
 .hist-drow-r.equal { background: transparent; }
-.hist-drow-r.empty { background: rgba(0,0,0,0.2); }
+.hist-drow-r.empty { background: color-mix(in srgb, var(--shade-pure) 20%, transparent); }
 
 .hist-lnum { width: 36px; flex-shrink: 0; text-align: right; padding-right: 8px; font-size: 11px; color: var(--ink-12); user-select: none; line-height: 19px; }
 .hist-gutter { width: 16px; flex-shrink: 0; text-align: center; font-size: 12px; user-select: none; line-height: 19px; }
@@ -649,18 +634,18 @@
 
 .hist-empty-cell {
   flex: 1;
-  background: repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(255,255,255,0.02) 4px, rgba(255,255,255,0.02) 8px);
+  background: repeating-linear-gradient(45deg, transparent, transparent 4px, var(--sheen-022) 4px, var(--sheen-022) 8px);
 }
 
-.hist-char-add { background: rgba(63,185,80,0.42); padding: 0 1px; }
-.hist-char-rem { background: rgba(248,81,73,0.42); padding: 0 1px; text-decoration: line-through; text-decoration-color: rgba(248,81,73,0.6); }
+.hist-char-add { background: color-mix(in srgb, var(--diff-add) 42%, transparent); padding: 0 1px; }
+.hist-char-rem { background: color-mix(in srgb, var(--diff-rem) 42%, transparent); padding: 0 1px; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--diff-rem) 60%, transparent); }
 
 .hist-diff-gap {
   grid-column: 1 / -1; text-align: center; padding: 3px 0;
   font-size: var(--text-3xs); color: var(--ink-16); font-family: var(--font-display);
-  background: rgba(255,255,255,0.015);
-  border-top: 1px solid rgba(255,255,255,0.015);
-  border-bottom: 1px solid rgba(255,255,255,0.015);
+  background: var(--sheen-014);
+  border-top: 1px solid var(--sheen-014);
+  border-bottom: 1px solid var(--sheen-014);
 }
 
 /* Full file view — binary/added/removed content without a line diff */
@@ -677,7 +662,7 @@
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(0, 0, 0, 0.72);
+  background: var(--surface-scrim);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -689,11 +674,11 @@
   width: 94vw;
   max-width: 2500px;
   height: 90vh;
+  /* One surface; the 1px tab-colour ring in the shadow is the only edge. */
   background: var(--surface-face-a);
-  border: 1px solid var(--ink-16);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--tab-color) 8%, transparent),
-    0 40px 120px rgba(0, 0, 0, 0.9),
+    0 40px 120px color-mix(in srgb, var(--shade-pure) 90%, transparent),
     0 0 80px var(--tab-glow);
   display: flex;
   flex-direction: column;
@@ -727,30 +712,30 @@
 
 .lua-modal-title-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
+/* Save & Repack — the editor's one Secondary CTA (§5): a --tab-color
+   border, no fill. While clean it is dormant text, never a neutral box. */
 .lua-modal-save-btn {
   padding: 7px 20px;
   font-size: var(--text-2xs);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   font-family: var(--font-display);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
   cursor: pointer;
   transition: all 0.22s var(--trace-out);
-  border: 1px solid;
+  border: 1px solid var(--tab-color);
   background: none;
 }
 .lua-modal-save-btn.on {
-  background: color-mix(in srgb, var(--tab-color) 10%, transparent);
-  border-color: color-mix(in srgb, var(--tab-color) 45%, transparent);
   color: var(--tab-color);
 }
 .lua-modal-save-btn.on:hover {
-  background: color-mix(in srgb, var(--tab-color) 20%, transparent);
+  background: color-mix(in srgb, var(--tab-color) 12%, transparent);
   box-shadow: 0 0 24px var(--tab-glow);
 }
 .lua-modal-save-btn.off {
-  border-color: var(--line-medium);
-  color: var(--ink-14);
+  border-color: transparent;
+  color: var(--ink-16);
   cursor: default;
 }
 
@@ -759,7 +744,7 @@
   font-size: var(--text-2xs);
   background: var(--diff-rem-bg);
   border-bottom: 1px solid var(--diff-rem-border);
-  color: #f87171;
+  color: var(--status-err-bright);
   font-family: var(--font-display);
   flex-shrink: 0;
 }
@@ -778,13 +763,16 @@
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
-.lua-modal-pane-header.before { color: var(--diff-rem); border-right: 1px solid var(--line-faint); background: rgba(248, 81, 73, 0.02); }
-.lua-modal-pane-header.after  { color: var(--diff-add); background: rgba(63, 185, 80, 0.02); }
+.lua-modal-pane-header.before { color: var(--diff-rem); border-right: 1px solid var(--line-faint); background: color-mix(in srgb, var(--diff-rem) 2%, transparent); }
+.lua-modal-pane-header.after  { color: var(--diff-add); background: color-mix(in srgb, var(--diff-add) 2%, transparent); }
 .lua-ph-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+.lua-modal-pane-header.before .lua-ph-dot { background: var(--diff-rem); }
+.lua-modal-pane-header.after  .lua-ph-dot { background: var(--diff-add); }
 .lua-ph-count { font-weight: 400; opacity: 0.45; font-size: 0.58rem; margin-left: 4px; }
-.lua-ph-badge { margin-left: auto; font-size: 0.52rem; padding: 1px 7px; border: 1px solid; letter-spacing: 0.1em; font-weight: 700; }
-.lua-ph-badge.read-only { color: rgba(248, 81, 73, 0.5); border-color: rgba(248, 81, 73, 0.2); background: rgba(248, 81, 73, 0.05); }
-.lua-ph-badge.editable  { color: color-mix(in srgb, var(--tab-color) 65%, transparent); border-color: color-mix(in srgb, var(--tab-color) 25%, transparent); background: color-mix(in srgb, var(--tab-color) 6%, transparent); }
+/* Pane mode label — bare text, no box (§5). */
+.lua-ph-badge { margin-left: auto; font-size: 0.52rem; letter-spacing: 0.1em; font-weight: 700; }
+.lua-ph-badge.read-only { color: color-mix(in srgb, var(--diff-rem) 50%, transparent); }
+.lua-ph-badge.editable  { color: color-mix(in srgb, var(--tab-color) 65%, transparent); }
 
 /* ── Split panes ─────────────────────────────────────────────────── */
 .lua-modal-panes { display: grid; grid-template-columns: 1fr 1px 1fr; flex: 1; overflow: hidden; min-height: 0; }
@@ -792,13 +780,11 @@
 .lua-pane-divider { background: var(--line-medium); width: 1px; }
 
 .lua-pane { display: flex; overflow: hidden; min-width: 0; background: var(--surface-rail); font-size: 12.5px; line-height: 20px; }
-.lua-pane-before { background: #0b0b0b; }
-.lua-pane-after  { background: #0d0d0d; }
 
 .lua-pane-gutter {
   width: 56px; flex-shrink: 0; overflow: hidden; padding: 10px 0;
-  background: rgba(0, 0, 0, 0.3);
-  border-right: 1px solid rgba(255,255,255,0.04);
+  background: color-mix(in srgb, var(--shade-pure) 30%, transparent);
+  border-right: 1px solid var(--sheen-040);
   user-select: none;
   display: flex; flex-direction: column;
 }
@@ -809,13 +795,15 @@
 .lua-delta-bar.rem { background: var(--diff-rem); opacity: 0.8; }
 .lua-delta-bar.eq  { background: transparent; }
 
+.lua-pane-loading { padding: 10px 18px; color: var(--ink-20); font-size: 12px; }
+
 .lua-pane-code-scroll { flex: 1; overflow: auto; padding: 0; min-width: 0; }
 .lua-pane-overlay { position: relative; flex: 1; overflow: hidden; min-width: 0; }
 .lua-pane-hl { position: absolute; inset: 0; overflow: hidden; padding: 10px 18px; pointer-events: none; }
 
 .lua-hl-line { height: 20px; white-space: pre; min-width: max-content; }
-.lua-hl-line.delta-add { background: rgba(63, 185, 80,  0.12); box-shadow: inset 2px 0 0 var(--diff-add); padding-left: 2px; }
-.lua-hl-line.delta-rem { background: rgba(248, 81, 73, 0.12); box-shadow: inset 2px 0 0 var(--diff-rem); padding-left: 2px; }
+.lua-hl-line.delta-add { background: color-mix(in srgb, var(--diff-add) 12%, transparent); box-shadow: inset 2px 0 0 var(--diff-add); padding-left: 2px; }
+.lua-hl-line.delta-rem { background: color-mix(in srgb, var(--diff-rem) 12%, transparent); box-shadow: inset 2px 0 0 var(--diff-rem); padding-left: 2px; }
 
 .lua-pane-textarea {
   position: absolute; inset: 0;
@@ -840,7 +828,8 @@
 .lua-modal-status {
   display: flex; align-items: center; gap: 12px;
   padding: 0 18px; height: 26px;
-  background: #007acc;
+  background: var(--surface-deep);
+  border-top: 1px solid var(--line-medium);
   font-size: var(--text-2xs);
   color: var(--ink-65);
   font-family: var(--font-display);
@@ -848,6 +837,8 @@
 }
 .lua-status-sep { width: 1px; height: 12px; background: var(--ink-20); flex-shrink: 0; }
 .lua-status-lang { font-weight: 700; color: var(--ink-85); }
+.lua-status-add { color: var(--diff-add); }
+.lua-status-rem { color: var(--diff-rem); }
 .lua-status-path {
   margin-left: auto;
   font-family: monospace;

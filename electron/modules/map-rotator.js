@@ -29,11 +29,27 @@
  * pixel, which makes the raster and the object positions agree by
  * construction — an object standing on a hill still stands on that hill.
  *
- * Headings: this repo writes prop matrices as rotationX = (cos h, 0, −sin h),
- * rotationZ = (sin h, 0, cos h) — see Tabs/Scenery/Trees and RockErosion. That
- * makes h a counter-clockwise angle, so a clockwise map rotation θ gives
- * h' = h − θ. The same sign applies to decal/marker/unit euler-Y and to
- * waveGenerator.rotation.
+ * Headings: a scalar euler-Y heading GAINS the turn — h' = h + θ.
+ *
+ * This is measured, not derived. Six shipped maps are 4-fold symmetric in their
+ * decals (hammada, adaptive_obelisk_peak, Sirgis, therum, callisto,
+ * the_bermuda_locket), so each decal has a partner that IS itself turned 90°,
+ * and the partner's stored heading is the ground truth. All six agree
+ * unanimously — hammada 400/400, adaptive_obelisk_peak 48/48 — that a 90°
+ * clockwise map turn takes h to h + π/2.
+ *
+ * An earlier version subtracted, reasoning from the prop-matrix convention this
+ * repo writes in Tabs/Scenery/Trees (rotationX = (cos h, 0, −sin h)). That
+ * convention is the opposite handedness to the engine's euler-Y, so the
+ * derivation was sound but the premise did not transfer: it left every decal
+ * 180° out at a quarter turn, which reads as a shore decal sitting on the wrong
+ * side of its coastline rather than as a rotation error.
+ *
+ * Prop matrices do NOT go through here. They are rotated as three vec3s, which
+ * is correct under either handedness, and the same symmetric maps confirm it
+ * (R·M beats R⁻¹·M by 2196:140 on hammada; the minority are randomly-rotated
+ * trees that have no exact partner). Decal rotation.x and .z are likewise
+ * untouched by a map turn — verified identical in 2604/2604 partners on therum.
  *
  * Prop matrices are rotated as three vectors rather than via a heading, which
  * is correct whether the stored triple is the matrix' rows or its columns:
@@ -92,8 +108,13 @@ function makeRotator(angleDeg, size) {
   const rad   = normalizeAngle(angleDeg) * DEG;
   const turns = quarterTurns(angleDeg);
   // Math.cos(Math.PI/2) is 6.1e-17, not 0. On a quarter turn that noise would
-  // leak into every coordinate, so take the exact values instead and keep the
-  // "four 90° turns give you the file you started with" promise literal.
+  // leak into every coordinate, so take the exact values instead.
+  //
+  // Measured on X1CA_001 (1024, 4157 props, 1464 decals): four 90° turns return
+  // every raster byte-identical, and every position and basis vector to within
+  // 5e-6 — the 5-decimal rounding below, applied once and not compounding. So
+  // rasters come back exactly; object coordinates come back to the precision
+  // they are stored at, which is not the same claim.
   const cos = turns !== null ? [1, 0, -1, 0][turns] : Math.cos(rad);
   const sin = turns !== null ? [0, 1, 0, -1][turns] : Math.sin(rad);
   const c   = size / 2;
@@ -107,10 +128,10 @@ function makeRotator(angleDeg, size) {
     // 1.2, which renders the same but is not the file you started with, and
     // loses precision the further it drifts.
     heading: (h) => {
-      let v = (h - rad) % TAU;
+      let v = (h + rad) % TAU;
       if (v < 0) v += TAU;
       // [0, 2π) puts its discontinuity exactly at 0 — the single most common
-      // heading in a real map — so a subtraction landing a hair below zero
+      // heading in a real map — so a value landing a hair either side of zero
       // wraps to 2π and prints as 6.28318 instead of 0. Fold both ends back.
       // The tolerance is ANGLE_EPS, the precision headings are actually
       // written at: below that the two values are the same written number, so
@@ -784,11 +805,24 @@ async function rotateSaveLua({
         }
       );
 
+      // A marker's orientation is HPR — heading, pitch, roll — so the turn goes
+      // into the FIRST component. This is not the same layout as a unit's
+      // Orientation below, which puts its heading in the middle; they look
+      // alike and are not.
+      //
+      // The evidence is the Camera Info markers: across every shipped map their
+      // second component clusters in 0.62-0.94 rad (35-54 degrees) while the
+      // first spans the full +/-pi. A heading would be spread evenly; a
+      // cinematic camera's downward tilt is exactly that narrow band. So [0] is
+      // the heading and [1] is a pitch -- and writing the turn into [1], as an
+      // earlier version did, tipped every marker in the map on its side. That
+      // is what "the camera markers are upside down" was.
       src = src.replace(
         new RegExp(`\\['orientation'\\]\\s*=\\s*VECTOR3\\(\\s*(${NUM})\\s*,\\s*(${NUM})\\s*,\\s*(${NUM})\\s*\\)`, 'g'),
-        (m, x, y, z) => {
+        (m, h, p, r) => {
           headings++;
-          return `['orientation'] = VECTOR3( ${parseFloat(x).toFixed(5)}, ${R.heading(parseFloat(y)).toFixed(5)}, ${parseFloat(z).toFixed(5)} )`;
+          return `['orientation'] = VECTOR3( ${R.heading(parseFloat(h)).toFixed(5)}, ` +
+                 `${parseFloat(p).toFixed(5)}, ${parseFloat(r).toFixed(5)} )`;
         }
       );
     }
@@ -803,6 +837,10 @@ async function rotateSaveLua({
         }
       );
 
+      // Units are NOT HPR: the editor writes Orientation = { 0, heading, 0 },
+      // heading in the middle. Verified on affliction.v0009, whose oriented
+      // units form a 4-fold symmetric set — 22 partners agree the middle
+      // component gains +90 degrees on a clockwise turn, none disagree.
       src = src.replace(
         new RegExp(`(\\bOrientation\\s*=\\s*\\{\\s*)(${NUM})(\\s*,\\s*)(${NUM})(\\s*,\\s*)(${NUM})(\\s*\\})`, 'g'),
         (m, open, x, s1, y, s2, z, close) => {

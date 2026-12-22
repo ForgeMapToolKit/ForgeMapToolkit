@@ -7,7 +7,9 @@ import TextureEditor from '../../../Tabs/Scenery/CustomProps/TextureEditor/Textu
 // ── DDS preview cache + hook (mirrors CustomPropsTab) ────────────────────────
 const _ddsCache = {};
 function useDdsPreview(previewUrl) {
-  const [resolvedSrc, setResolvedSrc] = useState(previewUrl || null);
+  // a .dds never goes into <img> directly: the renderer may not load file:// and cannot decode DDS
+  const [resolvedSrc, setResolvedSrc] = useState(() =>
+    !previewUrl ? null : previewUrl.toLowerCase().endsWith('.dds') ? (_ddsCache[previewUrl] ?? null) : previewUrl);
   useEffect(() => {
     if (!previewUrl) { setResolvedSrc(null); return; }
     if (!previewUrl.toLowerCase().endsWith('.dds')) { setResolvedSrc(previewUrl); return; }
@@ -399,7 +401,7 @@ const handleTextureEditorBack = () => {
 return (
   <>
     {showTextureEditor && (
-      <PropTextureEditor
+      <TextureEditor
         selectedProps={pendingProps}
         onConfirm={handleTextureEditorConfirm}
         onBack={handleTextureEditorBack}

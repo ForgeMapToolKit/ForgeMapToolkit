@@ -136,7 +136,7 @@ export const CoordinateList = ({
             ))}
           </div>
         ))}
-        <div className="ctrl-action-row" style={{ marginTop: 'var(--space-sm)' }}>
+        <div className="ctrl-action-row">
           <button className="ctrl-btn-add" onClick={onAdd}>{addLabel}</button>
           {hasPlaced && (
             <button className="ctrl-btn-danger" onClick={onDeleteAll}>Delete All</button>

@@ -109,8 +109,8 @@
 }
 
 .rockerosion-tab ::selection {
-  background: var(--rockerosion-color);
-  color: #000;
+  background: var(--tab-color);
+  color: var(--text-on-accent);
 }
 
 input[type=number]::-webkit-inner-spin-button,

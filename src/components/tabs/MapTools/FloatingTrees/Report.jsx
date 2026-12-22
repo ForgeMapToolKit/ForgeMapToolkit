@@ -8,9 +8,9 @@ const VERDICT_CLASS = {
 };
 
 /**
- * Floating Trees · Section 04 — Report.
+ * Floating Trees · Section 05 — Report.
  * The run as plain text, plus the two ways out: clipboard, or a .txt beside the
- * map. This tab never writes into the map itself — the report is its only output.
+ * map. Writing into the map itself is Section 04's job, never this one's.
  */
 export default function FloatingTreesReport({
   reportText, hasScan, saveMsg, onCopy, onSave, verdict, counts, hotspotCount,

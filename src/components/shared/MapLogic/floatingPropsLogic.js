@@ -231,7 +231,7 @@ function findHotspots(findings) {
 
 const shortName = (p) => (p || '').replace(/\\/g, '/').split('/').pop() || '—';
 
-/** The run as plain text — the tab's only output; it never writes to the map. */
+/** The run as plain text. Read-only: moving props is floatprops-apply's job. */
 export function buildFloatingPropsReport({ mapName, scan, judged, tolerance, options }) {
   const L = [];
   const rule = '='.repeat(56);

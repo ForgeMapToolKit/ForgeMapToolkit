@@ -7,9 +7,9 @@ import { EntityCard, EntityCardGrid, AddTile, DropSlot } from '../../../Shared/U
 function CardSubsection({ title, initialOpen = false, children }) {
   const [open, setOpen] = useState(initialOpen);
   return (
-    <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 'var(--space-lg)' }}>
+    <div className="trace-subsection-block trace-subsection-block--tight" onClick={(e) => e.stopPropagation()}>
       <div className="trace-subsection" onClick={() => setOpen(o => !o)}>{title}</div>
-      {open && <div style={{ marginTop: 'var(--space-sm)' }}>{children}</div>}
+      {open && <div className="trace-subsection-body">{children}</div>}
     </div>
   );
 }
@@ -85,7 +85,7 @@ export default function TreesCards({
                     {/* Density & Diffusion — open state IS card.customValuesOpen: opening
                         this block is what activates the per-card override in generation,
                         exactly like the legacy tab-bar toggle did. */}
-                    <div style={{ marginTop: 'var(--space-lg)' }}>
+                    <div className="trace-subsection-block trace-subsection-block--tight">
                       <div
                         className="trace-subsection"
                         onClick={() => updatePropCard(idx, 'customValuesOpen', !card.customValuesOpen)}
@@ -93,7 +93,7 @@ export default function TreesCards({
                         Density &amp; Diffusion Override
                       </div>
                       {card.customValuesOpen && (
-                        <div className="tm-density-grid" style={{ marginTop: 'var(--space-sm)' }}>
+                        <div className="tm-density-grid trace-subsection-body">
                           <div className="ctrl-field">
                             <div className="ctrl-label">Density Multiplier</div>
                             <input
@@ -131,7 +131,7 @@ export default function TreesCards({
                           <span className="ctrl-toggle-label">Allow Spawn In Water</span>
                         </span>
                       </button>
-                      <div className="tm-density-grid" style={{ marginTop: 'var(--space-sm)' }}>
+                      <div className="tm-density-grid trace-subsection-body">
                         <div className="ctrl-field">
                           <div className="ctrl-label">Min Slope (°)</div>
                           <input
@@ -164,7 +164,7 @@ export default function TreesCards({
                         onChange={(file) => handleCardHeightmapFile(idx, file)}
                         onClear={() => clearCardHeightmap(idx)}
                       />
-                      <div className="ctrl-field" style={{ marginTop: 'var(--space-sm)' }}>
+                      <div className="ctrl-field trace-subsection-body">
                         <div className="ctrl-label">Treeline Cutoff (0–255) <span className="tm-slider-value">{card.customTreeline}</span></div>
                         <input type="range" min="0" max="255" step="1" value={card.customTreeline} onChange={(e) => updatePropCard(idx, 'customTreeline', e.target.value)} />
                         <input type="number" min="0" max="255" step="1" className="ctrl-input tm-slider-number" value={card.customTreeline} onChange={(e) => updatePropCard(idx, 'customTreeline', e.target.value)} />

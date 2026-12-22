@@ -196,6 +196,22 @@
   border-left: 2px solid var(--status-ok);
 }
 
+/* Co-op workspace offer — sits under the warning as the answer to it, so it
+   reads as a way forward rather than as a second alarm. No box of its own:
+   the option group and the meta button carry their own language already. */
+.mrot-prepare {
+  display:        flex;
+  flex-direction: column;
+  gap:            var(--space-md);
+  margin-top:     var(--space-md);
+}
+
+.mrot-prepare-lead {
+  font-size:   var(--text-lg);
+  line-height: 1.55;
+  color:       var(--ink-38);
+}
+
 /* ── 6. Accessibility ────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .map-rotator-tab *,

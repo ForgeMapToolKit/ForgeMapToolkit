@@ -6,15 +6,16 @@ import './RockErosion.css';
 import { luxuryAlert, luxuryConfirm } from '../../../Shared/Ui/Notifications/notifications';
 import { generateReadme as buildReadme, writeReadme } from '../../../../../utils/readmeGenerator';
 import PropsLibraryOverlay from '../../../Shared/Libraries/PropsLibrary/PropsLibrary';
-import RockErosionHelpModal from '../../HelpModals/RockErosion_help.jsx';
+import { RockErosionHelp, RockErosionHelpButton } from './Help.jsx';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
 import { MapPreview, MirrorDropdown } from '../../../Shared/Ui/EntityPanel/EntityPanel.jsx';
 import {
   ensureDir, writeFile, nextPropsLuaName, kmLabel,
   usePersistentState, useMapInfo, useScmapPreview,
-  loadImageChannel, sampleChannel, drawPlacementCanvas,
-  useTerrainData, createTerrainSampler,
+  loadImageChannel, drawPlacementCanvas,
+  useTerrainData, createTerrainSampler, finalizeMapName,
 } from '../../../Shared/MapLogic';
+import { generateRockMarkers, exclusionsFromMarkers, RULE_DEFAULTS } from './placement.js';
 import RockErosionConfiguration from './Configuration.jsx';
 import RockErosionChannels from './Channels.jsx';
 import RockErosionRules from './Rules.jsx';
@@ -26,17 +27,17 @@ const COORD_DECIMALS = 2;
 const ROTATION_DECIMALS = 4;
 
 const makeRule = () => ({
+  ...RULE_DEFAULTS,
   id: Date.now() + Math.random(),
   name: '',
   color: `hsl(${Math.floor(Math.random() * 360)}, 70%, 60%)`,
   blueprintPaths: [''],
   channelPrefs: {
-    slope:     { mode: 'ignore', strength: 50 },
-    flow:      { mode: 'ignore', strength: 50 },
-    curvature: { mode: 'ignore', strength: 50 },
+    slope:      { mode: 'ignore', strength: 100 },
+    flow:       { mode: 'ignore', strength: 100 },
+    curvature:  { mode: 'ignore', strength: 100 },
+    deposition: { mode: 'ignore', strength: 100 },
   },
-  density: 100,
-  diffusion: 0,
 });
 
 const availableColors = [
@@ -104,9 +105,6 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const [generationProgress, setGenerationProgress] = useState({ current: 0, total: 0, file: '' });
   const [activeSection, setActiveSection]   = useState('config');
   const [showHelp, setShowHelp]             = useState(false);
-  const [activeHelpTab, setActiveHelpTab]   = useState('guide');
-  const [helpSelected, setHelpSelected]     = useState(null);
-  const [activeAdvSubTab, setActiveAdvSubTab] = useState('workflow');
 
   // Erosion channels — Slope / Flow / Curvature / Deposition (gating + size),
   // each { dataURL, imageData, width, height, invert } or null. Heightmap is
@@ -118,171 +116,42 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const canvasContainerRef = useRef(null);
   const mirrorModeRef = useRef(null);
   const fileInputRef = useRef(null);
-  const mirrorModeValueRef = useRef(mirrorMode);
-  useEffect(() => { mirrorModeValueRef.current = mirrorMode; }, [mirrorMode]);
 
-  // ─── HELPERS ─────────────────────────────────────────────────────────────────
+  // Mexes and spawns from the map's _save.lua, kept clear of rocks.
+  const [exclusions, setExclusions] = useState([]);
+  useEffect(() => {
+    const name = (mapName || '').trim();
+    const folder = (mapsFolderPath || settings?.mapsFolder || '').trim();
+    if (!name || !folder) { setExclusions([]); return; }
+    let cancelled = false;
+    window.electronAPI.invoke('symmetry-read-map', { mapFolderPath: `${folder}\\${finalizeMapName(name)}`, includeMasks: false })
+      .then(res => { if (!cancelled) setExclusions(res?.success ? exclusionsFromMarkers(res.markers) : []); })
+      .catch(() => { if (!cancelled) setExclusions([]); });
+    return () => { cancelled = true; };
+  }, [mapName, mapsFolderPath, settings?.mapsFolder]);
 
-  const seededRandom = (seedVal) => {
-    const x = Math.sin(seedVal) * 10000;
-    return x - Math.floor(x);
-  };
+  const [placementWarnings, setPlacementWarnings] = useState([]);
 
-  const getBlueprintEconomy = (blueprintPath) => ({
-    mass:   blueprintMassMap[blueprintPath]   ?? null,
-    energy: blueprintEnergyMap[blueprintPath] ?? null,
-  });
-
-  const massToScale = (mass) => {
-    const values = Object.values(blueprintMassMap).filter(v => v != null && v > 0);
-    if (values.length === 0 || mass == null || mass <= 0) return 1;
-    const sorted  = [...values].sort((a, b) => a - b);
-    const median  = sorted[Math.floor(sorted.length / 2)];
-    if (median === 0) return 1;
-    const raw = Math.log(mass) / Math.log(median);
-    return Math.max(0.5, Math.min(1.75, raw));
-  };
-
-  // Deposition/Sediment reading (0-1) → visual size. No artificial noise —
-  // Gaea's real signal is read literally; size variety instead comes from
-  // this plus whichever blueprint (with its own mass) got picked below.
-  const getSizeFromDeposition = (value01) => 0.5 + value01 * 1.25;
-
-  // Downslope orientation from the heightmap — unchanged concept from the
-  // old tab, just resampled through the shared world→pixel mapping.
-  const getDownslopeOrientation = (worldX, worldZ, mapSizeNum, rngFn) => {
-    if (!heightmap?.imageData) return rngFn() * Math.PI * 2;
-    const { imageData, width, height } = heightmap;
-    const px = Math.min(width  - 1, Math.max(0, Math.round(((worldX - mapOffsetX) / mapSizeNum) * width)));
-    const py = Math.min(height - 1, Math.max(0, Math.round(((worldZ - mapOffsetY) / mapSizeNum) * height)));
-    const getH = (x, y) => {
-      if (x < 0 || x >= width || y < 0 || y >= height) return 0;
-      return imageData.data[(y * width + x) * 4];
-    };
-    const dx = (getH(px + 1, py) - getH(px - 1, py)) / 2;
-    const dy = (getH(px, py + 1) - getH(px, py - 1)) / 2;
-    const downslopeAngle = Math.atan2(-dy, -dx);
-    const variation = (rngFn() - 0.5) * (Math.PI / 3);
-    return downslopeAngle + Math.PI / 2 + variation;
-  };
-
-  // ─── PLACEMENT ALGORITHM ─────────────────────────────────────────────────────
-  // One shared jittered world-space grid, one seeded RNG stream, read by every
-  // rule — this is what makes rules spatially coherent with each other (the
-  // old tab's Debris/Scree cards each sampled their own independent grid at
-  // their own spawn-map's pixel resolution, so categories didn't actually
-  // relate to one another spatially).
+  // ─── PLACEMENT ───────────────────────────────────────────────────────────────
+  // The algorithm lives in placement.js (rockfall below cliffs, mask scatter).
 
   const generateMarkers = () => {
-    const mapSizeNum = parseFloat(mapSize) || 1024;
-    const res = Math.max(1, parseInt(gridResolution || '128', 10));
-    const cell = mapSizeNum / res;
-    let rngSeed = seed;
-    const rng = () => { rngSeed += 1; return seededRandom(rngSeed); };
-
-    const factor = (pref, value) => {
-      if (!pref || pref.mode === 'ignore' || value == null) return 1;
-      const strength = Math.max(0, Math.min(100, parseFloat(pref.strength) || 0)) / 100;
-      const directed = pref.mode === 'preferHigh' ? value : 1 - value;
-      return (1 - strength) + directed * strength;
-    };
-
-    const markers = [];
-
-    for (let gz = 0; gz < res; gz++) {
-      for (let gx = 0; gx < res; gx++) {
-        const worldX = mapOffsetX + (gx + rng()) * cell;
-        const worldZ = mapOffsetY + (gz + rng()) * cell;
-
-        // Prefer a manually-uploaded Gaea slope export when present; otherwise
-        // fall back to the real heightmap gradient straight out of the .scmap,
-        // so the slope preference works even without an external Gaea pass.
-        const slopeVal       = channels.slope
-          ? sampleChannel(channels.slope, worldX, worldZ, mapSizeNum, mapOffsetX, mapOffsetY, channels.slope?.invert)
-          : (terrainSampler ? Math.min(1, terrainSampler.sampleSlopeDegrees(worldX, worldZ) / 90) : null);
-        const flowVal       = sampleChannel(channels.flow,       worldX, worldZ, mapSizeNum, mapOffsetX, mapOffsetY, channels.flow?.invert);
-        const curvatureVal  = sampleChannel(channels.curvature,  worldX, worldZ, mapSizeNum, mapOffsetX, mapOffsetY, channels.curvature?.invert);
-        const depositionVal = sampleChannel(channels.deposition, worldX, worldZ, mapSizeNum, mapOffsetX, mapOffsetY, channels.deposition?.invert);
-
-        for (const rule of rules) {
-          const valid = rule.blueprintPaths.filter(p => p && p.trim());
-          if (valid.length === 0) continue;
-
-          const density = Math.max(0, Math.min(100, parseFloat(rule.density) || 0)) / 100;
-          const prob = density
-            * factor(rule.channelPrefs.slope, slopeVal)
-            * factor(rule.channelPrefs.flow, flowVal)
-            * factor(rule.channelPrefs.curvature, curvatureVal);
-
-          if (rng() > Math.min(1, prob)) continue;
-
-          const selectedSize = depositionVal != null
-            ? getSizeFromDeposition(depositionVal)
-            : 1;
-
-          const blueprint = valid[Math.floor(rng() * valid.length)];
-          const { mass, energy } = getBlueprintEconomy(blueprint);
-          const combinedSize = selectedSize * massToScale(mass);
-
-          const diffAmt = Math.max(0, Math.min(100, parseFloat(rule.diffusion) || 0)) / 100;
-          let finalX = worldX, finalZ = worldZ;
-          if (diffAmt > 0) {
-            const rX = mapOffsetX + rng() * mapSizeNum;
-            const rZ = mapOffsetY + rng() * mapSizeNum;
-            finalX = worldX * (1 - diffAmt) + rX * diffAmt;
-            finalZ = worldZ * (1 - diffAmt) + rZ * diffAmt;
-          }
-
-          const heading = getDownslopeOrientation(worldX, worldZ, mapSizeNum, rng);
-
-          rngSeed += 1;
-          markers.push({
-            id: rngSeed, x: finalX, y: terrainSampler ? terrainSampler.sampleHeight(finalX, finalZ) : 0, z: finalZ, heading, blueprint,
-            ruleId: rule.id, ruleName: rule.name, color: rule.color,
-            size: combinedSize, mass, energy,
-          });
-        }
-      }
-    }
-
-    // Mirror pass — ported unchanged from the old tab.
-    const currentMirror = mirrorModeValueRef.current;
-    if (currentMirror !== 'none') {
-      const baseMarkers = [...markers];
-      baseMarkers.forEach(m => {
-        let mx, mz, mHeading;
-        switch (currentMirror) {
-          case 'diagonal':
-            mx = (2 * mapOffsetX + mapSizeNum) - m.x;
-            mz = (2 * mapOffsetY + mapSizeNum) - m.z;
-            mHeading = -m.heading;
-            break;
-          case 'horizontal':
-            mx = m.x;
-            mz = (2 * mapOffsetY + mapSizeNum) - m.z;
-            mHeading = -m.heading;
-            break;
-          case 'vertical':
-            mx = (2 * mapOffsetX + mapSizeNum) - m.x;
-            mz = m.z;
-            mHeading = Math.PI - m.heading;
-            break;
-          default:
-            return;
-        }
-        mHeading = ((mHeading % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-        const my = terrainSampler ? terrainSampler.sampleHeight(mx, mz) : m.y;
-        markers.push({ ...m, id: m.id + 0.5, x: mx, y: my, z: mz, heading: mHeading, isMirrored: true });
-      });
-    }
-
+    const { markers, warnings } = generateRockMarkers({
+      rules, channels, terrainSampler, heightmap,
+      mapSize, offsetX: mapOffsetX, offsetY: mapOffsetY,
+      mirrorMode,
+      gridResolution, seed, exclusions,
+      massOf:   (bp) => blueprintMassMap[bp]   ?? null,
+      energyOf: (bp) => blueprintEnergyMap[bp] ?? null,
+    });
+    setPlacementWarnings(warnings);
     setRockMarkers(markers);
   };
 
   useEffect(() => {
     generateMarkers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rules, channels, heightmap, seed, gridResolution, mapSize, mapOffsetX, mapOffsetY, mirrorMode, terrainSampler]);
+  }, [rules, channels, heightmap, seed, gridResolution, mapSize, mapOffsetX, mapOffsetY, mirrorMode, terrainSampler, exclusions, blueprintMassMap]);
 
   const handleRandomize = () => setSeed(Date.now());
 
@@ -670,9 +539,17 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       onLegendSelect={(id, idx) => setSelectedRule(idx)}
       hint={isGenerating
         ? `${generationProgress.file} (${generationProgress.current}/${generationProgress.total})`
-        : `${rockMarkers.length} rocks · ${mirrorMode !== 'none' ? `${mirrorMode} mirror active` : 'no mirror'}`}
+        : `${rockMarkers.length} rocks · ${mirrorMode !== 'none' ? `${mirrorMode} mirror active` : 'no mirror'}`
+          + (placementWarnings.length ? ` · ${placementWarnings.join(' · ')}` : '')}
     />
   );
+
+  const sections = [
+    { id: 'config',   index: '01', label: 'Configuration',   desc: 'Set the map name, grid resolution and size variance.', done: !!mapName.trim() },
+    { id: 'channels', index: '02', label: 'Erosion Channels', desc: "Upload Gaea's slope, flow, curvature, deposition and heightmap exports.", done: Object.values(channels).some(Boolean) },
+    { id: 'rules',    index: '03', label: 'Placement Rules',  desc: 'Define named rules — rockfall below the cliffs or a mask scatter, each with its blueprint pool.', count: rockMarkers.length, done: rules.some(r => r.blueprintPaths.some(p => p.trim())) },
+    { id: 'export',   index: '04', label: 'Export',          desc: 'Generate rock props and inject them into the .scmap.' },
+  ];
 
   return (
     <div className="rockerosion-tab trace-tab">
@@ -688,28 +565,11 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       )}
 
       {showLibrary === null && (
-        <button className="help-btn" onClick={() => setShowHelp(true)} title="Help">?</button>
-      )}
-
-      {showHelp && (
-        <RockErosionHelpModal
-          onClose={() => setShowHelp(false)}
-          activeHelpTab={activeHelpTab}
-          setActiveHelpTab={setActiveHelpTab}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-          activeAdvSubTab={activeAdvSubTab}
-          setActiveAdvSubTab={setActiveAdvSubTab}
-        />
+        <RockErosionHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
       )}
 
       <TabLayout
-        sections={[
-          { id: 'config',   index: '01', label: 'Configuration',   desc: 'Set the map name, grid resolution and size variance.', done: !!mapName.trim() },
-          { id: 'channels', index: '02', label: 'Erosion Channels', desc: "Upload Gaea's slope, flow, curvature, deposition and heightmap exports.", done: Object.values(channels).some(Boolean) },
-          { id: 'rules',    index: '03', label: 'Placement Rules',  desc: 'Define named rules — each a channel preference + blueprint pool.', count: rockMarkers.length, done: rules.some(r => r.blueprintPaths.some(p => p.trim())) },
-          { id: 'export',   index: '04', label: 'Export',          desc: 'Generate rock props and inject them into the .scmap.' },
-        ]}
+        sections={sections}
         activeSection={activeSection}
         onSelect={setActiveSection}
         asideSlot={previewSlot}
@@ -719,6 +579,13 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       >
         {sectionContent[activeSection]}
       </TabLayout>
+
+      <RockErosionHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={sections.find(sec => sec.id === activeSection)?.label || ''}
+        mapContext={mapName}
+      />
     </div>
   );
 };

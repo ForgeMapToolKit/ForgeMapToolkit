@@ -18,11 +18,6 @@ export const CirrusLayerDiagram = ({ layers, cirrusMult }) => {
     const t = Math.max(0, Math.min(1, (Math.log10(v) - Math.log10(0.00005)) / (Math.log10(0.01) - Math.log10(0.00005))));
     return Math.round(8 + t * 80);
   };
-  const S = {
-    label: { fontSize:'0.6rem', letterSpacing:'0.07em', textTransform:'uppercase', color:'rgba(255,255,255,0.28)' },
-    mono:  { fontFamily:'monospace' },
-  };
-
   return (
     <div>
       {layers.map((layer, i) => {
@@ -35,37 +30,39 @@ export const CirrusLayerDiagram = ({ layers, cirrusMult }) => {
         const len   = Math.sqrt(dx*dx + dz*dz) || 1;
         const ndx   = dx/len, ndz = dz/len;
         const bx    = freqBar(fx), by = freqBar(fy);
+        // Faster layers read brighter — the value's ink is the read-out.
+        const speedInk = Math.round(0.3 + Math.min(Math.abs(speed) / 10, 1) * 0.7 * 10) / 10;
 
         return (
-          <div key={layer.id} className="sb-cirrus-layer-box" style={{ '--layer-color': col, borderLeftColor: col }}>
+          <div key={layer.id} className="sb-cirrus-layer-box" style={{ '--layer-color': col }}>
             <div>
-              <div style={{display:'flex',alignItems:'center',gap:'7px',marginBottom:'8px'}}>
-                <span style={{color:col,fontWeight:700,fontSize:'0.78rem',fontFamily:'monospace'}}>L{i+1}</span>
+              <div className="sb-ci-head">
+                <span className="sb-ci-id">L{i+1}</span>
                 <span className="ctrl-label">channel {['R','G','B','A'][i] ?? i+1}</span>
               </div>
-              <div style={{display:'flex',alignItems:'center',gap:'6px',marginBottom:'4px'}}>
-                <span style={{...S.label,width:'40px'}}>freq X</span>
-                <div style={{width:`${bx}px`,height:'4px',background:col,opacity:0.75,borderRadius:'2px',flexShrink:0}}/>
-                <span style={{fontSize:'0.65rem',...S.mono,color:'rgba(255,255,255,0.55)'}}>{fx.toExponential(3)}</span>
+              <div className="sb-ci-row">
+                <span className="sb-ci-label sb-ci-label--fixed">freq X</span>
+                <div className="sb-ci-bar" style={{ width: `${bx}px` }}/>
+                <span className="sb-ci-val">{fx.toExponential(3)}</span>
               </div>
-              <div style={{display:'flex',alignItems:'center',gap:'6px',marginBottom:'7px'}}>
-                <span style={{...S.label,width:'40px'}}>freq Y</span>
-                <div style={{width:`${by}px`,height:'4px',background:col,opacity:0.75,borderRadius:'2px',flexShrink:0}}/>
-                <span style={{fontSize:'0.65rem',...S.mono,color:'rgba(255,255,255,0.55)'}}>{fy.toExponential(3)}</span>
+              <div className="sb-ci-row sb-ci-row--last">
+                <span className="sb-ci-label sb-ci-label--fixed">freq Y</span>
+                <div className="sb-ci-bar" style={{ width: `${by}px` }}/>
+                <span className="sb-ci-val">{fy.toExponential(3)}</span>
               </div>
-              <div style={{display:'flex',gap:'16px'}}>
+              <div className="sb-ci-stats">
                 <div>
-                  <span style={{...S.label}}>speed</span>
-                  <span style={{fontSize:'0.68rem',...S.mono,color:`rgba(255,255,255,${Math.round(0.3+Math.min(Math.abs(speed)/10,1)*0.7*10)/10})`,display:'block',marginTop:'1px'}}>{speed}</span>
+                  <span className="sb-ci-label">speed</span>
+                  <span className="sb-ci-val sb-ci-val--block" style={{ opacity: speedInk }}>{speed}</span>
                 </div>
                 <div>
-                  <span style={{...S.label}}>direction</span>
-                  <span style={{fontSize:'0.68rem',...S.mono,color:'rgba(255,255,255,0.55)',display:'block',marginTop:'1px'}}>{ndx.toFixed(2)}, {ndz.toFixed(2)}</span>
+                  <span className="sb-ci-label">direction</span>
+                  <span className="sb-ci-val sb-ci-val--block">{ndx.toFixed(2)}, {ndz.toFixed(2)}</span>
                 </div>
               </div>
             </div>
-            {/* Direction arrow */}
-            <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'52px'}}>
+            {/* Direction arrow — drawn in the layer's data colour (§7 Role 2) */}
+            <div className="sb-ci-arrow">
               <svg width="40" height="40" viewBox="-1 -1 2 2">
                 <circle cx="0" cy="0" r="0.9" fill="none" stroke={`${col}40`} strokeWidth="0.08"/>
                 <line x1="0" y1="0" x2={ndx*0.75} y2={-ndz*0.75} stroke={col} strokeWidth="0.12" strokeLinecap="round"/>
@@ -79,17 +76,17 @@ export const CirrusLayerDiagram = ({ layers, cirrusMult }) => {
 
       {/* Masking chain */}
       {layers.length > 1 && (
-        <div style={{marginTop:'10px',padding:'9px 12px',background:'rgba(255,255,255,0.02)',border:'1px solid rgba(255,255,255,0.06)',fontSize:'0.65rem',lineHeight:'1.9'}}>
-          <div style={{color:'rgba(255,255,255,0.35)',fontWeight:600,letterSpacing:'0.08em',textTransform:'uppercase',fontSize:'0.6rem',marginBottom:'4px'}}>Masking Chain</div>
+        <div className="sb-ci-chain">
+          <div className="sb-ci-chain-title">Masking Chain</div>
           {layers.map((_, i) => (
             <React.Fragment key={i}>
-              <span style={{color:PLANET_UV_COLORS[i%PLANET_UV_COLORS.length],fontWeight:700,fontFamily:'monospace'}}>L{i+1}</span>
-              {i < layers.length-1 && <span style={{color:'rgba(255,255,255,0.22)',margin:'0 4px'}}>×</span>}
+              <span className="sb-ci-id" style={{ '--layer-color': PLANET_UV_COLORS[i % PLANET_UV_COLORS.length] }}>L{i+1}</span>
+              {i < layers.length-1 && <span className="sb-ci-chain-op">×</span>}
             </React.Fragment>
           ))}
-          <span style={{color:'rgba(255,255,255,0.22)',margin:'0 4px'}}>×</span>
-          <span style={{color:'var(--skybox-generator-color)',fontFamily:'monospace'}}>{parseFloat(cirrusMult)||1.8}</span>
-          <span style={{color:'rgba(255,255,255,0.35)',marginLeft:'6px',fontSize:'0.6rem'}}>→ cloud opacity</span>
+          <span className="sb-ci-chain-op">×</span>
+          <span className="sb-ci-chain-mult">{parseFloat(cirrusMult)||1.8}</span>
+          <span className="sb-ci-chain-note">→ cloud opacity</span>
         </div>
       )}
     </div>
@@ -134,7 +131,7 @@ const Cirrus = ({
             {customPresets.map(preset => (
               <div key={preset.id} className="sb-cirrus-preset-custom-row">
                 <button
-                  className={`sb-cirrus-preset-btn custom${activePresetId === preset.id ? ' active' : ''}`}
+                  className={`sb-cirrus-preset-btn${activePresetId === preset.id ? ' active' : ''}`}
                   onClick={() => onApplyPreset(preset)}
                 >
                   ★ {preset.label}
@@ -232,7 +229,7 @@ const Cirrus = ({
               </div>
               <div className="ctrl-field">
                 <div className="ctrl-label">Import from JSON / Lua (optional)</div>
-                <textarea className="ctrl-input ctrl-input--text sb-textarea" rows={4} value={importText}
+                <textarea className={`ctrl-input ctrl-input--text sb-textarea${importDragOver ? ' is-dragover' : ''}`} rows={4} value={importText}
                   onChange={e=>{setImportText(e.target.value);setImportError('');}}
                   onDragOver={e=>{e.preventDefault();setImportDragOver(true);}}
                   onDragLeave={()=>setImportDragOver(false)}
@@ -241,9 +238,8 @@ const Cirrus = ({
                     const text=e.dataTransfer.getData('text');
                     if(text){setImportText(text);const res=parseCirrusFromText(text);if(!res)setImportError('Could not parse.');}
                   }}
-                  style={{outline:importDragOver?'1px solid var(--skybox-generator-color)':'none'}}
                   placeholder="Paste skybox JSON or Lua here…"/>
-                {importError && <p className="sb-field-help" style={{color:'rgba(255,80,80,0.9)'}}>{importError}</p>}
+                {importError && <p className="sb-field-help sb-field-help--err">{importError}</p>}
               </div>
               <button className="ctrl-btn-add" onClick={onSaveCustomPreset} disabled={!newPresetName.trim()}>
                 Save Preset

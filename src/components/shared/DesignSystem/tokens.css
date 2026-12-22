@@ -380,6 +380,11 @@
   --floatingtrees-glow:        rgba(157, 179, 140, 0.30);
   --floatingtrees-glow-strong: rgba(157, 179, 140, 0.55);
 
+  /* Version Converter — Terracotta */
+  --versionconverter-color:       #E27D60;
+  --versionconverter-glow:        rgba(226, 125, 96, 0.30);
+  --versionconverter-glow-strong: rgba(226, 125, 96, 0.55);
+
   /* Preview Image — Pink */
   --previewimage-color:       #FF007A;
   --previewimage-glow:        rgba(255, 0, 122, 0.25);
@@ -440,7 +445,6 @@
   --civilians-color:       var(--scmaptool-color);        /* legacy yellow [ForgeMapToolkit] */
   --civilians-glow:        var(--scmaptool-glow);
   --civilians-glow-strong: var(--scmaptool-glow-strong);
-  --skybox-color: var(--skybox-generator-color); /* History.jsx typo      */
   --gt-color:     var(--adaptivemaphelper-color);/* AdaptiveMapHelper      */
   --amh-glow:        var(--adaptivemaphelper-glow);
   --amh-glow-strong: var(--adaptivemaphelper-glow-strong);

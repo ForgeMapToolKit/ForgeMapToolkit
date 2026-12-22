@@ -10,9 +10,6 @@
      5. UV atlas canvas (aside)
      6. Y-curve editor (Configuration)
      7. Accessibility
-     8. LEGACY — consumed only by Stars_help.jsx's static mockup, which
-        still documents the pre-migration UI. Follow-up: rewrite the
-        help guide onto the live markup, then delete this block.
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── 1. Tab root ─────────────────────────────────────────────────── */
@@ -88,8 +85,8 @@
   height:        14px;
   border-radius: 50%;
   background:    var(--tab-color);
-  border:        2px solid rgba(0, 0, 0, 0.6);
-  box-shadow:    0 0 8px var(--tab-glow), 0 0 0 1px rgba(255,255,255,0.1);
+  border:        2px solid color-mix(in srgb, var(--shade-pure) 60%, transparent);
+  box-shadow:    0 0 8px var(--tab-glow), 0 0 0 1px var(--line-strong);
   cursor:        pointer;
   transition:    box-shadow 0.2s, transform 0.15s, background 0.2s;
 }
@@ -98,7 +95,7 @@
 .st-range::-moz-range-thumb {
   width: 14px; height: 14px; border-radius: 50%;
   background: var(--tab-color);
-  border:     2px solid rgba(0, 0, 0, 0.6);
+  border:     2px solid color-mix(in srgb, var(--shade-pure) 60%, transparent);
   box-shadow: 0 0 8px var(--tab-glow);
   cursor:     pointer;
   transition: box-shadow 0.2s, transform 0.15s;
@@ -118,34 +115,40 @@
 
 /* ── 4. Exclusion zone canvas (aside) ─────────────────────────────── */
 
+/* Zone row — one edge in the zone's data colour (§7 Role 2: the same red
+   the canvas draws the zone in), no generic frame. Selection adds a faint
+   wash of that same colour instead of a four-sided outline. */
 .st-ex-info {
+  --zone-color: rgb(255, 64, 64); /* the zone red the canvas draws */
   display:       flex;
   align-items:   center;
-  gap:           12px;
-  margin-bottom: 8px;
-  padding:       9px 14px;
-  background:    rgba(255, 50, 50, 0.06);
-  border:        1px solid rgba(255, 50, 50, 0.18);
+  gap:           var(--space-sm);
+  margin-bottom: var(--space-xs);
+  padding:       var(--space-xs) var(--space-md);
+  border-left:   1px solid color-mix(in srgb, var(--zone-color) 45%, transparent);
   font-size:     0.8rem;
+  cursor:        pointer;
 }
-.st-ex-info-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 80, 80, 0.8); white-space: nowrap; }
-.st-ex-info-code  { font-family: var(--font-mono); font-size: 0.8rem; color: rgba(255, 150, 150, 0.9); }
+.st-ex-info.is-selected {
+  border-left-color: color-mix(in srgb, var(--zone-color) 90%, transparent);
+  background:        color-mix(in srgb, var(--zone-color) 6%, transparent);
+}
+.st-ex-info-label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: color-mix(in srgb, var(--zone-color) 80%, transparent); white-space: nowrap; }
+.st-ex-info-code  { font-family: var(--font-mono); font-size: 0.8rem; color: color-mix(in srgb, var(--zone-color) 55%, var(--ink-100)); }
 
 /* Capped: the aside column is a fixed 560-820px — a full-width square
    canvas would dominate it. */
 .stc-ex-wrap   { overflow: hidden; position: relative; width: 100%; max-width: 560px; aspect-ratio: 1 / 1; margin: 0 auto; }
 .stc-ex-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 
-/* Pending-zone notice — machined "station" background + top-edge tick. */
+/* Pending-zone notice — accent-tinted surface + top-edge tick; the tick is
+   its one edge, so no neutral frame around it (§5). */
 .st-ex-confirm-bar {
   position: relative;
   display: flex; align-items: center; gap: var(--space-md);
   margin-bottom: var(--space-md);
   padding: var(--space-sm) var(--space-md);
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--tab-color) 8%, transparent),
-    rgba(255,255,255,0.006));
-  border: 1px solid var(--ink-14);
+  background: linear-gradient(180deg, var(--surface-accent-ghost), transparent);
 }
 .st-ex-confirm-bar::before {
   content: '';
@@ -162,8 +165,8 @@
 .st-uv-grid {
   position: absolute; inset: 0; pointer-events: none;
   background-image:
-    repeating-linear-gradient(to right, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 25%),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 25%);
+    repeating-linear-gradient(to right, var(--line-soft) 0, var(--line-soft) 1px, transparent 1px, transparent 25%),
+    repeating-linear-gradient(to bottom, var(--line-soft) 0, var(--line-soft) 1px, transparent 1px, transparent 25%);
 }
 .st-uv-corner-label {
   position: absolute;
@@ -193,7 +196,7 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: rgba(10, 10, 14, 0.85);
+  background: var(--surface-overlay);
   border: 1.5px solid var(--marker-color, var(--tab-color));
   color: var(--marker-color, var(--tab-color));
   font-family: var(--font-mono);
@@ -216,8 +219,8 @@
 .st-curve-grid {
   position: absolute; inset: 0;
   background-image:
-    repeating-linear-gradient(to right, rgba(255,255,255,0.03) 0, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 12.5%),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,0.03) 0, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 12.5%);
+    repeating-linear-gradient(to right, var(--surface-ghost) 0, var(--surface-ghost) 1px, transparent 1px, transparent 12.5%),
+    repeating-linear-gradient(to bottom, var(--surface-ghost) 0, var(--surface-ghost) 1px, transparent 1px, transparent 12.5%);
 }
 .st-curve-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 
@@ -266,94 +269,3 @@
 @media (max-width: 768px) {
   .st-cfg-row { grid-template-columns: 1fr; }
 }
-
-/* ── 8. LEGACY — Stars_help.jsx static mockup only ────────────────────
-   The help guide still illustrates the pre-migration form-group/
-   section-card UI with its own bespoke class names. None of these are
-   used by the live tab anymore. Left in place so the help modal doesn't
-   render unstyled; delete once Stars_help.jsx is rewritten onto the
-   current ctrl-*/mp-*/ec-* markup (same follow-up already tracked for
-   RockErosion_help.jsx / Trees_help.jsx / Props_help.jsx). */
-
-.st-config-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px 24px;
-}
-.st-split-input {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.st-subsection-divider {
-  border: none;
-  border-top: 1px solid var(--line-faint, rgba(255,255,255,0.06));
-  margin: 14px 0;
-}
-.st-seed-row {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.st-uv-table-header,
-.st-uv-table-row {
-  display: grid;
-  grid-template-columns: 18px 1fr 1fr 1fr 1fr 1fr 28px;
-  gap: 6px;
-  align-items: center;
-}
-.st-uv-table-header { margin-bottom: 6px; padding: 0 2px; }
-.st-uv-table-header > div {
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-35, rgba(255,255,255,0.35));
-  text-align: center;
-}
-.st-uv-table-row { margin-bottom: 6px; }
-.st-uv-col-color { display: flex; align-items: center; justify-content: center; }
-.st-uv-col-field, .st-uv-col-weight { min-width: 0; }
-.st-uv-cell-input { padding: 8px 6px !important; text-align: center; font-size: 0.8rem !important; width: 100%; }
-.st-uv-col-del { display: flex; align-items: center; justify-content: center; }
-.st-uv-legend-dot {
-  width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
-  border: 1.5px solid var(--ink-25, rgba(255,255,255,0.25));
-}
-.st-ex-zone-list { margin-bottom: 12px; }
-.st-ex-zone-item {
-  display: flex; align-items: center; gap: 12px;
-  margin-bottom: 6px; padding: 9px 14px;
-  background: rgba(255, 50, 50, 0.06);
-  border: 1px solid rgba(255, 50, 50, 0.18);
-  font-size: 0.8rem;
-}
-.st-ex-zone-label {
-  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
-  color: rgba(255, 80, 80, 0.8); white-space: nowrap;
-}
-.st-ex-zone-coords { font-family: var(--font-mono); font-size: 0.78rem; color: rgba(255, 150, 150, 0.9); flex: 1; }
-.st-upload-area {
-  border: 2px dashed var(--ink-16);
-  padding: 20px 24px;
-  text-align: center;
-  cursor: pointer;
-  margin-bottom: 14px;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  font-size: 0.82rem;
-  color: var(--ink-40, rgba(255,255,255,0.4));
-}
-.st-upload-icon { font-size: 1.6rem; }
-.st-toggle-label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-.st-toggle-input { display: none; }
-.st-toggle-track {
-  width: 34px; height: 18px; border-radius: 10px;
-  background: var(--ink-16); position: relative; transition: background 0.2s ease;
-}
-.st-toggle-thumb {
-  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--ink-55); transition: left 0.2s ease, background 0.2s ease;
-}
-.st-toggle-input:checked + .st-toggle-track { background: color-mix(in srgb, var(--tab-color) 45%, transparent); }
-.st-toggle-input:checked + .st-toggle-track .st-toggle-thumb { left: 18px; background: var(--tab-color); }
-.st-toggle-text { font-size: 0.8rem; color: var(--ink-55); }

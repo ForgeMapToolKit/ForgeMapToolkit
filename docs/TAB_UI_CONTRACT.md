@@ -35,30 +35,27 @@ Compliance is measured mechanically by `npm run lint:design`
 | **BOXED** | §5 violation: neutral surface *and* neutral border at once, or four generic neutral sides | no — §5 sanctions functional boxes |
 | **LITERAL** | raw hex/`rgba()` where a token exists; reported as a per-file count | no — §7 Role 2 data colors are a legitimate exception |
 
-**Measured 2026-07-26 — `orphan 207 · foreign 1 · boxed 270 · 43 files with literals`.**
+**Measured 2026-10-30 — `orphan 19 · foreign 0 · boxed 147 · 30 files with literals`.**
 
-*The two BOXED added since the previous measurement are the 3D Viewer's viewport frame
-and drop target — both sanctioned outlines (§12, §5), not regressions.*
-
-Where it sits, worst first:
+Every routed tab is now on the system: all of them render through `TabLayout` or one of
+the documented exceptions (TAB_CONTRACT scope note), all of them use `HelpPanel`, and
+`tabs/HelpModals/` is gone. What the linter still reports sits almost entirely *outside*
+the live tabs:
 
 | Area | orphan | boxed | Note |
 |---|---|---|---|
-| `tabs/HelpModals/` (13 files) | ~180 | 0 | the single largest block — legacy help modals, not on `HelpPanel` (TAB_CONTRACT §7) |
-| `shared/` | 10 | 78 | shared surface; every fix here pays out across all tabs |
-| `Scenery/CustomProps` | 5 | 49 | the least-compliant live tab |
-| `Community/Guides/GuideSection.css` | 0 | 53 | v2, not yet routed — expected |
-| `Community/Contributions` | 7 | 14 | |
-| `MapTools/AdaptiveMapHelper` | 0 | 19 | |
-| `System/History` | 0 | 12 | |
-| `System/Settings` | 0 | 11 | own shell, exempt from `TabLayout` but not from this contract |
+| `shared/` | 10 | 78 | shared surface (libraries, ColorPicker, EntityPanel, `shared.css`); every fix here pays out across all tabs |
+| `Community/Guides/GuideSection.css` | 6 | 53 | v2, not yet routed — expected |
 | `CoOp/CoOp.css` | 0 | 9 | dead code (PROJECT_STRUCTURE.md) |
-| `Emitter/{Wreckage,Props,Emitter}` | 0–7 | 2 each | the cleanest live tabs |
-| `Emitter/TerrainType`, `Scenery/{RockErosion,Trees}`, `Textures/{TextureEditor,WaveNormals}`, `MapTools/{Scmap,BiomeChanger,FloatingTrees}`, `System/CliTerminal` | 0 | 0 | fully clean |
+| `core/` (Footer, Navbar) | 1 | 4 | suite chrome, not tab surface |
+| `Community/Contributions` | 0 | 3 | all three sanctioned: a spinner track and two tier badges whose border is the tier's data colour (§5, §7 Role 2) |
+| `MapTools/PreviewImage`, `Textures/Viewer3D` | 1 each | 0 | false positives — a template-literal modifier (`pi-step--${state}`, `v3-body--${workspace}`) the linter cannot expand |
+| every other routed tab | 0 | 0 | clean |
 
-Read the table as a work queue, not a verdict. The two hard failures (ORPHAN, FOREIGN)
-concentrate almost entirely in `HelpModals/`; migrating a tab to `HelpPanel` clears its
-block in one move.
+Literals left in live tab stylesheets are data or state colours by design: History's diff
+colours, the Texture Editor / 3D Viewer node-state colours (§11), Contributions' approved
+green, the Skybox/Stars exclusion-zone red (one declaration each, everything else derives
+from it via `color-mix()`), and comment text.
 
 ---
 
@@ -450,6 +447,18 @@ and it never goes away, because it is true of every frame.
 ---
 
 ## CHANGELOG
+
+**2026-10-30 — compliance re-measured after the last tabs moved onto the system.** No
+rule changed. The 13 legacy `HelpModals/*_help.jsx` were replaced by per-tab `Help.jsx` on
+`HelpPanel`, which cleared the ~180-finding ORPHAN block. The CustomProps texture
+sub-editor — the last live surface still styled inline, with a hard-coded green accent and
+a runtime `<style>` block — now runs on `TextureEditor.css` and `var(--tab-color)`; its
+section headers lost their full-width rule (§4), its note box keeps one edge (§5), and only
+the R/G/B tint channels keep their own colour (§7 Role 2). Its unused
+`TextureAdjustOverlay` component was deleted. New shared modifiers replace inline layout
+that several tabs repeated: `.trace-subsection-block`/`-body`/`-list` (`trace.css`),
+`.ctrl-action-row--end`/`--between` and `.ctrl-option-group--row` (`primitives.css`).
+Header updated to `orphan 19 · foreign 0 · boxed 147 · 30 files with literals`.
 
 **2026-07-26 — compliance table extended for Floating Trees.** No rule changed, and no new
 clause was needed: the tab is ordinary X·half tab surface under §4/§5. Two calls worth

@@ -16,12 +16,12 @@ function EmitterToggleBlock({ card, cardIdx, emitterPaths, toggleCardEmitter, ge
   const activeCount = (card.cardEmitters || []).filter(p => validPaths.includes(p)).length;
 
   return (
-    <div onClick={e => e.stopPropagation()} style={{ marginTop: 'var(--space-xl)' }}>
+    <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
       <div className="trace-subsection" onClick={() => setOpen(o => !o)}>
         Emitters ({activeCount} / {validPaths.length})
       </div>
       {open && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: 'var(--space-sm)' }}>
+        <div className="trace-subsection-list trace-subsection-body">
           {validPaths.length === 0 ? (
             <span className="field-hint">No emitters configured in Configuration.</span>
           ) : validPaths.map((path, pi) => {
@@ -55,7 +55,7 @@ function GridPlacementBlock({ card, cardIdx, updateCard, handleGenerateGrid }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div onClick={e => e.stopPropagation()} style={{ marginTop: 'var(--space-xl)' }}>
+    <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
       <div className="trace-subsection" onClick={() => setOpen(o => !o)}>
         Grid Placement
       </div>
@@ -84,7 +84,7 @@ function GridPlacementBlock({ card, cardIdx, updateCard, handleGenerateGrid }) {
             />
           </div>
         </div>
-        <div className="ctrl-action-row" style={{ marginTop: 'var(--space-sm)' }}>
+        <div className="ctrl-action-row trace-subsection-body">
           <button
             className="ctrl-btn-add"
             disabled={!card.gridStepX || !card.gridStepZ}
@@ -161,7 +161,7 @@ export default function EmitterEmitters({
         <div className="ctrl-content">
 
           {emitterCards.length >= 1 && (
-            <div className="ctrl-action-row" style={{ justifyContent: 'flex-end' }}>
+            <div className="ctrl-action-row ctrl-action-row--end">
               <button className="ctrl-btn-danger" onClick={deleteAllEmitterCards}>Delete All</button>
             </div>
           )}
@@ -213,7 +213,7 @@ export default function EmitterEmitters({
                   />
 
                   {/* Coordinates */}
-                  <div style={{ marginTop: 'var(--space-xl)' }}>
+                  <div className="trace-subsection-block">
                     <CoordinateList
                       coordinates={card.coordinates}
                       fields={[[

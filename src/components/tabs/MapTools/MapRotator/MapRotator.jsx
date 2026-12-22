@@ -33,6 +33,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   const [rotateAreas,      setRotateAreas]      = usePersistentState(s, 'mrot_rotateAreas', true, onSharedChange);
   const [rotateSun,        setRotateSun]        = usePersistentState(s, 'mrot_rotateSun', false, onSharedChange);
   const [createNewVersion, setCreateNewVersion] = usePersistentState(s, 'mrot_createNewVersion', true, onSharedChange);
+  const [workspaceTarget,  setWorkspaceTarget]  = usePersistentState(s, 'mrot_workspaceTarget', 'version', onSharedChange);
 
   // ── Settings Sync ───────────────────────────────────────────────────────────
 
@@ -43,6 +44,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   // ── Local UI State ──────────────────────────────────────────────────────────
 
   const [running,       setRunning]       = useState(false);
+  const [preparing,     setPreparing]     = useState(false);
   const [activeSection, setActiveSection] = useState('configuration');
   const [showHelp,      setShowHelp]      = useState(false);
   // The angle input is edited as text so a half-typed "-" or "" doesn't
@@ -60,17 +62,37 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   // can say up front that there is nothing to rotate instead of failing after a
   // new map version has already been copied.
 
-  const [scmapError, setScmapError] = useState(null);
+  const [scmapError,   setScmapError]   = useState(null);
+  const [canPrepare,   setCanPrepare]   = useState(false);
+  const [scenarioSize, setScenarioSize] = useState(null);
 
   useEffect(() => {
     const name   = (mapName || '').trim();
     const folder = (mapsFolderPath || settings?.mapsFolder || '').trim();
-    if (!name || !folder) { setScmapError(null); return; }
+    if (!name || !folder) { setScmapError(null); setScenarioSize(null); return; }
     let cancelled = false;
+    const mapFolderPath = folder + '\\' + finalizeMapName(name);
+
     window.electronAPI
-      .invoke('mr-find-scmap', { mapFolder: folder + '\\' + finalizeMapName(name) })
-      .then(res => { if (!cancelled) setScmapError(res?.success ? null : (res?.error || null)); })
-      .catch(() => { if (!cancelled) setScmapError(null); });
+      .invoke('mr-find-scmap', { mapFolder: mapFolderPath })
+      .then(res => {
+        if (cancelled) return;
+        setScmapError(res?.success ? null : (res?.error || null));
+        setCanPrepare(!res?.success && !!res?.notMap);
+      })
+      .catch(() => { if (!cancelled) { setScmapError(null); setCanPrepare(false); } });
+
+    // read-map-info derives the size from the first RECTANGLE in _save.lua, which
+    // holds only on maps whose sole area is the playable one. Campaign and co-op
+    // missions carry a dozen named mission areas, so that first rectangle is an
+    // arbitrary one and the size comes out wrong — 742 instead of 1024 on Fort
+    // Clarke. scenario.lua states the size outright, so it is the source here:
+    // rotating about a centre derived from the wrong size ruins the map.
+    window.electronAPI
+      .invoke('read-scenario-size', { mapFolderPath })
+      .then(res => { if (!cancelled) setScenarioSize(res?.success ? res.width : null); })
+      .catch(() => { if (!cancelled) setScenarioSize(null); });
+
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapName, mapsFolderPath, settings?.mapsFolder]);
@@ -80,7 +102,119 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   const normAngle = normalizeAngle(angle);
   const quarter   = isQuarterTurn(normAngle);
   const mapReady  = !!mapInfo?.ok && !scmapError;
-  const canRotate = mapReady && !running && normAngle !== 0;
+  const mapSize   = scenarioSize ?? mapInfo?.mapSize;
+
+  // A mission whose .scmap is a placeholder is still rotatable — not in place,
+  // but in a working copy. Rotating is what the tab is for, so that copy is part
+  // of the run rather than a chore to complete first.
+  const needsWorkspace = !!scmapError && canPrepare;
+
+  // Why the commit is blocked, in words, next to the button that is blocked.
+  // A bare "Not Ready" in section 02 whose reason exists only in section 01
+  // leaves you with no way to find out what is wrong from where you stand.
+  const blocked =
+    running || preparing ? null
+  : !mapName.trim()  ? { short: 'No Map',
+                         text: 'Enter a map name in section 01.' }
+  : !mapInfo?.ok     ? { short: 'No Map',
+                         text: `No map folder or _save.lua found for "${mapName}". Check the name in section 01.` }
+  : scmapError && !needsWorkspace
+                     ? { short: 'No Terrain', text: scmapError }
+  : normAngle === 0  ? { short: 'No Angle',
+                         text: '0° is not a rotation — pick an angle in section 01.' }
+  : null;
+
+  const canRotate = (mapReady || needsWorkspace) && !running && !preparing && normAngle !== 0;
+
+  // ── Working Copy ────────────────────────────────────────────────────────────
+  // A co-op mission has no terrain of its own: it plays on a campaign map shared
+  // with every other mission that names it, so neither that .scmap nor the `map =`
+  // line pointing at it may be touched. The work therefore happens in a copy —
+  // the whole mission folder with everything in it, and the campaign terrain
+  // dropped in where the placeholder was. Original mission folder and campaign
+  // map are both left exactly as they were. Inside the copy one line changes —
+  // `map =` moves from the campaign file to the copy's own terrain, without which
+  // the copy would still play on terrain it does not own and editing it would
+  // change nothing.
+  //
+  // The caller does the confirming; this only builds. Returns
+  // { workFolder, workName, swap }, or null having already said why not.
+
+  const workspaceBase = () => finalizeMapName(mapName).split('\\').pop();
+
+  const workspaceNote = () =>
+    `"${workspaceBase()}" has no terrain of its own — it plays on campaign terrain shared ` +
+    `with every other mission that names it, which must not be edited.\n\n` +
+    (workspaceTarget === 'version'
+      ? 'A working copy is made at the next free version beside the original'
+      : String.raw`A working copy is made under maps\coop\, out of the client's map list`) +
+    `: the whole mission folder, with the campaign terrain in place of the placeholder, and ` +
+    `its scenario pointed at that copy so edits to it actually take effect.\n\nThe campaign ` +
+    `map and the original mission folder are not modified.`;
+
+  const createWorkspace = async () => {
+    const folder    = (mapsFolderPath || settings?.mapsFolder || '').trim();
+    const mapFolder = folder + '\\' + finalizeMapName(mapName);
+    const base      = workspaceBase();
+
+    try {
+      let workFolder, workName;
+
+      if (workspaceTarget === 'version') {
+        const dup = await window.electronAPI.invoke('mr-duplicate-map-version', { mapFolder });
+        if (!dup.success) throw new Error(dup.error);
+        workFolder = dup.newMapFolder;
+        workName   = dup.newVersionName;
+      } else {
+        workName   = 'coop\\' + base;
+        workFolder = folder + '\\' + workName;
+        const copied = await window.electronAPI.invoke('mr-copy-map-folder', {
+          srcFolder: mapFolder, destFolder: workFolder,
+        });
+        if (!copied.success) throw new Error(copied.error);
+      }
+
+      const swap = await window.electronAPI.invoke('mr-swap-placeholder-scmap', { mapFolder: workFolder });
+      if (!swap.success) throw new Error(swap.error);
+
+      // A mission folder that ships a checksums.md5 describes its own files in it.
+      // The copy's terrain and scenario are not the ones listed there any more, so
+      // the manifest is rewritten to match. A map without one does not get one.
+      await window.electronAPI.invoke('mr-refresh-checksums', { mapFolder: workFolder });
+
+      return { workFolder, workName, swap };
+    } catch (err) {
+      await luxuryAlert({ title: 'Could Not Create Working Copy', message: err.message, type: 'error' });
+      return null;
+    }
+  };
+
+  // Building the copy without rotating, for when the next step is another tab.
+  const handlePrepare = async () => {
+    const confirmed = await luxuryConfirm({
+      title:        'Create Working Copy',
+      message:      workspaceNote(),
+      type:         'warning',
+      confirmLabel: 'Create Copy',
+    });
+    if (!confirmed) return;
+
+    setPreparing(true);
+    const ws = await createWorkspace();
+    setPreparing(false);
+    if (!ws) return;
+
+    setMapName(ws.workName);
+    await luxuryAlert({
+      title:   'Working Copy Ready',
+      message: `"${ws.workName}" now holds the terrain from ${ws.swap.vfsPath} ` +
+               `(${(ws.swap.bytes / 1048576).toFixed(1)} MB) and opens like any other map.\n\n` +
+               `Its scenario now reads ${ws.swap.mapLine}, so this copy plays on its own terrain ` +
+               `and what you edit here is what it loads. The campaign map and the original ` +
+               `mission folder are untouched.`,
+      type:    'success',
+    });
+  };
 
   // ── Rotate Handler ──────────────────────────────────────────────────────────
 
@@ -88,13 +222,14 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     if (!mapInfo?.ok || normAngle === 0) return;
     const folder    = (mapsFolderPath || settings?.mapsFolder || '').trim();
     const mapFolder = folder + '\\' + finalizeMapName(mapName);
-    const size      = mapInfo.mapSize;
+    const size      = mapSize;
 
-    // Re-checked rather than trusted from the effect above: duplicating a map
-    // version is the first thing this handler does, and anything that fails
-    // after that point leaves an orphan version folder behind.
+    // Re-checked rather than trusted from the effect above: the first thing this
+    // handler does is copy a folder, and anything that fails after that point
+    // leaves an orphan behind. A placeholder is not a failure here — that is the
+    // case the working copy exists for.
     const preflight = await window.electronAPI.invoke('mr-find-scmap', { mapFolder });
-    if (!preflight.success) {
+    if (!preflight.success && !preflight.notMap) {
       setScmapError(preflight.error);
       await luxuryAlert({ title: 'Cannot Rotate', message: preflight.error, type: 'error' });
       return;
@@ -105,10 +240,12 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       : `This is not a quarter turn: every raster is resampled and the map's corners are clipped.`;
 
     const confirmed = await luxuryConfirm({
-      title:   'Rotate Map',
-      message: (createNewVersion
-        ? `Rotate "${mapName}" by ${normAngle}° clockwise?\n\nA new map version will be created. The original folder is untouched.`
-        : `Rotate "${mapName}" by ${normAngle}° clockwise?\n\nThis overwrites .scmap and Lua files in place. Back up first.`)
+      title:   needsWorkspace ? 'Rotate in a Working Copy' : 'Rotate Map',
+      message: (needsWorkspace
+        ? `${workspaceNote()}\n\nThat copy is then rotated ${normAngle}° clockwise.`
+        : createNewVersion
+          ? `Rotate "${mapName}" by ${normAngle}° clockwise?\n\nA new map version will be created. The original folder is untouched.`
+          : `Rotate "${mapName}" by ${normAngle}° clockwise?\n\nThis overwrites .scmap and Lua files in place. Back up first.`)
         + `\n\n${lossNote}`,
       type:         quarter ? 'warning' : 'error',
       confirmLabel: 'Rotate',
@@ -121,7 +258,14 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       let activeMapFolder = mapFolder;
       let newVersionName  = null;
 
-      if (createNewVersion) {
+      if (needsWorkspace) {
+        // The working copy is already a folder of its own, so the version
+        // duplication below would only make a second, redundant one.
+        const ws = await createWorkspace();
+        if (!ws) return;
+        activeMapFolder = ws.workFolder;
+        newVersionName  = ws.workName;
+      } else if (createNewVersion) {
         const dupRes = await window.electronAPI.invoke('mr-duplicate-map-version', { mapFolder });
         if (!dupRes.success) throw new Error(dupRes.error);
         activeMapFolder = dupRes.newMapFolder;
@@ -152,6 +296,9 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         rotateMarkers, rotateUnits, rotateAreas,
       });
       if (!saveRes.success) throw new Error(saveRes.error);
+
+      // The .scmap and the save.lua just changed; bring the manifest back in step.
+      await window.electronAPI.invoke('mr-refresh-checksums', { mapFolder: activeMapFolder });
 
       if (newVersionName) setMapName(newVersionName);
 
@@ -190,7 +337,12 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
                  skipped +
                  `\n\nThe normal map was turned with the terrain, but its encoded ` +
                  `vectors still face the old direction — re-save the map once in the ` +
-                 `FA editor to regenerate them.`,
+                 `FA editor to regenerate them.` +
+                 `\n\nThe minimap inside the .scmap (previewImage.dds) was turned with the ` +
+                 `terrain. The two preview files beside it in the folder — <Map>.dds and ` +
+                 `<Map>.small.png, which are what the FAF client shows in its map list — were ` +
+                 `not, and nothing in this toolkit writes them. Until they are replaced by ` +
+                 `hand, the client goes on showing the map the way it looked before.`,
         type:    'success',
       });
 
@@ -271,7 +423,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     {
       id: 'configuration', index: '01', label: 'Configuration',
       desc: 'Select the map and choose how far to turn it.',
-      done: mapReady && normAngle !== 0,
+      done: (mapReady || needsWorkspace) && normAngle !== 0,
     },
     {
       id: 'output', index: '02', label: 'Output',
@@ -286,12 +438,15 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         mapName={mapName} setMapName={setMapName}
         angle={normAngle} setAngle={setAngle}
         angleDraft={angleDraft} setAngleDraft={setAngleDraft}
-        mapInfo={mapInfo} scmapError={scmapError} running={running}
+        mapInfo={mapInfo} mapSize={mapSize} scmapError={scmapError} running={running}
+        canPrepare={canPrepare} preparing={preparing} onPrepare={handlePrepare}
+        workspaceTarget={workspaceTarget} setWorkspaceTarget={setWorkspaceTarget}
       />
     ),
     output: (
       <RotatorOutput
         canRotate={canRotate}
+        blocked={blocked}
         running={running}
         createNewVersion={createNewVersion}
         setCreateNewVersion={setCreateNewVersion}
@@ -321,7 +476,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       <RotatorHelp
         open={showHelp}
         onClose={() => setShowHelp(false)}
-        mapContext={mapInfo?.ok ? `${mapName} · ${mapInfo.mapSize}²` : null}
+        mapContext={mapReady ? `${mapName} · ${mapSize}²` : null}
       />
     </div>
   );

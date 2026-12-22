@@ -3,6 +3,10 @@
 > **Regenerated 2026-07-26 from `git ls-files`.** Every path below was read out of the
 > index, not from memory.
 >
+> *Amended 2026-09-07 for the Version Converter: `tabs/MapTools/VersionConverter/`,
+> `electron/modules/scmap-convert.js`, `utils/scmapVersion.js`. Hand-added, not
+> regenerated.*
+>
 > *Amended 2026-09-06 for the Map Rotator: `tabs/MapTools/MapRotator/`,
 > `electron/modules/map-rotator.js`. Hand-added, not regenerated.*
 >
@@ -106,6 +110,12 @@ ForgeMapToolkit
 │       │                                    blocks (never by byte — DXT5 is 1 byte/px and
 │       │                                    looks uncompressed by size alone); prop
 │       │                                    orientation as three rotated basis vectors.
+│       ├── scmap-convert.js              ← Version Converter: rewrites a PACKED .scmap
+│       │                                    from one format version (53/56/60) into
+│       │                                    another. The only .scmap writer that does not
+│       │                                    go through unpack→pack — the layout changes,
+│       │                                    the contents do not. Format work is in
+│       │                                    utils/scmapVersion.js.
 │       ├── community.js  guides.js  guides-downloads.js  footer-content.js
 │       ├── coop-versioner.js  editor-bridge.js
 │       ├── cli-runner.js  cli-session-store.js
@@ -219,11 +229,16 @@ ForgeMapToolkit
 │           │   ├── Scmap/ (+ PopOut/)  AdaptiveMapHelper/  MapResizer/  PreviewImage/
 │           │   ├── MapRotator/                  ← route id `maprotator`. angles.js holds the
 │           │   │                                    angle maths; RotationDial.jsx draws the turn
+│           │   ├── VersionConverter/            ← route id `versionconverter`. versions.js is
+│           │   │                                    the picker's label copy; Changes.jsx renders
+│           │   │                                    the aside plan. All format knowledge lives
+│           │   │                                    in utils/scmapVersion.js, none here
 │           │   ├── BiomeChanger/                ← biomePresets.js is the data file to fill;
 │           │   │                                    all decisions in Shared/MapLogic/biomeLogic.js
 │           │   ├── SymmetryChecker/             ← read-only. All maths in
 │           │   │                                    Shared/MapLogic/symmetryLogic.js
-│           │   └── FloatingTrees/               ← read-only. Verdict in
+│           │   └── FloatingTrees/               ← read-only except Relocate.jsx (writes
+│           │                                        the .scmap, keeps a .bak). Verdict in
 │           │                                        Shared/MapLogic/floatingPropsLogic.js;
 │           │                                        severity.js is shared by sections 02/03
 │           ├── System/                     ← category `system`
@@ -234,9 +249,6 @@ ForgeMapToolkit
 │           │   ├── Contributions/
 │           │   └── Guides/                       ← GuideSection v2, not wired into tabRoutes yet
 │           │                                        (the `guides` route renders a placeholder)
-│           ├── HelpModals/                 ← not a category — legacy per-tab help modals,
-│           │                                  13 files, still the live help for 13 tabs
-│           │                                  (TAB_CONTRACT §7)
 │           └── CoOp/                       ← DEAD CODE, see note below
 │
 ├── package.json  package-lock.json
@@ -273,7 +285,8 @@ its `navLabel` with spaces removed:
 | `System/` | `system` | System |
 | `Community/` | `community` | Community |
 
-Plus two folders that are not categories: `HelpModals/` (support code) and `CoOp/` (dead).
+Plus one folder that is not a category: `CoOp/` (dead). *(`HelpModals/` was removed
+2026-10-30 — every tab with help now has its own `Help.jsx` on `HelpPanel`.)*
 
 **Moving a tool between categories in `toolRegistry.js` means moving its folder too.**
 Otherwise the two drift apart — which is exactly what had happened before 2026-07-26:

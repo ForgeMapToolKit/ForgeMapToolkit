@@ -4,7 +4,7 @@ import '../../../Shared/shared.css';
 import '../../../Shared/trace.css';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
 import './PreviewImage.css';
-import PreviewImageHelpModal from '../../HelpModals/PreviewImage_help.jsx';
+import { PreviewImageHelp, PreviewImageHelpButton } from './Help.jsx';
 
 const RESOLUTIONS = [
   { label: '512 × 512',   w: 512,  h: 512  },
@@ -31,8 +31,6 @@ const PreviewImageTab = ({ settings }) => {
 
   const [activeSection, setActiveSection] = useState('configuration');
   const [showHelp,      setShowHelp]      = useState(false);
-  const [activeHelpTab, setActiveHelpTab] = useState('guide');
-  const [helpSelected,  setHelpSelected]  = useState(null);
 
   const mapsFolder = settings?.mapsFolder ?? '';
   const editorPath = settings?.editorPath ?? '';
@@ -277,17 +275,14 @@ const PreviewImageTab = ({ settings }) => {
         {sectionContent[activeSection]}
       </TabLayout>
 
-      <button className="help-btn" onClick={() => setShowHelp(true)} title="Help">?</button>
+      <PreviewImageHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
 
-      {showHelp && (
-        <PreviewImageHelpModal
-          onClose={() => setShowHelp(false)}
-          activeTab={activeHelpTab}
-          setActiveTab={t => { setActiveHelpTab(t); setHelpSelected(null); }}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-        />
-      )}
+      <PreviewImageHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={sections.find(sec => sec.id === activeSection)?.label || ''}
+        mapContext={mapName.trim()}
+      />
     </div>
   );
 };

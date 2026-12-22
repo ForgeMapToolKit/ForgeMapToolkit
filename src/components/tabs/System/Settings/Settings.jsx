@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import '../../../Shared/DesignSystem/index.css';
 import './Settings.css';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -241,7 +242,7 @@ const PathField = ({ label, sublabel, value, onChange, pickerTitle, optional = f
           />
           {value && <span className={`st-status-dot ${isSet ? 'ok' : 'bad'}`} />}
         </div>
-        <button className="st-settings-btn-ghost" onClick={pick}>Browse</button>
+        <button className="ctrl-btn-add" onClick={pick}>Browse</button>
       </div>
     </div>
   );
@@ -277,7 +278,7 @@ const FileField = ({ label, sublabel, value, onChange, pickerTitle, filter, opti
           />
           {value && <span className={`st-status-dot ${isSet ? 'ok' : 'bad'}`} />}
         </div>
-        <button className="st-settings-btn-ghost" onClick={pick}>Browse</button>
+        <button className="ctrl-btn-add" onClick={pick}>Browse</button>
       </div>
     </div>
   );
@@ -331,7 +332,7 @@ const openLogWindow = () => window.electronAPI.invoke('open-log-window');
 function FactoryResetButton() {
   const [confirm, setConfirm] = useState(false);
   if (!confirm) return (
-    <button className="st-settings-btn-danger" onClick={() => setConfirm(true)}>
+    <button className="ctrl-btn-danger" onClick={() => setConfirm(true)}>
       Reset all settings to defaults
     </button>
   );
@@ -339,8 +340,8 @@ function FactoryResetButton() {
     <div className="st-factory-confirm">
       <span className="st-factory-warn">⚠ This cannot be undone — all paths will be cleared.</span>
       <div className="st-factory-actions">
-        <button className="st-settings-btn-ghost" onClick={() => setConfirm(false)}>Cancel</button>
-        <button className="st-settings-btn-danger" onClick={async () => {
+        <button className="ctrl-btn-meta" onClick={() => setConfirm(false)}>Cancel</button>
+        <button className="ctrl-btn-danger is-confirm" onClick={async () => {
           await window.electronAPI.invoke('settings-save', { ...SETTINGS_DEFAULTS, ...DEFAULT_PATHS, firstRun: true });
           window.location.reload();
         }}>Confirm Reset</button>
@@ -422,7 +423,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
           spellCheck={false}
         />
         {settings.mapsFolder && settings.mapName && (
-          <div className="st-derived-path" style={{ marginTop: 6 }}>
+          <div className="st-derived-path st-derived-path--below">
             <span className="st-derived-label">Map folder</span>
             <code>{settings.mapsFolder}\{settings.mapName}</code>
           </div>
@@ -509,7 +510,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
               spellCheck={false}
             />
             {settings.mapsFolder && settings.autosaveMapName && (
-              <div className="st-derived-path" style={{ marginTop: 6 }}>
+              <div className="st-derived-path st-derived-path--below">
                 <span className="st-derived-label">Source</span>
                 <code>{settings.mapsFolder}\{settings.autosaveMapName}</code>
               </div>
@@ -552,8 +553,8 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
               value={intervalIsPreset ? (settings.autosaveInterval ?? 15) : null}
               onChange={v => set('autosaveInterval', v)}
             />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
-              <span className="st-sublabel" style={{ whiteSpace: 'nowrap' }}>Custom (min):</span>
+            <div className="st-custom-row">
+              <span className="st-sublabel">Custom (min):</span>
               <NumericInput
                 min={1} max={99999}
                 value={settings.autosaveInterval ?? 15}
@@ -584,7 +585,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
               </span>
             </div>
             <button
-              className={`st-settings-btn-ghost ${runBusy ? 'is-loading' : ''}`}
+              className={`ctrl-btn-add${runBusy ? ' is-loading' : ''}`}
               disabled={runBusy}
               onClick={async () => {
                 setRunBusy(true);
@@ -811,7 +812,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
           <span className="st-sublabel">
             Concurrent file reads during gamedata scan — must be lower than worker threads or the UI will become unresponsive
             {(settings.maxParallelFileReads ?? 2) >= (settings.maxWorkers ?? 4) && (
-              <span style={{color:'#fb923c', marginLeft:6, fontWeight:600}}>⚠ should be less than worker threads ({settings.maxWorkers ?? 4})</span>
+              <span className="st-inline-warn">⚠ should be less than worker threads ({settings.maxWorkers ?? 4})</span>
             )}
           </span>
         </div>
@@ -890,7 +891,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
           <label className="st-label">Application Log</label>
           <span className="st-sublabel">View all commands, processes and events in real time</span>
         </div>
-        <button className="st-settings-btn-ghost" onClick={openLogWindow}>Show Log</button>
+        <button className="ctrl-btn-add" onClick={openLogWindow}>Show Log</button>
       </div>
       <Divider />
       <Toggle
@@ -1246,7 +1247,7 @@ const SettingsTab = ({ onSave, compact = false }) => {
         {updateInfo && updateInfo !== 'checking' && updateInfo.latestVersion && (
           <div className="st-update-banner">
             <span>Update v{updateInfo.latestVersion} available</span>
-            <button className="st-settings-btn-ghost"
+            <button className="ctrl-btn-add"
               onClick={() => window.electronAPI.invoke('open-external', updateInfo.downloadUrl)}>
               Download →
             </button>

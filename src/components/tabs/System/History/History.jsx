@@ -15,7 +15,8 @@ import '../../../Shared/shared.css';
 import '../../../Shared/trace.css';
 import '../../../Shared/DesignSystem/index.css';
 import TabLayout from '../../../Shared/Ui/TabLayout/TabLayout';
-import HistoryHelpModal from '../../HelpModals/History_help.jsx';
+import { getTool } from '../../../Core/Home/Data/toolRegistry.js';
+import { HistoryHelp, HistoryHelpButton } from './Help.jsx';
 import {
   formatBytes,
   commitHistoryEntry,
@@ -25,34 +26,19 @@ import './History.css';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const TAB_LABELS = {
-  wreckages:          'Wreckages',
-  props:              'Props',
-  emitter:            'Emitter',
-  customprops:        'Custom Props',
-  treemap:            'TreeMap',
-  rockerosion:        'Rock Erosion',
-  stars:              'Stars',
-  'skybox-generator': 'Skybox',
-  scmaptool:          'SCMAP Tool',
-  previewimage:       'Preview Image',
-  'history-editor':   'History',
-};
+// Entries are keyed by the route id of the tab that wrote them, so label and
+// colour come straight from the tool registry. The colour is §7 Role 2 data
+// (which tool produced this snapshot), not this tab's --tab-color. History's
+// own edits are filed under 'history-editor' and resolve to the History tool.
+const SOURCE_ALIASES = { 'history-editor': 'history' };
 
-const TAB_COLORS = {
-  wreckages:          'var(--wreckages-color, #a78bfa)',
-  props:              'var(--props-color,      #f472b6)',
-  emitter:            'var(--emitter-color,    #60a5fa)',
-  customprops:        'var(--customprops-color,#34d399)',
-  treemap:            'var(--treemap-color,    #4ade80)',
-  rockerosion:        'var(--rockerosion-color,#fb923c)',
-  stars:              'var(--stars-color,      #c4b5fd)',
-  'skybox-generator': 'var(--skybox-color,     #38bdf8)',
-  scmaptool:          '#FFFA00',
-  previewimage:       '#FF7B00',
-  'history-editor':   '#FF8AFF',
-  all:                '#FF8AFF',
-};
+function sourceOf(tabId) {
+  const tool = getTool(SOURCE_ALIASES[tabId] ?? tabId);
+  return {
+    label: tool?.label ?? tabId ?? 'Unknown',
+    color: tool?.colorVar ? `var(${tool.colorVar})` : 'var(--tab-color)',
+  };
+}
 
 const FILE_CATEGORY_LABELS = {
   props: 'Props Lua', data: 'Data Lua', lua: 'Lua',
@@ -94,11 +80,16 @@ function tokeniseLua(line) {
   return tokens;
 }
 
-const TC = { keyword:'#569cd6', string:'#ce9178', number:'#b5cea8', comment:'#6a9955', operator:'#d4d4d4', identifier:'#9cdcfe', plain:'#d4d4d4' };
+// Token colours are the shared --code-* palette (ContentPrimitives .cp-tok-*).
+const TOKEN_CLASS = {
+  keyword: 'cp-tok-keyword', string: 'cp-tok-string', number: 'cp-tok-number',
+  comment: 'cp-tok-comment', operator: 'cp-tok-operator',
+  identifier: 'cp-tok-ident', plain: 'cp-tok-plain',
+};
 
 const SyntaxLine = memo(({ line }) => {
   const tokens = useMemo(() => tokeniseLua(line), [line]);
-  return <>{tokens.map((t,i) => <span key={i} style={{color:TC[t.type]}}>{t.text}</span>)}</>;
+  return <>{tokens.map((t,i) => <span key={i} className={TOKEN_CLASS[t.type]}>{t.text}</span>)}</>;
 });
 
 // ─── Char-level LCS diff ──────────────────────────────────────────────────────
@@ -204,10 +195,10 @@ const SideBySideDiff = ({ diff }) => {
       {/* BEFORE / AFTER headers */}
       <div className="hist-diff-col-headers">
         <div className="hist-diff-col-label before">
-          <span className="dot" style={{background:'var(--diff-rem)'}} /> Before
+          <span className="dot" /> Before
         </div>
         <div className="hist-diff-col-label after">
-          <span className="dot" style={{background:'var(--diff-add)'}} /> After
+          <span className="dot" /> After
         </div>
       </div>
 
@@ -450,14 +441,14 @@ function LuaEditorModal({ filename, content, folderPath, contentDiff, onClose, o
         <div className={`lua-modal-pane-headers ${!hasBefore ? 'single' : ''}`}>
           {hasBefore && (
             <div className="lua-modal-pane-header before">
-              <span className="lua-ph-dot" style={{background:'var(--diff-rem)'}}/>
+              <span className="lua-ph-dot"/>
               BEFORE
               <span className="lua-ph-count">{beforeLines.length} lines</span>
               <span className="lua-ph-badge read-only">read-only</span>
             </div>
           )}
           <div className="lua-modal-pane-header after">
-            <span className="lua-ph-dot" style={{background:'var(--diff-add)'}}/>
+            <span className="lua-ph-dot"/>
             AFTER
             <span className="lua-ph-count">{afterLines.length} lines</span>
             <span className="lua-ph-badge editable">editable</span>
@@ -469,7 +460,7 @@ function LuaEditorModal({ filename, content, folderPath, contentDiff, onClose, o
 
           {/* ── BEFORE pane (read-only) ─────────────────────────────────── */}
           {hasBefore && (
-            <div className="lua-pane lua-pane-before">
+            <div className="lua-pane">
               {/* Gutter */}
               <div ref={beforeGutRef} className="lua-pane-gutter">
                 {ready && beforeLines.map((_,i) => (
@@ -501,7 +492,7 @@ function LuaEditorModal({ filename, content, folderPath, contentDiff, onClose, o
                       </div>
                     </div>
                   );
-                })() : <div style={{padding:'10px 18px',color:'rgba(255,255,255,0.2)',fontSize:12}}>Loading…</div>}
+                })() : <div className="lua-pane-loading">Loading…</div>}
               </div>
             </div>
           )}
@@ -510,7 +501,7 @@ function LuaEditorModal({ filename, content, folderPath, contentDiff, onClose, o
           {hasBefore && <div className="lua-pane-divider"/>}
 
           {/* ── AFTER pane (editable) ───────────────────────────────────── */}
-          <div className="lua-pane lua-pane-after">
+          <div className="lua-pane">
             {/* Gutter */}
             <div ref={afterGutRef} className="lua-pane-gutter">
               {ready && afterLines.map((_,i) => (
@@ -573,13 +564,13 @@ function LuaEditorModal({ filename, content, folderPath, contentDiff, onClose, o
           {afterDeltaMap.size > 0 && (
             <>
               <span className="lua-status-sep"/>
-              <span style={{color:'var(--diff-add)'}}>+{afterDeltaMap.size} added</span>
+              <span className="lua-status-add">+{afterDeltaMap.size} added</span>
             </>
           )}
           {beforeDeltaMap.size > 0 && (
             <>
               <span className="lua-status-sep"/>
-              <span style={{color:'var(--diff-rem)'}}>−{beforeDeltaMap.size} removed</span>
+              <span className="lua-status-rem">−{beforeDeltaMap.size} removed</span>
             </>
           )}
           {folderPath && (
@@ -627,7 +618,6 @@ const FileChangeCard = ({ item, kind, folderPath, onRefresh }) => {
   const canExpand  = hasDiff || hasContent;
 
   const kindClass = kind === 'added' ? 'add' : kind === 'removed' ? 'rem' : 'mod';
-  const dotColor  = kind === 'added' ? 'var(--diff-add)' : kind === 'removed' ? 'var(--diff-rem)' : 'var(--diff-mod)';
 
   const handleRowClick = () => {
     if (canEdit) {
@@ -712,12 +702,11 @@ const FileChangeCard = ({ item, kind, folderPath, onRefresh }) => {
   return (
     <div className={`hist-file-row ${kindClass}`}>
       <div
-        className="hist-file-header"
-        style={{cursor: (canEdit || canExpand) ? 'pointer' : 'default'}}
+        className={`hist-file-header${(canEdit || canExpand) ? ' is-interactive' : ''}`}
         onClick={handleRowClick}
       >
         {/* Dot */}
-        <span className="hist-file-dot" style={{background:dotColor}}/>
+        <span className="hist-file-dot"/>
 
         <span className="hist-file-name">{item.name}</span>
 
@@ -731,7 +720,7 @@ const FileChangeCard = ({ item, kind, folderPath, onRefresh }) => {
 
         {/* Size */}
         {kind !== 'modified' && (
-          <span className="hist-file-size" style={{color: dotColor}}>
+          <span className={`hist-file-size ${kindClass}`}>
             {formatBytes(item.file?.size)}
           </span>
         )}
@@ -741,7 +730,7 @@ const FileChangeCard = ({ item, kind, folderPath, onRefresh }) => {
             <span className="hist-file-size-sep">/</span>
             {formatBytes(item.after?.size)}
             {item.sizeDelta !== 0 && (
-              <span className="hist-file-size-delta" style={{color:item.sizeDelta>0?'var(--diff-add)':'var(--diff-rem)'}}>
+              <span className={`hist-file-size-delta ${item.sizeDelta > 0 ? 'add' : 'rem'}`}>
                 ({item.sizeDelta>0?'+':''}{formatBytes(item.sizeDelta)})
               </span>
             )}
@@ -773,8 +762,8 @@ const FileChangeCard = ({ item, kind, folderPath, onRefresh }) => {
                 This will overwrite the current file on disk. Continue?
               </span>
               <div className="hist-undo-bar-confirm-actions">
-                <button className="hist-undo-bar-yes" onClick={handleUndo}>Yes, restore</button>
-                <button className="hist-undo-bar-no"  onClick={handleUndoCancel}>Cancel</button>
+                <button className="ctrl-btn-library" onClick={handleUndo}>Yes, restore</button>
+                <button className="ctrl-btn-meta" onClick={handleUndoCancel}>Cancel</button>
               </div>
             </div>
           )}
@@ -860,7 +849,7 @@ const SnapshotRestorePanel = ({ entry, onRefresh }) => {
     setRestoreError(null);
     try {
       const cleanFolder = (folder ?? '').replace(/[\\/]+$/, '');
-      const mapName     = cleanFolder.split(/[\\\/]/).pop();
+      const mapName     = cleanFolder.split(/[\\/]/).pop();
       const baseMapName = mapName.replace(/\.scmap$/i, '');
 
       // Write every text file from the before snapshot back to disk.
@@ -959,8 +948,8 @@ const SnapshotRestorePanel = ({ entry, onRefresh }) => {
                   This will overwrite all Lua files in the scmap folder and repack. Continue?
                 </span>
                 <div className="hist-undo-bar-confirm-actions">
-                  <button className="hist-undo-bar-yes" onClick={handleRestore}>Yes, restore</button>
-                  <button className="hist-undo-bar-no"  onClick={handleCancel}>Cancel</button>
+                  <button className="ctrl-btn-library" onClick={handleRestore}>Yes, restore</button>
+                  <button className="ctrl-btn-meta" onClick={handleCancel}>Cancel</button>
                 </div>
               </div>
             )}
@@ -987,8 +976,9 @@ const SnapshotRestorePanel = ({ entry, onRefresh }) => {
 
 // ─── Entry detail panel (aside content) ───────────────────────────────────────
 
-const EntryDetail = ({ entry, accentColor, onRefresh }) => {
+const EntryDetail = ({ entry, onRefresh }) => {
   const { diff, summary, mapName, timestamp, tabId } = entry;
+  const source = sourceOf(tabId);
   const folder = entry.after?.folderPath ?? entry.before?.folderPath ?? null;
   const total  = (summary.added??0) + (summary.removed??0) + (summary.modified??0);
 
@@ -998,8 +988,8 @@ const EntryDetail = ({ entry, accentColor, onRefresh }) => {
   return (
     <div className="hist-detail">
       {/* Header */}
-      <div className="hist-detail-header">
-        <div className="hist-detail-dot" style={{background:accentColor, boxShadow:`0 0 10px ${accentColor}`}}/>
+      <div className="hist-detail-header" style={{ '--source-c': source.color }}>
+        <div className="hist-detail-dot"/>
         <div className="hist-detail-info">
           <div className="hist-detail-map">{mapName || 'Unknown map'}</div>
           <div className="hist-detail-ts">{formatTs(timestamp)}</div>
@@ -1014,9 +1004,7 @@ const EntryDetail = ({ entry, accentColor, onRefresh }) => {
           </div>
         </div>
 
-        <div className="hist-tab-badge">
-          {TAB_LABELS[tabId] || tabId}
-        </div>
+        <div className="hist-detail-source">{source.label}</div>
       </div>
 
       {/* Snapshot-restore mode: no line diffs, just restore button */}
@@ -1091,8 +1079,6 @@ function HistoryTab() {
   const [selectedId,    setSelectedId]    = useState(null);
   const [clearState,    setClearState]    = useState('idle'); // idle | confirm
   const [showHelp,      setShowHelp]      = useState(false);
-  const [activeHelpTab, setActiveHelpTab] = useState('main');
-  const [helpSelected,  setHelpSelected]  = useState(null);
   const [refreshNonce,  setRefreshNonce]  = useState(0);
 
   // ── Load history from disk on mount and on refresh ────────────────────────
@@ -1132,7 +1118,7 @@ function HistoryTab() {
       const q = search.trim().toLowerCase();
       list = list.filter(e =>
         (e.mapName || '').toLowerCase().includes(q) ||
-        (TAB_LABELS[e.tabId] || e.tabId || '').toLowerCase().includes(q)
+        sourceOf(e.tabId).label.toLowerCase().includes(q)
       );
     }
     return list;
@@ -1142,7 +1128,7 @@ function HistoryTab() {
     () => allEntries.find(e => e.id === selectedId) ?? null,
     [allEntries, selectedId]
   );
-  const accentColor = selectedEntry ? (TAB_COLORS[selectedEntry.tabId] || 'var(--tab-color)') : 'var(--tab-color)';
+  const activeLabel = sourceOf(activeTab).label;
 
   // ── Clear history ─────────────────────────────────────────────────────────
   const handleClear = useCallback(async () => {
@@ -1176,7 +1162,6 @@ function HistoryTab() {
     <EntryDetail
       key={selectedEntry.id}
       entry={selectedEntry}
-      accentColor={accentColor}
       onRefresh={refresh}
     />
   ) : (
@@ -1191,21 +1176,7 @@ function HistoryTab() {
   return (
     <div className="hist-tab trace-tab">
 
-      <button
-        className="help-btn"
-        onClick={() => { setShowHelp(h => !h); setHelpSelected(null); }}
-        title="Help Guide"
-      >?</button>
-
-      {showHelp && (
-        <HistoryHelpModal
-          onClose={() => setShowHelp(false)}
-          activeTab={activeHelpTab}
-          setActiveTab={t => { setActiveHelpTab(t); setHelpSelected(null); }}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-        />
-      )}
+      <HistoryHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
 
       <TabLayout
         sections={[sectionMeta]}
@@ -1240,9 +1211,9 @@ function HistoryTab() {
                   <button
                     key={tabId}
                     className={`hist-filter-pill${activeTab === tabId ? ' active' : ''}`}
-                    style={{ '--pill-c': TAB_COLORS[tabId] || 'var(--tab-color)' }}
+                    style={{ '--pill-c': sourceOf(tabId).color }}
                     onClick={() => { setActiveTab(tabId); setClearState('idle'); setSelectedId(null); }}
-                  >{TAB_LABELS[tabId] || tabId}</button>
+                  >{sourceOf(tabId).label}</button>
                 ))}
               </div>
 
@@ -1250,17 +1221,17 @@ function HistoryTab() {
               {activeTab !== 'all' && (
                 <>
                   {clearState === 'idle' && (
-                    <button className="ctrl-btn-danger" onClick={handleClear}>Clear {TAB_LABELS[activeTab] || activeTab} History</button>
+                    <button className="ctrl-btn-danger" onClick={handleClear}>Clear {activeLabel} History</button>
                   )}
                   {clearState === 'confirm' && (
                     <div className="hist-undo-bar-confirm hist-undo-bar-confirm--flush">
                       <span className="hist-undo-bar-confirm-msg">
                         <span className="hist-undo-bar-confirm-icon">⚠</span>
-                        Delete all {TAB_LABELS[activeTab] || activeTab} history? This cannot be undone.
+                        Delete all {activeLabel} history? This cannot be undone.
                       </span>
                       <div className="hist-undo-bar-confirm-actions">
-                        <button className="hist-undo-bar-yes" onClick={handleClear}>Yes, clear</button>
-                        <button className="hist-undo-bar-no"  onClick={() => setClearState('idle')}>Cancel</button>
+                        <button className="ctrl-btn-library" onClick={handleClear}>Yes, clear</button>
+                        <button className="ctrl-btn-meta" onClick={() => setClearState('idle')}>Cancel</button>
                       </div>
                     </div>
                   )}
@@ -1284,7 +1255,7 @@ function HistoryTab() {
               ) : (
                 <div className="hist-entry-list">
                   {filtered.map(entry => {
-                    const color   = TAB_COLORS[entry.tabId] || 'var(--tab-color)';
+                    const source  = sourceOf(entry.tabId);
                     const isSel   = entry.id === selectedId;
                     const sum     = entry.summary ?? {};
                     const hasChg  = (sum.added??0) + (sum.removed??0) + (sum.modified??0) > 0;
@@ -1301,8 +1272,8 @@ function HistoryTab() {
                         </div>
                         <div className="hist-entry-badges">
                           {!isSel && (
-                            <span className="hist-source-badge" style={{ '--pill-c': color }}>
-                              {TAB_LABELS[entry.tabId] || entry.tabId}
+                            <span className="hist-source-badge" style={{ '--pill-c': source.color }}>
+                              {source.label}
                             </span>
                           )}
                           {hasChg ? (
@@ -1325,6 +1296,13 @@ function HistoryTab() {
 
         </div>
       </TabLayout>
+
+      <HistoryHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={sectionMeta.label}
+        mapContext={selectedEntry?.mapName || ''}
+      />
     </div>
   );
 }

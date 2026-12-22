@@ -1,19 +1,27 @@
-/* Variables: root.css @ C:\ForgeMapToolkit\src\components\modals\root.css */
+/* PropTextureEditor — CustomProps' full-screen texture sub-editor (not the
+   Textures/TextureEditor tab). It is also opened from the shared Props
+   Library, i.e. from inside other tabs, so .pte-window maps its own accent
+   from the registry like a tab root does. Everything below uses
+   var(--tab-color); tints are color-mix() over it. */
 
 .pte-backdrop {
   position: fixed; inset: 0;
-  background: rgba(0, 0, 0, 0.92);
+  background: var(--surface-overlay);
   backdrop-filter: blur(14px) saturate(0.5);
   z-index: 2099;
 }
 
 .pte-window {
+  --tab-color:       var(--customprops-color);
+  --tab-glow:        var(--customprops-glow);
+  --tab-glow-strong: var(--customprops-glow-strong);
+
   position: fixed; inset: 0;
   z-index: 2100;
   display: flex; flex-direction: column;
   font-family: 'Poppins', sans-serif;
   animation: pte-fadein 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  background: var(--bg-primary);
+  background: var(--surface-rail);
   overflow: hidden;
 }
 
@@ -27,12 +35,12 @@
   position: absolute; top: 0; left: 0; right: 0; height: 3px;
   background: linear-gradient(90deg,
     transparent 0%,
-    rgba(62, 163, 135, 0.5) 15%,
+    color-mix(in srgb, var(--tab-color) 50%, transparent) 15%,
     var(--ink-55) 50%,
-    rgba(62, 163, 135, 0.35) 85%,
+    color-mix(in srgb, var(--tab-color) 35%, transparent) 85%,
     transparent 100%
   );
-  box-shadow: 0 0 24px rgba(62, 163, 135, 0.4);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--tab-color) 40%, transparent);
   z-index: 1;
 }
 
@@ -49,11 +57,10 @@
   display: flex; align-items: center; gap: 18px;
 }
 
-
 .pte-header-title {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 1.35rem; font-weight: 700;
-  color: #fff; letter-spacing: 0.02em;
+  font-family: var(--font-display);
+  font-size: 1.35rem; font-weight: var(--weight-bold);
+  color: var(--ink-100); letter-spacing: 0.02em;
 }
 
 .pte-header-sub {
@@ -61,12 +68,12 @@
   margin-top: 3px; display: flex; align-items: center; gap: 10px;
 }
 
+/* Count chip — one tinted surface (§5). */
 .pte-modified-badge {
-  background: rgba(62, 163, 135, 0.18);
-  border: 1px solid rgba(62, 163, 135, 0.35);
-  color: rgba(62, 163, 135, 0.9);
-  padding: 1px 8px; border-radius: 20px;
-  font-size: 0.67rem; font-weight: 600;
+  background: color-mix(in srgb, var(--tab-color) 18%, transparent);
+  color: color-mix(in srgb, var(--tab-color) 90%, transparent);
+  padding: 1px var(--space-xs); border-radius: 20px;
+  font-size: 0.67rem; font-weight: var(--weight-semi);
 }
 
 
@@ -79,7 +86,7 @@
 .pte-tabs-bar {
   flex-shrink: 0;
   border-bottom: 1px solid var(--line-medium);
-  background: rgba(0,0,0,0.4);
+  background: color-mix(in srgb, var(--shade-pure) 40%, transparent);
   padding: 0 24px;
 }
 
@@ -91,8 +98,8 @@
 .pte-tabs-scroll::-webkit-scrollbar { display: none; }
 
 .pte-tab {
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 14px 10px;
+  display: flex; align-items: center; gap: var(--space-xs);
+  padding: var(--space-xs) 14px 10px;
   background: transparent; border: none;
   border-bottom: 2px solid transparent;
   cursor: pointer; white-space: nowrap;
@@ -106,21 +113,21 @@
   background: var(--sheen-040);
 }
 .pte-tab.active {
-  color: #fff;
+  color: var(--ink-100);
   background: var(--surface-code);
   border-bottom-color: var(--ink-70);
 }
 .pte-tab.modified .pte-tab-name {
-  color: rgba(62, 163, 135, 0.9);
+  color: color-mix(in srgb, var(--tab-color) 90%, transparent);
 }
 .pte-tab.modified.active {
-  border-bottom-color: rgba(62, 163, 135, 0.8);
+  border-bottom-color: color-mix(in srgb, var(--tab-color) 80%, transparent);
 }
 
+/* Thumbnail — image only, no frame (§5). */
 .pte-tab-thumb {
   width: 28px; height: 28px; object-fit: cover;
-  border-radius: 4px;
-  border: 1px solid var(--ink-16);
+  border-radius: var(--radius-md);
 }
 .pte-tab-fallback {
   display: flex; align-items: center; justify-content: center;
@@ -130,14 +137,14 @@
 
 .pte-tab-name {
   max-width: 140px; overflow: hidden; text-overflow: ellipsis;
-  font-weight: 500; transition: color 0.2s;
+  font-weight: var(--weight-medium); transition: color 0.2s;
 }
 
 .pte-tab-dot {
   width: 6px; height: 6px; border-radius: 50%;
-  background: rgba(62, 163, 135, 0.9);
+  background: color-mix(in srgb, var(--tab-color) 90%, transparent);
   flex-shrink: 0;
-  box-shadow: 0 0 6px rgba(180,120,255,0.6);
+  box-shadow: 0 0 6px var(--tab-glow-strong);
 }
 
 /* ── Editor ──────────────────────────────────────────────────────────────── */
@@ -152,7 +159,7 @@
   display: flex; flex-direction: column;
   border-right: 1px solid var(--line-faint);
   padding: 32px;
-  background: rgba(0,0,0,0.2);
+  background: color-mix(in srgb, var(--shade-pure) 20%, transparent);
   overflow-y: auto;
   min-height: 0;
   height: 100%;
@@ -164,54 +171,47 @@
 .pte-preview-panel::-webkit-scrollbar-thumb:hover { background: var(--ink-20); }
 
 .pte-preview-label {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.62rem; font-weight: 700;
-  letter-spacing: 0.22em; text-transform: uppercase;
-  color: var(--ink-22); margin-bottom: 16px;
+  font-family: var(--font-display);
+  font-size: var(--text-xs); font-weight: var(--weight-bold);
+  letter-spacing: var(--track-wider); text-transform: uppercase;
+  color: var(--ink-22); margin-bottom: var(--space-md);
 }
-
-
-
-
-
-
 
 .pte-preview-empty {
   width: 100%; height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 8px; color: var(--ink-15);
+  gap: var(--space-xs); color: var(--ink-15);
 }
 .pte-preview-empty span { font-size: 1.6rem; }
 .pte-preview-empty p { font-size: 0.78rem; margin: 0; }
 
 /* Prop meta */
 .pte-prop-meta {
-  margin-top: 16px;
+  margin-top: var(--space-md);
 }
 .pte-prop-meta-name {
-  font-weight: 600; font-size: 0.88rem; color: var(--ink-72);
+  font-weight: var(--weight-semi); font-size: 0.88rem; color: var(--ink-72);
   margin-bottom: 4px;
 }
 .pte-prop-meta-path {
   font-size: 0.67rem; color: var(--ink-25);
   font-family: 'Fira Code', monospace;
   word-break: break-all; line-height: 1.5;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-xs);
 }
 .pte-prop-meta-tags {
   display: flex; flex-wrap: wrap; gap: 5px;
 }
+/* Tags — one surface each, no outline (§5). */
 .pte-tag {
   background: var(--surface-code);
-  border: 1px solid var(--ink-16);
   color: var(--ink-40);
-  padding: 2px 8px; border-radius: 20px;
+  padding: 2px var(--space-xs); border-radius: 20px;
   font-size: 0.65rem;
 }
 .pte-tag-custom {
-  background: rgba(62, 163, 135, 0.08);
-  border-color: rgba(62, 163, 135, 0.3);
-  color: var(--customprops-color);
+  background: color-mix(in srgb, var(--tab-color) 8%, transparent);
+  color: var(--tab-color);
 }
 
 /* ── Controls panel ──────────────────────────────────────────────────────── */
@@ -227,33 +227,35 @@
   display: flex; align-items: center; justify-content: space-between;
 }
 .pte-controls-title {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.62rem; font-weight: 700;
-  letter-spacing: 0.22em; text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: var(--text-xs); font-weight: var(--weight-bold);
+  letter-spacing: var(--track-wider); text-transform: uppercase;
   color: var(--ink-22);
 }
 .pte-controls-actions {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: var(--space-sm);
 }
 
-
+/* Reset — Leise bare text (§5). */
 .pte-reset-btn {
-  background: var(--sheen-040); border: 1px solid var(--ink-16);
-  color: var(--ink-35); padding: 4px 10px;
-  border-radius: 6px; font-size: 0.7rem; cursor: pointer;
-  font-family: 'Poppins', sans-serif; transition: all 0.2s;
+  background: none; border: none;
+  color: var(--ink-35); padding: 4px 0;
+  font-size: 0.7rem; cursor: pointer;
+  font-family: 'Poppins', sans-serif; transition: color 0.2s;
 }
 .pte-reset-btn:hover:not(:disabled) {
-  background: var(--line-ghost-border); color: var(--ink-70);
+  color: var(--ink-70);
 }
 .pte-reset-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
-/* ── Sliders — elegant, 300px, luxurious ─────────────────────────────────── */
+/* ── Sliders ─────────────────────────────────────────────────────────────── */
+/* --accent is var(--tab-color) via .pte-slider; the R/G/B tint channels
+   override it inline with their channel colour (§7 Role 2). */
 .pte-slider-input {
   width: 100%; height: 4px;
   -webkit-appearance: none; appearance: none;
   background: var(--ink-16);
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   flex: 1;
   max-width: 300px;
@@ -265,58 +267,57 @@
 .pte-slider-input::-webkit-slider-runnable-track {
   height: 4px;
   background: transparent;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
 .pte-slider-input::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 14px; height: 14px; border-radius: 50%;
   margin-top: -5px;
-  background: var(--accent, #fff);
-  border: 2px solid rgba(0,0,0,0.55);
-  box-shadow: 0 0 8px var(--accent, rgba(255,255,255,0.3));
+  background: var(--accent, var(--ink-100));
+  border: 2px solid color-mix(in srgb, var(--shade-pure) 55%, transparent);
+  box-shadow: 0 0 8px var(--accent, var(--ink-30));
   transition: transform 0.15s, box-shadow 0.15s;
 }
 .pte-slider-input:hover::-webkit-slider-thumb {
   transform: scale(1.3);
-  box-shadow: 0 0 14px var(--accent, rgba(255,255,255,0.5));
+  box-shadow: 0 0 14px var(--accent, var(--ink-50));
 }
 .pte-slider-input::-moz-range-track {
-  height: 4px; background: var(--ink-16); border-radius: 2px;
+  height: 4px; background: var(--ink-16); border-radius: var(--radius-sm);
 }
 .pte-slider-input::-moz-range-thumb {
   width: 14px; height: 14px; border-radius: 50%;
-  background: var(--accent, #fff);
-  border: 2px solid rgba(0,0,0,0.55);
-  box-shadow: 0 0 8px var(--accent, rgba(255,255,255,0.3));
+  background: var(--accent, var(--ink-100));
+  border: 2px solid color-mix(in srgb, var(--shade-pure) 55%, transparent);
+  box-shadow: 0 0 8px var(--accent, var(--ink-30));
 }
 
-/* ── Adj summary ─────────────────────────────────────────────────────────── */
+/* ── Adjustment summary — one surface (§5) ───────────────────────────────── */
 .pte-adj-summary {
-  padding: 12px 16px;
+  padding: var(--space-sm) var(--space-md);
   background: var(--surface-ghost);
-  border: 1px solid var(--line-medium);
-  border-radius: 8px;
+  border-radius: var(--space-xs);
   min-height: 44px; display: flex; align-items: center;
 }
 .pte-adj-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pte-adj-chip {
-  background: rgba(62,163,135,0.1);
-  border: 1px solid rgba(62,163,135,0.3);
-  color: var(--customprops-color);
-  padding: 2px 9px; border-radius: 20px; font-size: 0.68rem; font-weight: 600;
+  background: color-mix(in srgb, var(--tab-color) 10%, transparent);
+  color: var(--tab-color);
+  padding: 2px 9px; border-radius: 20px; font-size: var(--text-sm); font-weight: var(--weight-semi);
 }
-.pte-adj-none { font-size: 0.72rem; color: var(--ink-20); }
+.pte-adj-none { font-size: var(--text-md); color: var(--ink-20); }
 
-/* ── Output info ─────────────────────────────────────────────────────────── */
+/* ── Output info — one surface (§5) ──────────────────────────────────────── */
 .pte-output-info {
-  border: 1px solid var(--line-medium);
+  margin-top: var(--space-md);
+  background: var(--surface-ghost);
   border-radius: 10px; overflow: hidden;
 }
 .pte-output-info-title {
   padding: 9px 14px;
   background: var(--sheen-040);
   border-bottom: 1px solid var(--line-faint);
-  font-size: 0.65rem; font-weight: 700;
+  font-size: 0.65rem; font-weight: var(--weight-bold);
   letter-spacing: 0.15em; text-transform: uppercase;
   color: var(--ink-20);
 }
@@ -327,78 +328,513 @@
   line-height: 1.5;
 }
 .pte-output-row code {
-  font-family: 'Fira Code', monospace; font-size: 0.68rem;
-  background: var(--line-ghost-border); padding: 1px 5px; border-radius: 4px;
+  font-family: 'Fira Code', monospace; font-size: var(--text-sm);
+  background: var(--line-ghost-border); padding: 1px 5px; border-radius: var(--radius-md);
   color: var(--ink-65);
 }
 .pte-output-icon { font-size: 0.9rem; flex-shrink: 0; margin-top: 1px; }
 .pte-output-row-muted { color: var(--ink-25); }
 
-/* ── Reset all ───────────────────────────────────────────────────────────── */
+/* ── Reset all — Leise destructive text (§5, Role 3 colour) ──────────────── */
 .pte-reset-all-btn {
-  background: rgba(255, 80, 80, 0.06);
-  border: 1px solid rgba(255, 80, 80, 0.2);
-  color: rgba(255, 100, 100, 0.6);
-  padding: 8px 14px; border-radius: 8px;
-  font-family: 'Poppins', sans-serif; font-size: 0.72rem; font-weight: 500;
-  cursor: pointer; transition: all 0.2s; align-self: flex-start;
+  background: none;
+  border: none;
+  color: var(--status-err-muted);
+  padding: var(--space-xs) 0;
+  font-family: 'Poppins', sans-serif; font-size: var(--text-md); font-weight: var(--weight-medium);
+  cursor: pointer; transition: color 0.2s; align-self: flex-start;
+  margin-top: var(--space-sm);
 }
 .pte-reset-all-btn:hover {
-  background: rgba(255, 80, 80, 0.12);
-  border-color: rgba(255, 80, 80, 0.35);
-  color: rgba(255, 100, 100, 0.9);
+  color: var(--status-err-bright);
 }
+
+/* ── Preview frames ──────────────────────────────────────────────────────── */
+/* A rendered texture has no intrinsic edge, so the frame is one sunk surface —
+   no outline (§5 "one surface or one edge"). The selection ring appears only
+   while region mode is on: the ring is the state, not chrome. */
+.pte-frame {
+  position: relative;
+  width: 100%; aspect-ratio: 1;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunk);
+  transition: box-shadow var(--dur-fast) linear;
+}
+.pte-frame--passive { pointer-events: none; }
+.pte-frame.is-selecting {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-color) 45%, transparent);
+}
+.pte-frame-fill { position: absolute; inset: 0; }
+.pte-frame-canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; image-rendering: pixelated;
+  pointer-events: none;
+}
+.pte-frame-canvas--left  { clip-path: inset(0 50% 0 0); }
+.pte-frame-canvas--right { clip-path: inset(0 0 0 50%); }
+.pte-frame-split {
+  position: absolute; top: 0; bottom: 0; left: 50%;
+  width: 2px; transform: translateX(-50%);
+  background: var(--ink-40);
+  pointer-events: none;
+}
+/* Labels over the texture — the texture can be any brightness, so they carry
+   one scrim surface for legibility, nothing else. */
+.pte-frame-tag,
+.pte-frame-badge {
+  position: absolute;
+  padding: 2px 6px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-3xs); font-weight: var(--weight-semi);
+  letter-spacing: var(--track-base);
+  background: var(--surface-scrim);
+  pointer-events: none;
+}
+.pte-frame-tag { bottom: var(--space-xs); color: var(--ink-40); }
+.pte-frame-tag--left  { left:  var(--space-xs); }
+.pte-frame-tag--right { right: var(--space-xs); }
+.pte-frame-badge {
+  top: var(--space-xs); right: var(--space-xs);
+  color: var(--tab-color);
+  letter-spacing: var(--track-snug);
+}
+
+.pte-preview-block { margin-top: var(--space-sm); }
+.pte-preview-caption {
+  margin-bottom: var(--space-xs);
+  font-size: var(--text-3xs); font-weight: var(--weight-bold);
+  letter-spacing: var(--track-wide); text-transform: uppercase;
+  color: var(--ink-20);
+}
+/* Oversized hit area round the selection frame so edges are easy to grab. */
+.pte-sel-zone {
+  margin: calc(var(--space-lg) * -1);
+  padding: var(--space-lg);
+  cursor: crosshair;
+}
+
+/* ── Pass history ────────────────────────────────────────────────────────── */
+/* Rows are one surface each, no outline, no row rule (§4). */
+.pte-history {
+  display: flex; flex-direction: column; gap: var(--space-3xs);
+  margin-bottom: var(--space-xs);
+}
+.pte-history-row {
+  display: flex; align-items: center; gap: var(--space-xs);
+  padding: 5px var(--space-xs);
+  border-radius: var(--radius-md);
+  background: var(--surface-ghost);
+  opacity: 0.6;
+  cursor: pointer; user-select: none;
+  transition: background var(--dur-fast) linear, opacity var(--dur-fast) linear;
+}
+.pte-history-row:hover { background: var(--sheen-055); opacity: 1; }
+.pte-history-row.is-active {
+  background: color-mix(in srgb, var(--tab-color) 10%, transparent);
+  opacity: 1;
+}
+.pte-history-num {
+  flex-shrink: 0;
+  font-size: var(--text-2xs); font-weight: var(--weight-bold);
+  color: var(--ink-35);
+}
+.pte-history-row.is-active .pte-history-num { color: var(--tab-color); }
+.pte-history-label {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--text-xs); color: var(--ink-45);
+}
+/* Row actions — Leise bare glyphs, revealed on row hover (§5 level 4). */
+.pte-history-btn {
+  flex-shrink: 0;
+  background: none; border: none;
+  padding: 0 var(--space-2xs);
+  font-family: inherit; font-size: var(--text-sm); font-weight: var(--weight-bold);
+  line-height: 1;
+  color: var(--ink-40);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear, color var(--dur-fast) linear;
+}
+.pte-history-row:hover .pte-history-btn { opacity: 1; }
+.pte-history-btn:hover { color: var(--tab-color); }
+.pte-history-btn--delete { color: var(--status-err-muted); }
+.pte-history-btn--delete:hover { color: var(--status-err-bright); }
+.pte-history-note {
+  margin-top: 5px;
+  text-align: center; line-height: 1.4;
+  font-size: var(--text-xs); color: var(--ink-25);
+}
+
+/* Bake — the preview panel's one Secondary CTA (§5 dosage): tab-colour edge,
+   no fill. Disabled it drops to bare Leise text. */
+.pte-apply-btn {
+  width: 100%;
+  padding: var(--space-xs) 0;
+  background: none;
+  border: 1px solid var(--tab-color);
+  border-radius: var(--radius-md);
+  font-family: var(--font-display); font-size: var(--text-md); font-weight: var(--weight-bold);
+  letter-spacing: var(--track-snug);
+  color: var(--tab-color);
+  cursor: pointer;
+  transition: background var(--dur-fast) linear, color var(--dur-fast) linear;
+}
+.pte-apply-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tab-color) 12%, transparent);
+}
+.pte-apply-btn:disabled {
+  border-color: transparent;
+  color: var(--ink-20);
+  cursor: not-allowed;
+}
+
+.pte-prop-meta--spaced { margin-top: var(--space-2xl); }
+
+/* ── Section label — the staircase subtitle inside the controls panel ───── */
+/* Replaces a full-width border-bottom header (§4 forbidden form). */
+.pte-section-label {
+  margin-bottom: var(--space-sm);
+  font-family: var(--font-display);
+  font-size: var(--text-xs); font-weight: var(--weight-bold);
+  letter-spacing: var(--track-wider); text-transform: uppercase;
+  color: var(--tab-color);
+}
+
+/* Note — one left edge, no surface (§5). */
+.pte-info {
+  margin-bottom: var(--space-md);
+  padding: var(--space-2xs) 0 var(--space-2xs) var(--space-md);
+  border-left: 1px solid var(--line-medium);
+  font-size: var(--text-md); line-height: 1.65;
+  color: var(--ink-38);
+}
+.pte-info-title {
+  display: block; margin-bottom: var(--space-2xs);
+  font-size: var(--text-md);
+  color: var(--ink-55);
+}
+.pte-info-em { color: var(--tab-color); }
+
+/* ── Sliders (row) ───────────────────────────────────────────────────────── */
+.pte-slider-stack { display: flex; flex-direction: column; gap: 2px; }
+.pte-slider {
+  --accent: var(--tab-color);
+  display: flex; align-items: center; gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+.pte-slider-label {
+  width: 110px; flex-shrink: 0;
+  font-size: var(--text-md); letter-spacing: var(--track-tight);
+  color: var(--ink-40);
+}
+.pte-slider-value {
+  width: 50px; flex-shrink: 0;
+  text-align: right; font-variant-numeric: tabular-nums;
+  font-size: var(--text-lg); font-weight: var(--weight-semi);
+  color: var(--ink-38);
+}
+.pte-slider.is-changed .pte-slider-value { color: var(--accent); }
+.pte-slider-reset {
+  flex-shrink: 0;
+  background: none; border: none; padding: 0 var(--space-2xs);
+  font-family: inherit; font-size: var(--text-sm); line-height: 1.4;
+  color: var(--ink-28);
+  cursor: pointer;
+  transition: color var(--dur-fast) linear;
+}
+.pte-slider-reset:hover { color: var(--ink-72); }
+
+/* ── Tint — the swatch and presets ARE the colour (§7 Role 2) ────────────── */
+.pte-tint-row {
+  display: flex; align-items: center; gap: var(--space-sm);
+  margin: var(--space-xs) 0;
+}
+.pte-tint-swatch {
+  width: 28px; height: 28px; flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--tint);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--tint) 40%, transparent);
+}
+.pte-tint-channels { flex: 1; }
+.pte-tint-presets { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.pte-tint-preset {
+  padding: 2px 7px;
+  border: none; border-radius: var(--radius-md);
+  background: var(--tint);
+  font-family: inherit; font-size: var(--text-xs);
+  color: var(--ink-100);
+  cursor: pointer;
+  transition: filter var(--dur-fast) linear;
+}
+.pte-tint-preset.is-light { color: var(--text-on-accent); }
+.pte-tint-preset:hover { filter: brightness(1.15); }
+
+/* ── Region ──────────────────────────────────────────────────────────────── */
+.pte-sel-coords {
+  display: flex; gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+  font-family: var(--font-mono); font-size: var(--text-xs);
+  color: var(--ink-28);
+}
+.pte-sel-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md);
+}
+
+/* ── Stage + LOD sub-tabs ────────────────────────────────────────────────── */
+.pte-stage { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.pte-stage-editor { flex: 1; overflow: hidden; }
+
+.pte-lod-bar {
+  flex-shrink: 0;
+  display: flex; align-items: center; gap: var(--space-2xs);
+  padding: 6px var(--space-md) 0;
+  border-bottom: 1px solid var(--line-medium);
+  background: color-mix(in srgb, var(--shade-pure) 15%, transparent);
+}
+.pte-lod-eyebrow {
+  margin-right: 6px;
+  font-size: var(--text-3xs); font-weight: var(--weight-bold);
+  letter-spacing: var(--track-wide); text-transform: uppercase;
+  color: var(--ink-22);
+}
+.pte-lod-tab {
+  position: relative;
+  padding: 3px 10px 5px;
+  background: transparent;
+  border: none; border-bottom: 2px solid transparent;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  font-family: inherit; font-size: var(--text-sm); font-weight: var(--weight-semi);
+  color: var(--ink-35);
+  cursor: pointer;
+  transition: color var(--dur-fast) linear;
+}
+.pte-lod-tab:hover { color: var(--ink-65); }
+.pte-lod-tab.active {
+  background: var(--surface-code);
+  color: var(--ink-84);
+  border-bottom-color: var(--tab-color);
+}
+.pte-lod-dot {
+  display: inline-block;
+  width: 5px; height: 5px; margin-left: 5px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--tab-color);
+}
+.pte-lod-copy { margin-left: auto; }
 
 /* ── Footer ──────────────────────────────────────────────────────────────── */
 .pte-footer {
   display: flex; align-items: center; justify-content: space-between;
   padding: 22px 40px;
   border-top: 1px solid var(--line-medium);
-  background: rgba(0,0,0,0.4); flex-shrink: 0;
+  background: color-mix(in srgb, var(--shade-pure) 40%, transparent);
+  flex-shrink: 0;
 }
 .pte-footer-left { display: flex; align-items: center; }
 .pte-footer-right { display: flex; align-items: center; gap: 10px; }
 
-.pte-footer-back {
-  background: transparent; border: 1px solid var(--ink-12);
-  color: var(--ink-40); padding: 9px 16px;
-  border-radius: 0; font-family: 'Poppins', sans-serif; font-size: 0.78rem;
-  cursor: pointer; transition: all 0.2s;
-}
-.pte-footer-back:hover {
-  border-color: var(--ink-25); color: var(--ink-70);
-  background: var(--sheen-040);
-}
-
+/* Back / Cancel — Normal-level bare text, no box (§5). */
+.pte-footer-back,
 .pte-footer-cancel {
-  background: transparent; border: 1px solid var(--ink-16);
-  color: var(--ink-35); padding: 9px 16px;
-  border-radius: 0; font-family: 'Poppins', sans-serif; font-size: 0.78rem;
-  cursor: pointer; transition: all 0.2s;
+  background: none; border: none;
+  padding: 9px var(--space-md);
+  font-family: 'Poppins', sans-serif; font-size: 0.78rem;
+  cursor: pointer; transition: color 0.2s;
 }
-.pte-footer-cancel:hover {
-  border-color: var(--ink-20); color: var(--ink-60);
-}
+.pte-footer-back { color: var(--ink-40); }
+.pte-footer-back:hover { color: var(--ink-70); }
+.pte-footer-cancel { color: var(--ink-35); }
+.pte-footer-cancel:hover { color: var(--ink-60); }
 
 .pte-footer-confirm {
-  display: flex; align-items: center; gap: 8px;
-  background: var(--customprops-color);
+  display: flex; align-items: center; gap: var(--space-xs);
+  background: var(--tab-color);
   border: none;
-  color: #000; padding: 10px 24px;
+  color: var(--text-on-accent); padding: 10px 24px;
   border-radius: 0; font-family: 'Poppins', sans-serif;
-  font-size: 0.82rem; font-weight: 700; cursor: pointer;
+  font-size: 0.82rem; font-weight: var(--weight-bold); cursor: pointer;
   letter-spacing: 0.08em; text-transform: uppercase;
   transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-  box-shadow: 0 0 30px var(--customprops-glow);
+  box-shadow: 0 0 30px var(--tab-glow);
 }
 .pte-footer-confirm:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 25px var(--customprops-glow-strong);
+  box-shadow: 0 6px 25px var(--tab-glow-strong);
 }
 
+/* Count riding on the filled confirm button — on-accent ink, one surface. */
 .pte-footer-badge {
-  background: rgba(62,163,135,0.12);
-  border: 1px solid rgba(62,163,135,0.35);
-  color: var(--customprops-color);
-  padding: 1px 8px; border-radius: 20px; font-size: 0.67rem;
+  background: color-mix(in srgb, var(--text-on-accent) 15%, transparent);
+  color: var(--text-on-accent);
+  padding: 1px var(--space-xs); border-radius: 20px; font-size: 0.67rem;
+}
+
+/* ── "Apply pass to…" dialog ─────────────────────────────────────────────── */
+/* One surface, no border, no accent rules (§4/§5) — the tab-coloured title
+   and the filled confirm are the dialog's only accent moments (§7). */
+@keyframes pte-pass-overlay-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pte-pass-modal-in {
+  from { opacity: 0; transform: translateY(20px) scale(0.97) }
+  to   { opacity: 1; transform: translateY(0) scale(1) }
+}
+
+/* Select-all check row — no row rule (§4: no border-bottom on check rows). */
+.pte-pass-selectall {
+  margin: 0 34px;
+  padding: var(--space-sm) 14px;
+  display: flex; align-items: center; gap: var(--space-sm);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.pte-pass-selectall:hover { background: var(--sheen-040); }
+
+/* LOD target chip — a surface at rest; the tab-coloured ring appears only as
+   its checked/hover state, so the box is the selection signal (§5). */
+.pte-pass-chip {
+  display: flex; align-items: center; gap: var(--space-xs);
+  padding: var(--space-xs) 14px;
+  cursor: pointer; user-select: none;
+  background: var(--surface-ghost);
+  color: var(--ink-35);
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.pte-pass-chip.is-checked {
+  background: color-mix(in srgb, var(--tab-color) 18%, transparent);
+  color: color-mix(in srgb, var(--tab-color) 92%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-color) 55%, transparent), 0 0 12px var(--tab-glow);
+}
+.pte-pass-chip:hover {
+  background: color-mix(in srgb, var(--tab-color) 12%, transparent);
+  color: color-mix(in srgb, var(--tab-color) 90%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-color) 50%, transparent);
+}
+
+/* Confirm — the dialog's one filled primary action. */
+.pte-pass-confirm {
+  position: relative; overflow: hidden;
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.78rem; font-weight: var(--weight-semi);
+  letter-spacing: 0.14em; text-transform: uppercase;
+  padding: 14px 32px;
+  background: var(--tab-color);
+  border: none;
+  color: var(--text-on-accent);
+  cursor: pointer;
+  box-shadow: 0 0 18px var(--tab-glow);
+  transition: all 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pte-pass-confirm::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, var(--ink-30), transparent);
+  transform: translateX(-100%);
+  transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pte-pass-confirm:not(:disabled):hover {
+  filter: brightness(1.18);
+  box-shadow: 0 0 32px var(--tab-glow), 0 6px 18px color-mix(in srgb, var(--shade-pure) 50%, transparent);
+  transform: translateY(-2px);
+}
+.pte-pass-confirm:not(:disabled):hover::before { transform: translateX(100%); }
+.pte-pass-confirm:disabled { opacity: 0.32; cursor: not-allowed; }
+
+.pte-pass-backdrop {
+  position: absolute; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-scrim);
+  backdrop-filter: blur(6px);
+  animation: pte-pass-overlay-in 0.25s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+.pte-pass-modal {
+  position: relative;
+  width: 540px; max-width: calc(100vw - 40px); max-height: 82vh;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  color: var(--ink-100);
+  background: var(--surface-face-a);
+  box-shadow: var(--shadow-lg), 0 0 56px var(--tab-glow);
+  animation: pte-pass-modal-in 0.32s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+.pte-pass-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-sm);
+  padding: var(--space-2xl) var(--space-2xl) var(--space-md);
+}
+.pte-pass-head-text {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; gap: var(--space-xs);
+}
+.pte-pass-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg); font-weight: var(--weight-bold);
+  letter-spacing: var(--track-wider); text-transform: uppercase;
+  color: var(--tab-color);
+}
+
+/* Checkbox — the box is the control's mechanism (§5 toggle carve-out). */
+.pte-pass-check {
+  width: 16px; height: 16px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: var(--text-2xs); line-height: 1;
+  color: var(--tab-color);
+  background: var(--sheen-055);
+  box-shadow: inset 0 0 0 1px var(--ink-20);
+  transition: background var(--dur-fast) linear, box-shadow var(--dur-fast) linear;
+}
+.pte-pass-check--sm { width: 12px; height: 12px; font-size: var(--text-3xs); }
+.pte-pass-check.is-checked {
+  background: color-mix(in srgb, var(--tab-color) 18%, transparent);
+  box-shadow: inset 0 0 0 1px var(--tab-color), 0 0 8px var(--tab-glow);
+}
+.pte-pass-selectall-label {
+  font-size: var(--text-md); font-weight: var(--weight-semi);
+  letter-spacing: var(--track-base); text-transform: uppercase;
+  color: var(--ink-38);
+  transition: color var(--dur-fast) linear;
+}
+.pte-pass-selectall-label.is-checked { color: var(--tab-color); }
+.pte-pass-count {
+  margin-left: auto;
+  font-size: var(--text-xs); letter-spacing: var(--track-snug);
+  color: var(--ink-22);
+}
+
+.pte-pass-list {
+  flex: 1; overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--space-lg);
+  padding: var(--space-md) var(--space-2xl) var(--space-lg);
+}
+/* Prop heading — the staircase subtitle tick, lit while any of its LODs is a target. */
+.pte-pass-prop {
+  display: flex; align-items: center; gap: var(--space-xs);
+  margin-bottom: var(--space-xs);
+  font-size: var(--text-2xs); font-weight: var(--weight-bold);
+  letter-spacing: var(--track-wider); text-transform: uppercase;
+  color: var(--ink-30);
+  transition: color var(--dur-fast) linear;
+}
+.pte-pass-prop::before {
+  content: '';
+  width: 2px; height: 12px; flex-shrink: 0;
+  background: var(--ink-15);
+  transition: background var(--dur-fast) linear;
+}
+.pte-pass-prop.is-checked { color: var(--tab-color); }
+.pte-pass-prop.is-checked::before { background: var(--tab-color); }
+.pte-pass-lods {
+  display: flex; flex-wrap: wrap; gap: var(--space-xs);
+  padding-left: var(--space-sm);
+}
+.pte-pass-chip-label {
+  font-size: var(--text-sm); font-weight: var(--weight-semi);
+  letter-spacing: var(--track-snug); text-transform: uppercase;
+}
+
+.pte-pass-footer {
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--space-sm);
+  padding: var(--space-md) var(--space-2xl) var(--space-xl);
 }

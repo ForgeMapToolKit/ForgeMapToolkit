@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
 import './TextureEditor.css';
-import { DEFAULT_ADJUSTMENTS, adjHasChanges } from './TextureAdjustModal';
+import { DEFAULT_ADJUSTMENTS, adjHasChanges } from './adjustments';
 
 const MAX_PREVIEW_PX = 512; 
 
@@ -140,56 +140,32 @@ function renderPreview(srcCanvas, adj) {
 }
 
 // ── Compact slider ────────────────────────────────────────────────────────────
+// `accent` is only passed for the R/G/B tint channels — there the colour IS the
+// channel (§7 Role 2). Every other slider rides on --tab-color.
 const AccentSlider = ({ label, value, min, max, step = 1, defaultVal, onChange, unit = '', accent }) => {
   const isChanged = value !== defaultVal;
   const display = unit === '°' && value > 0 ? `+${value}°` : unit === '°' ? `${value}°` : `${value}${unit}`;
   return (
-    <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:8 }}>
-      <span style={{ width:110, fontSize:'0.75rem', color:'rgba(255,255,255,0.42)', flexShrink:0, letterSpacing:'0.02em' }}>{label}</span>
+    <div className={`pte-slider${isChanged ? ' is-changed' : ''}`} style={accent ? { '--accent': accent } : undefined}>
+      <span className="pte-slider-label">{label}</span>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(Number(e.target.value))}
-        className="pte-slider-input" style={{ '--accent': accent || '#c8ff60' }} />
-      <span style={{ width:50, fontSize:'0.78rem', fontWeight:600, textAlign:'right', flexShrink:0,
-        color: isChanged ? (accent || '#c8ff60') : 'rgba(255,255,255,0.38)',
-        fontVariantNumeric:'tabular-nums' }}>{display}</span>
+        className="pte-slider-input" />
+      <span className="pte-slider-value">{display}</span>
       {isChanged && (
-        <button onClick={() => onChange(defaultVal)}
-          style={{ fontSize:'0.62rem', padding:'2px 6px', background:'rgba(255,255,255,0.05)',
-            border:'1px solid rgba(255,255,255,0.1)', color:'rgba(255,255,255,0.3)',
-            borderRadius:3, cursor:'pointer', flexShrink:0, fontFamily:'inherit', lineHeight:1.4 }}>↺</button>
+        <button className="pte-slider-reset" title="Reset to default" onClick={() => onChange(defaultVal)}>↺</button>
       )}
     </div>
   );
 };
 
-const HueRangeBar = ({ targetHue, hueRange }) => {
-  const startPct = ((targetHue - hueRange + 360) % 360) / 360 * 100;
-  const width    = (hueRange * 2) / 360 * 100;
-  return (
-    <div style={{ position:'relative', height:8, borderRadius:3, marginBottom:8,
-      background:'linear-gradient(to right,hsl(0,100%,50%),hsl(60,100%,50%),hsl(120,100%,50%),hsl(180,100%,50%),hsl(240,100%,50%),hsl(300,100%,50%),hsl(360,100%,50%))' }}>
-      <div style={{ position:'absolute', inset:0, background:'rgba(0,0,0,0.62)', borderRadius:3 }} />
-      <div style={{ position:'absolute', top:0, bottom:0, borderRadius:3,
-        left:`${startPct}%`, width:`${width}%`,
-        background:'rgba(255,255,255,0.18)', boxShadow:'inset 0 0 0 1px rgba(255,255,255,0.5)' }} />
-      <div style={{ position:'absolute', left:`${targetHue/360*100}%`, top:-2, bottom:-2, width:2,
-        background:'#fff', boxShadow:'0 0 4px rgba(0,0,0,0.9)', transform:'translateX(-50%)', borderRadius:1 }} />
-    </div>
-  );
-};
-
 const SectionLabel = ({ children }) => (
-  <div style={{ fontSize:'0.62rem', fontWeight:700, letterSpacing:'0.18em', textTransform:'uppercase',
-    color:'rgba(255,255,255,0.28)', marginBottom:14, paddingBottom:8,
-    borderBottom:'1px solid rgba(255,255,255,0.07)' }}>{children}</div>
+  <div className="pte-section-label">{children}</div>
 );
 
 const InfoBox = ({ title, children }) => (
-  <div style={{ fontSize:'0.74rem', color:'rgba(255,255,255,0.38)', lineHeight:1.65, marginBottom:14,
-    padding:'10px 14px', background:'rgba(255,255,255,0.03)',
-    borderRadius:0, border:'1px solid rgba(255,255,255,0.07)',
-    borderLeft:'2px solid rgba(255,255,255,0.12)' }}>
-    {title && <strong style={{ color:'rgba(255,255,255,0.56)', display:'block', marginBottom:4, fontSize:'0.76rem' }}>{title}</strong>}
+  <div className="pte-info">
+    {title && <strong className="pte-info-title">{title}</strong>}
     {children}
   </div>
 );
@@ -207,7 +183,6 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
   // Full history array — never trimmed on navigation, only on delete
   const [history, setHistory]     = useState([]); // [{ canvas, label }]
   const [activePass, setActivePass] = useState(-1); // -1 = tip (latest)
-  const [hoveredPass, setHoveredPass] = useState(null);
   // Sticky flag: true once any pass has been baked, cleared only when all passes deleted
   const [hasBakedPasses, setHasBakedPasses] = useState(
     () => !!(adj?._hasBakedPasses)
@@ -408,7 +383,8 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
       ctx.fillRect(0, (y + h) * ch, cw, ch);
       ctx.fillRect(0, y * ch, x * cw, h * ch);
       ctx.fillRect((x + w) * cw, y * ch, cw, h * ch);
-      ctx.strokeStyle = '#c8ff60';
+      // Canvas can't read CSS vars directly — resolve the tab accent off the element.
+      ctx.strokeStyle = getComputedStyle(c).getPropertyValue('--tab-color').trim() || 'white';
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 4]);
       ctx.strokeRect(x * cw + 1, y * ch + 1, w * cw - 2, h * ch - 2);
@@ -487,71 +463,47 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
     <div className="pte-editor">
 
       {/* ── LEFT: Preview panel — scrollable ─────────────────────────────── */}
-      <div className="pte-preview-panel" style={{ overflowY:'auto', minHeight:0, height:'100%' }}>
+      <div className="pte-preview-panel">
         <div className="pte-preview-label">PREVIEW</div>
 
         {/* 1. Split preview: Original | Adjusted (no selection overlay) */}
-        <div style={{ position:'relative', width:'100%', aspectRatio:'1',
-          borderRadius:10, overflow:'hidden',
-          border:'1px solid rgba(255,255,255,0.08)', background:'#0e0e0e', flexShrink:0 }}>
+        <div className="pte-frame">
           {!resolvedPreviewUrl ? (
-            <div className="pte-preview-empty" style={{ position:'absolute', inset:0 }}>
+            <div className="pte-preview-empty pte-frame-fill">
               <p>No preview</p>
             </div>
           ) : !srcCanvas ? (
-            <div className="pte-preview-empty" style={{ position:'absolute', inset:0 }}>
-              <p style={{fontSize:'0.7rem'}}>Loading…</p>
+            <div className="pte-preview-empty pte-frame-fill">
+              <p>Loading…</p>
             </div>
           ) : (
             <>
               <canvas ref={canvasOrigRef} width={canvasW} height={canvasH}
-                style={{ position:'absolute', inset:0, width:'100%', height:'100%',
-                  objectFit:'cover', imageRendering:'pixelated',
-                  clipPath:'inset(0 50% 0 0)', pointerEvents:'none' }} />
+                className="pte-frame-canvas pte-frame-canvas--left" />
               <canvas ref={canvasAdjRef} width={canvasW} height={canvasH}
-                style={{ position:'absolute', inset:0, width:'100%', height:'100%',
-                  objectFit:'cover', imageRendering:'pixelated',
-                  clipPath:'inset(0 0 0 50%)', pointerEvents:'none' }} />
-              <div style={{ position:'absolute', top:0, bottom:0, left:'50%', width:2,
-                background:'rgba(255,255,255,0.4)', boxShadow:'0 0 8px rgba(255,255,255,0.2)',
-                transform:'translateX(-50%)', pointerEvents:'none' }} />
-              <span style={{ position:'absolute', bottom:8, left:8, fontSize:'0.57rem', fontWeight:600,
-                letterSpacing:'0.1em', background:'rgba(0,0,0,0.7)', padding:'2px 6px', borderRadius:4,
-                color:'rgba(255,255,255,0.4)', pointerEvents:'none' }}>
+                className="pte-frame-canvas pte-frame-canvas--right" />
+              <div className="pte-frame-split" />
+              <span className="pte-frame-tag pte-frame-tag--left">
                 {history.length > 0 ? `PASS ${history.length}` : 'ORIGINAL'}
               </span>
-              <span style={{ position:'absolute', bottom:8, right:8, fontSize:'0.57rem', fontWeight:600,
-                letterSpacing:'0.1em', background:'rgba(0,0,0,0.7)', padding:'2px 6px', borderRadius:4,
-                color:'rgba(255,255,255,0.4)', pointerEvents:'none' }}>ADJUSTED</span>
+              <span className="pte-frame-tag pte-frame-tag--right">ADJUSTED</span>
             </>
           )}
         </div>
 
         {/* 2. Standalone adjusted preview — selection drag target */}
         {srcCanvas && (
-          <div style={{ marginTop:10 }}>
-            <div style={{ fontSize:'0.57rem', fontWeight:700, letterSpacing:'0.15em',
-              textTransform:'uppercase', color:'rgba(255,255,255,0.2)', marginBottom:6 }}>
+          <div className="pte-preview-block">
+            <div className="pte-preview-caption">
               ADJUSTED — {adj.selection?.enabled ? 'drag to select region' : 'enable selection below to draw region'}
             </div>
 
-            {/* Oversized drag zone: 24px padding on all sides so edges are easy to grab */}
-            <div style={{ margin:'-24px', padding:'24px', cursor: 'crosshair' }}
-              onMouseDown={onSelMouseDown}>
-              <div ref={selWrapRef} style={{ position:'relative', width:'100%', aspectRatio:'1',
-                borderRadius:10, overflow:'hidden',
-                border: adj.selection?.enabled
-                  ? '1px solid rgba(200,255,96,0.35)'
-                  : '1px solid rgba(255,255,255,0.08)',
-                background:'#0e0e0e', pointerEvents:'none' }}>
-                <canvas ref={canvasSelRef} width={canvasW} height={canvasH}
-                  style={{ position:'absolute', inset:0, width:'100%', height:'100%',
-                    objectFit:'cover', imageRendering:'pixelated' }} />
+            {/* Oversized drag zone so edges are easy to grab */}
+            <div className="pte-sel-zone" onMouseDown={onSelMouseDown}>
+              <div ref={selWrapRef} className={`pte-frame pte-frame--passive${adj.selection?.enabled ? ' is-selecting' : ''}`}>
+                <canvas ref={canvasSelRef} width={canvasW} height={canvasH} className="pte-frame-canvas" />
                 {adj.selection?.enabled && (
-                  <span style={{ position:'absolute', top:6, right:6, fontSize:'0.57rem',
-                    background:'rgba(200,255,96,0.12)', border:'1px solid rgba(200,255,96,0.35)',
-                    color:'rgba(200,255,96,0.75)', padding:'1px 7px', borderRadius:20,
-                    pointerEvents:'none' }}>selection mode</span>
+                  <span className="pte-frame-badge">selection mode</span>
                 )}
               </div>
             </div>
@@ -562,109 +514,51 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
         {srcCanvas && (() => {
           const canApply = adjHasChanges(adj);
           return (
-            <div style={{ marginTop:10 }}>
+            <div className="pte-preview-block">
 
               {/* History entries */}
               {history.length > 0 && (
-                <div style={{ marginBottom:8, display:'flex', flexDirection:'column', gap:3 }}>
+                <div className="pte-history">
                   {history.map((entry, i) => {
                     const isActive  = i === resolvedPassIdx;
-                    const isTip     = i === history.length - 1;
-                    const isHovered = hoveredPass === i;
                     return (
                       <div key={i}
-                        onClick={() => handleSelectPass(i)}
-                        onMouseEnter={() => setHoveredPass(i)}
-                        onMouseLeave={() => setHoveredPass(null)}
-                        style={{ display:'flex', alignItems:'center', gap:7,
-                          padding:'5px 8px', borderRadius:5, cursor:'pointer',
-                          background: isActive
-                            ? 'rgba(200,255,96,0.1)'
-                            : isHovered ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.03)',
-                          border: isActive
-                            ? '1px solid rgba(200,255,96,0.35)'
-                            : '1px solid rgba(255,255,255,0.07)',
-                          transition:'background 0.15s, border-color 0.15s',
-                          userSelect:'none',
-                          opacity: isActive ? 1 : 0.6,
-                        }}>
-                        <span style={{ fontSize:'0.6rem', fontWeight:700, flexShrink:0,
-                          color: isActive ? 'rgba(200,255,96,0.75)' : 'rgba(255,255,255,0.35)' }}>
+                        className={`pte-history-row${isActive ? ' is-active' : ''}`}
+                        onClick={() => handleSelectPass(i)}>
+                        <span className="pte-history-num">
                           {isActive ? '▶' : '·'} PASS {i + 1}
                         </span>
-                        <span style={{ flex:1, fontSize:'0.65rem', color:'rgba(255,255,255,0.45)',
-                          overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-                          {entry.label}
-                        </span>
+                        <span className="pte-history-label">{entry.label}</span>
                         {/* Apply-to-others button */}
                         {onPassClick && entry.adj && (
-                          <button
+                          <button className="pte-history-btn"
                             onClick={(e) => { e.stopPropagation(); onPassClick(entry.adj); }}
-                            title="Apply these adjustments to other props / LODs"
-                            style={{
-                              flexShrink:0, padding:'1px 6px',
-                              fontSize:'0.55rem', fontWeight:700, fontFamily:'inherit',
-                              background: isHovered ? 'rgba(200,255,96,0.12)' : 'transparent',
-                              border: isHovered ? '1px solid rgba(200,255,96,0.35)' : '1px solid transparent',
-                              borderRadius:3, cursor:'pointer',
-                              color:'rgba(200,255,96,0.65)',
-                              opacity: isHovered ? 1 : 0,
-                              transition:'opacity 0.15s',
-                              lineHeight:1.4,
-                            }}>⇢</button>
+                            title="Apply these adjustments to other props / LODs">⇢</button>
                         )}
-                        {/* X only visible on hover — deletes this pass and all after */}
-                        <button
+                        {/* × only visible on hover — deletes this pass and all after */}
+                        <button className="pte-history-btn pte-history-btn--delete"
                           onClick={(e) => handleDeletePass(e, i)}
-                          title={`Delete pass ${i+1} and all after`}
-                          style={{
-                            flexShrink:0, width:16, height:16,
-                            display:'flex', alignItems:'center', justifyContent:'center',
-                            background: isHovered ? 'rgba(255,70,70,0.18)' : 'transparent',
-                            border: isHovered ? '1px solid rgba(255,70,70,0.4)' : '1px solid transparent',
-                            borderRadius:3, cursor:'pointer', fontFamily:'inherit',
-                            fontSize:'0.62rem', color:'rgba(255,80,80,0.8)',
-                            opacity: isHovered ? 1 : 0,
-                            transition:'opacity 0.15s',
-                            lineHeight:1,
-                          }}>×</button>
+                          title={`Delete pass ${i+1} and all after`}>×</button>
                       </div>
                     );
                   })}
                 </div>
               )}
 
-              {/* Apply button */}
-              <button
-                disabled={!canApply}
-                onClick={handleApplyChanges}
-                style={{
-                  width:'100%', padding:'8px 0',
-                  fontSize:'0.75rem', fontWeight:700, fontFamily:'inherit',
-                  borderRadius:7, cursor: canApply ? 'pointer' : 'not-allowed',
-                  letterSpacing:'0.05em',
-                  background: canApply
-                    ? 'linear-gradient(135deg, rgba(200,255,96,0.18), rgba(200,255,96,0.08))'
-                    : 'rgba(255,255,255,0.03)',
-                  border: canApply
-                    ? '1px solid rgba(200,255,96,0.45)'
-                    : '1px solid rgba(255,255,255,0.08)',
-                  color: canApply ? 'rgba(200,255,96,0.9)' : 'rgba(255,255,255,0.2)',
-                  transition:'all 0.2s',
-                }}>
+              {/* Apply button — the panel's one Secondary CTA (§5) */}
+              <button className="pte-apply-btn" disabled={!canApply} onClick={handleApplyChanges}>
                 {canApply ? '⬇ Apply Changes — bake as new base' : 'No changes to apply'}
               </button>
 
               {history.length > 0 && (
-                <div style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.25)',
-                  textAlign:'center', marginTop:5, lineHeight:1.4 }}>
+                <div className="pte-history-note">
                   {history.length} pass{history.length !== 1 ? 'es' : ''} baked · the left preview now shows the result of all passes
                 </div>
               )}
             </div>
           );
         })()}
-        <div className="pte-prop-meta" style={{ marginTop: srcCanvas ? 34 : 16 }}>
+        <div className={`pte-prop-meta${srcCanvas ? ' pte-prop-meta--spaced' : ''}`}>
           <div className="pte-prop-meta-name">{prop.name || prop.propName || prop.id}</div>
           {origPath && (
             <div className="pte-prop-meta-path">
@@ -680,7 +574,7 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
 
         {/* Output info */}
         {hasAdj && (
-          <div className="pte-output-info" style={{ marginTop:14 }}>
+          <div className="pte-output-info">
             <div className="pte-output-info-title">OUTPUT OR GENERATE</div>
             <div className="pte-output-info-body">
               <div className="pte-output-row">
@@ -696,7 +590,7 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
                 </div>
               )}
               <div className="pte-output-row pte-output-row-muted">
-                <span className="pte-output-icon" style={{fontSize:'0.7rem'}}></span>
+                <span className="pte-output-icon"></span>
                 <span><code>.bp</code> → <code>.scd</code> also copied</span>
               </div>
             </div>
@@ -704,7 +598,7 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
         )}
 
         {hasAdj && (
-          <button className="pte-reset-all-btn" style={{ marginTop:12, width:'100%' }}
+          <button className="pte-reset-all-btn"
             onClick={() => onChange({ ...DEFAULT_ADJUSTMENTS, _hasBakedPasses: hasBakedPasses }, false)}>
             ↺ Reset all {chips.length} modification{chips.length !== 1 ? 's' : ''}
           </button>
@@ -725,12 +619,12 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
         </div>
 
         {/* Basic */}
-        <div style={{ display:'flex', flexDirection:'column', gap:2 }}>
-          <AccentSlider label="Hue Rotation" value={adj.hue}        min={-180} max={180} defaultVal={0}   onChange={v=>upd('hue',v)}        unit="°" accent="#b87cff" />
-          <AccentSlider label="Saturation"   value={adj.saturation} min={0}    max={200} defaultVal={100} onChange={v=>upd('saturation',v)} unit="%" accent="#60c8ff" />
-          <AccentSlider label="Brightness"   value={adj.brightness} min={0}    max={200} defaultVal={100} onChange={v=>upd('brightness',v)} unit="%" accent="#c8ff60" />
-          <AccentSlider label="Contrast"     value={adj.contrast}   min={0}    max={200} defaultVal={100} onChange={v=>upd('contrast',v)}   unit="%" accent="#60c8ff" />
-          <AccentSlider label="Gamma"        value={adj.gamma}      min={10}   max={300} defaultVal={100} onChange={v=>upd('gamma',v)}               accent="#ffa860" />
+        <div className="pte-slider-stack">
+          <AccentSlider label="Hue Rotation" value={adj.hue}        min={-180} max={180} defaultVal={0}   onChange={v=>upd('hue',v)}        unit="°" />
+          <AccentSlider label="Saturation"   value={adj.saturation} min={0}    max={200} defaultVal={100} onChange={v=>upd('saturation',v)} unit="%" />
+          <AccentSlider label="Brightness"   value={adj.brightness} min={0}    max={200} defaultVal={100} onChange={v=>upd('brightness',v)} unit="%" />
+          <AccentSlider label="Contrast"     value={adj.contrast}   min={0}    max={200} defaultVal={100} onChange={v=>upd('contrast',v)}   unit="%" />
+          <AccentSlider label="Gamma"        value={adj.gamma}      min={10}   max={300} defaultVal={100} onChange={v=>upd('gamma',v)} />
         </div>
 
         {/* Chips */}
@@ -743,30 +637,27 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
         {/* Tint */}
         <div>
           <SectionLabel>Tint (Color Overlay)</SectionLabel>
-          <AccentSlider label="Opacity" value={adj.tint.opacity} min={0} max={100} defaultVal={0} onChange={v=>updT('opacity',v)} unit="%" accent="#ffa860" />
+          <AccentSlider label="Opacity" value={adj.tint.opacity} min={0} max={100} defaultVal={0} onChange={v=>updT('opacity',v)} unit="%" />
           {adj.tint.opacity > 0 && (
             <>
-              <div style={{ display:'flex', gap:10, alignItems:'center', margin:'8px 0' }}>
-                <div style={{ width:28, height:28, borderRadius:5, flexShrink:0,
-                  background:`rgb(${adj.tint.r},${adj.tint.g},${adj.tint.b})`,
-                  border:'1px solid rgba(255,255,255,0.15)',
-                  boxShadow:`0 0 10px rgba(${adj.tint.r},${adj.tint.g},${adj.tint.b},0.4)` }} />
-                <div style={{ flex:1 }}>
-                  <AccentSlider label="R" value={adj.tint.r} min={0} max={255} defaultVal={255} onChange={v=>updT('r',v)} accent="#ff6060" />
-                  <AccentSlider label="G" value={adj.tint.g} min={0} max={255} defaultVal={128} onChange={v=>updT('g',v)} accent="#60ff80" />
-                  <AccentSlider label="B" value={adj.tint.b} min={0} max={255} defaultVal={0}   onChange={v=>updT('b',v)} accent="#60a0ff" />
+              {/* Swatch and presets carry the tint itself — data colour (§7 Role 2). */}
+              <div className="pte-tint-row" style={{ '--tint': `rgb(${adj.tint.r},${adj.tint.g},${adj.tint.b})` }}>
+                <div className="pte-tint-swatch" />
+                <div className="pte-tint-channels">
+                  <AccentSlider label="R" value={adj.tint.r} min={0} max={255} defaultVal={255} onChange={v=>updT('r',v)} accent="rgb(255,96,96)" />
+                  <AccentSlider label="G" value={adj.tint.g} min={0} max={255} defaultVal={128} onChange={v=>updT('g',v)} accent="rgb(96,255,128)" />
+                  <AccentSlider label="B" value={adj.tint.b} min={0} max={255} defaultVal={0}   onChange={v=>updT('b',v)} accent="rgb(96,160,255)" />
                 </div>
               </div>
-              <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>
+              <div className="pte-tint-presets">
                 {[['Red',255,60,60],['Orange',255,140,0],['Yellow',255,220,0],
                   ['Green',60,200,60],['Teal',0,180,160],['Blue',60,120,255],
                   ['Purple',160,60,255],['Pink',255,80,160],['White',255,255,255],
                 ].map(([n,r,g,b]) => (
                   <button key={n}
-                    onClick={() => onChange({ ...adj, tint:{ ...adj.tint, r, g, b } }, false)}
-                    style={{ padding:'2px 7px', fontSize:'0.63rem', borderRadius:4, cursor:'pointer',
-                      background:`rgb(${r},${g},${b})`, border:'1px solid rgba(255,255,255,0.1)',
-                      color:(r+g+b)>400?'#000':'#fff', fontFamily:'inherit' }}>{n}</button>
+                    className={`pte-tint-preset${(r+g+b) > 400 ? ' is-light' : ''}`}
+                    style={{ '--tint': `rgb(${r},${g},${b})` }}
+                    onClick={() => onChange({ ...adj, tint:{ ...adj.tint, r, g, b } }, false)}>{n}</button>
                 ))}
               </div>
             </>
@@ -777,30 +668,23 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, totalPr
         <div>
           <SectionLabel>Restrict to Region</SectionLabel>
           <InfoBox title="How it works">
-            <strong style={{color:'rgba(200,255,96,0.8)'}}>Drag a rectangle</strong> on the adjusted preview (left panel, second image) to restrict all adjustments to that area. Everything outside stays original. Drag to redefine or click Reset to clear.
+            <strong className="pte-info-em">Drag a rectangle</strong> on the adjusted preview (left panel, second image) to restrict all adjustments to that area. Everything outside stays original. Drag to redefine or click Reset to clear.
           </InfoBox>
           {adj.selection.enabled && (
-            <div style={{ fontFamily:'monospace', fontSize:'0.64rem', color:'rgba(255,255,255,0.28)',
-              marginBottom:8, display:'flex', gap:10 }}>
+            <div className="pte-sel-coords">
               <span>X {(adj.selection.x*100).toFixed(0)}%</span>
               <span>Y {(adj.selection.y*100).toFixed(0)}%</span>
               <span>W {(adj.selection.w*100).toFixed(0)}%</span>
               <span>H {(adj.selection.h*100).toFixed(0)}%</span>
             </div>
           )}
-          <div style={{ display:'flex', gap:5, flexWrap:'wrap' }}>
-            <button onClick={() => onChange({ ...adj, selection:{ enabled:true, x:0, y:0, w:1, h:1 } }, false)}
-              style={{ padding:'3px 10px', fontSize:'0.66rem', borderRadius:4, cursor:'pointer',
-                background:'rgba(200,255,96,0.08)', border:'1px solid rgba(200,255,96,0.28)',
-                color:'rgba(200,255,96,0.7)', fontFamily:'inherit' }}>Select All</button>
-            <button onClick={() => onChange({ ...adj, selection:{ enabled:true, x:0.25, y:0.25, w:0.5, h:0.5 } }, false)}
-              style={{ padding:'3px 10px', fontSize:'0.66rem', borderRadius:4, cursor:'pointer',
-                background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.1)',
-                color:'rgba(255,255,255,0.38)', fontFamily:'inherit' }}>Center 50%</button>
-            <button onClick={() => onChange({ ...adj, selection:{ ...DEFAULT_ADJUSTMENTS.selection, enabled:false } }, false)}
-              style={{ padding:'3px 10px', fontSize:'0.66rem', borderRadius:4, cursor:'pointer',
-                background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.1)',
-                color:'rgba(255,255,255,0.38)', fontFamily:'inherit' }}>Reset</button>
+          <div className="pte-sel-actions">
+            <button className="ctrl-btn-add"
+              onClick={() => onChange({ ...adj, selection:{ enabled:true, x:0, y:0, w:1, h:1 } }, false)}>Select All</button>
+            <button className="ctrl-btn-add"
+              onClick={() => onChange({ ...adj, selection:{ enabled:true, x:0.25, y:0.25, w:0.5, h:0.5 } }, false)}>Center 50%</button>
+            <button className="ctrl-btn-meta"
+              onClick={() => onChange({ ...adj, selection:{ ...DEFAULT_ADJUSTMENTS.selection, enabled:false } }, false)}>Reset</button>
           </div>
         </div>
 
@@ -1117,7 +1001,9 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
   return (
     <>
       <div className="pte-backdrop" onClick={() => { clearSession(); onBack(); }} />
-      <div className="pte-window" onClick={e => e.stopPropagation()}>
+      {/* data-suite-overlay retracts the app footer: the tab root's opacity animation makes it a
+          stacking context, so z-index alone cannot lift this window above the footer bar */}
+      <div className="pte-window" data-suite-overlay onClick={e => e.stopPropagation()}>
         <div className="pte-accent-line" />
 
         <div className="pte-header">
@@ -1130,9 +1016,7 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
               </div>
             </div>
           </div>
-          <div style={{ display:'flex', alignItems:'center', gap:'8px' }}>
-            <button className="btn-delete-sm" onClick={() => { clearSession(); onClose(); }}>×</button>
-          </div>
+          <button className="ctrl-btn-close" title="Close" onClick={() => { clearSession(); onClose(); }}>×</button>
         </div>
 
 
@@ -1159,18 +1043,11 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
             </div>
           </div>
 
-          <div style={{ flex:1, overflow:'hidden', display:'flex', flexDirection:'column' }}>
+          <div className="pte-stage">
             {/* ── LOD Sub-Tabs (only when this prop has LOD textures) ─── */}
             {hasLods && (
-              <div style={{
-                display:'flex', alignItems:'center', gap:4,
-                padding:'6px 16px 0',
-                borderBottom:'1px solid rgba(255,255,255,0.07)',
-                background:'rgba(0,0,0,0.15)',
-                flexShrink:0,
-              }}>
-                <span style={{ fontSize:'0.58rem', fontWeight:700, letterSpacing:'0.14em',
-                  textTransform:'uppercase', color:'rgba(255,255,255,0.22)', marginRight:6 }}>LOD</span>
+              <div className="pte-lod-bar">
+                <span className="pte-lod-eyebrow">LOD</span>
                 {/* LOD0 tab */}
                 {[null, ...lodKeys].map(key => {
                   const isActive = key === activeLodKey;
@@ -1181,6 +1058,7 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
                   const hasChange = adjHasChanges(thisAdj);
                   return (
                     <button key={key ?? 'lod0'}
+                      className={`pte-lod-tab${isActive ? ' active' : ''}`}
                       onClick={() => {
                         // Snapshot current canvas before switching LOD sub-tab
                         const dataUrl = editorRef.current?.getBaseDataUrl() ?? null;
@@ -1207,33 +1085,15 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
                           }
                         }
                         setActiveLodKey(key);
-                      }}
-                      style={{
-                        padding:'3px 10px 5px',
-                        fontSize:'0.68rem', fontWeight:600, fontFamily:'inherit',
-                        border:'none', borderRadius:'4px 4px 0 0', cursor:'pointer',
-                        background: isActive ? 'rgba(255,255,255,0.08)' : 'transparent',
-                        color: isActive
-                          ? 'rgba(255,255,255,0.85)'
-                          : 'rgba(255,255,255,0.35)',
-                        borderBottom: isActive
-                          ? '2px solid rgba(200,255,96,0.7)'
-                          : '2px solid transparent',
-                        position:'relative',
-                        transition:'color 0.15s',
                       }}>
                       {label}
-                      {hasChange && (
-                        <span style={{ width:5, height:5, borderRadius:'50%',
-                          background:'#c8ff60', display:'inline-block',
-                          marginLeft:5, verticalAlign:'middle' }} />
-                      )}
+                      {hasChange && <span className="pte-lod-dot" />}
                     </button>
                   );
                 })}
                 {/* "Copy LOD0 → this LOD" button when on a non-LOD0 tab */}
                 {activeLodKey !== null && (
-                  <button
+                  <button className="ctrl-btn-meta pte-lod-copy"
                     title="Copy current LOD0 adjustments to this LOD as starting point"
                     onClick={() => {
                       const lod0adj = adjMap[activeTab] ?? DEFAULT_ADJUSTMENTS;
@@ -1241,12 +1101,6 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
                         ...prev,
                         [activeTab]: { ...prev[activeTab], [activeLodKey]: { ...lod0adj } },
                       }));
-                    }}
-                    style={{
-                      marginLeft:'auto', padding:'2px 9px',
-                      fontSize:'0.62rem', fontFamily:'inherit',
-                      background:'rgba(200,255,96,0.06)', border:'1px solid rgba(200,255,96,0.25)',
-                      color:'rgba(200,255,96,0.6)', borderRadius:4, cursor:'pointer',
                     }}>
                     ← Copy from LOD0
                   </button>
@@ -1254,7 +1108,7 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
               </div>
             )}
 
-            <div style={{ flex:1, overflow:'hidden' }}>
+            <div className="pte-stage-editor">
             <PropEditor
               ref={editorRef}
               key={`${activeTab}:${activeLodKey ?? 'lod0'}:${remountCounters[`${activeTab}:${activeLodKey ?? 'lod0'}`] ?? 0}`}
@@ -1297,146 +1151,40 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
           });
           const allSelected = allKeys.length > 0 && allKeys.every(k => passTargets.has(k));
 
-          // Accent color — matches customprops theme from THEME_COLORS
-          const ACCENT       = '#3EA387';
-          const ACCENT_GLOW  = 'rgba(62,163,135,0.32)';
-          const ACCENT_DIM   = 'rgba(62,163,135,0.18)';
-          const ACCENT_EDGE  = 'rgba(62,163,135,0.55)';
-          const ACCENT_TEXT  = 'rgba(62,163,135,0.92)';
-
           return (
-            <div style={{
-              position:'absolute', inset:0, zIndex:200,
-              background:'rgba(0,0,0,0.62)',
-              backdropFilter:'blur(6px)',
-              display:'flex', alignItems:'center', justifyContent:'center',
-              animation:'luxOverlayIn 0.25s cubic-bezier(0.23,1,0.32,1) forwards',
-            }}
+            <div className="pte-pass-backdrop"
               onClick={(e) => { if (e.target === e.currentTarget) setPassOverlay(null); }}
             >
-              <style>{`
-                @keyframes luxOverlayIn { from{opacity:0} to{opacity:1} }
-                @keyframes luxModalIn { from{opacity:0;transform:translateY(20px) scale(0.97)} to{opacity:1;transform:translateY(0) scale(1)} }
-                .pass-lod-chip { transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; }
-                .pass-lod-chip:hover { background: rgba(62,163,135,0.12) !important; border-color: rgba(62,163,135,0.5) !important; color: rgba(62,163,135,0.9) !important; }
-                .pass-cancel-btn { transition: all 0.35s cubic-bezier(0.23,1,0.32,1); position:relative; overflow:hidden; }
-                .pass-cancel-btn::before { content:''; position:absolute; top:0; left:0; width:0%; height:100%; background:linear-gradient(135deg,rgba(62,163,135,0.9),rgba(255,255,255,0.6)); transition:width 0.5s cubic-bezier(0.23,1,0.32,1); z-index:-1; }
-                .pass-cancel-btn:hover { border-color: ${ACCENT} !important; color:#000 !important; box-shadow:0 0 24px ${ACCENT_GLOW},0 4px 16px rgba(0,0,0,0.4) !important; transform:translateY(-2px); }
-                .pass-cancel-btn:hover::before { width:100%; }
-                .pass-confirm-btn { transition: all 0.35s cubic-bezier(0.23,1,0.32,1); position:relative; overflow:hidden; }
-                .pass-confirm-btn::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,255,255,0.28),transparent); transform:translateX(-100%); transition:transform 0.5s cubic-bezier(0.23,1,0.32,1); }
-                .pass-confirm-btn:not(:disabled):hover { filter:brightness(1.18); box-shadow:0 0 32px ${ACCENT_GLOW},0 6px 18px rgba(0,0,0,0.5) !important; transform:translateY(-2px); }
-                .pass-confirm-btn:not(:disabled):hover::before { transform:translateX(100%); }
-                .pass-confirm-btn:disabled { opacity:0.32; cursor:not-allowed; }
-                .pass-selectall-row { transition: background 0.2s; }
-                .pass-selectall-row:hover { background: rgba(255,255,255,0.04) !important; }
-              `}</style>
-
               {/* Modal shell */}
-              <div style={{
-                position:'relative',
-                width:540, maxWidth:'calc(100vw - 40px)',
-                maxHeight:'82vh',
-                fontFamily:"'Poppins', sans-serif",
-                color:'#fff',
-                display:'flex', flexDirection:'column',
-                overflow:'hidden',
-                background:'linear-gradient(135deg,rgba(255,255,255,0.055) 0%,rgba(255,255,255,0.012) 50%,rgba(0,0,0,0.28) 100%)',
-                border:'1px solid rgba(255,255,255,0.08)',
-                backdropFilter:'blur(22px) saturate(180%)',
-                boxShadow:`0 32px 80px rgba(0,0,0,0.75), 0 0 56px ${ACCENT_GLOW}, inset 0 1px 0 rgba(255,255,255,0.07)`,
-                animation:'luxModalIn 0.32s cubic-bezier(0.23,1,0.32,1) forwards',
-              }}>
-
-                {/* Top accent line */}
-                <div style={{
-                  position:'absolute', top:0, left:0, right:0, height:3,
-                  background:`linear-gradient(90deg, transparent 0%, ${ACCENT} 50%, transparent 100%)`,
-                  boxShadow:`0 0 22px rgba(62,163,135,0.7)`,
-                }} />
+              <div className="pte-pass-modal">
 
                 {/* Header */}
-                <div style={{ padding:'32px 34px 0' }}>
-                  <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:12 }}>
-                    <div style={{ flex:1, minWidth:0 }}>
-                      <h2 style={{
-                        fontFamily:"'Space Grotesk', sans-serif",
-                        fontSize:'0.8rem', fontWeight:700,
-                        letterSpacing:'0.2em', textTransform:'uppercase',
-                        color: ACCENT_TEXT,
-                        textShadow:`0 0 18px ${ACCENT_GLOW}`,
-                        margin:'0 0 6px',
-                      }}>Apply pass to…</h2>
-                      {/* Pass descriptor chips */}
-                      <div style={{ display:'flex', flexWrap:'wrap', gap:5, marginTop:2 }}>
-                        {passChips.length > 0 ? passChips.map(chip => (
-                          <span key={chip} style={{
-                            fontSize:'0.6rem', fontWeight:600, letterSpacing:'0.1em',
-                            textTransform:'uppercase',
-                            padding:'2px 8px',
-                            background: ACCENT_DIM,
-                            border:`1px solid ${ACCENT_EDGE}`,
-                            color: ACCENT_TEXT,
-                          }}>{chip}</span>
-                        )) : (
-                          <span style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.3)', fontStyle:'italic' }}>No adjustments</span>
-                        )}
-                      </div>
+                <div className="pte-pass-head">
+                  <div className="pte-pass-head-text">
+                    <h2 className="pte-pass-title">Apply pass to…</h2>
+                    {/* Pass descriptor chips */}
+                    <div className="pte-adj-chips">
+                      {passChips.length > 0 ? passChips.map(chip => (
+                        <span key={chip} className="pte-adj-chip">{chip}</span>
+                      )) : (
+                        <span className="pte-adj-none">No adjustments</span>
+                      )}
                     </div>
-                    <button onClick={() => setPassOverlay(null)} style={{
-                      flexShrink:0, background:'transparent', border:'none',
-                      color:'rgba(255,255,255,0.28)', fontSize:'1.1rem',
-                      cursor:'pointer', lineHeight:1, padding:'2px 4px',
-                      transition:'color 0.2s',
-                    }}
-                      onMouseEnter={e => e.currentTarget.style.color='rgba(255,255,255,0.75)'}
-                      onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.28)'}
-                    >✕</button>
                   </div>
-                  {/* Title underline */}
-                  <div style={{
-                    width:'100%', height:1, marginTop:16,
-                    background:`linear-gradient(90deg, ${ACCENT} 0%, transparent 100%)`,
-                    opacity:0.4,
-                  }} />
+                  <button className="ctrl-btn-close" title="Close" onClick={() => setPassOverlay(null)}>✕</button>
                 </div>
 
                 {/* Select-all row */}
-                <div className="pass-selectall-row" style={{
-                  margin:'0 34px', padding:'12px 14px',
-                  display:'flex', alignItems:'center', gap:12,
-                  borderBottom:'1px solid rgba(255,255,255,0.06)',
-                  cursor:'pointer',
-                }}
+                <div className="pte-pass-selectall"
                   onClick={() => setPassTargets(allSelected ? new Set() : new Set(allKeys))}
                 >
-                  {/* Custom checkbox */}
-                  <div style={{
-                    width:16, height:16, flexShrink:0,
-                    background: allSelected ? ACCENT_DIM : 'rgba(255,255,255,0.05)',
-                    border: `1px solid ${allSelected ? ACCENT : 'rgba(255,255,255,0.18)'}`,
-                    display:'flex', alignItems:'center', justifyContent:'center',
-                    transition:'all 0.2s',
-                    boxShadow: allSelected ? `0 0 8px ${ACCENT_GLOW}` : 'none',
-                  }}>
-                    {allSelected && <span style={{ fontSize:'0.6rem', color: ACCENT, lineHeight:1 }}>✓</span>}
-                  </div>
-                  <span style={{
-                    fontSize:'0.72rem', fontWeight:600, letterSpacing:'0.1em',
-                    textTransform:'uppercase',
-                    color: allSelected ? ACCENT_TEXT : 'rgba(255,255,255,0.38)',
-                    transition:'color 0.2s',
-                  }}>Select all</span>
-                  <span style={{ marginLeft:'auto', fontSize:'0.63rem', color:'rgba(255,255,255,0.22)', letterSpacing:'0.06em' }}>
-                    {passTargets.size} / {allKeys.length}
-                  </span>
+                  <span className={`pte-pass-check${allSelected ? ' is-checked' : ''}`}>{allSelected && '✓'}</span>
+                  <span className={`pte-pass-selectall-label${allSelected ? ' is-checked' : ''}`}>Select all</span>
+                  <span className="pte-pass-count">{passTargets.size} / {allKeys.length}</span>
                 </div>
 
                 {/* Prop × LOD list — scrollable body */}
-                <div style={{
-                  flex:1, overflowY:'auto', padding:'18px 34px 24px',
-                  display:'flex', flexDirection:'column', gap:20,
-                }}>
+                <div className="pte-pass-list">
                   {selectedProps.map((p, i) => {
                     const propLodKeys = p.lodPreviewUrls ? Object.keys(p.lodPreviewUrls).sort() : [];
                     const propName = p.customName?.trim() || p.originalProp?.name || p.gamePath?.split('/').pop() || `Prop ${i+1}`;
@@ -1444,53 +1192,18 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
                     return (
                       <div key={i}>
                         {/* Prop label */}
-                        <div style={{
-                          fontSize:'0.6rem', fontWeight:700, letterSpacing:'0.18em',
-                          textTransform:'uppercase', marginBottom:9,
-                          color: anyCheckedInProp ? ACCENT_TEXT : 'rgba(255,255,255,0.32)',
-                          transition:'color 0.2s',
-                          display:'flex', alignItems:'center', gap:8,
-                        }}>
-                          <span style={{
-                            width:3, height:12, flexShrink:0,
-                            background: anyCheckedInProp ? ACCENT : 'rgba(255,255,255,0.15)',
-                            transition:'background 0.2s',
-                          }} />
-                          {propName}
-                        </div>
+                        <div className={`pte-pass-prop${anyCheckedInProp ? ' is-checked' : ''}`}>{propName}</div>
                         {/* LOD chips */}
-                        <div style={{ display:'flex', flexWrap:'wrap', gap:7, paddingLeft:11 }}>
+                        <div className="pte-pass-lods">
                           {['lod0', ...propLodKeys].map(lk => {
                             const key = `${i}:${lk}`;
                             const checked = passTargets.has(key);
                             const chipLabel = lk === 'lod0' ? 'LOD0 — main' : `LOD${lk}`;
                             return (
-                              <div key={lk} className="pass-lod-chip"
-                                onClick={() => toggleTarget(key)}
-                                style={{
-                                  display:'flex', alignItems:'center', gap:8,
-                                  padding:'8px 14px',
-                                  cursor:'pointer', userSelect:'none',
-                                  background: checked ? ACCENT_DIM : 'rgba(255,255,255,0.03)',
-                                  border: `1px solid ${checked ? ACCENT_EDGE : 'rgba(255,255,255,0.08)'}`,
-                                  color: checked ? ACCENT_TEXT : 'rgba(255,255,255,0.35)',
-                                  boxShadow: checked ? `0 0 12px ${ACCENT_GLOW}` : 'none',
-                                  borderRadius:0,
-                                }}>
-                                {/* Inline checkbox */}
-                                <div style={{
-                                  width:12, height:12, flexShrink:0,
-                                  background: checked ? ACCENT_DIM : 'rgba(255,255,255,0.05)',
-                                  border: `1px solid ${checked ? ACCENT : 'rgba(255,255,255,0.2)'}`,
-                                  display:'flex', alignItems:'center', justifyContent:'center',
-                                  transition:'all 0.18s',
-                                  borderRadius:0,
-                                }}>
-                                  {checked && <span style={{ fontSize:'0.5rem', color: ACCENT, lineHeight:1 }}>✓</span>}
-                                </div>
-                                <span style={{ fontSize:'0.68rem', fontWeight:600, letterSpacing:'0.08em', textTransform:'uppercase' }}>
-                                  {chipLabel}
-                                </span>
+                              <div key={lk} className={`pte-pass-chip${checked ? ' is-checked' : ''}`}
+                                onClick={() => toggleTarget(key)}>
+                                <span className={`pte-pass-check pte-pass-check--sm${checked ? ' is-checked' : ''}`}>{checked && '✓'}</span>
+                                <span className="pte-pass-chip-label">{chipLabel}</span>
                               </div>
                             );
                           })}
@@ -1501,40 +1214,11 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
                 </div>
 
                 {/* Footer */}
-                <div style={{
-                  display:'flex', gap:12, justifyContent:'flex-end',
-                  padding:'18px 34px 30px',
-                  borderTop:'1px solid rgba(255,255,255,0.06)',
-                }}>
-                  {/* Cancel — btn-secondary style */}
-                  <button className="pass-cancel-btn" onClick={() => setPassOverlay(null)} style={{
-                    fontFamily:"'Poppins', sans-serif",
-                    fontSize:'0.78rem', fontWeight:600,
-                    letterSpacing:'0.14em', textTransform:'uppercase',
-                    padding:'14px 30px',
-                    background:'transparent',
-                    border:'1px solid rgba(255,255,255,0.18)',
-                    color:'rgba(255,255,255,0.55)',
-                    cursor:'pointer',
-                    borderRadius:0,
-                  }}>Cancel</button>
-
-                  {/* Confirm — btn-primary style */}
-                  <button className="pass-confirm-btn"
+                <div className="pte-pass-footer">
+                  <button className="pte-footer-cancel" onClick={() => setPassOverlay(null)}>Cancel</button>
+                  <button className="pte-pass-confirm"
                     disabled={passTargets.size === 0}
-                    onClick={handlePassOverlayConfirm}
-                    style={{
-                      fontFamily:"'Poppins', sans-serif",
-                      fontSize:'0.78rem', fontWeight:600,
-                      letterSpacing:'0.14em', textTransform:'uppercase',
-                      padding:'14px 32px',
-                      background: ACCENT,
-                      border:`1px solid ${ACCENT}`,
-                      color:'#000',
-                      cursor:'pointer',
-                      boxShadow:`0 0 18px ${ACCENT_GLOW}`,
-                      borderRadius:0,
-                    }}>
+                    onClick={handlePassOverlayConfirm}>
                     Apply to {passTargets.size} target{passTargets.size !== 1 ? 's' : ''}
                   </button>
                 </div>

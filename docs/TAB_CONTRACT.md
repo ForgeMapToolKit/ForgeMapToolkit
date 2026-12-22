@@ -1,12 +1,12 @@
 # Tab-Contract — Authoring-Guide für ForgeMapToolkit-Tabs
 
-> **Gegen den Code geprüft am 2026-07-26.**
+> **Gegen den Code geprüft am 2026-10-30.**
 >
 > Verbindliche Bauanleitung für einen Tab im UI-System. Wer einen Tab neu baut oder
 > migriert (du oder eine andere KI), folgt diesem Contract → das Ergebnis ist
 > konsistent zum Rest der App ohne Repo-weites Vorwissen.
 >
-> **Scope-Hinweis (Ist-Stand):** Der Rollout ist durch — 19 von 25 Tab-Komponenten
+> **Scope-Hinweis (Ist-Stand):** Der Rollout ist durch — 21 von 27 Tab-Komponenten
 > rendern `TabLayout`. Die sechs Ausnahmen sind bewusst oder tot, nicht "noch offen":
 > `System/Settings` und `System/CliTerminal` (eigene Shell, absichtlich),
 > `Textures/TextureEditor` (Graph-Canvas, TAB_UI_CONTRACT §11),
@@ -36,7 +36,7 @@
 3. **Layout/Chrome kommt aus `Shared/`** — `TabLayout` + `EntityPanel`.
 4. **Styling nur über Design-System-Tokens** + `--tab-color`. Keine Hex/px im Tab.
 5. **Hilfe nur über `HelpPanel`.** Neue IPC-Channels nur mit Preload-Allowlist + Guard.
-   (Ist-Stand: 6 von 19 Tabs mit Hilfe folgen Regel 5 — siehe §7.)
+   (Ist-Stand: alle 22 Tabs mit Hilfe folgen Regel 5 — siehe §7.)
 
 ---
 
@@ -208,31 +208,14 @@ Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage)
   `TroubleshootSection`, `ShortcutsSection`, `CodeSection`).
   Vorlage: `Tabs/Emitter/Wreckage/Help.jsx`.
 
-- **Ist-Stand (2026-07-26)** — sechs Tabs sind auf `HelpPanel`:
+- **Ist-Stand (2026-10-30)** — alle 22 Tabs mit Hilfe haben ein eigenes `Help.jsx` auf
+  `HelpPanel`. `Tabs/HelpModals/` ist gelöscht. Ohne Hilfe sind nur `System/Settings`,
+  `System/CliTerminal`, `Textures/TextureEditor` sowie die nicht gerouteten `Guides` und
+  `CoOp`.
 
-  | Auf `HelpPanel` (`Help.jsx`) | Noch auf `Tabs/HelpModals/*_help.jsx` |
-  |---|---|
-  | `Emitter/Wreckage` | `Emitter/Props` · `Emitter/Emitter` |
-  | `Emitter/TerrainType` | `Scenery/CustomProps` · `Scenery/RockErosion` · `Scenery/Trees` |
-  | `Textures/WaveNormals` | `Skybox/Stars` |
-  | `Skybox/SkyboxGenerator` | `MapTools/{AdaptiveMapHelper,MapResizer,PreviewImage,Scmap}` · `System/History` |
-  | `MapTools/BiomeChanger` | `Community/Contributions` |
-  | `MapTools/FloatingTrees` | |
-
-  Die Modal-Variante ist eigenständiges Markup ohne `HelpPanel`-Anbindung, mit inline
-  gesetztem `--tab-color`. Das ist kein Dokufehler, sondern eine offene
-  Migrationsaufgabe: beim nächsten Berühren eines dieser Tabs auf
-  `Help.jsx` + `HelpPanel` umstellen.
-
-- **Toter Code in `Tabs/HelpModals/`:** `Wreckage_help.jsx` wird von niemandem mehr
-  importiert (die lebende Wreckage-Hilfe ist `Wreckage/Help.jsx`) — kann weg.
-  Umgekehrt importiert `CoOp.jsx` ein `CoopVersioner_help.jsx`, **das es nicht gibt**;
-  der CoOp-Tab ist deshalb ohnehin nicht baubar und nicht geroutet
+- **Toter Code:** `CoOp.jsx` importiert weiterhin ein `CoopVersioner_help.jsx`, **das es
+  nicht gibt**; der CoOp-Tab ist deshalb nicht baubar und nicht geroutet
   (s. `PROJECT_STRUCTURE.md`).
-
-- `design-lint` sieht die Modals: die 13 `*_help.jsx` stellen mit ~180 ORPHAN-Findings
-  den mit Abstand größten Block der Lint-Ausgabe. Wer einen Tab auf `HelpPanel`
-  umstellt, räumt damit automatisch einen zweistelligen Findings-Block ab.
 
 ---
 
@@ -262,7 +245,7 @@ Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage)
 - [ ] Tab-Farbe via `var(--<id>-…)` aus `tokens.css` §11; keine Hex/px im Tab;
       funktioniert in Light- und Dark-Mode.
 - [ ] Emitter-Zuordnung (falls zutreffend) über `EmitterToggleBlock`, nicht neu gebaut.
-- [ ] Hilfe über `HelpPanel` (`Help.jsx`) — bei 13 Tabs noch offen (§7).
+- [ ] Hilfe über `HelpPanel` (`Help.jsx`).
 - [ ] `npm run build` grün.
 - [ ] `npm run lint:design <TabName>` ohne ORPHAN/FOREIGN (die beiden lassen den Lauf
       mit Exit-Code 1 fehlschlagen). BOXED/LITERAL werden gemeldet, brechen aber nicht —

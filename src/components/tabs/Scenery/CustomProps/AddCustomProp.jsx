@@ -675,7 +675,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
             <span className="acpo-header-icon"></span>
             ADD CUSTOM PROP
           </div>
-          <button className="acpo-btn-close" onClick={onClose}>×</button>
+          <button className="ctrl-btn-close" onClick={onClose} aria-label="Close">×</button>
         </div>
         {children}
       </div>
@@ -690,13 +690,13 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
           <div className="ctrl-block">
             <div className="ctrl-subtitle">Input Mode</div>
             <div className="ctrl-content">
-              <div className="ctrl-option-group" style={{ flexDirection: 'row', gap: 'var(--space-sm)' }}>
+              <div className="ctrl-option-group ctrl-option-group--row">
                 <button className={`ctrl-option${inputMode === 'manual' ? ' active' : ''}`}
-                  onClick={() => setInputMode('manual')} style={{ flex: 1 }}>
+                  onClick={() => setInputMode('manual')}>
                   <div className="ctrl-option-label">Manual</div>
                 </button>
                 <button className={`ctrl-option${inputMode === 'folder' ? ' active' : ''}`}
-                  onClick={() => setInputMode('folder')} style={{ flex: 1 }}>
+                  onClick={() => setInputMode('folder')}>
                   <div className="ctrl-option-label">Drop Folder</div>
                 </button>
               </div>
@@ -748,7 +748,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
                       onClick={() => setPackTogether(v => !v)}
                     >
                       <span className="acpo-pack-checkbox">{packTogether ? '' : ''}</span>
-                      <span className="acpo-pack-label">Pack Together</span>
+                      <span>Pack Together</span>
                     </button>
                     <span className="acpo-pack-hint">
                       {packTogether
@@ -846,11 +846,11 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
               <div className="ctrl-block">
                 <div className="ctrl-subtitle">Prop Type</div>
                 <div className="ctrl-content">
-                  <div className="ctrl-option-group" style={{ flexDirection: 'row', gap: 'var(--space-sm)' }}>
-                    <button className={`ctrl-option${propType === 'tree' ? ' active' : ''}`} onClick={() => switchType('tree')} style={{ flex: 1 }}>
+                  <div className="ctrl-option-group ctrl-option-group--row">
+                    <button className={`ctrl-option${propType === 'tree' ? ' active' : ''}`} onClick={() => switchType('tree')}>
                       <div className="ctrl-option-label">Tree</div>
                     </button>
-                    <button className={`ctrl-option${propType === 'rock' ? ' active' : ''}`} onClick={() => switchType('rock')} style={{ flex: 1 }}>
+                    <button className={`ctrl-option${propType === 'rock' ? ' active' : ''}`} onClick={() => switchType('rock')}>
                       <div className="ctrl-option-label">Rock</div>
                     </button>
                   </div>
@@ -897,11 +897,11 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
               <div className="ctrl-block">
                 <div className="ctrl-subtitle">Blueprint</div>
                 <div className="ctrl-content">
-                <div className="ctrl-option-group" style={{ flexDirection: 'row', gap: 'var(--space-sm)' }}>
-                  <button className={`ctrl-option${bpMode === 'upload' ? ' active' : ''}`} onClick={() => setBpMode('upload')} style={{ flex: 1 }}>
+                <div className="ctrl-option-group ctrl-option-group--row">
+                  <button className={`ctrl-option${bpMode === 'upload' ? ' active' : ''}`} onClick={() => setBpMode('upload')}>
                     <div className="ctrl-option-label">Upload prop.bp</div>
                   </button>
-                  <button className={`ctrl-option${bpMode === 'create' ? ' active' : ''}`} onClick={() => setBpMode('create')} style={{ flex: 1 }}>
+                  <button className={`ctrl-option${bpMode === 'create' ? ' active' : ''}`} onClick={() => setBpMode('create')}>
                     <div className="ctrl-option-label">Create prop.bp</div>
                   </button>
                 </div>
@@ -954,7 +954,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
           <div className="ctrl-block">
             <div className="ctrl-subtitle">Save</div>
             <div className="ctrl-content">
-              <div className="ctrl-action-row" style={{ justifyContent: 'flex-end' }}>
+              <div className="ctrl-action-row ctrl-action-row--end">
                 <button className="ctrl-btn-add" onClick={onClose}>Cancel</button>
               </div>
               <button className="commit-button" onClick={handleSave} disabled={!canSave || saving}>

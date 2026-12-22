@@ -22,6 +22,7 @@ const JSZip = require('jszip');
 const { log }                                                        = require('./logger');
 const { withPathGuard: _withPathGuardBase }                          = require('./security');
 const { readSettings, CIVILIANS_FILE, GITHUB_REPO, getGamedataPaths } = require('./settings');
+const scmapUtils                                                     = require('../../utils/scmap');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -492,9 +493,28 @@ ipcMain.handle('read-scenario-size', withPathGuard(
 }));
 
 // ── read-map-info ─────────────────────────────────────────────────────────────
-// Reads save.lua and extracts RECTANGLE(x1, y1, x2, y2) — the playable area.
-// x2-x1 == y2-y1 == map size in scmap units (1024 = 20km, 512 = 10km, etc.)
-// Returns { success, mapSize, km, x1, y1, x2, y2 }
+// Map size, playable area and its offset for the current map.
+//
+// The size comes from `size = {W, H}` in _scenario.lua, which states it outright.
+// It used to be derived from the first RECTANGLE in _save.lua as x1 + x2, which
+// holds only when that rectangle is the playable area inset equally from both
+// edges. Two ways that breaks, both common:
+//
+//   • Nearly half the installed maps leave `Areas` empty — no rectangle at all.
+//     There is nothing wrong with those maps; their authors simply never drew a
+//     playable area. The old code returned a failure, so every tab gated on
+//     mapInfo.ok refused to open them. (185 of 497 maps measured on 2026-09-06,
+//     spread evenly across scmap versions 53, 56 and 60 — not an age thing.)
+//   • Campaign and co-op saves carry a dozen named mission areas, so the *first*
+//     rectangle is an arbitrary one. Fort Clarke came out as 742 instead of 1024,
+//     which would have rotated and resized about a centre that does not exist.
+//
+// The playable rectangle itself is still read exactly as before — first RECTANGLE,
+// same offsets — so the coordinate space the placement tabs work in does not move.
+// Only the size is corrected, and a missing rectangle now means "the whole map is
+// playable" instead of an error.
+//
+// Returns { success, mapSize, km, playableSize, playableKm, x1, y1, x2, y2 }
 ipcMain.handle('read-map-info', withPathGuard(
   ({ mapFolderPath }) => [mapFolderPath],
   async (event, { mapFolderPath }) => {
@@ -510,25 +530,94 @@ ipcMain.handle('read-map-info', withPathGuard(
       log.debug(`[map-info] no _save.lua in ${mapFolderPath}`);
       return { success: false, error: 'No _save.lua found in map folder' };
     }
+
+    // ── Size, most authoritative source first ────────────────────────────────
+    // The .scmap header is a measurement of the terrain that follows it: the
+    // heightmap is (size+1)² shorts and the masks (size/2)², so the number has to
+    // agree with the file or the file would not load. Only the header is read — a
+    // full parse of a 1024 map allocates hundreds of megabytes to answer this.
+    //
+    // `size = {W, H}` in _scenario.lua is the author's claim about the same map,
+    // and the two do disagree: liberiam_mountains.v0008 declares 512 over 1024
+    // terrain. Believing the claim there hands the resizer half the factor it needs
+    // and quietly stretches a quarter of the map over the whole of it.
+    let declared   = null;
+    let sizeFrom   = null;
+    let dimensions = null;
+
+    const scmapFile = entries.find(f => f.toLowerCase().endsWith('.scmap'));
+    if (scmapFile) {
+      const hdr = scmapUtils.readScmapSize(path.join(mapFolderPath, scmapFile));
+      if (hdr.error) {
+        // A placeholder or a damaged .scmap is not a reason to fail the whole read —
+        // the Lua below still describes the map. Fall through to the claim.
+        log.debug(`[map-info] ${scmapFile}: ${hdr.error}`);
+      } else {
+        declared   = hdr.width;
+        sizeFrom   = 'the scmap header';
+        dimensions = { width: hdr.width, height: hdr.height, square: hdr.square,
+                       scmapVersion: hdr.version };
+      }
+    }
+
+    const scenarioFile = entries.find(f => f.toLowerCase().endsWith('_scenario.lua'));
+    let scenarioSize = null;
+    if (scenarioFile) {
+      try {
+        const sm = fs.readFileSync(path.join(mapFolderPath, scenarioFile), 'utf8')
+                     .match(/\bsize\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*\}/);
+        if (sm) scenarioSize = parseInt(sm[1], 10);
+      } catch (_) { /* unreadable scenario — the header or the rectangle covers it */ }
+    }
+    if (declared === null && scenarioSize !== null) {
+      declared = scenarioSize;
+      sizeFrom = 'the scenario';
+    }
+    // Worth saying out loud: a map whose two records disagree is a map that some
+    // other tool has already been handed the wrong number for.
+    if (dimensions && scenarioSize !== null && scenarioSize !== dimensions.width) {
+      log.warn(`[map-info] ${path.basename(mapFolderPath)}: _scenario.lua declares ${scenarioSize} ` +
+               `but the terrain is ${dimensions.width}×${dimensions.height}. Using the terrain.`);
+    }
+
     const lua = fs.readFileSync(path.join(mapFolderPath, saveFile), 'utf8');
     // RECTANGLE( x1, y1, x2, y2 ) — tolerates spaces and integer or float values
     const m = lua.match(/RECTANGLE\s*\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)/);
+
+    const size2km = (u) => (u / 51.2).toFixed(1);
+
     if (!m) {
-      log.debug(`[map-info] no RECTANGLE in ${saveFile}`);
-      return { success: false, error: 'No RECTANGLE found in _save.lua' };
+      // No area drawn — the whole map is playable.
+      if (declared === null) {
+        log.debug(`[map-info] no RECTANGLE in ${saveFile} and no size in the scenario`);
+        return { success: false, error: 'No RECTANGLE in _save.lua and no size in _scenario.lua' };
+      }
+      log.info(`[map-info] ${saveFile} has no area — whole map playable, size ${declared} from ${sizeFrom}`);
+      return {
+        success: true,
+        mapSize: declared, km: size2km(declared),
+        playableSize: declared, playableKm: size2km(declared),
+        x1: 0, y1: 0, x2: declared, y2: declared,
+        sizeFrom, ...dimensions,
+      };
     }
+
     const x1 = parseFloat(m[1]), y1 = parseFloat(m[2]);
     const x2 = parseFloat(m[3]), y2 = parseFloat(m[4]);
-    // Map size = x1 + x2 (the rectangle is inset from both edges by x1):
+
+    // Falling back to x1 + x2 keeps maps without a scenario working: the rectangle
+    //   is inset from both edges, so the two add up to the map size.
     //   RECTANGLE(  0,   0, 1024, 1024) → 0    + 1024 = 1024
     //   RECTANGLE(128, 128,  896,  896) → 128  +  896 = 1024
     //   RECTANGLE( 64,  64,  448,  448) → 64   +  448 = 512
-    const mapSize = Math.round(x1 + x2);
+    const mapSize      = declared ?? Math.round(x1 + x2);
     const playableSize = Math.round(x2 - x1); // actual playable units
-    const km      = (mapSize / 51.2).toFixed(1);
-    const playableKm = (playableSize / 51.2).toFixed(1);
-    log.info(`[map-info] ${saveFile} → RECTANGLE(${x1},${y1},${x2},${y2}) mapSize=${mapSize} (${km} km), playable=${playableSize} (${playableKm} km)`);
-    return { success: true, mapSize, km, playableSize, playableKm, x1, y1, x2, y2 };
+    const km           = size2km(mapSize);
+    const playableKm   = size2km(playableSize);
+    log.info(`[map-info] ${saveFile} → RECTANGLE(${x1},${y1},${x2},${y2}) mapSize=${mapSize} (${km} km, ` +
+             `${sizeFrom ?? 'derived from the rectangle'}), playable=${playableSize} (${playableKm} km)`);
+    return { success: true, mapSize, km, playableSize, playableKm, x1, y1, x2, y2,
+             sizeFrom: sizeFrom ?? 'the save.lua rectangle', ...dimensions };
   } catch (err) {
     log.debug('[map-info] read-map-info failed:', err.message);
     return { success: false, error: err.message };

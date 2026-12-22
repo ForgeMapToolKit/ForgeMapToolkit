@@ -64,8 +64,7 @@ export default function Exclusion({
               {exclusionZones.map((zone, i) => (
                 <div
                   key={i}
-                  className="st-ex-info"
-                  style={{ cursor: 'pointer', outline: i === selectedZoneIdx ? '1px solid rgba(255,80,80,0.5)' : 'none' }}
+                  className={`st-ex-info${i === selectedZoneIdx ? ' is-selected' : ''}`}
                   onClick={() => onSelectedZoneIdxChange(selectedZoneIdx === i ? null : i)}
                 >
                   <span className="st-ex-info-label">Zone {i + 1}</span>

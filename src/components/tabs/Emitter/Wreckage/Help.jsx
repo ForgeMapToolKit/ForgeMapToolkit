@@ -1,11 +1,9 @@
 /**
- * Wreckage_help.jsx
- *
- * Wreckage help modal — all content + HelpConsole wiring in one file.
+ * Wreckage help — all content + HelpConsole wiring in one file.
  *
  * Usage in Wreckage.jsx:
  *
- *   import { WreckageHelp, WreckageHelpButton } from './Wreckage_help';
+ *   import { WreckageHelp, WreckageHelpButton } from './Help.jsx';
  *
  *   const [helpOpen, setHelpOpen] = useState(false);
  *
@@ -28,11 +26,11 @@ import {
 const HELP_LINKS = [
   { id: 'overview',      label: 'Overview',          hint: 'What the Wreckage generator does and the core terms (Map Name, Unit Card, Coordinate, Emitter, Mirror).' },
   { id: 'workflow',      label: 'Workflow',          hint: 'The full pass: configure map → add emitters & units → place coordinates → generate.' },
-  { id: 'configuration', label: 'Configuration',     hint: 'Map name & size, maps/emitter folders, emitter rows, matching mode.' },
-  { id: 'units',         label: 'Unit Cards',        hint: 'Unit ID format, colour, categories, coordinates (X/Z/Y and rotation).' },
+  { id: 'configuration', label: 'Configuration',     hint: 'Map name & size, maps/emitter folders, emitter rows.' },
+  { id: 'units',         label: 'Unit Cards',        hint: 'Unit ID format, colour, coordinates (X/Z/Y and rotation).' },
   { id: 'canvas',        label: 'Preview & Canvas',  hint: 'Auto-loaded preview, click-to-place, coordinate system, rotation in radians.' },
   { id: 'mirror',        label: 'Mirror Modes',      hint: 'No Mirror / Diagonal / Horizontal / Vertical and their coordinate formulas.' },
-  { id: 'emitter',       label: 'Emitter Assignment', hint: 'Category matching modes (Smart 3-tier / Simple Union / Last Category) and the fallback.' },
+  { id: 'emitter',       label: 'Emitter Assignment', hint: 'Per-card emitter switches, the empty-means-all fallback, and source cards.' },
   { id: 'export',        label: 'Export',            hint: 'What Generate writes, how props.lua reaches the .scmap, export settings.' },
 ];
 
@@ -56,7 +54,7 @@ const HELP_CATEGORIES = [
   {
     id: 'place',
     label: 'Placing on the canvas',
-    hint: 'Clicking coordinates, reading the preview, assigning emitters by category.',
+    hint: 'Clicking coordinates, reading the preview, choosing emitters per unit card.',
     sectionIds: ['canvas', 'emitter'],
   },
   {
@@ -130,7 +128,7 @@ function SectionOverview() {
       <Block title="Key Concepts">
         <KV rows={[
           ['Map Name',    <>The map folder inside <Tag>/maps</Tag>, e.g. <Tag>Hades_Dust.v0002</Tag>. Every output path is built from it.</>],
-          ['Unit Card',   'One wreckage type — its blueprint ID, canvas colour, category tags, and its list of placed coordinates.'],
+          ['Unit Card',   'One wreckage type — its blueprint ID, canvas colour, emitter selection, and its list of placed coordinates.'],
           ['Coordinate',  'One placement (X / Z from a canvas click, plus Y height and rotation). One wreckage is spawned per coordinate.'],
           ['Emitter',     'A particle-effect .bp attached to each wreckage. Multiple emitters = random variety per wreckage.'],
           ['Mirror Mode', 'How many coordinates one click makes — one, or an automatic symmetric pair.'],
@@ -175,11 +173,10 @@ function SectionConfiguration() {
         ]} />
       </Block>
 
-      <Block title="Emitters & Matching">
+      <Block title="Emitters">
         <KV rows={[
           ['Emitter Row',    <>One in-game <Tag>.bp</Tag> path. Multiple rows = one picked at random per wreckage for variety. Use the Library button — typing paths is error-prone.</>],
-          ['Matching Mode',  <>How emitters map to a unit's categories: <Tag>Smart (3-Tier)</Tag>, <Tag>Simple Union</Tag>, or <Tag>Last Category Only</Tag> — see Emitter Assignment.</>],
-          ['Generate README', 'Optional plain-text summary of the whole run written next to the map.'],
+          ['Per unit',       'Which rows a unit card may use is chosen inside each card — see Emitter Assignment.'],
         ]} />
       </Block>
     </Section>
@@ -193,7 +190,7 @@ function SectionUnits() {
       <Block title="Unit Card">
         <p>
           Each Unit Card is one wreckage type with its own blueprint ID, canvas
-          colour, optional category tags, and coordinate list. Add one card per
+          colour, emitter selection, and coordinate list. Add one card per
           unique unit on the map — typically 2–6. Only the selected card receives
           new coordinates from canvas clicks.
         </p>
@@ -214,11 +211,11 @@ function SectionUnits() {
         ]} />
       </Block>
 
-      <Block title="Colour & Categories">
-        <KV rows={[
-          ['Colour Dot', 'Canvas marker colour — purely visual, no effect on output. Use distinct colours per unit. Also shown in the legend.'],
-          ['Categories', <>Optional tags (Land, Air, T3, Experimental…) that drive emitter matching. Must match the names in the Emitter-Category Assignment overlay exactly. Order matters in <Tag>Last Category Only</Tag> mode.</>],
-        ]} />
+      <Block title="Colour">
+        <p>
+          Click the card's dot to pick a preset swatch. Canvas marker and legend
+          colour only — no effect on output. Use distinct colours per unit.
+        </p>
       </Block>
 
       <Block title="Coordinates">
@@ -240,10 +237,9 @@ function SectionCanvas() {
       <Block title="Map Preview">
         <p>
           The preview image is read automatically from the <Tag>.scmap</Tag> the
-          moment a valid Map Name is set (a spinner shows while it extracts). You
-          only need to upload manually to override it, or when the .scmap doesn't
-          exist yet — any <Tag>PNG</Tag>, <Tag>JPG</Tag> or <Tag>WEBP</Tag> works.
-          {' '}<Tag>Delete Preview</Tag> clears it; auto-load runs again next time.
+          moment a valid Map Name is set. <Tag>Upload Preview</Tag> /
+          {' '}<Tag>Replace Preview</Tag> overrides it with any image — useful
+          when the .scmap doesn't exist yet.
         </p>
       </Block>
 
@@ -252,7 +248,7 @@ function SectionCanvas() {
           ['Click empty',   'Adds a coordinate for the selected unit card.'],
           ['Click marker',  'Deletes that coordinate — and its mirror pair, if any.'],
           ['Selection',     'Only the selected unit card receives new coordinates.'],
-          ['Legend',        'Lists each unit with its colour and coordinate count (read-only).'],
+          ['Legend',        'Lists each unit with its colour and coordinate count. Click a row to select that card.'],
         ]} />
       </Block>
 
@@ -324,44 +320,30 @@ function SectionMirror() {
 function SectionEmitter() {
   return (
     <Section>
-      <Block title="Why Assign Emitters">
+      <Block title="Choosing Emitters per Unit">
         <p>
-          By default every emitter path can be used on every unit. Category
-          assignment lets you steer which effects appear where — lava zones get
-          fire, snow zones get frost — for visual variety, thematic consistency,
-          and exclusion control. Tag your units with categories, then toggle which
-          emitters each category may use in the assignment overlay
-          {' '}(<Tag>active</Tag> = highlighted, <Tag>excluded</Tag> = dimmed).
+          By default every emitter row can be used on every unit. Inside each
+          card, the collapsed <Tag>Emitters (n / total)</Tag> row lists every
+          emitter from Configuration as a switch — switch on the ones this unit
+          may use, so lava wrecks get fire and others get smoke. At generation one
+          of the card's active emitters is picked at random for each wreckage.
         </p>
       </Block>
-
-      <Block title="Matching Modes">
-        <KV rows={[
-          [<Tag>Smart (3-Tier)</Tag>,       'Most specific first. Tier 1: emitters active for ALL of a unit\'s categories. Tier 2: active for ANY category. Tier 3: all emitters. Best for precise control.'],
-          [<Tag>Simple Union</Tag>,         'OR-based: collect every emitter active for ANY of the unit\'s categories. Broad variety, simplest to reason about.'],
-          [<Tag>Last Category Only</Tag>,   'Only the LAST tag in the list is matched. Ideal when categories go general → specific.'],
-        ]} />
-      </Block>
-
-      <CodeSection
-        label="same config, three modes — categories [Smoke, Dense]"
-        lang="lua"
-        code={`--  SMOKE:  A ✓   B ✓   C ✗
---  DENSE:  A ✓   B ✗   C ✓
-
--- Smart (3-Tier):  A         -- perfect match: active for BOTH
--- Simple Union:    A, B, C   -- union: active for at least ONE
--- Last Category:   A, C      -- only "Dense" (the last tag) is read`}
-      />
 
       <Block title="The Safety Net">
         <p>
-          Every mode shares one fallback: if <Tag>nothing</Tag> matches a unit's
-          categories, <Tag>all</Tag> configured emitters are used — so a placed
-          wreckage is never left with zero effects. Disabling every emitter for a
-          category therefore gives it all of them, not none. Each unit is matched
-          independently.
+          A card with <Tag>no</Tag> emitters switched on uses <Tag>all</Tag>
+          {' '}configured emitters — so a placed wreckage is never left with zero
+          effects. Switches only matter once at least one is on.
         </p>
+      </Block>
+
+      <Block title="Source Cards">
+        <KV rows={[
+          ['Use as source', 'Declares this card\'s selection as a template other cards can follow.'],
+          ['Inherit from',  'On any other card, pick a source to follow it live. The card\'s own switches turn read-only while it inherits.'],
+          ['Un-declaring',  'Turning a source off detaches every card that followed it.'],
+        ]} />
       </Block>
     </Section>
   );

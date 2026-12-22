@@ -5,7 +5,7 @@ import '../../../Shared/trace.css';
 import './Stars.css';
 import { luxuryAlert }                            from '../../../Shared/Ui/Notifications/notifications';
 import { generateReadme as buildReadme, writeReadme } from '../../../../../utils/readmeGenerator';
-import StarsHelpModal                             from '../../HelpModals/Stars_help.jsx';
+import { StarsHelp, StarsHelpButton }           from './Help.jsx';
 import TabLayout                                  from '../../../Shared/Ui/TabLayout/TabLayout';
 import { usePersistentState, useMapInfo, kmLabel } from '../../../Shared/MapLogic';
 
@@ -106,11 +106,8 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   // ── Active section ────────────────────────────────────────────
   const [activeSection, setActiveSection] = useState('config');
 
-  // ── Help modal ────────────────────────────────────────────────
-  const [showHelp,       setShowHelp]       = useState(false);
-  const [activeHelpTab,  setActiveHelpTab]  = useState('guide');
-  const [helpSelected,   setHelpSelected]   = useState(null);
-  const [activeAdvSubTab,setActiveAdvSubTab]= useState('workflow');
+  // ── Help ──────────────────────────────────────────────────────
+  const [showHelp, setShowHelp] = useState(false);
 
   // ── UV / texture ──────────────────────────────────────────────
   // Bewusst NICHT persistiert: Daten-URLs können mehrere MB groß sein
@@ -312,6 +309,7 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   // ── Render ────────────────────────────────────────────────────
   return (
     <div className="stars-tab trace-tab">
+      <StarsHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
 
       <TabLayout
         sections={sections}
@@ -324,22 +322,12 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
         {sectionContent[activeSection]}
       </TabLayout>
 
-      {/* ── Help Button ── */}
-      <button className="help-btn" onClick={() => setShowHelp(true)} title="Help Guide">?</button>
-
-      {/* ── Help Modal ── */}
-      {showHelp && (
-        <StarsHelpModal
-          onClose={() => setShowHelp(false)}
-          activeHelpTab={activeHelpTab}
-          setActiveHelpTab={setActiveHelpTab}
-          helpSelected={helpSelected}
-          setHelpSelected={setHelpSelected}
-          activeAdvSubTab={activeAdvSubTab}
-          setActiveAdvSubTab={setActiveAdvSubTab}
-          setExclusionZones={setExclusionZones}
-        />
-      )}
+      <StarsHelp
+        open={showHelp}
+        onClose={() => setShowHelp(false)}
+        contextLabel={sections.find(sec => sec.id === activeSection)?.label || ''}
+        mapContext={mapName}
+      />
     </div>
   );
 };

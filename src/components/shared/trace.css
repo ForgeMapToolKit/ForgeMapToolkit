@@ -120,6 +120,15 @@
   box-shadow: 0 0 11px var(--tab-glow-strong), 0 0 2px var(--tab-color);
 }
 
+/* Wrapper + body for a collapsible in-card subsection. Replaces the inline
+   marginTop wrappers every entity card used to repeat (TAB_CONTRACT §5). */
+.trace-subsection-block        { margin-top: var(--space-xl); }
+.trace-subsection-block--tight { margin-top: var(--space-lg); }
+.trace-subsection-body         { margin-top: var(--space-sm); }
+.trace-subsection-list {
+  display: flex; flex-direction: column; gap: var(--space-2xs);
+}
+
 /* ── Focus / selection ───────────────────────────────────────────── */
 
 .trace-tab *:focus-visible {

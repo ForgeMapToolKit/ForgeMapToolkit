@@ -26,7 +26,7 @@ export default function PropsPropList({
         <div className="ctrl-subtitle">Props</div>
         <div className="ctrl-content">
 
-          <div className="ctrl-action-row" style={{ justifyContent: 'space-between' }}>
+          <div className="ctrl-action-row ctrl-action-row--between">
             <button className="ctrl-btn-add" onClick={handleOpenPropsImport} disabled={propsImportLoading}>
               {propsImportLoading ? '…' : 'Import from Map'}
             </button>
@@ -65,9 +65,9 @@ export default function PropsPropList({
                   </div>
 
                   {/* Blueprint Paths */}
-                  <div style={{ marginTop: 'var(--space-xl)' }} onClick={e => e.stopPropagation()}>
+                  <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
                     <div className="trace-subsection">Blueprint Paths</div>
-                    <div className="ctrl-row-gap" style={{ marginTop: 'var(--space-sm)' }}>
+                    <div className="ctrl-row-gap trace-subsection-body">
                       {prop.blueprintPaths.map((path, pathIdx) => (
                         <div key={pathIdx} className="ctrl-row">
                           <input
@@ -82,7 +82,7 @@ export default function PropsPropList({
                         </div>
                       ))}
                     </div>
-                    <div className="ctrl-action-row" style={{ marginTop: 'var(--space-sm)' }}>
+                    <div className="ctrl-action-row trace-subsection-body">
                       <button className="ftr-preview-readmore" onClick={(e) => { e.stopPropagation(); onOpenBlueprintLibrary(propIdx); }}>Library</button>
                     </div>
                   </div>
@@ -102,7 +102,7 @@ export default function PropsPropList({
                   />
 
                   {/* Coordinates */}
-                  <div style={{ marginTop: 'var(--space-xl)' }}>
+                  <div className="trace-subsection-block">
                     <CoordinateList
                       coordinates={prop.coordinates}
                       fields={[[
