@@ -46,7 +46,6 @@ the live tabs:
 |---|---|---|---|
 | `shared/` | 10 | 78 | shared surface (libraries, ColorPicker, EntityPanel, `shared.css`); every fix here pays out across all tabs |
 | `Community/Guides/GuideSection.css` | 6 | 53 | v2, not yet routed — expected |
-| `CoOp/CoOp.css` | 0 | 9 | dead code (PROJECT_STRUCTURE.md) |
 | `core/` (Footer, Navbar) | 1 | 4 | suite chrome, not tab surface |
 | `Community/Contributions` | 0 | 3 | all three sanctioned: a spinner track and two tier badges whose border is the tier's data colour (§5, §7 Role 2) |
 | `MapTools/PreviewImage`, `Textures/Viewer3D` | 1 each | 0 | false positives — a template-literal modifier (`pi-step--${state}`, `v3-body--${workspace}`) the linter cannot expand |
@@ -177,7 +176,7 @@ The original principle — "no element encloses itself in a border" — is **tru
 
 ### The button hierarchy
 
-Buttons are the primary design challenge. The system uses four distinct levels — dosed deliberately, never all at once. Actual classes (`Shared/DesignSystem/primitives.css §5`):
+Buttons are the primary design challenge. The system uses four distinct levels — dosed deliberately, never all at once. Actual classes (`src/design-system/primitives.css §5`):
 
 | Level | Name | Form | Class | When |
 |-------|------|------|------|------|
@@ -485,8 +484,8 @@ and nothing inside it, so overlays on the render stay borderless labels and a
 panel drawn over the scene remains a block under §5. It also adds a positive
 obligation §11 had no need for: where the render is not what the game shows, the
 viewport must say so permanently. Implemented in
-`Tabs/Textures/Viewer3D/{Viewer3D.css, Viewport.jsx}` and
-`Shared/Scene3D/Scene3D.css`. The tab reports `orphan 0 · foreign 0 · boxed 2`;
+`src/features/textures/viewer3d/{Viewer3D.css, Viewport.jsx}` and
+`src/shared/scene3d/Scene3D.css`. The tab reports `orphan 0 · foreign 0 · boxed 2`;
 both BOXED findings are the sanctioned outlines — the viewport frame (§12) and
 the drop target (§5's functional box).
 

@@ -4,8 +4,8 @@ ForgeMapToolkit is an Electron app: a **main process** (Node) that owns every
 file, archive and map on disk, and a **renderer** (React in Chromium) that owns
 the UI. They talk over IPC and nothing else. The layout borrows its layering
 from the FAF Rust client (`FAForeverRustClient/docs/ARCHITECTURE.md`): code is
-sorted by what it is allowed to touch, and a script checks the rules on every
-build instead of trusting reviewers to remember them.
+sorted by what it is allowed to touch, and a script checks the rules in CI
+instead of trusting reviewers to remember them.
 
 ```
 pnpm run check:architecture
@@ -107,7 +107,7 @@ Rules:
 
 | Command | What it enforces |
 |---|---|
-| `pnpm run check:architecture` | the rules on this page |
+| `pnpm run check:architecture` | the rules on this page — CI runs it on every push and pull request |
 | `pnpm run gen:ipc -- --check` | the preload matches the contract (also part of the above) |
 | `pnpm run lint:design` | `docs/TAB_UI_CONTRACT.md` |
 | `pnpm run lint` | ESLint |

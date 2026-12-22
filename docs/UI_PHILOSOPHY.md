@@ -80,8 +80,8 @@ already, and correctly, uses more than one color at rest.
   legitimately carry an edge / swatch.
 
 **A fourth axis, not a fourth role — light/dark mode.** A light theme exists
-(`shared/DesignSystem/tokens-light.css`, toggled via a `data-theme` attribute set on
-`documentElement` in `core/ForgeMapToolkit.jsx` from `settings.colorTheme`) alongside
+(`src/design-system/tokens-light.css`, toggled via a `data-theme` attribute set on
+`documentElement` in `src/app/ForgeMapToolkit.jsx` from `settings.colorTheme`) alongside
 dark. Under light mode, Role 1 deliberately
 **collapses every tab's individual hue to one shared accent** instead of keeping
 per-tab identity colors distinct. This is not a violation of "one identity color
@@ -198,7 +198,7 @@ two channels into one and wastes the contrast.
 | `TECH_DECISIONS.md` | *Why* Electron + React + Vite. |
 
 All of them reference the same token source
-(`src/components/shared/DesignSystem/tokens.css`). If a principle changes here, check
+(`src/design-system/tokens.css`). If a principle changes here, check
 whether TAB_UI_CONTRACT and TAB_CONTRACT §5 (styling contract) need updating too — and
 vice versa.
 

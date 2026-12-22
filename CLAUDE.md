@@ -6,7 +6,8 @@ sampling and FFT ocean simulation, composites textures through a WebGL node grap
 talks to GitHub for community assets.
 
 Renderer = React UI. Main process = all filesystem, binary and network work, reached over
-124 IPC channels.
+the channels listed in `electron/ipc/contract.js`. How the layers fit together:
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 
 ## Claude-Code-Referenz (bei Fragen zu Claude Code selbst)
@@ -36,19 +37,21 @@ Doku (code.claude.com/docs) hat die offizielle Doku Vorrang.
 
 ## Commands
 
+pnpm only (through Corepack: `corepack enable` once). `npm install` would ignore
+`pnpm-lock.yaml` and the build-script allowlist in `pnpm-workspace.yaml`.
+
 ```bash
-npm run electron:dev      # dev: vite + electron, HMR
-npm run build             # vite build → dist/  (runs prebuild: CSP hashes)
-npm run lint              # eslint
-npm run lint:design       # enforces docs/TAB_UI_CONTRACT.md — see below
+pnpm install
+pnpm run electron:dev         # dev: vite + electron, HMR (scripts/dev.mjs)
+pnpm run build                # CSP hashes, then vite build → dist/
+pnpm run lint                 # eslint — zero errors; keep it that way
+pnpm run lint:design          # enforces docs/TAB_UI_CONTRACT.md — see below
+pnpm run check:architecture   # enforces docs/ARCHITECTURE.md
+pnpm run gen:ipc              # after editing electron/ipc/contract.js
 ```
 
-`npm run lint:design <TabName>` filters to one tab. It exits 1 on ORPHAN or FOREIGN
+`pnpm run lint:design <TabName>` filters to one tab. It exits 1 on ORPHAN or FOREIGN
 findings; BOXED and LITERAL are reported but non-fatal.
-
-> The repo currently has **60 pre-existing ESLint errors** (mostly regex escapes; 27 of
-> them in `electron/modules/map-resizer.js`; measured 2026-10-30). `npm run lint` is not green and was not green before. Don't
-> treat a red run as something you caused — compare against the baseline.
 
 ## Read before writing code
 
@@ -61,6 +64,7 @@ question. `docs/README.md` is the index. The short version:
 | any visual/CSS decision | `docs/TAB_UI_CONTRACT.md` (binding) |
 | a case the rules don't cover | `docs/UI_PHILOSOPHY.md` |
 | layout shell / `TabLayout` props | `docs/LAYOUTS.md` |
+| where code goes, what may import what | `docs/ARCHITECTURE.md` |
 | add or change an IPC channel | `docs/IPC.md` + `TAB_CONTRACT.md §8` |
 | find a file, or check if code is dead | `docs/PROJECT_STRUCTURE.md` |
 
@@ -70,40 +74,44 @@ question. `docs/README.md` is the index. The short version:
 
 - **Styling goes through tokens.** No hex, no magic px in tab CSS. Tab accent is always
   `var(--tab-color)`, mapped from the registry in
-  `src/components/shared/DesignSystem/tokens.css` §11. Light mode exists and collapses
+  `src/design-system/tokens.css` §11. Light mode exists and collapses
   per-tab hues — never reference a specific tab's hue variable directly.
-- **`src/components/tabs/` mirrors the in-app category structure.** The folders
-  (`Emitter`, `Scenery`, `Skybox`, `Textures`, `MapTools`, `System`, `Community`) are the
-  categories from `core/home/data/toolRegistry.js`. Moving a tool between categories means
-  moving its folder too.
+- **`src/features/` mirrors the in-app category structure.** The folders
+  (`emitter`, `scenery`, `skybox`, `textures`, `map-tools`, `system`, `community`) are the
+  categories from `src/app/home/data/toolRegistry.js`. Moving a tool between categories means
+  moving its folder too. A feature never imports another feature: shared code goes to
+  `src/shared/`.
 - **Adding a tab touches exactly three places**, and the `id` must match in all three:
-  `tokens.css` §11 (accent block), `core/home/data/toolRegistry.js` (nav metadata),
-  `core/tabRoutes.jsx` (render wiring).
+  `tokens.css` §11 (accent block), `src/app/home/data/toolRegistry.js` (nav metadata),
+  `src/app/tabRoutes.jsx` (render wiring).
 - **A new IPC channel needs three things**, not one: the handler, a `withPathGuard` wrapper
-  if it takes a path, and an entry in `INVOKE_CHANNELS` in `electron/preload.js`. Missing
-  the allowlist entry fails *silently* at most call sites — this has already happened twice
-  (see `docs/IPC.md` → Known defects).
-- **Logic comes from `shared/MapLogic`** — `usePersistentState`, `useMapInfo`,
+  if it takes a path, and an entry in `electron/ipc/contract.js` followed by
+  `pnpm run gen:ipc`. Never edit the allowlists in `electron/preload.js` by hand.
+  `check:architecture` fails when the three disagree; before it existed, three features
+  failed silently on a missing allowlist entry.
+- **The renderer reaches the main process through `electronAPI()` from `src/ipc`**,
+  never `window.electronAPI`, and removes a listener with the function `on()` returns.
+- **Logic comes from `src/shared/map-logic`** — `usePersistentState`, `useMapInfo`,
   `useScmapPreview`, `scmapIO`, `mapGeometry`. Don't re-implement map-info reading, preview
   loading, or scmap IO inside a tab.
 
 ## Traps in this repo
 
-- **Directory case does not match import case.** On disk the component folders are
-  lowercase (`src/components/shared/`, `.../tabs/`); every import writes them PascalCase
-  (`Shared/`, `Tabs/`). This resolves only because Windows/macOS are case-insensitive and
-  `core.ignorecase` is true. Follow the existing convention — use PascalCase in imports —
-  and see `docs/PROJECT_STRUCTURE.md` for the full picture. A case-sensitive build breaks.
+- **Imports must name files with their exact case.** Windows resolves `./Shared/` to
+  `./shared/`; Linux and macOS do not, and Vite bundles the two spellings as two modules.
+  Folders are kebab-case, files keep their names. `check:architecture` catches a wrong case.
 - **Route ids are not labels and must not be "corrected".** `node-editor` is the Texture
   Editor's route id, its token prefix and its IPC prefix; it is also a persisted value in
   user settings. Same for `treemap` (label *TreeMap*, folder `Trees`).
-- **Dead code that still looks live:** `src/components/tabs/CoOp/` (broken imports, not
-  routed), `electron/modules/footer-content.js` (its register function is never called).
-  Check `tabRoutes.jsx` before assuming a tab is live.
-- **`build/` is gitignored but referenced** by `package.json`
-  (`win.signtoolOptions.sign`), so `npm run electron:build` fails on a fresh clone.
+- **Code that is not reachable on purpose:** the guide editor
+  (`src/features/community/guides/`, `electron/services/guides*.js`) is v2; the Guides tab
+  shows a placeholder and `main.js` does not load its services. Its channels are
+  `planned` in the contract. Check `tabRoutes.jsx` before assuming a tab is live.
+- **`pnpm run dist` builds an unsigned portable folder** (`electron-builder`, target `dir`).
+  `build/skip-sign.js` is the no-op signing hook; it is the one file under `build/` that is
+  committed.
 - **Help is `HelpPanel` only.** Every tab with help has its own `Help.jsx` on
-  `shared/Ui/HelpPanel`; the legacy `tabs/HelpModals/` is gone. Don't reintroduce modals.
+  `src/design-system/components/help-panel`; the legacy `tabs/HelpModals/` is gone. Don't reintroduce modals.
 
 ## Writing docs in this repo
 

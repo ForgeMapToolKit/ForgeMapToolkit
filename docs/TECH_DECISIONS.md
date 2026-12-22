@@ -65,14 +65,14 @@ Electron embeds Chromium (renderer process) and Node.js (main process) in a sing
 
 | Requirement | Electron solution |
 |---|---|
-| Read SCD/ZIP archives from game install | `fs` + `jszip` in main process |
+| Read SCD/ZIP archives from game install | Own ZIP reader (`electron/domain/zip.js`) over `fs` in the main process |
 | Parse `.scmap` binary (heightmap, DDS blocks) | Custom `scmap.js` parser in Node |
 | Write output files to maps folder | `fs.writeFileSync()` |
 | Open native file-picker dialogs | `dialog.showOpenDialog()` |
-| Load local `.dds` files for canvas preview | `dds-to-dataurl` / `dds-url-to-dataurl` IPC handlers |
+| Load local `.dds` files for canvas preview | `dds-to-dataurl` IPC handler |
 | GitHub Device Flow OAuth | `https` module in Node — no browser redirect needed |
 | Fetch community assets from GitHub at runtime | `https` module — no CORS, no proxy |
-| Scan 17 SCD files, cache 2841 emitters | Node.js `fs` + `jszip` in ~15s |
+| Scan 17 SCD files, cache 2841 emitters | Reads only the archive entries it needs: ~1.2 s, 45 MB (JSZip: 11.5 s, 1.1 GB; measured 2026-12-22) |
 | IPC between UI logic and file operations | `ipcMain.handle()` / `ipcRenderer.invoke()` |
 | Single distributable for the FA community | Electron Builder portable mode |
 
@@ -80,66 +80,10 @@ The IPC architecture separates concerns cleanly: the main process handles all fi
 
 ### Real IPC surface in the app
 
-**122 `ipcMain.handle` channels across 26 modules in `electron/modules/`** (regenerated
-2026-08-12 with `npm run docs:ipc`). Every one must also appear in the `INVOKE_CHANNELS`
-allowlist in `electron/preload.js` or `invoke()` rejects it (TAB_CONTRACT §8) — **22
-currently do not**; see `IPC.md`. By area:
-
-```
-binary / .scmap      scmap-unpack · scmap-pack · scmap-pack-folder · scmap-patch-water
-                     scmap-read-strata · scmap-read-terrain · scmap-write-terraintype
-                     scmap-list · scmap-select-file · scmap-snapshot-folder
-                     read-map-info · read-scenario-size
-                     (+ scmap-progress as an event, not a handler)
-
-DDS / images         dds-to-dataurl · dds-url-to-dataurl · write-dds · png-to-preview-dds
-                     preview-render · preview-image-step · preview-replace-dds
-                     load-image · resolve-lod-preview-urls
-
-libraries / scanning library-load · library-scan · library-invalidate · library-set-custom-tags
-                     scan-global-props · scan-map-props · scan-map-emitters
-                     texture-library-load · texture-library-scan · texture-extract
-                     skybox-library-load · skybox-library-fetch
-                     resolve-prop-to-emit · resolve-stratum-albedos
-
-node editor          node-editor-{create-project,list-projects,load-project,
-                     save-graph,delete-graph,list-assets,load-texture,read-skybox}
-
-map resizer          mr-{find-scmap,scale-scmap,scale-save-lua,update-scenario-lua,
-                     duplicate-map-version} · make-map-adaptive
-
-files (path-guarded) read-file · read-file-base64 · write-file · copy-file · delete-file
-                     ensure-dir · list-dir · backup-file · download-file
-                     save-generated-file · save-blueprint · save-custom-prop
-                     save-custom-prop-folder · generate-prop-files · read-data-file
-
-community / GitHub   github-auth-{start,poll,status,logout} · github-create-issue
-                     contrib-load-github-data · contrib-download-asset
-                     contrib-parse-scmskybox · contrib-{get,set}-maintainer-token-status
-                     submit-contribution-pr
-
-guides / footer      read-guide · save-guide · read-guide-asset · guide-asset-list
-                     guide-asset-cache-clear · guide-downloads-{manifest,preview,save}
-                     read-footer-article
-
-CLI / sessions       cli-exec · cli-abort · cli-session-{list,load,save}
-
-settings / shell     settings-{load,save,get-version,pick-file,pick-folder}
-                     load-config · save-config · open-folder · open-external
-                     open-log-window · open-tool-window · get-log-file-path
-                     clipboard-write-text · check-update · get-asset-base-url
-                     load-faction-icon · autosave-{run-now,get-status}
-                     history-load · history-save · coop-version-fix
-                     bridge-{connect,disconnect,send-snapshot}
-                     civilians-{load,save}-presets
-```
-
-This is not a thin Electron wrapper around a website. The IPC surface reflects genuine coordination between native file operations, binary processing, and a reactive UI.
-
-> This list is a snapshot and will drift. The authoritative sources are the
-> `ipcMain.handle` calls in `electron/modules/` and the `INVOKE_CHANNELS` set in
-> `electron/preload.js`. Regenerate with:
-> `grep -rho "ipcMain\.handle(\s*'[^']*'" electron/ | sed "s/.*'\(.*\)'/\1/" | sort -u`
+132 channels, every one listed by kind in `electron/ipc/contract.js`; the preload's
+allowlists are generated from it and `pnpm run check:architecture` keeps handlers,
+contract and renderer calls in step. `docs/IPC.md` lists them by service, with the
+path guard on each.
 
 ### Considered Alternatives
 
@@ -178,7 +122,7 @@ The UI state is deeply nested, expensive to compute, and performance-sensitive i
 
 **Node graph evaluator (`Textures/TextureEditor/`):** ~38 WebGL node types evaluated against a `.fmtgraph` document that is the single source of truth. The GL context, texture store and framebuffer pool live in plain modules outside React entirely (`engine/`); React holds only view state (pan/zoom, selection) and the document. This is the clearest case in the app of React being used as a *shell*, not as the compute layer.
 
-**Off-thread ocean bake (`Textures/WaveNormals/`):** the FFT ocean simulator in `shared/Ocean/` has no DOM and no React dependency at all — `bakeWorker.js` runs it in a Web Worker and `useBake.js` owns only the worker lifecycle and the layer results. A bake that would freeze the renderer for seconds is invisible to it.
+**Off-thread ocean bake (`Textures/WaveNormals/`):** the FFT ocean simulator in `src/shared/ocean/` has no DOM and no React dependency at all — `bakeWorker.js` runs it in a Web Worker and `useBake.js` owns only the worker lifecycle and the layer results. A bake that would freeze the renderer for seconds is invisible to it.
 
 **Cross-tab history (`History.jsx`):** Character-level LCS diff between arbitrary text snapshots, `useMemo`-cached against the snapshot pair. The side-by-side renderer expands context windows dynamically based on changed-line proximity.
 
@@ -221,18 +165,18 @@ Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `lo
 │  Electron Main Process  (Node.js)                        │
 │                                                          │
 │  Binary / file operations     Data layer                 │
-│  ├── utils/scmap.js (FA bin)  ├── libraries.json cache   │
-│  ├── jszip    (SCD archives)  ├── unit_overrides.json    │
+│  ├── electron/domain/scmap.js (FA bin)  ├── libraries.json cache   │
+│  ├── domain/zip.js (SCD)      ├── unit_overrides.json    │
 │  ├── dds.js / dds-decode.js   ├── unit_blacklist.json    │
-│  └── sharp    (image ops)     ├── prop_overrides.json    │
+│  └── domain/png, image.js     ├── prop_overrides.json    │
 │                               └── settings (userData)    │
 │                                                          │
-│  122 IPC handlers across 26 modules (ipcMain.handle)     │
+│  132 IPC channels, electron/ipc/contract.js              │
 │  all path-touching handlers wrapped in withPathGuard()   │
 ├──────────────────────────────────────────────────────────┤
 │  IPC Bridge — electron/preload.js                        │
 │  invoke()  →  async response, gated by INVOKE_CHANNELS   │
-│  on()      →  progress events (scmap-progress, …)        │
+│  on()      →  events (library scan, CLI output, bridge)  │
 ├──────────────────────────────────────────────────────────┤
 │  Electron Renderer Process  (Chromium + React 18)        │
 │                                                          │
@@ -244,7 +188,7 @@ Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `lo
 │  ├── Trees             └── Preview Image  │              │
 │  └── Custom Props                         │              │
 │      └── Texture Editor      Web Worker ──┘              │
-│                              └── shared/Ocean (FFT)      │
+│                              └── src/shared/ocean (FFT)      │
 │  Map tooling           Community / shell                 │
 │  ├── SCMAP Tool        ├── Contributions (GitHub OAuth)  │
 │  ├── Terrain Type      ├── Guides                        │
@@ -252,7 +196,7 @@ Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `lo
 │  ├── Adaptive Map      ├── History (cross-tab)           │
 │  └── CLI Terminal      └── Home / Navbar (three.js haze) │
 │                                                          │
-│  Shell: shared/Ui/TabLayout — X/Y/Z/W (see LAYOUTS.md)   │
+│  Shell: src/design-system/components/tab-layout — X/Y/Z/W (see LAYOUTS.md)   │
 │  Build: Vite + @vitejs/plugin-react → dist/              │
 └──────────────────────────────────────────────────────────┘
 ```
@@ -266,14 +210,17 @@ Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `lo
 | Desktop runtime | **Electron** | Binary `.scmap` parser, DDS encode/decode, SCD/ZIP scanning, direct write to maps folder, GitHub OAuth — none of this is possible in a browser |
 | UI framework | **React** | `useMemo` for 500-unit library grouping and LCS diffs; `useRef` for 60fps canvas curve editors and erosion wear maps; `useCallback` for Poisson placement |
 | Build tool | **Vite** | Instant HMR preserves library and canvas state during development; a full library scan takes ~30s so state loss on rebuild is unacceptable |
-| ZIP parsing | **JSZip** | Pure JS, no native dependency, runs in Node main process alongside all other file I/O |
-| Binary parsing | **Custom `utils/scmap.js`** | Ported from BrewMapTool — handles FA's specific binary format for heightmap, DDS blocks, and marker data (~1165 lines) |
-| Image ops | **sharp** | Native, unpacked from asar (`asarUnpack`); resize/encode work that would be far slower in pure JS |
+| ZIP parsing | **Own reader, `electron/domain/zip.js`** | Reads the central directory and inflates single entries with Node's `zlib`. JSZip loaded whole archives into memory: the library scan took 11.5 s and 1.1 GB, now 1.2 s and 45 MB, with the same result |
+| Binary parsing | **Custom `electron/domain/scmap.js`** | Ported from BrewMapTool — handles FA's specific binary format for heightmap, DDS blocks, and marker data (~1165 lines) |
+| Image ops | **Own decoders** (`electron/domain/png.js`, `image.js`) + Electron's `nativeImage` for JPEG | PNG, BMP, GIF and TIFF decode in pure JS, identical to sharp on every test file. sharp was a native module with its own libvips binary, unpacked from asar; dropping it removed the largest native dependency. WebP input is no longer accepted |
 | 3D / GPU | **three.js** | The home and navbar atmosphere layers. The node editor's compositor uses raw WebGL, not three.js — it needs framebuffer-level control |
-| Motion | **framer-motion** | Declarative enter/exit for overlays and panels, matching Philosophy §5 ("motion is meaning") |
-| Markdown / code | **react-markdown + rehype-highlight + remark-gfm + highlight.js** | Guides, footer articles and the generated-Lua viewers render authored content |
+| Motion | **CSS transitions and keyframes** | Enter/exit for overlays and panels through the `--dur-*` / `--ease-*` tokens, matching Philosophy §5 ("motion is meaning"). framer-motion was removed: everything it animated is expressible in CSS |
+| Markdown / code | **react-markdown + rehype-highlight + remark-gfm + highlight.js** | Footer articles and the generated-Lua viewers render authored content. Build-time only: Vite bundles them, nothing is installed at run time |
 | Skybox format | **JSON (.scmskybox)** | FA's native skybox format; generated directly in the renderer with no binary encoding step |
 | Node graph format | **JSON (.fmtgraph)** | The document is the single source of truth; the evaluator is a pure function of it |
 | Config/overrides | **JSON files** | Human-editable by map authors and contributors, version-controllable, no database overhead |
-| Packaging | **electron-builder**, portable `dir` target on Windows | Code signing is deliberately skipped — the FA community distributes unsigned tooling. ⚠️ `package.json` points `win.signtoolOptions.sign` at `./build/skip-sign.js`, but `build/` is gitignored and absent from a fresh clone, so `npm run electron:build` fails until that file is restored |
-| Design enforcement | **`scripts/design-lint.mjs`** | TAB_UI_CONTRACT is checked mechanically (`npm run lint:design`), not by review alone |
+| Packaging | **electron-builder**, portable `dir` target on Windows | Code signing is deliberately skipped — the FA community distributes unsigned tooling |
+| Design enforcement | **`scripts/design-lint.mjs`** | TAB_UI_CONTRACT is checked mechanically (`pnpm run lint:design`), not by review alone |
+| Layering | **`scripts/check-architecture.mjs`** | The layers of `docs/ARCHITECTURE.md` and the IPC contract are checked in CI (`pnpm run check:architecture`) |
+| Package manager | **pnpm** (through Corepack) | A strict `node_modules` (a package sees only what it declares), a lockfile, and an allowlist of the packages that may run install scripts (`pnpm-workspace.yaml`: only Electron) |
+| Runtime dependencies | **react, react-dom, three** | Everything else is a build tool. Tailwind, PostCSS, Autoprefixer, framer-motion, anser, @uiw/react-color, lucide-react, sharp, JSZip, concurrently, cross-env and wait-on were removed in 2026-12; each was replaced by a few lines of our own or by what the platform already does |

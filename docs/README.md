@@ -31,8 +31,8 @@ back here. It holds no rules of its own; if the two disagree, these documents wi
 ### [TAB_CONTRACT.md](TAB_CONTRACT.md) *(German)*
 **The non-visual half of building a tab.** File and folder structure, the parent
 skeleton, state and persistence (`usePersistentState`, per-tab key prefix), section
-components and props bundles, the shared building blocks in `Shared/MapLogic` and
-`Shared/Ui`, file generation and IPC, the help system, the IPC security contract, and a
+components and props bundles, the shared building blocks in `src/shared/map-logic` and
+`src/design-system/components`, file generation and IPC, the help system, the IPC security contract, and a
 definition of done.
 
 ### [TAB_UI_CONTRACT.md](TAB_UI_CONTRACT.md)
@@ -99,7 +99,7 @@ dependency rationale.
 ```
 
 Everything visual ultimately resolves to one token source:
-`src/components/shared/DesignSystem/tokens.css`.
+`src/design-system/tokens.css`.
 
 ---
 

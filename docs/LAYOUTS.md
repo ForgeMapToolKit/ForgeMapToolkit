@@ -4,11 +4,11 @@
 > distinction between `no-aside`, `aside-balanced` and `aside-wide`.
 >
 > **Verified against the code 2026-07-26.** Component name, prop defaults, widths and the
-> tab overview below were read out of `shared/Ui/TabLayout/TabLayout.jsx` and
-> `shared/DesignSystem/layout.css`, not carried over from an earlier revision.
+> tab overview below were read out of `src/design-system/components/tab-layout/TabLayout.jsx` and
+> `src/design-system/layout.css`, not carried over from an earlier revision.
 
-**Implementation:** `src/components/shared/Ui/TabLayout/TabLayout.jsx`
-**Styles:** `src/components/shared/DesignSystem/layout.css` (TabLayout has no CSS file of its own)
+**Implementation:** `src/design-system/components/tab-layout/TabLayout.jsx`
+**Styles:** `src/design-system/layout.css` (TabLayout has no CSS file of its own)
 
 ---
 
@@ -339,7 +339,6 @@ it gets the defaults (`x` / `half`) — that is the majority case, marked *(defa
 | `System/CliTerminal` | — | not on `TabLayout` (terminal surface, own shell) |
 | `Textures/TextureEditor` | — | not on `TabLayout` (full-bleed graph canvas, TAB_UI_CONTRACT §11) |
 | `Guides` | — | not wired into `tabRoutes.jsx`; the `guides` route renders a placeholder |
-| `CoOp` | — | dead code, not routed (see PROJECT_STRUCTURE.md) |
 
 **What this table says about the system:** X·half carries 16 of the 18 `TabLayout` tabs.
 Y, Z and W each have exactly one consumer — Contributions for Y and Z, Adaptive Map Helper
