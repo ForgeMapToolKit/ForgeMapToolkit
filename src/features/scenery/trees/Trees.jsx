@@ -19,6 +19,7 @@ import TreesChannels from './Channels.jsx';
 import TreesCards from './Cards.jsx';
 import TreesExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DEFAULT CARD CONSTANTS
@@ -708,9 +709,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     }
 
     let finalMapName = mapName.trim();
-    if (!finalMapName.match(/\.v\d{4}$/)) {
-      finalMapName += '.v0001';
-    }
+    finalMapName = finalizeMapName(finalMapName);
 
     setIsGenerating(true);
 

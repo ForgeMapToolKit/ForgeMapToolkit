@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 export default function EmitterConfiguration({
   mapName, setMapName, mapInfo,
@@ -30,7 +31,7 @@ export default function EmitterConfiguration({
             {mapName && metaOpen && (
               <div className="ctrl-mapinfo">
                 <div className="ctrl-path-hint">
-                  {`/maps/${mapName.match(/\.v\d{4}$/) ? mapName : mapName + '.v0001'}/`}
+                  {`/maps/${finalizeMapName(mapName)}/`}
                 </div>
                 {mapInfo && (mapInfo.ok ? (<>
                   <span className="ctrl-badge ctrl-badge--ok">Map</span>

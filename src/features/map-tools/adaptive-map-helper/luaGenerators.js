@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // ── Asset paths ──────────────────────────────────────────────────────────────
 // Resolved once via IPC so they work in both dev (localhost) and prod (file://)
@@ -150,7 +151,7 @@ options ={
 // ── Script Generator ──────────────────────────────────────────────────────────
 export function generateScriptLua(mapName) {
   const name      = (mapName||'').trim();
-  const finalName = /\.v\d{4}$/.test(name) ? name : name+'.v0001';
+  const finalName = finalizeMapName(name);
   // baseName must be the exact folder name without version suffix.
   // e.g. "adaptive_Tartaron.v0006" → baseName = "adaptive_Tartaron"
   // so the import path becomes /maps/adaptive_Tartaron.v0006/adaptive_Tartaron_tables.lua

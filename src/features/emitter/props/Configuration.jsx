@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 export default function PropsConfiguration({
   mapName, setMapName, mapInfo,
@@ -31,7 +32,7 @@ export default function PropsConfiguration({
             {mapName && metaOpen && (
               <div className="ctrl-mapinfo">
                 <div className="ctrl-path-hint">
-                  {`/maps/${mapName.match(/\.v\d{4}$/) ? mapName : mapName + '.v0001'}/`}
+                  {`/maps/${finalizeMapName(mapName)}/`}
                 </div>
                 {mapInfo && (mapInfo.ok ? (<>
                   <span className="ctrl-badge ctrl-badge--ok">Map</span>
@@ -60,7 +61,7 @@ export default function PropsConfiguration({
               const ABSOLUTE_PREFIXES = ['/maps/', '/effects/', '/env/', '/textures/', '/units/', '/projectiles/'];
               const isAbsolute = ABSOLUTE_PREFIXES.some(p => emitter.startsWith(p));
               const displayValue = (mapName && emitter && !isAbsolute)
-                ? `/maps/${mapName.match(/\.v\d{4}$/) ? mapName : mapName + '.v0001'}/${emitter.startsWith('/') ? emitter.substring(1) : emitter}`
+                ? `/maps/${finalizeMapName(mapName)}/${emitter.startsWith('/') ? emitter.substring(1) : emitter}`
                 : emitter;
               return (
                 <div key={idx} className="ctrl-row">
@@ -71,7 +72,7 @@ export default function PropsConfiguration({
                     onChange={(e) => {
                       let newVal = e.target.value;
                       if (mapName) {
-                        const finalMapName = mapName.match(/\.v\d{4}$/) ? mapName : mapName + '.v0001';
+                        const finalMapName = finalizeMapName(mapName);
                         const prefix = `/maps/${finalMapName}/`;
                         if (newVal.startsWith(prefix)) newVal = '/' + newVal.substring(prefix.length);
                       }

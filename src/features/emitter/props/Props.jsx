@@ -14,6 +14,7 @@ import PropsConfiguration from './Configuration.jsx';
 import PropsPropList from './PropList.jsx';
 import PropsExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 const DEFAULT_PROP = {
   id: Date.now(),
@@ -210,7 +211,7 @@ const handlePropsLibraryConfirm = (selectedProps) => {
     if (!selectedEmitters?.length) return;
 
     const currentMapName = (mapName || '').trim();
-    const finalMapName   = currentMapName.match(/\.v\d{4}$/) ? currentMapName : currentMapName + '.v0001';
+    const finalMapName   = finalizeMapName(currentMapName);
 
     const newPaths      = [];
     const newPublicPaths = {};
@@ -605,9 +606,7 @@ const generateFiles = async () => {
     }
 
     let finalMapName = mapName.trim();
-    if (!finalMapName.match(/\.v\d{4}$/)) {
-      finalMapName += '.v0001';
-    }
+    finalMapName = finalizeMapName(finalMapName);
 
     // ── Copy toolkit emitters (public/emitter/) → map/env/props/emitter/ ────
     // emitterPublicPaths only contains source=toolkit entries — map-custom

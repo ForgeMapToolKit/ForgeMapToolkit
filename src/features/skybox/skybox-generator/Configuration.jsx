@@ -10,6 +10,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { hexToRgbArr, SKYBOX_PRESET_COLORS } from './utils.js';
 import { ColorPicker } from '../../../design-system/components/color-picker/ColorPicker.jsx';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // ── DomePreview-Canvas ────────────────────────────────────────────
 export const DomePreview = ({
@@ -287,7 +288,7 @@ const Configuration = ({
             {mapName && metaOpen && (
               <div className="ctrl-mapinfo">
                 <div className="ctrl-path-hint">
-                  …/{/\.v\d{4}$/.test(mapName)?mapName:mapName+'.v0001'}/env/skybox/
+                  …/{finalizeMapName(mapName)}/env/skybox/
                 </div>
                 {mapInfo ? (<>
                   <span className="ctrl-badge ctrl-badge--ok">Map</span>

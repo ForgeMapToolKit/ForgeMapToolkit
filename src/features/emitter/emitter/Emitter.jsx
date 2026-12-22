@@ -32,6 +32,7 @@ import EmitterConfiguration from './Configuration.jsx';
 import EmitterEmitters      from './Emitters.jsx';
 import EmitterExport        from './Export.jsx';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // ── Defaults ──────────────────────────────────────────────────────────────────
 
@@ -411,7 +412,7 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       if (!confirmed) return;
     }
 
-    const finalMapName = name.match(/\.v\d{4}$/) ? name : name + '.v0001';
+    const finalMapName = finalizeMapName(name);
     const mapFolderPath = `${mapsFolder}\\${finalMapName}`;
 
     setIsGenerating(true);
@@ -638,7 +639,7 @@ TypeClass = ${pairName}`;
     if (!selected?.length) { setShowEmitterLibrary(false); return; }
 
     const currentMapName = (mapName || '').trim();
-    const finalMapName   = currentMapName.match(/\.v\d{4}$/) ? currentMapName : currentMapName + '.v0001';
+    const finalMapName   = finalizeMapName(currentMapName);
 
     const newPaths       = [];
     const newPublicPaths = {};

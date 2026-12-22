@@ -20,10 +20,22 @@ export const getMirroredCoords = (x, z, mapSize, mode, offsetX = 0) => {
   }
 };
 
-/** Append `.v0001` unless the name already carries a `.vNNNN` suffix. */
+// Folder names in the maps folder, lower-cased, as the app last listed them
+// (see primeMapFolders in mapFolders.js).
+let knownMapFolders = new Set();
+export const setKnownMapFolders = (names) => {
+  knownMapFolders = new Set((names || []).map((n) => String(n).toLowerCase()));
+};
+
+/**
+ * The folder a typed map name means. A name with a `.vNNNN` suffix, or one
+ * that names an existing folder (old vault maps have no suffix: "10 Seton"),
+ * is used as it is; any other name means its first version, `.v0001`.
+ */
 export const finalizeMapName = (name) => {
   const n = (name || '').trim();
-  return /\.v\d{4}$/.test(n) ? n : `${n}.v0001`;
+  if (/\.v\d{4}$/.test(n) || knownMapFolders.has(n.toLowerCase())) return n;
+  return `${n}.v0001`;
 };
 
 /** Human-readable km label for a given map size, e.g. "20×20" or "10.0×10.0". */

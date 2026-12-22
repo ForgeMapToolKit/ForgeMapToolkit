@@ -6,6 +6,7 @@ import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import './PreviewImage.css';
 import { PreviewImageHelp, PreviewImageHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 const RESOLUTIONS = [
   { label: '512 × 512',   w: 512,  h: 512  },
@@ -43,7 +44,7 @@ const PreviewImageTab = ({ settings }) => {
     const name = mapName.trim();
     if (!name || !mapsFolder || !editorPath) return;
 
-    const finalName     = /\.v\d{4}$/.test(name) ? name : `${name}.v0001`;
+    const finalName     = finalizeMapName(name);
     const mapFolderPath = `${mapsFolder}\\${finalName}`;
     const bareMapName   = finalName.replace(/\.v\d+$/, '');
     const scmapPath     = `${mapFolderPath}\\${bareMapName}.scmap`;

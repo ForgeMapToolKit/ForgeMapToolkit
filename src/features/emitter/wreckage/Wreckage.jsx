@@ -21,6 +21,7 @@ import WreckageConfiguration from './Configuration.jsx';
 import WreckageUnits from './Units.jsx';
 import WreckageExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // -- Defaults ------------------------------------------------------------------
 
@@ -372,7 +373,7 @@ const loadUnitLibrary = loadLibrariesFromIPC;
     if (!selectedEmitters?.length) return;
 
     const currentMapName = (mapName || '').trim();
-    const finalMapName   = currentMapName.match(/\.v\d{4}$/) ? currentMapName : currentMapName + '.v0001';
+    const finalMapName   = finalizeMapName(currentMapName);
 
     const newEmitterPaths  = [];
     const newPublicPaths   = {};
@@ -1024,9 +1025,7 @@ const handleImageUpload = async (e) => {
       }
       
       let finalMapName = mapName.trim();
-      if (!finalMapName.match(/\.v\d{4}$/)) {
-        finalMapName += '.v0001';
-      }
+      finalMapName = finalizeMapName(finalMapName);
       
       const validEmitterPaths = blueprintPaths.filter(e => e.trim());
       

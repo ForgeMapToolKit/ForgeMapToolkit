@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 export default function WreckageConfiguration({
   mapName, setMapName, mapInfo,
@@ -32,7 +33,7 @@ export default function WreckageConfiguration({
             {mapName && metaOpen && (
               <div className="ctrl-mapinfo">
                 <div className="ctrl-path-hint">
-                  {`/maps/${mapName.match(/\.v\d{4}$/) ? mapName : mapName + '.v0001'}/`}
+                  {`/maps/${finalizeMapName(mapName)}/`}
                 </div>
                 {mapInfo && (mapInfo.ok ? (<>
                   <span className="ctrl-badge ctrl-badge--ok">Map</span>
@@ -67,9 +68,7 @@ export default function WreckageConfiguration({
                   !path.startsWith('/units/') &&
                   !path.startsWith('/projectiles/')) {
                 let finalMapName = mapName.trim();
-                if (finalMapName && !finalMapName.match(/\.v\d{4}$/)) {
-                  finalMapName += '.v0001';
-                }
+                if (finalMapName) finalMapName = finalizeMapName(finalMapName);
                 const relativePath = path.startsWith('/') ? path.substring(1) : path;
                 displayPath = `/maps/${finalMapName}/${relativePath}`;
               }
@@ -83,9 +82,7 @@ export default function WreckageConfiguration({
                       let newPath = e.target.value;
                       if (mapName && newPath.startsWith('/maps/')) {
                         let finalMapName = mapName.trim();
-                        if (finalMapName && !finalMapName.match(/\.v\d{4}$/)) {
-                          finalMapName += '.v0001';
-                        }
+                        if (finalMapName) finalMapName = finalizeMapName(finalMapName);
                         const prefix = `/maps/${finalMapName}/`;
                         if (newPath.startsWith(prefix)) {
                           newPath = '/' + newPath.substring(prefix.length);
@@ -97,7 +94,7 @@ export default function WreckageConfiguration({
                       let val = e.target.value;
                       if (mapName && val.startsWith('/maps/')) {
                         let finalMapName = mapName.trim();
-                        if (finalMapName && !finalMapName.match(/\.v\d{4}$/)) finalMapName += '.v0001';
+                        if (finalMapName) finalMapName = finalizeMapName(finalMapName);
                         const prefix = `/maps/${finalMapName}/`;
                         if (val.startsWith(prefix)) val = '/' + val.substring(prefix.length);
                       }

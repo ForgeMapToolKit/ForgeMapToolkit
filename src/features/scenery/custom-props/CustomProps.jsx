@@ -16,6 +16,7 @@ import PropList from './PropList.jsx';
 import PropDetail from './PropDetail.jsx';
 import CustomPropsExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 const CPT_SECTIONS = [
   { id: 'props',  index: '01', label: 'Props',    desc: 'Set the target map, then add custom props from library or drag-and-drop and configure textures.' },
@@ -292,7 +293,7 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
     const linkedCount = customProps.filter(p => isGroupFollower(p)).length;
 
     let finalMapName = mapName.trim();
-    if (!finalMapName.match(/\.v\d{4}$/)) finalMapName += '.v0001';
+    finalMapName = finalizeMapName(finalMapName);
 
     const confirmed = await luxuryConfirm(
       `Generate ${opsToRun.length} custom prop file set${opsToRun.length !== 1 ? 's' : ''}?\n\n` +

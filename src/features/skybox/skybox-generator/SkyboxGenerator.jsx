@@ -49,6 +49,7 @@ import {
   defaultCirrusLayer,
 } from './utils.js';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // ─────────────────────────────────────────────────────────────────
 const ASSETS_RAW = 'https://raw.githubusercontent.com/ForgeMapToolKit/ForgeMapToolkit-Assets/main';
@@ -395,7 +396,7 @@ const SkyboxGeneratorTab = ({
     if (!mapName?.trim()) { await luxuryAlert('Map Name required.', 'Map Name Required', 'warning'); return; }
     const mapsFolder = (mapsFolderPath || '').trim();
     if (!mapsFolder)     { await luxuryAlert('Maps Folder not set.', 'Maps Folder Not Set', 'warning'); return; }
-    const finalName     = /\.v\d{4}$/.test(mapName.trim()) ? mapName.trim() : mapName.trim() + '.v0001';
+    const finalName     = finalizeMapName(mapName);
     const mapFolderPath = `${mapsFolder}\\${finalName}`;
     try {
       const content    = generateSkyboxJson({ mapSize, horizonHeight, horizonColor, zenithColor,
@@ -425,7 +426,7 @@ const SkyboxGeneratorTab = ({
     if (!mapName?.trim()) { await luxuryAlert('Map Name required.', 'Map Name Required', 'warning'); return; }
     const mapsFolder = (mapsFolderPath || '').trim();
     if (!mapsFolder)     { await luxuryAlert('Maps Folder not set.', 'Maps Folder Not Set', 'warning'); return; }
-    const finalName     = /\.v\d{4}$/.test(mapName.trim()) ? mapName.trim() : mapName.trim() + '.v0001';
+    const finalName     = finalizeMapName(mapName);
     const mapFolderPath = `${mapsFolder}\\${finalName}`;
     try {
       const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });

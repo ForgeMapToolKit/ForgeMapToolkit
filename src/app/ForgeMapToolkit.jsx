@@ -13,6 +13,7 @@ import { renderTab, preloadTabs, loadTab, hasTab, CHROMELESS_SECTIONS } from './
 // Start-tab values older versions offered under ids that are not routes.
 const START_TAB_ALIASES = { scmap: 'scmaptool' };
 import { loadPersistedShared, persistShared, projectMapName } from './sharedState.js';
+import { primeMapFolders } from '../shared/map-logic/mapFolders.js';
 import Footer from './footer/Footer.jsx';
 import './ForgeMapToolkit.css';
 import { electronAPI } from '../ipc';
@@ -97,7 +98,9 @@ const ForgeMapToolkit = () => {
         // An id that is no route (an old 'civilians') opens the start screen
         // rather than an empty page. The chunk first, so it mounts in one go.
         const start = START_TAB_ALIASES[s.startTab] ?? s.startTab;
-        if (hasTab(start)) loadTab(start).then(() => setActiveSection(start));
+        // The map folder list too, so the tab resolves an unversioned map
+        // name against the folders that exist (see finalizeMapName).
+        if (hasTab(start)) Promise.all([loadTab(start), primeMapFolders(s.mapsFolder)]).then(() => setActiveSection(start));
       }
     });
 
@@ -194,6 +197,10 @@ electronAPI().invoke('check-update').then(res => {
   }, []);
 
   const updateShared = (key, val) => setSharedState(prev => ({ ...prev, [key]: val }));
+
+  // Which map folders exist, for finalizeMapName; again whenever the maps
+  // folder changes in Settings.
+  useEffect(() => { primeMapFolders(settings?.mapsFolder); }, [settings?.mapsFolder]);
 
   // Project a saved settings.mapName into every tab's map field (authoritative
   // when non-empty; empty leaves tabs untouched).

@@ -26,6 +26,7 @@ import WaveFidelity from './Fidelity.jsx';
 import WaveExport from './Export.jsx';
 import { WaveNormalsHelp, WaveNormalsHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 const DEFAULT_RATES = RECOMMENDED_SLOTS.map(s => s.repeatRate);
 
@@ -277,7 +278,7 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       await luxuryAlert('Enter a map name before writing.', 'Missing Map Name', 'warning');
       return;
     }
-    if (!/\.v\d{4}$/.test(finalName)) finalName += '.v0001';
+    finalName = finalizeMapName(finalName);
 
     const dir = `${folder}\\${finalName}\\env\\layers\\water`;
     setWriting(true);

@@ -14,6 +14,7 @@ import {
   ARMY_COLORS,
 } from './luaGenerators';
 import { electronAPI } from '../../../ipc';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 const SECTIONS = [
   { id: 'canvas', index: '01', label: 'Canvas', desc: 'Assign mass and hydrocarbon markers to armies on the map.' },
@@ -78,7 +79,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     const name   = (mapName||'').trim();
     const folder = (settings?.mapsFolder||'').trim();
     if (!name||!folder) { setParsed(null); return; }
-    const finalName     = /\.v\d{4}$/.test(name) ? name : name+'.v0001';
+    const finalName     = finalizeMapName(name);
     const mapFolderPath = folder+'\\'+finalName;
 
     electronAPI().invoke('list-dir',{dirPath:mapFolderPath}).then(async res=>{
@@ -184,7 +185,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
       const name   = (mapName||'').trim();
       const folder = (settings?.mapsFolder||'').trim();
       if (name && folder) {
-        const finalName     = /\.v\d{4}$/.test(name) ? name : name + '.v0001';
+        const finalName     = finalizeMapName(name);
         const mapFolderPath = folder + '\\' + finalName;
 
         setAdaptiveStatus('running');
@@ -225,7 +226,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     const name   = (mapName||'').trim();
     const folder = (settings?.mapsFolder||'').trim();
     if (!name||!folder) return;
-    const finalName     = /\.v\d{4}$/.test(name) ? name : name+'.v0001';
+    const finalName     = finalizeMapName(name);
     const mapFolderPath = folder+'\\'+finalName;
     const baseName = finalName.replace(/\.v\d{4}$/, '');
 

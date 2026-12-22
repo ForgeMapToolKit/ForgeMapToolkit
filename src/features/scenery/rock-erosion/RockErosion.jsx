@@ -348,7 +348,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     if (rockMarkers.length === 0) { await luxuryAlert('No rocks generated. Add a Placement Rule with blueprint paths first.'); return; }
 
     let finalMapName = mapName.trim();
-    if (!finalMapName.match(/\.v\d{4}$/)) finalMapName += '.v0001';
+    finalMapName = finalizeMapName(finalMapName);
 
     setIsGenerating(true);
     try {

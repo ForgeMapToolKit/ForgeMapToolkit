@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import YCurveEditor from './YCurveEditor.jsx';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { Y_MODES } from './generation';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // ─────────────────────────────────────────────────────────────────
 // Configuration — Section 01 (Map Details, Star Parameters,
@@ -63,7 +64,7 @@ export default function Configuration({
             {mapName && metaOpen && (
               <div className="ctrl-mapinfo">
                 <div className="ctrl-path-hint">
-                  {`/maps/${mapName.match(/\.v\d{4}$/) ? mapName : mapName + '.v0001'}/`}
+                  {`/maps/${finalizeMapName(mapName)}/`}
                 </div>
                 {mapInfo && (mapInfo.ok ? (<>
                   <span className="ctrl-badge ctrl-badge--ok">Map</span>
