@@ -5,7 +5,7 @@ import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './MapRotator.css';
 import { luxuryAlert, luxuryConfirm } from '../../../design-system/components/notifications/notifications';
-import { usePersistentState, useMapInfo, finalizeMapName } from '../../../shared/map-logic';
+import { usePersistentState, useMapInfo, useScmapPreview, finalizeMapName } from '../../../shared/map-logic';
 import { RotatorHelp, RotatorHelpButton } from './Help.jsx';
 import RotatorConfiguration from './Configuration.jsx';
 import RotatorOutput from './Output.jsx';
@@ -56,6 +56,8 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   // ── Auto-read map info ──────────────────────────────────────────────────────
 
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath, settings });
+  // The map's own preview image, turned in the dial before anything is written.
+  const { previewImageData } = useScmapPreview({ mapName, mapsFolderPath, settings });
 
   // ── Source .scmap check ─────────────────────────────────────────────────────
   // useMapInfo only reads save.lua, so a map whose .scmap is one of FAF's co-op
@@ -442,6 +444,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         mapInfo={mapInfo} mapSize={mapSize} scmapError={scmapError} running={running}
         canPrepare={canPrepare} preparing={preparing} onPrepare={handlePrepare}
         workspaceTarget={workspaceTarget} setWorkspaceTarget={setWorkspaceTarget}
+        previewImage={previewImageData}
       />
     ),
     output: (

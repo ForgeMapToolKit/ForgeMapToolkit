@@ -15,6 +15,7 @@ const Configuration = ({
   mapInfo, mapSize, scmapError, running,
   canPrepare, preparing, onPrepare,
   workspaceTarget, setWorkspaceTarget,
+  previewImage = null,
 }) => {
   const a       = normalizeAngle(angle);
   const quarter = isQuarterTurn(a);
@@ -148,7 +149,7 @@ const Configuration = ({
             />
           </div>
 
-          <RotationDial angle={a} />
+          <RotationDial angle={a} image={previewImage} />
 
           {a === 0 && (
             <div className="mrot-note mrot-note--warn">

@@ -102,6 +102,13 @@ function SectionAngles() {
           fit into, the filled one is the map after the turn, and the needle is
           where north went.
         </p>
+        <p>
+          Once the map name points at a map with a preview image in its
+          {' '}<Tag>.scmap</Tag>, the dial turns that image instead: the part
+          inside the frame is what the rotated map shows, the faint part is
+          turned off the map and lost, and the hatched corners are filled by
+          extending the border. Nothing is written until Rotate.
+        </p>
       </Block>
       <Block title="Quarter Turns Are Free">
         <p>

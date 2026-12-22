@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { normalizeAngle, isQuarterTurn, coverage, northGoesTo } from './angles.js';
 
 /**
@@ -9,8 +9,13 @@ import { normalizeAngle, isQuarterTurn, coverage, northGoesTo } from './angles.j
  * the four flaps sticking out are what is rotated off the map, and the corners
  * the dashed square keeps are what gets filled by extending the border. The
  * arrow is the map's old north, so you can see where the layout went.
+ *
+ * With `image` (the map's preview from its .scmap) the turn is shown on the
+ * map itself: bright inside the frame, faint where it is rotated off, and the
+ * frame's uncovered corners hatched, the area the border extension fills.
  */
-const RotationDial = ({ angle }) => {
+const RotationDial = ({ angle, image = null }) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const a       = normalizeAngle(angle);
   const quarter = isQuarterTurn(a);
   const kept    = coverage(a);
@@ -32,7 +37,7 @@ const RotationDial = ({ angle }) => {
   const [nx, nz] = rot(0, -H);
 
   return (
-    <div className="mrot-dial">
+    <div className={`mrot-dial${image ? ' mrot-dial--image' : ''}`}>
       <svg viewBox={`0 0 ${S} ${S}`} width="100%" height="100%" role="img"
            aria-label={`Map rotated ${a} degrees clockwise`}>
         {/* Compass ticks — the frame's own orientation, which never moves */}
@@ -44,8 +49,34 @@ const RotationDial = ({ angle }) => {
         <rect x={C - H} y={C - H} width={H * 2} height={H * 2}
               className="mrot-dial-frame" />
 
+        {image && (
+          <>
+            <defs>
+              <clipPath id={`mrot-clip-${uid}`}>
+                <rect x={C - H} y={C - H} width={H * 2} height={H * 2} />
+              </clipPath>
+              <pattern id={`mrot-hatch-${uid}`} width="4" height="4"
+                       patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="4" className="mrot-dial-hatch" />
+              </pattern>
+            </defs>
+            {/* Corners the turned map leaves open: filled by the border */}
+            <rect x={C - H} y={C - H} width={H * 2} height={H * 2}
+                  fill={`url(#mrot-hatch-${uid})`} />
+            {/* Rotated off the map: faint */}
+            <image href={image} x={C - H} y={C - H} width={H * 2} height={H * 2}
+                   preserveAspectRatio="none" transform={`rotate(${a} ${C} ${C})`}
+                   className="mrot-dial-image-lost" />
+            {/* Kept */}
+            <g clipPath={`url(#mrot-clip-${uid})`}>
+              <image href={image} x={C - H} y={C - H} width={H * 2} height={H * 2}
+                     preserveAspectRatio="none" transform={`rotate(${a} ${C} ${C})`} />
+            </g>
+          </>
+        )}
+
         {/* The map after the turn */}
-        <polygon points={pts} className="mrot-dial-map" />
+        <polygon points={pts} className={`mrot-dial-map${image ? ' mrot-dial-map--outline' : ''}`} />
 
         {/* Old north */}
         <line x1={C} y1={C} x2={nx} y2={nz} className="mrot-dial-needle" />
@@ -63,6 +94,9 @@ const RotationDial = ({ angle }) => {
             ? 'Lossless quarter turn'
             : `${(kept * 100).toFixed(1)}% kept`}
         </span>
+        {image && !quarter && a !== 0 && (
+          <span className="mrot-dial-sub">Faint: turned off the map · hatched: filled from the border</span>
+        )}
       </div>
     </div>
   );

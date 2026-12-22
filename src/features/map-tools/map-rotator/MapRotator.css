@@ -121,6 +121,20 @@
   transition:   fill var(--dur-slow) var(--ease-decay);
 }
 
+.mrot-dial--image > svg {
+  width:  240px;
+  height: 240px;
+}
+
+.mrot-dial-map--outline { fill: none; }
+
+.mrot-dial-image-lost { opacity: 0.22; }
+
+.mrot-dial-hatch {
+  stroke:       var(--ink-22);
+  stroke-width: 1.5;
+}
+
 .mrot-dial-needle {
   stroke:          var(--tab-color);
   stroke-width:    1.5;
