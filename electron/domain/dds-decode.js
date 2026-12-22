@@ -10,6 +10,8 @@
  * returned as a flat RGBA Buffer.
  *
  * Exports: decodeDDSToRGBA(buffer) -> { width, height, data: Buffer } | null
+ *          decodeDDSCube(buffer)   -> { size, faces: [Buffer x6] } | null
+ *            (faces in DDS order +X -X +Y -Y +Z -Z, which is also GL's)
  */
 
 function decodeDXT1Block(src, offset, rgba, bx, by, w) {
@@ -65,9 +67,41 @@ function decodeDXT5Block(src, offset, rgba, bx, by, w) {
 function decodeDDSToRGBA(ddsBuffer) {
   if (!Buffer.isBuffer(ddsBuffer)) ddsBuffer = Buffer.from(ddsBuffer);
   if (ddsBuffer.length < 128 || ddsBuffer.toString('ascii', 0, 4) !== 'DDS ') return null;
+  return decodeSurface(ddsBuffer, 128, ddsBuffer.readUInt32LE(16), ddsBuffer.readUInt32LE(12));
+}
 
-  const height = ddsBuffer.readUInt32LE(12);
-  const width  = ddsBuffer.readUInt32LE(16);
+/** Bytes of one mip level of the file's format, or 0 when the format is unknown. */
+function levelBytes(ddsBuffer, width, height) {
+  const fourCC = ddsBuffer.toString('latin1', 84, 88);
+  const blocks = Math.max(1, Math.ceil(width / 4)) * Math.max(1, Math.ceil(height / 4));
+  if (ddsBuffer.readUInt32LE(84) === 0) return width * height * (ddsBuffer.readUInt32LE(88) / 8);
+  if (fourCC === 'DXT1') return blocks * 8;
+  if (fourCC === 'DXT3' || fourCC === 'DXT5' || fourCC === 'ATI2' || fourCC === 'BC5S') return blocks * 16;
+  return 0;
+}
+
+/** The six faces of a cube map at full size. Each face carries its own mip chain. */
+function decodeDDSCube(ddsBuffer) {
+  if (!Buffer.isBuffer(ddsBuffer)) ddsBuffer = Buffer.from(ddsBuffer);
+  if (ddsBuffer.length < 128 || ddsBuffer.toString('ascii', 0, 4) !== 'DDS ') return null;
+  const DDSCAPS2_CUBEMAP_ALLFACES = 0xfe00;
+  if ((ddsBuffer.readUInt32LE(112) & DDSCAPS2_CUBEMAP_ALLFACES) !== DDSCAPS2_CUBEMAP_ALLFACES) return null;
+  const size = ddsBuffer.readUInt32LE(16);
+  const mips = Math.max(1, ddsBuffer.readUInt32LE(28));
+  let faceBytes = 0;
+  for (let m = 0, s = size; m < mips; m++, s = Math.max(1, s >> 1)) faceBytes += levelBytes(ddsBuffer, s, s);
+  if (!faceBytes || ddsBuffer.length < 128 + faceBytes * 6) return null;
+  const faces = [];
+  for (let f = 0; f < 6; f++) {
+    const face = decodeSurface(ddsBuffer, 128 + f * faceBytes, size, size);
+    if (!face) return null;
+    faces.push(face.data);
+  }
+  return { size, faces };
+}
+
+/** One surface of `width` x `height` starting at byte `base`. */
+function decodeSurface(ddsBuffer, base, width, height) {
   const fourCC = ddsBuffer.readUInt32LE(84);
   const rgba   = Buffer.alloc(width * height * 4, 0);
 
@@ -76,7 +110,7 @@ function decodeDDSToRGBA(ddsBuffer) {
     const bpp   = ddsBuffer.readUInt32LE(88);
     const bytes = bpp / 8;
     for (let i = 0; i < width * height; i++) {
-      const s = 128 + i * bytes;
+      const s = base + i * bytes;
       rgba[i*4]   = ddsBuffer[s+2] ?? 0; // R
       rgba[i*4+1] = ddsBuffer[s+1] ?? 0; // G
       rgba[i*4+2] = ddsBuffer[s]   ?? 0; // B
@@ -92,17 +126,17 @@ function decodeDDSToRGBA(ddsBuffer) {
   const bw = Math.ceil(width/4), bh = Math.ceil(height/4);
   if (fourCCStr === 'DXT1') {
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT1Block(ddsBuffer, 128+(by*bw+bx)*8, rgba, bx*4, by*4, width);
+      decodeDXT1Block(ddsBuffer, base+(by*bw+bx)*8, rgba, bx*4, by*4, width);
   } else if (fourCCStr === 'DXT3') {
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT3Block(ddsBuffer, 128+(by*bw+bx)*16, rgba, bx*4, by*4, width);
+      decodeDXT3Block(ddsBuffer, base+(by*bw+bx)*16, rgba, bx*4, by*4, width);
   } else if (fourCCStr === 'DXT5') {
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT5Block(ddsBuffer, 128+(by*bw+bx)*16, rgba, bx*4, by*4, width);
+      decodeDXT5Block(ddsBuffer, base+(by*bw+bx)*16, rgba, bx*4, by*4, width);
   } else if (fourCCStr === 'ATI2' || fourCCStr === 'BC5S') {
     // Two BC4 channels (R=X, G=Y). Rare for masks but supported for completeness.
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++) {
-      const off=128+(by*bw+bx)*16;
+      const off=base+(by*bw+bx)*16;
       const r0=ddsBuffer[off],r1=ddsBuffer[off+1];
       const rb=ddsBuffer.slice(off+2,off+8);
       const rt=[r0,r1,0,0,0,0,0,0];
@@ -130,4 +164,4 @@ function decodeDDSToRGBA(ddsBuffer) {
   return { width, height, data: rgba };
 }
 
-module.exports = { decodeDDSToRGBA };
+module.exports = { decodeDDSToRGBA, decodeDDSCube };

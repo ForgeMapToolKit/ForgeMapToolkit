@@ -41,6 +41,8 @@ const INVOKE_CHANNELS = new Set([
   'floatprops-relocate',
   'floatprops-scan',
   'floatprops-undo',
+  'game-shaders-check',
+  'game-texture-rgba',
   'generate-prop-files',
   'get-asset-base-url',
   'get-log-file-path',
@@ -117,6 +119,7 @@ const INVOKE_CHANNELS = new Set([
   'symmetry-read-map',
   'viewer3d-load-mesh',
   'viewer3d-resolve-blueprint',
+  'water-preview-load',
   'write-dds',
   'write-file',
 ]);

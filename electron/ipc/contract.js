@@ -48,6 +48,10 @@ module.exports = {
     'bridge-get-state',
     'bridge-send-snapshot',
     'bridge-send-water',
+    // game-shaders
+    'game-shaders-check',
+    'game-texture-rgba',
+    'water-preview-load',
     // file-ipc
     'check-update',
     'copy-file',

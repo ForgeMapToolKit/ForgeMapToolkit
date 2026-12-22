@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { renderComposite, renderLayer } from './renderPreview.js';
+import Water3D from './Water3D.jsx';
 
 const VIEW_TABS = [
   { id: 'composite', label: 'Composite' },
   { id: 'shaded',    label: 'Layer' },
   { id: 'normal',    label: 'Normal' },
   { id: 'foam',      label: 'Foam α' },
+  { id: 'water3d',   label: '3D Water' },
 ];
 
 const PATCHES = [60, 120, 250, 500, 1000];
@@ -17,7 +19,7 @@ const PATCHES = [60, 120, 250, 500, 1000];
  * rather than showing one texture at a time. A layer on its own looks fine long
  * after the four of them together have stopped looking like water.
  */
-export default function TilePreview({ layers, threshold, busy, progress }) {
+export default function TilePreview({ layers, threshold, busy, progress, water3d }) {
   const canvasRef = useRef(null);
   const [view, setView]   = useState('composite');
   const [patch, setPatch] = useState(250);
@@ -27,7 +29,7 @@ export default function TilePreview({ layers, threshold, busy, progress }) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !layers?.length) return;
+    if (!canvas || !layers?.length || view === 'water3d') return;
 
     const size = 512;
     canvas.width = size;
@@ -58,7 +60,7 @@ export default function TilePreview({ layers, threshold, busy, progress }) {
 
         <span className="wn-preview-spacer" />
 
-        {view === 'composite' ? (
+        {view === 'water3d' ? null : view === 'composite' ? (
           <>
             <label className="wn-preview-label">View</label>
             <Dropdown
@@ -86,6 +88,9 @@ export default function TilePreview({ layers, threshold, busy, progress }) {
         )}
       </div>
 
+      {view === 'water3d' ? (
+        <Water3D layers={layers} threshold={threshold} {...water3d} />
+      ) : (<>
       <div className="wn-preview-stage">
         {layers?.length
           ? <canvas ref={canvasRef} className="wn-preview-canvas" />
@@ -115,6 +120,7 @@ export default function TilePreview({ layers, threshold, busy, progress }) {
         ) : null}
         {renderMs != null && <span className="wn-preview-ms">{renderMs.toFixed(0)} ms</span>}
       </div>
+      </>)}
     </div>
   );
 }

@@ -286,6 +286,13 @@
   image-rendering: auto;
 }
 
+/* 3D water: the WebGL canvas fills the stage; drag orbits */
+.wn-water3d {
+  overflow: hidden;
+  cursor: grab;
+}
+.wn-water3d:active { cursor: grabbing; }
+
 .wn-preview-empty {
   padding: var(--space-xl);
   max-width: 34ch;

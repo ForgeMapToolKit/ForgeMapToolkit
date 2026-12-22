@@ -255,6 +255,23 @@ function SectionExport() {
         </p>
       </Block>
 
+      <Block title="3D Water preview">
+        <p>
+          The <em>3D Water</em> view runs the bake through Forged Alliance's own water shader:
+          the Water_HighFidelity technique of FAF's <Tag>water2.fx</Tag>, ported line for line,
+          with the map's water colour, sun, sky cube and water ramp. The four layers move at the
+          speeds and angles this tab exports. Slots left on a stock texture show that texture.
+          Drag to orbit, Shift-drag to pan, the wheel zooms.
+        </p>
+        <p>
+          The game's own inputs the toolkit does not have are stand-ins: the sea floor is flat and
+          carries the map's lowest terrain layer, there are no units to reflect, and the water
+          depth is one value for the whole surface (the Depth control). Under the view, the line
+          says whether FAF still ships the shader this port was made from; when FAF changes it,
+          the view says so until a toolkit release carries the new port.
+        </p>
+      </Block>
+
       <Block title="Show in Editor — Live Bridge">
         <p>
           Connect links the tab to a running FAF Map Editor that has the same map open. Every

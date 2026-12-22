@@ -462,6 +462,11 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
 
   const threshold = recommended?.threshold ?? 1;
 
+  // The 3D water reads the map's own water and sky, when the map exists.
+  const previewMapName = mapName?.trim() ? finalizeMapName(mapName.trim()) : '';
+  const previewMapFolder = mapInfo && previewMapName && (settings?.mapsFolder || mapsFolderPath)
+    ? `${(settings?.mapsFolder || mapsFolderPath).trim()}\\${previewMapName}` : '';
+
   return (
     <div className="trace-tab wn-tab">
       <TabLayout
@@ -474,7 +479,10 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
         asideMirror={<WaveNormalsHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />}
         asideSlot={(
           <div className="wn-aside">
-            <TilePreview layers={layers} threshold={threshold} busy={busy} progress={progress} />
+            <TilePreview
+              layers={layers} threshold={threshold} busy={busy} progress={progress}
+              water3d={{ editorRows, writeSlots, mapFolder: previewMapFolder, mapName: previewMapName }}
+            />
             <BakeBar
               hasLayers={!!layers?.length}
               busy={busy}
