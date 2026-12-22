@@ -13,7 +13,8 @@
 //   send and event in the contract is handled, registered or emitted; the
 //   preload's allowlists are the generated copy of the contract
 // Renderer (src/)
-//   only src/ipc/ touches window.electronAPI; every channel the renderer
+//   only src/ipc/ touches window.electronAPI; listeners are removed with the
+//   function on() returns, never removeAllListeners; every channel the renderer
 //   names is in the contract under the right kind
 //   features/<category>/<tab> imports no other feature; shared/ and
 //   design-system/ import neither app/ nor features/; design-system/ does
@@ -137,6 +138,7 @@ for (const f of srcFiles) {
   const s = code(raw);
   if (!r.startsWith('src/ipc/')) {
     for (const m of s.matchAll(/window\.electronAPI\b/g)) fail('only src/ipc touches window.electronAPI', `${r}:${lineOf(s, m.index)}`, 'use electronAPI() from src/ipc');
+    for (const m of s.matchAll(/\.removeAllListeners\??\.?\(/g)) fail('a listener is removed by the function on() returned', `${r}:${lineOf(s, m.index)}`, 'removeAllListeners also drops every other component\'s listener on that channel');
   }
   for (const m of s.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|new URL\(\s*)(['"])([^'"]+)\1/g)) checkImport(r, m[2], s, m.index);
   for (const m of s.matchAll(/\.invoke\??\.?\(\s*['"]([^'"]+)['"]/g)) note(usedInvoke, m[1], `${r}:${lineOf(s, m.index)}`);

@@ -96,14 +96,15 @@ electronAPI().invoke('check-update').then(res => {
   }
 }).catch(() => {});
 
-    electronAPI().on('library-scan-started', () => {
+    // The preload hands listeners the payload only, without the IPC event.
+    const offStarted = electronAPI().on('library-scan-started', () => {
       setScanning(true);
       setScanCounts(null);
     });
 
-    electronAPI().on('library-scan-complete', (event, result) => {
+    const offComplete = electronAPI().on('library-scan-complete', (result) => {
       setScanning(false);
-      if (result.success) {
+      if (result?.success) {
         setScanCounts(result.counts);
         electronAPI().invoke('library-load').then(data => {
           setLibrary({ emitters: data.emitters, props: data.props, units: data.units, scanned: true });
@@ -112,9 +113,11 @@ electronAPI().invoke('check-update').then(res => {
       }
     });
 
+    // Only this component's listeners: removeAllListeners would also take
+    // the ones tabs registered.
     return () => {
-      electronAPI().removeAllListeners('library-scan-started');
-      electronAPI().removeAllListeners('library-scan-complete');
+      offStarted();
+      offComplete();
     };
   }, []);
 

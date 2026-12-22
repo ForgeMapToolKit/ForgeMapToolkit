@@ -81,6 +81,10 @@ Rules:
 - **`src/ipc` is the way out.** Everything else calls `electronAPI()` from it;
   a bare `window.electronAPI` fails the check. Every channel the renderer names
   must be in the contract under the right kind.
+- **A listener is removed with the function `on()` returned.**
+  `removeAllListeners` drops every component's listener on that channel: the
+  Wreckage tab used it on unmount and took the app shell's library-scan
+  listener with it.
 - **A feature imports no other feature.** When two tabs need the same code, it
   moves to `shared/` (the texture graph engine, used by the Texture Editor and
   the 3D Viewer, is the example).

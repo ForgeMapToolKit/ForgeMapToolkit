@@ -440,13 +440,13 @@ useEffect(() => {
 useEffect(() => {
   loadLibrariesFromIPC();
 
-  const onScanComplete = (_, result) => {
+  const onScanComplete = (result) => {
     if (result?.success) {
       loadLibrariesFromIPC();
     }
   };
-  electronAPI().on('library-scan-complete', onScanComplete);
-  return () => electronAPI().removeAllListeners('library-scan-complete');
+  // Its own listener only: removeAllListeners would also drop the app's.
+  return electronAPI().on('library-scan-complete', onScanComplete);
 }, []);
 
   // -- Canvas Draw ---------------------------------------------------------------
