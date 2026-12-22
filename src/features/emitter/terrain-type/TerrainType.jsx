@@ -360,7 +360,6 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       legendCollapsible
       legendCollapsed={legendCollapsed}
       onToggleLegend={() => setLegendCollapsed(c => !c)}
-      hint={strata ? `${strata.shaderPath || 'shader ?'} · ${assignedCount} layer(s) assigned` : 'No map analyzed'}
     />
   );
 

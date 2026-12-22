@@ -462,8 +462,8 @@ export function EmitterToggleBlock({
   );
 }
 
-/* ── MapPreview — upload + recessed canvas well + legend + hint ──────
-   The same instrument in both tabs. Markers/legend/hint are supplied by
+/* ── MapPreview — upload + recessed canvas well + legend ─────────────
+   The same instrument in both tabs. Markers and legend are supplied by
    the host; the readout + scanline are CSS-driven and optional. */
 
 export const MapPreview = ({
@@ -492,7 +492,6 @@ export const MapPreview = ({
   placeholder,
   legendTitle,
   legendRows = [],
-  hint,
   subtitle = 'Map Preview',
   controls,
   /* Collapsible legend rail (opt-in). When false the legacy under-canvas

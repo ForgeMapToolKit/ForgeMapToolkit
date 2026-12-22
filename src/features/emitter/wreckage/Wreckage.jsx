@@ -1456,7 +1456,7 @@ TypeClass = ${instanceName}`;
     output:   <WreckageExport {...exportProps} />,
   };
 
-  // -- Preview slot — map canvas, markers, legend, hint -------------------------
+  // -- Preview slot — map canvas, markers, legend --------------------------------
 
   const mirrorControls = (
     <MirrorDropdown
@@ -1503,7 +1503,6 @@ TypeClass = ${instanceName}`;
       onToggleLegend={() => setLegendCollapsed(c => !c)}
       selectedLegendId={units[selectedUnit]?.id}
       onLegendSelect={(id, idx) => setSelectedUnit(idx)}
-      hint={`Click canvas to place · ${mirrorMode !== 'none' ? `${mirrorMode} mirror active` : 'no mirror'}`}
     />
   );
 

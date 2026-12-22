@@ -356,9 +356,6 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
       legendCollapsible
       legendCollapsed={legendCollapsed}
       onToggleLegend={() => setLegendCollapsed(c => !c)}
-      hint={biome
-        ? `${biome.size?.[0]}² · v${biome.version} · ${biome.props?.total ?? 0} props · ${changedLayers} layer(s) queued`
-        : 'No map read'}
     />
   );
 
