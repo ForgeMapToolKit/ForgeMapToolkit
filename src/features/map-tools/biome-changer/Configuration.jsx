@@ -84,7 +84,7 @@ export default function BiomeConfiguration({
                 typing a single game path. */}
             <div className="ctrl-action-row">
               <button className="ctrl-btn-meta" onClick={onCapture}>
-                Capture as preset →  clipboard
+                Capture as own preset
               </button>
             </div>
           </div>

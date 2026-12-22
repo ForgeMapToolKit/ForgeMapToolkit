@@ -33,6 +33,15 @@ import BiomeExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
+// Own presets (Capture), kept in localStorage beside the built-in ones.
+const USER_PRESETS_KEY = 'fmtk_biome_presets';
+function readUserPresets() {
+  try {
+    const list = JSON.parse(localStorage.getItem(USER_PRESETS_KEY) || '[]');
+    return Array.isArray(list) ? list.filter((p) => p && p.id && p.label) : [];
+  } catch { return []; }
+}
+
 // the 3D view's shared layers this tab starts with: the ground, not the markers
 const BIOME_LAYERS = { markers: false };
 const api = () => electronAPI();
@@ -52,7 +61,6 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   // ── Persistent state ──────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'bc_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'bc_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'biome', layerDefaults: BIOME_LAYERS });
   const [presetId,       setPresetId]       = usePersistentState(s, 'bc_presetId', BIOME_PRESETS[0]?.id ?? '', onSharedChange);
   const [channels,       setChannels]       = usePersistentState(s, 'bc_channels', DEFAULT_CHANNELS, onSharedChange);
   const [roleBySlot,     setRoleBySlot]     = usePersistentState(s, 'bc_roleBySlot', {}, onSharedChange);
@@ -96,12 +104,18 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   }, [previewImage]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  const preset   = useMemo(() => getPreset(presetId), [presetId]);
+  // Own presets, captured from a map, kept on this machine next to the built-in ones.
+  const [userPresets, setUserPresets] = useState(readUserPresets);
+  const saveUserPresets = useCallback((list) => {
+    setUserPresets(list);
+    try { localStorage.setItem(USER_PRESETS_KEY, JSON.stringify(list)); } catch { /* storage off: kept this session */ }
+  }, []);
+  const preset   = useMemo(() => getPreset(presetId) ?? userPresets.find((p) => p.id === presetId) ?? null, [presetId, userPresets]);
   const coverage = useMemo(() => presetCoverage(preset), [preset]);
   // Every card states its own coverage, not just the selected one — a skeleton
   // must look like a skeleton before you click it.
   const presetCards = useMemo(
-    () => BIOME_PRESETS.map(p => ({ ...p, cov: presetCoverage(p) })), [],
+    () => [...BIOME_PRESETS, ...userPresets.map((p) => ({ ...p, own: true }))].map(p => ({ ...p, cov: presetCoverage(p) })), [userPresets],
   );
   const problems = useMemo(() => (preset ? validatePreset(preset) : []), [preset]);
 
@@ -125,6 +139,21 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     [biome, preset, roleBySlot, liveChannels, adoptScales, fillMissing, propPlan],
   );
   const patchRows = useMemo(() => describePatch(patch, propPlan), [patch, propPlan]);
+
+  // 3D: the map as it is, or with the preset's textures laid over it (After)
+  const [showAfter, setShowAfter] = useState(false);
+  const afterOverride = useMemo(() => {
+    const t = patch?.textures || [], n = patch?.normals || [];
+    return showAfter && (t.length || n.length) ? { textures: t, normals: n } : null;
+  }, [showAfter, patch]);
+  const canAfter = !!((patch?.textures?.length || 0) + (patch?.normals?.length || 0));
+  const afterButton = useMemo(() => (canAfter ? (
+    <button type="button" className="mv3d-btn" aria-pressed={showAfter} onClick={() => setShowAfter((v) => !v)}
+      title="Before: the map as it is. After: the preset's terrain textures on it, nothing written">
+      {showAfter ? 'After' : 'Before'}
+    </button>
+  ) : null), [canAfter, showAfter]);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'biome', layerDefaults: BIOME_LAYERS, terrainOverride: afterOverride, extras: afterButton });
 
   const ready = !!biome && !!preset && !patchIsEmpty(patch) && !applying
     && problems.length === 0;
@@ -255,20 +284,30 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   // ── Capture the current map as a preset ───────────────────────────────────
   const capture = useCallback(async () => {
     if (!biome) return;
+    const slug = (mapName || 'captured').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const captured = presetFromState({
       state: biome, roleBySlot,
-      id: (mapName || 'captured').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      id: `own-${slug}-${Date.now().toString(36)}`,
       label: mapName || 'Captured',
       blurb: `Captured from ${mapName}.`,
     });
-    await api().invoke('clipboard-write-text', { text: presetToSource(captured) });
+    saveUserPresets([...userPresets, captured]);
+    await api().invoke('clipboard-write-text', { text: presetToSource(captured) }).catch(() => {});
     await luxuryAlert({
-      title:   'Preset Copied',
-      message: 'The captured biome is on your clipboard as JSON. Paste it into '
-             + 'src/components/tabs/MapTools/BiomeChanger/biomePresets.js and give it an id and label.',
+      title:   'Preset Saved',
+      message: `"${captured.label}" is now one of your own presets in the list. `
+             + 'It is also on the clipboard as JSON, to share it or add it to biomePresets.js.',
       type: 'success',
     });
-  }, [biome, roleBySlot, mapName]);
+  }, [biome, roleBySlot, mapName, userPresets, saveUserPresets]);
+  const deleteUserPreset = useCallback(async (id) => {
+    const p = userPresets.find((x) => x.id === id);
+    if (!p) return;
+    const ok = await luxuryConfirm(`Delete your preset "${p.label}"?`, 'Delete Preset', 'Delete', 'Cancel');
+    if (!ok) return;
+    saveUserPresets(userPresets.filter((x) => x.id !== id));
+    if (presetId === id) setPresetId(BIOME_PRESETS[0]?.id ?? '');
+  }, [userPresets, saveUserPresets, presetId, setPresetId]);
 
   const setChannel = (id, on) => setChannels({ ...channels, [id]: on });
   const setRole    = (slot, role) => setRoleBySlot({ ...roleBySlot, [slot]: role });
@@ -295,7 +334,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     ),
     biome: (
       <BiomeSelection
-        presets={presetCards} presetId={presetId} onSelect={setPresetId}
+        presets={presetCards} presetId={presetId} onSelect={setPresetId} onDeletePreset={deleteUserPreset}
         coverage={coverage} problems={problems}
         channels={channels} onChannel={setChannel}
         skyboxUnavailable={skyboxUnavailable}

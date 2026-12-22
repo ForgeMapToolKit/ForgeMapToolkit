@@ -9,7 +9,9 @@ import { createTerrainScene } from './terrainScene.js';
 import { usePropModels } from './usePropModels.js';
 import { electronAPI } from '../../ipc';
 
-export function useMapTerrain({ active, mapFolder, mapName }) {
+export function useMapTerrain({ active, mapFolder, mapName, override = null }) {
+  // textures to lay over the .scmap's own (Biome Changer's after view); by value
+  const overrideKey = override ? JSON.stringify(override) : '';
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
   const [started, setStarted] = useState(false);
@@ -36,7 +38,7 @@ export function useMapTerrain({ active, mapFolder, mapName }) {
     if (!started || !mapFolder) { setStatus(null); setMapProps(NO_PROPS); return undefined; }
     let live = true;
     setStatus({ loading: true });
-    electronAPI().invoke('terrain-preview-load', { mapFolder, mapName })
+    electronAPI().invoke('terrain-preview-load', { mapFolder, mapName, override: overrideKey ? JSON.parse(overrideKey) : null })
       .then((res) => {
         if (!live) return;
         if (!res?.success) { setStatus({ error: res?.error || 'could not load' }); return; }
@@ -52,7 +54,7 @@ export function useMapTerrain({ active, mapFolder, mapName }) {
       })
       .catch((e) => live && setStatus({ error: e.message }));
     return () => { live = false; };
-  }, [started, mapFolder, mapName]);
+  }, [started, mapFolder, mapName, overrideKey]);
 
   useEffect(() => { sceneRef.current?.setWaterVisible(water); }, [water, status]);
   useEffect(() => { sceneRef.current?.setSpeed(speed); }, [speed, status]);

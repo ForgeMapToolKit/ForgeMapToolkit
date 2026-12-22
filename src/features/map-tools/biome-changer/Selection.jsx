@@ -9,7 +9,7 @@ import { BIOME_CHANNELS } from '../../../shared/map-logic';
  * in biomePresets.js says so instead of quietly doing less than it looks like.
  */
 export default function BiomeSelection({
-  presets, presetId, onSelect,
+  presets, presetId, onSelect, onDeletePreset,
   coverage, problems,
   channels, onChannel,
   skyboxUnavailable,
@@ -39,7 +39,7 @@ export default function BiomeSelection({
                       <i key={i} style={{ background: hex }} />
                     ))}
                   </span>
-                  <span className="bc-preset-label">{p.label}</span>
+                  <span className="bc-preset-label">{p.label}{p.own ? ' · own' : ''}</span>
                   <span className="bc-preset-state">
                     {empty ? 'skeleton' : `${cov.filledCount}/${BIOME_CHANNELS.length} channels`}
                   </span>
@@ -47,6 +47,13 @@ export default function BiomeSelection({
               );
             })}
           </div>
+
+          {presets.find((p) => p.id === presetId)?.own && (
+            <div className="ctrl-action-row">
+              <button type="button" className="ctrl-btn-meta" onClick={() => onDeletePreset(presetId)}
+                title="Remove this captured preset from your list">Delete own preset</button>
+            </div>
+          )}
 
           {problems.length > 0 && (
             <div className="bc-error">

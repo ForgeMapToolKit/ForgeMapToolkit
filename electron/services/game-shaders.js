@@ -181,11 +181,27 @@ async function loadDecals(list, settings, mapName, mapFolder, missing) {
 }
 
 /** Everything the terrain shaders read, from the .scmap and the textures it names. */
-async function loadTerrain(mapFolder, mapName) {
+/** Lay { textures, normals: [{ index, path?, scale? }] } over the .scmap's
+ *  slots, as the Biome Changer's patch would write them: a preview of the
+ *  result without touching the file. */
+function applyOverride(data, override) {
+  for (const [key, list] of [['textures', override?.textures], ['normals', override?.normals]]) {
+    for (const o of Array.isArray(list) ? list : []) {
+      if (!Number.isInteger(o?.index) || !data[key]?.[o.index]) continue;
+      const slot = { ...data[key][o.index] };
+      if (typeof o.path === 'string') slot.path = o.path;
+      if (Number.isFinite(o.scale)) slot.scale = o.scale;
+      data[key][o.index] = slot;
+    }
+  }
+}
+
+async function loadTerrain(mapFolder, mapName, override = null) {
   const settings = readSettings();
   const scmap = fs.readdirSync(mapFolder).find((f) => f.toLowerCase().endsWith('.scmap'));
   if (!scmap) return { success: false, error: `No .scmap in ${mapFolder}` };
   const data = scmapUtils.readDatastream(fs.readFileSync(path.join(mapFolder, scmap)));
+  if (override) applyOverride(data, override);
   const [w, h] = data.size;
   const missing = [];
 
@@ -304,7 +320,9 @@ function terrainFingerprint(mapFolder, result) {
   return [stamp(path.join(mapFolder, result.scmap)), ...local, JSON.stringify(effectsArchives(readSettings()))].join('|');
 }
 
-async function loadTerrainCached(mapFolder, mapName) {
+async function loadTerrainCached(mapFolder, mapName, override = null) {
+  // an overridden preview is a one-off: not cached, and the cache stays the file's
+  if (override && ((override.textures?.length || 0) + (override.normals?.length || 0)) > 0) return loadTerrain(mapFolder, mapName, override);
   const hit = lastTerrain;
   if (hit && hit.folder === mapFolder && hit.mapName === mapName && terrainFingerprint(mapFolder, hit.result) === hit.fp) return hit.result;
   const result = await loadTerrain(mapFolder, mapName);
@@ -371,8 +389,8 @@ function register() {
 
   ipcMain.handle('terrain-preview-load', guard(
     ({ mapFolder }) => [mapFolder],
-    async (_event, { mapFolder, mapName = null } = {}) => {
-      try { return await loadTerrainCached(mapFolder, mapName); }
+    async (_event, { mapFolder, mapName = null, override = null } = {}) => {
+      try { return await loadTerrainCached(mapFolder, mapName, override); }
       catch (e) {
         log.error('[game-shaders] terrain-preview-load failed:', e.message);
         return { success: false, error: e.message };

@@ -59,8 +59,8 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, onPick, onHover, extras = null }) {
-  const t = useMapTerrain({ active: true, mapFolder, mapName });
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, onPick, onHover, extras = null }) {
+  const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [layers, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   const models = useTerrainProps(t, mapName, props);
   const { drawn, placed } = models;
