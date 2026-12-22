@@ -18,6 +18,7 @@
 const path = require('path');
 const fs   = require('fs');
 const os   = require('os');
+const { broadcast } = require('../infra/events');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ELECTRON SHIM
@@ -27,14 +28,12 @@ const os   = require('os');
 let _app        = null;
 let _ipcMain    = null;
 let _dialog     = null;
-let _BrowserWindow = null;
 
 try {
   const electron  = require('electron');
   _app            = electron.app;
   _ipcMain        = electron.ipcMain;
   _dialog         = electron.dialog;
-  _BrowserWindow  = electron.BrowserWindow;
 } catch (_) {
   // Läuft headless — Electron nicht verfügbar
 }
@@ -278,12 +277,7 @@ function getGamedataPaths(settings) {
 }
 
 function notifyRenderer(channel, data) {
-  if (!_BrowserWindow) return;
-  try {
-    for (const win of _BrowserWindow.getAllWindows()) {
-      try { if (!win.isDestroyed()) win.webContents.send(channel, data); } catch (_) {}
-    }
-  } catch (_) {}
+  broadcast(channel, data);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -327,9 +321,7 @@ function register(deps) {
           });
       }
 
-      for (const win of (_BrowserWindow?.getAllWindows() || [])) {
-        try { if (!win.isDestroyed()) win.webContents.send('settings-updated', newSettings); } catch (_) {}
-      }
+      broadcast('settings-updated', newSettings);
 
       return { success: true };
     } catch (e) {

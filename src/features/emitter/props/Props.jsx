@@ -13,6 +13,7 @@ import { getMirroredCoords, kmLabel, ensureDir, writeFile, injectPropsLua, resol
 import PropsConfiguration from './Configuration.jsx';
 import PropsPropList from './PropList.jsx';
 import PropsExport from './Export.jsx';
+import { electronAPI } from '../../../ipc';
 
 const DEFAULT_PROP = {
   id: Date.now(),
@@ -109,7 +110,7 @@ const loadEmitterLibrary = async () => {
 
   try {
     const collectBpFiles = async (dirPath, relativePrefix) => {
-      const res = await window.electronAPI.invoke('list-dir', { dirPath });
+      const res = await electronAPI().invoke('list-dir', { dirPath });
       if (!res?.success) return [];
       const results = [];
       for (const entry of res.entries) {
@@ -629,7 +630,7 @@ const generateFiles = async () => {
 
       for (const [gamePath, src] of toolkitEntries) {
         const filename = gamePath.replace(/\\/g, '/').split('/').pop();
-        const r = await window.electronAPI.invoke('copy-file', { src, dest: `${emitterDestDir}\\${filename}` });
+        const r = await electronAPI().invoke('copy-file', { src, dest: `${emitterDestDir}\\${filename}` });
         if (!r?.success) console.warn(`copy-file failed for "${filename}": ${r?.error}`);
       }
     }
@@ -642,7 +643,7 @@ const generateFiles = async () => {
     });
 
     if (allTextureOps.length > 0) {
-      const result = await window.electronAPI.invoke('generate-prop-files', {
+      const result = await electronAPI().invoke('generate-prop-files', {
         textureOps: allTextureOps,
         mapsFolder,
         mapName: finalMapName,
@@ -913,9 +914,9 @@ TypeClass = ${instanceName}`;
       await writeReadme(`${mapFolderPath}\\Props_Generation_README.txt`, readmeContent);
     }
 
-    const currentSettings = await window.electronAPI.invoke('settings-load');
+    const currentSettings = await electronAPI().invoke('settings-load');
     if (currentSettings?.autoOpenExportFolder) {
-      await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+      await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
     }
 
     let propsSuccessMsg = `✓ ${propsLuaEntries.length} prop placements generated!\n\nFiles:\n${mapFolderPath}\\env\\props\\emitter\\props\\`;
@@ -938,7 +939,7 @@ TypeClass = ${instanceName}`;
   const handleOpenPropsImport = async () => {
     const defaultFolder = (settings?.mapsFolder || mapsFolderPath || '').trim();
 
-    const res = await window.electronAPI.invoke('settings-pick-folder', {
+    const res = await electronAPI().invoke('settings-pick-folder', {
       title: 'Select Map Folder to Import From',
       defaultPath: defaultFolder || undefined,
     });
@@ -955,15 +956,15 @@ TypeClass = ${instanceName}`;
 
     setPropsImportLoading(true);
     try {
-      const dirRes = await window.electronAPI.invoke('list-dir', { dirPath: mapFolderPath });
+      const dirRes = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
       if (!dirRes?.success) throw new Error('Map folder could not be read');
       const scmapEntry = dirRes.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
       if (!scmapEntry) throw new Error('No .scmap file found in the map folder');
 
-      const unpackRes = await window.electronAPI.invoke('scmap-unpack', { scmapPath: `${mapFolderPath}\\${scmapEntry.name}` });
+      const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath: `${mapFolderPath}\\${scmapEntry.name}` });
       if (!unpackRes?.success) throw new Error(`Unpack failed: ${unpackRes?.error}`);
 
-      const unpackedDir = await window.electronAPI.invoke('list-dir', { dirPath: unpackRes.outputFolder });
+      const unpackedDir = await electronAPI().invoke('list-dir', { dirPath: unpackRes.outputFolder });
       const luaFiles = (unpackedDir?.entries || []).filter(e => /^props(\d+)?\.lua$/i.test(e.name));
 
       if (luaFiles.length === 0) {
@@ -974,7 +975,7 @@ TypeClass = ${instanceName}`;
 
       const chunks = [];
       for (const f of luaFiles) {
-        const readRes = await window.electronAPI.invoke('read-file', { path: `${unpackRes.outputFolder}\\${f.name}` });
+        const readRes = await electronAPI().invoke('read-file', { path: `${unpackRes.outputFolder}\\${f.name}` });
         chunks.push({ name: f.name, content: readRes?.content || '', active: true });
       }
 

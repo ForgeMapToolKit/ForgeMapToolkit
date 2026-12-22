@@ -30,8 +30,9 @@ import BiomeSelection from './Selection.jsx';
 import BiomeLayers from './Layers.jsx';
 import BiomeProps from './Props.jsx';
 import BiomeExport from './Export.jsx';
+import { electronAPI } from '../../../ipc';
 
-const api = () => window.electronAPI;
+const api = () => electronAPI();
 
 // Role colours — §7 Role 2 (data colour): each identifies a concrete object (a
 // ground role) and reappears wherever that role does, so it is deliberately not

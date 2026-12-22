@@ -16,7 +16,8 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const net      = require('net');
-const { ipcMain, BrowserWindow } = require('electron');
+const { ipcMain } = require('electron');
+const { broadcast } = require('../infra/events');
 const { log } = require('../infra/logger');
 
 const PIPE_PATH      = '\\\\.\\pipe\\ForgeMapToolkit.EditorBridge';
@@ -41,12 +42,6 @@ let recvBuf      = Buffer.alloc(0);
 function setState(next, extra = {}) {
   state = next;
   broadcast('bridge-state-changed', { state, loadedMap: extra.loadedMap ?? loadedMap });
-}
-
-function broadcast(channel, payload) {
-  BrowserWindow.getAllWindows().forEach(w => {
-    if (!w.isDestroyed()) w.webContents.send(channel, payload);
-  });
 }
 
 // ── Framing — encode ─────────────────────────────────────────────────────────

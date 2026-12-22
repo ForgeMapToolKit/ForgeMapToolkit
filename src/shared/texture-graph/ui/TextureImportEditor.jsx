@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Dropdown } from '../../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { electronAPI } from '../../../ipc';
 
 /**
  * TextureImportEditor — pick the texture a Texture node points at.
@@ -22,7 +23,7 @@ export default function TextureImportEditor({ value, onChange, params, setParams
 
   const refreshMaps = useCallback(async () => {
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) { setMsg('Texture browsing needs the desktop app'); return []; }
       const res = await api.invoke('scmap-list');
       const list = (res?.maps || []).map(m => m.name).filter(Boolean);
@@ -37,7 +38,7 @@ export default function TextureImportEditor({ value, onChange, params, setParams
     if (!mapName) { setFound(null); return; }
     setBusy(true); setMsg('');
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('needs the desktop app');
       const res = await api.invoke('node-editor-read-skybox', { mapName });
       if (!res?.success) throw new Error(res?.error || 'read failed');
@@ -54,7 +55,7 @@ export default function TextureImportEditor({ value, onChange, params, setParams
   const browseTextureFile = useCallback(async () => {
     setBrowsingFile(true); setMsg('');
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('needs the desktop app');
       const res = await api.invoke('node-editor-browse-texture-file');
       if (res?.canceled) return;
@@ -71,7 +72,7 @@ export default function TextureImportEditor({ value, onChange, params, setParams
   const browseAndUnpack = useCallback(async () => {
     setUnpacking(true); setMsg('');
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('needs the desktop app');
       const picked = await api.invoke('scmap-select-file');
       if (picked?.canceled) return;
@@ -98,7 +99,7 @@ export default function TextureImportEditor({ value, onChange, params, setParams
     if (!q || q.length < 3) { setAssets([]); return; }
     setAssetBusy(true);
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('needs the desktop app');
       const res = await api.invoke('node-editor-list-assets', { filter: q, limit: 60 });
       setAssets(res?.assets || []);

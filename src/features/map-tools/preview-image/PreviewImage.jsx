@@ -5,6 +5,7 @@ import '../../../design-system/trace.css';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import './PreviewImage.css';
 import { PreviewImageHelp, PreviewImageHelpButton } from './Help.jsx';
+import { electronAPI } from '../../../ipc';
 
 const RESOLUTIONS = [
   { label: '512 × 512',   w: 512,  h: 512  },
@@ -57,13 +58,13 @@ const PreviewImageTab = ({ settings }) => {
 
     try {
       setStep('unpack', 'running');
-      const unpackRes = await window.electronAPI.invoke('scmap-unpack', { scmapPath });
+      const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath });
       if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
       tmpUnpackFolder = unpackRes.outputFolder;
       setStep('unpack', 'done');
 
       setStep('render', 'running');
-      const renderRes = await window.electronAPI.invoke('preview-render', {
+      const renderRes = await electronAPI().invoke('preview-render', {
         editorPath, width: resolution.w, height: resolution.h, scenarioPath, outputFolder: tmpUnpackFolder,
       });
       if (!renderRes.success) throw new Error(`Render failed: ${renderRes.error}`);
@@ -76,14 +77,14 @@ const PreviewImageTab = ({ settings }) => {
       } else {
         setStep('convert', 'running');
         const tmpDds = `${tmpUnpackFolder}\\previewImage.dds`;
-        const ddsRes = await window.electronAPI.invoke('png-to-preview-dds', { pngPath: tmpPng, destPath: tmpDds });
+        const ddsRes = await electronAPI().invoke('png-to-preview-dds', { pngPath: tmpPng, destPath: tmpDds });
         if (!ddsRes.success) throw new Error(`DDS conversion failed: ${ddsRes.error}`);
         setStep('convert', 'done');
         setStep('replace', 'done');
       }
 
       setStep('pack', 'running');
-      const packRes = await window.electronAPI.invoke('scmap-pack', { unpackFolder: tmpUnpackFolder, scmapPath });
+      const packRes = await electronAPI().invoke('scmap-pack', { unpackFolder: tmpUnpackFolder, scmapPath });
       if (!packRes.success) throw new Error(`Pack failed: ${packRes.error}`);
       setStep('pack', 'done');
 

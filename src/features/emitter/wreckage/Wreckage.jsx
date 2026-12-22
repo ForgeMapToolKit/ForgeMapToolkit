@@ -20,6 +20,7 @@ import {
 import WreckageConfiguration from './Configuration.jsx';
 import WreckageUnits from './Units.jsx';
 import WreckageExport from './Export.jsx';
+import { electronAPI } from '../../../ipc';
 
 // -- Defaults ------------------------------------------------------------------
 
@@ -344,7 +345,7 @@ const adaptEmittersToLibrary = (emitters = []) =>
 const loadLibrariesFromIPC = async () => {
   setLibraryLoading(true);
   try {
-    const data = await window.electronAPI.invoke('library-load');
+    const data = await electronAPI().invoke('library-load');
     if (data?.scanned) {
       setUnitLibrary(adaptUnitsToLibrary(data.units));
       setEmitterLibrary(adaptEmittersToLibrary(data.emitters));
@@ -405,7 +406,7 @@ const loadUnitLibrary = loadLibrariesFromIPC;
     // Resolve vanilla _prop.bp paths ? their matching _emit.bp
     newEmitterPaths.forEach((p) => {
       if (p.trim().toLowerCase().endsWith('_prop.bp')) {
-        window.electronAPI.invoke('resolve-prop-to-emit', { propGamePath: p.trim() }).then(res => {
+        electronAPI().invoke('resolve-prop-to-emit', { propGamePath: p.trim() }).then(res => {
           if (res?.success && res.emitPath) {
             setBlueprintPaths(prev => prev.map(ep => ep === p ? res.emitPath : ep));
           }
@@ -444,8 +445,8 @@ useEffect(() => {
       loadLibrariesFromIPC();
     }
   };
-  window.electronAPI.on('library-scan-complete', onScanComplete);
-  return () => window.electronAPI.removeAllListeners('library-scan-complete');
+  electronAPI().on('library-scan-complete', onScanComplete);
+  return () => electronAPI().removeAllListeners('library-scan-complete');
 }, []);
 
   // -- Canvas Draw ---------------------------------------------------------------
@@ -490,7 +491,7 @@ useEffect(() => {
 
   const resolveEmitterPath = (pathIndex, value) => {
     if (!value.trim().toLowerCase().endsWith('_prop.bp')) return;
-    window.electronAPI.invoke('resolve-prop-to-emit', { propGamePath: value.trim() }).then(res => {
+    electronAPI().invoke('resolve-prop-to-emit', { propGamePath: value.trim() }).then(res => {
       if (res?.success && res.emitPath) {
         setBlueprintPaths(prev => prev.map((p, i) => i === pathIndex ? res.emitPath : p));
       }
@@ -1001,8 +1002,8 @@ const handleImageUpload = async (e) => {
 
   // -- IPC File Helpers ----------------------------------------------------------
 
-  const copyFile    = async (src, dest)          => { const r = await window.electronAPI.invoke('copy-file',   { src, dest });         if (!r?.success) throw new Error(r?.error || 'copy-file failed'); };
-  const listDir     = async (dirPath)            => { const r = await window.electronAPI.invoke('list-dir',    { dirPath });           if (!r?.success) throw new Error(r?.error || 'list-dir failed'); return r.entries; };
+  const copyFile    = async (src, dest)          => { const r = await electronAPI().invoke('copy-file',   { src, dest });         if (!r?.success) throw new Error(r?.error || 'copy-file failed'); };
+  const listDir     = async (dirPath)            => { const r = await electronAPI().invoke('list-dir',    { dirPath });           if (!r?.success) throw new Error(r?.error || 'list-dir failed'); return r.entries; };
 
   // -- Generate ------------------------------------------------------------------
 
@@ -1319,9 +1320,9 @@ TypeClass = ${instanceName}`;
         await writeReadme(`${mapFolderPath}\\Wreckage_Generation_README.txt`, readmeContent);
       }
 
-      const currentSettings = await window.electronAPI.invoke('settings-load');
+      const currentSettings = await electronAPI().invoke('settings-load');
       if (currentSettings?.autoOpenExportFolder) {
-        await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+        await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
       }
 
       let successMessage = `? ${propsLuaEntries.length} wreckage placements generated!\n\n`;
@@ -1344,7 +1345,7 @@ TypeClass = ${instanceName}`;
   const handleImportFromMap = async () => {
     const defaultFolder = (settings?.mapsFolder || mapsFolderPath || '').trim();
 
-    const res = await window.electronAPI.invoke('settings-pick-folder', {
+    const res = await electronAPI().invoke('settings-pick-folder', {
       title: 'Select Map Folder to Import From',
       defaultPath: defaultFolder || undefined,
     });
@@ -1368,7 +1369,7 @@ TypeClass = ${instanceName}`;
       // -- 1. _script.lua lesen � CreateWreck(CreateUnitHPR(...)) ------------
       const scriptName = finalMapName.replace(/\.v\d{4}$/, '') + '_script.lua';
       const scriptPath = `${mapFolderPath}\\${scriptName}`;
-      const scriptRes  = await window.electronAPI.invoke('read-file', { path: scriptPath });
+      const scriptRes  = await electronAPI().invoke('read-file', { path: scriptPath });
       if (scriptRes?.success && scriptRes.content) {
         // CreateWreck(CreateUnitHPR('unitid','ARMY_17', x, y, z, h, p, r), decay)
         const re = /CreateWreck\s*\(\s*CreateUnitHPR\s*\(\s*'([^']+)'\s*,\s*'[^']+'\s*,\s*([\d.+-]+)\s*,\s*([\d.+-]+)\s*,\s*([\d.+-]+)\s*,\s*([\d.pimath.+-]+)\s*,\s*([\d.pimath.+-]+)\s*,\s*([\d.pimath.+-]+)/g;
@@ -1385,7 +1386,7 @@ TypeClass = ${instanceName}`;
       // -- 2. _save.lua lesen � UNIT_XXXX Bl�cke ----------------------------
       const saveName = finalMapName.replace(/\.v\d{4}$/, '') + '_save.lua';
       const savePath = `${mapFolderPath}\\${saveName}`;
-      const saveRes  = await window.electronAPI.invoke('read-file', { path: savePath });
+      const saveRes  = await electronAPI().invoke('read-file', { path: savePath });
       if (saveRes?.success && saveRes.content) {
         // type = 'unitid', Position = { x, y, z }, Orientation = { h, p, r }
         const reBlock = /type\s*=\s*'([^']+)'[\s\S]*?Position\s*=\s*\{([^}]+)\}[\s\S]*?Orientation\s*=\s*\{([^}]+)\}/g;
@@ -1599,7 +1600,7 @@ TypeClass = ${instanceName}`;
     onReload={async () => {
       setLibraryLoading(true);
       try {
-        await window.electronAPI.invoke('library-scan');
+        await electronAPI().invoke('library-scan');
         await loadLibrariesFromIPC();
       } catch (e) {
       } finally {

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { electronAPI } from '../../../ipc';
 
 // ── Asset paths ──────────────────────────────────────────────────────────────
 // Resolved once via IPC so they work in both dev (localhost) and prod (file://)
@@ -7,7 +8,7 @@ export let ICON_ENERGY = '';
 export let ICON_ACU    = '';  // ACU_Spawn.png — desaturated generic
 export const ICON_ACU_ARMY = Array(16).fill(''); // ARMY_1.png … ARMY_16.png
 
-window.electronAPI.invoke('get-asset-base-url').then(({ baseUrl }) => {
+electronAPI().invoke('get-asset-base-url').then(({ baseUrl }) => {
   ICON_MASS   = baseUrl + '/assets/icons/Library/mass.png';
   ICON_ENERGY = baseUrl + '/assets/icons/Library/energy.png';
   ICON_ACU    = baseUrl + '/assets/ACU/ACU_Spawn.png';

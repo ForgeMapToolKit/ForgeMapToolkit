@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { finalizeMapName } from './mapGeometry';
+import { electronAPI } from '../../ipc';
 
 /**
  * Auto-fetches map metadata (size / km / playable area / origin offset) from the
@@ -29,7 +30,7 @@ export function useMapInfo({ mapName, mapsFolderPath, settings, onMapSize }) {
       return;
     }
     const mapFolderPath = folder + '\\' + finalizeMapName(name);
-    window.electronAPI.invoke('read-map-info', { mapFolderPath }).then(res => {
+    electronAPI().invoke('read-map-info', { mapFolderPath }).then(res => {
       if (res?.success) {
         // width/height/square come from the .scmap header — a handful of shipped
         // maps are rectangular (Balmy is 512×256), and a tab that assumes square

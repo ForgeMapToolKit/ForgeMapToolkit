@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Dropdown } from '../../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { electronAPI } from '../../../ipc';
 
 /**
  * CirrusEditor — pulls the four cirrus layers straight out of a map's data.lua.
@@ -20,7 +21,7 @@ export default function CirrusEditor({ params, setParams }) {
 
   const refreshMaps = useCallback(async () => {
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) { setMsg('Map list needs the desktop app'); return []; }
       const res = await api.invoke('scmap-list');
       const list = (res?.maps || []).map(m => m.name).filter(Boolean);
@@ -38,7 +39,7 @@ export default function CirrusEditor({ params, setParams }) {
     if (!mapName) { setMsg('Pick a map first'); return; }
     setBusy(true); setMsg('');
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('reading a .scmap needs the desktop app');
       const res = await api.invoke('node-editor-read-skybox', { mapName });
       if (!res?.success) throw new Error(res?.error || 'read failed');
@@ -66,7 +67,7 @@ export default function CirrusEditor({ params, setParams }) {
   const browseAndUnpack = useCallback(async () => {
     setUnpacking(true); setMsg('');
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('needs the desktop app');
       const picked = await api.invoke('scmap-select-file');
       if (picked?.canceled) return;

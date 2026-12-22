@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import './PropsLibrary.css';
 import buildtimeIcon from '../../../../public/assets/icons/Library/time.js';
-import TextureEditor from '../../../features/scenery/custom-props/texture-editor/TextureEditor';
+import TextureEditor from '../../prop-texture-editor/TextureEditor';
+import { electronAPI } from '../../../ipc';
 
 
 // ── DDS preview cache + hook (mirrors CustomPropsTab) ────────────────────────
@@ -16,7 +17,7 @@ function useDdsPreview(previewUrl) {
     if (_ddsCache[previewUrl]) { setResolvedSrc(_ddsCache[previewUrl]); return; }
     setResolvedSrc(null);
     const filePath = previewUrl.replace(/^file:\/+/, '').replace(/\//g, '\\');
-    window.electronAPI.invoke('dds-to-dataurl', { filePath })
+    electronAPI().invoke('dds-to-dataurl', { filePath })
       .then(result => {
         const src = result?.success ? result.dataUrl : null;
         _ddsCache[previewUrl] = src;
@@ -106,7 +107,7 @@ export default function PropsLibraryOverlay({ onConfirm, onClose, mapName, mapsF
 
   // Apply defaultBiome from settings on mount
   useEffect(() => {
-    window.electronAPI.invoke('settings-load').then(s => {
+    electronAPI().invoke('settings-load').then(s => {
       if (s?.defaultBiome) setSelectedCategory(s.defaultBiome);
     }).catch(() => {});
   }, []);
@@ -139,7 +140,7 @@ export default function PropsLibraryOverlay({ onConfirm, onClose, mapName, mapsF
     (async () => {
       setLibraryLoading(true);
       try {
-        const data = await window.electronAPI.invoke('library-load');
+        const data = await electronAPI().invoke('library-load');
         if (data?.props?.length) setRawProps(data.props);
       } catch (e) { console.error(e); }
       finally { setLibraryLoading(false); }
@@ -151,7 +152,7 @@ export default function PropsLibraryOverlay({ onConfirm, onClose, mapName, mapsF
   const loadGlobalProps = useCallback(async () => {
     setCustomLoading(true);
     try {
-      const res = await window.electronAPI.invoke('scan-global-props').catch(e => {
+      const res = await electronAPI().invoke('scan-global-props').catch(e => {
         console.warn('scan-global-props failed:', e); return { props: [] };
       });
       const globalProps = (res?.props || []).map(p => ({
@@ -173,7 +174,7 @@ export default function PropsLibraryOverlay({ onConfirm, onClose, mapName, mapsF
   const loadMapProps = useCallback(async (curMapName, curMapsFolder) => {
     if (!curMapName || !curMapsFolder) return;
     try {
-      const res = await window.electronAPI.invoke('scan-map-props', { mapsFolder: curMapsFolder, mapName: curMapName })
+      const res = await electronAPI().invoke('scan-map-props', { mapsFolder: curMapsFolder, mapName: curMapName })
         .catch(e => { console.warn('scan-map-props failed:', e); return { props: [] }; });
       const mapProps = (res?.props || []).map(p => ({
         ...p, source: 'map-custom',
@@ -209,8 +210,8 @@ export default function PropsLibraryOverlay({ onConfirm, onClose, mapName, mapsF
   const handleReload = async () => {
     setLibraryLoading(true);
     try {
-      await window.electronAPI.invoke('library-scan');
-      const data = await window.electronAPI.invoke('library-load');
+      await electronAPI().invoke('library-scan');
+      const data = await electronAPI().invoke('library-load');
       if (data?.props?.length) setRawProps(data.props);
     } catch (e) { console.error(e); }
     finally { setLibraryLoading(false); }

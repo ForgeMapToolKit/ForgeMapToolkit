@@ -16,16 +16,11 @@
  * instead of stdout.
  */
 
-const { ipcMain, BrowserWindow } = require('electron');
+const { ipcMain } = require('electron');
 const { log } = require('../infra/logger');
 const cli = require('../cli.js');
 
 // ── helpers ───────────────────────────────────────────────────────────────────
-
-function getWebContents() {
-  const wins = BrowserWindow.getAllWindows();
-  return wins.length ? wins[0].webContents : null;
-}
 
 function push(wc, type, text) {
   if (!wc || wc.isDestroyed()) return;
@@ -80,8 +75,11 @@ function tokenize(input) {
 
 // ── cli-exec ──────────────────────────────────────────────────────────────────
 
-ipcMain.handle('cli-exec', async (_event, { input }) => {
-  const wc = getWebContents();
+ipcMain.handle('cli-exec', async (event, { input }) => {
+  // Output streams back to the window that ran the command. (It used to go
+  // to whichever window was opened first, which is the log window if that
+  // was opened before the terminal.)
+  const wc = event.sender;
   const trimmed = (input || '').trim();
   if (!trimmed) return { success: true };
 

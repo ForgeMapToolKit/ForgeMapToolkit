@@ -10,6 +10,7 @@ import { RotatorHelp, RotatorHelpButton } from './Help.jsx';
 import RotatorConfiguration from './Configuration.jsx';
 import RotatorOutput from './Output.jsx';
 import { normalizeAngle, isQuarterTurn } from './angles.js';
+import { electronAPI } from '../../../ipc';
 
 // ── Layer toggle groups ───────────────────────────────────────────────────────
 // Built from the current state inside the component so the aside stays a pure
@@ -73,7 +74,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     let cancelled = false;
     const mapFolderPath = folder + '\\' + finalizeMapName(name);
 
-    window.electronAPI
+    electronAPI()
       .invoke('mr-find-scmap', { mapFolder: mapFolderPath })
       .then(res => {
         if (cancelled) return;
@@ -88,7 +89,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     // arbitrary one and the size comes out wrong — 742 instead of 1024 on Fort
     // Clarke. scenario.lua states the size outright, so it is the source here:
     // rotating about a centre derived from the wrong size ruins the map.
-    window.electronAPI
+    electronAPI()
       .invoke('read-scenario-size', { mapFolderPath })
       .then(res => { if (!cancelled) setScenarioSize(res?.success ? res.width : null); })
       .catch(() => { if (!cancelled) setScenarioSize(null); });
@@ -161,26 +162,26 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       let workFolder, workName;
 
       if (workspaceTarget === 'version') {
-        const dup = await window.electronAPI.invoke('mr-duplicate-map-version', { mapFolder });
+        const dup = await electronAPI().invoke('mr-duplicate-map-version', { mapFolder });
         if (!dup.success) throw new Error(dup.error);
         workFolder = dup.newMapFolder;
         workName   = dup.newVersionName;
       } else {
         workName   = 'coop\\' + base;
         workFolder = folder + '\\' + workName;
-        const copied = await window.electronAPI.invoke('mr-copy-map-folder', {
+        const copied = await electronAPI().invoke('mr-copy-map-folder', {
           srcFolder: mapFolder, destFolder: workFolder,
         });
         if (!copied.success) throw new Error(copied.error);
       }
 
-      const swap = await window.electronAPI.invoke('mr-swap-placeholder-scmap', { mapFolder: workFolder });
+      const swap = await electronAPI().invoke('mr-swap-placeholder-scmap', { mapFolder: workFolder });
       if (!swap.success) throw new Error(swap.error);
 
       // A mission folder that ships a checksums.md5 describes its own files in it.
       // The copy's terrain and scenario are not the ones listed there any more, so
       // the manifest is rewritten to match. A map without one does not get one.
-      await window.electronAPI.invoke('mr-refresh-checksums', { mapFolder: workFolder });
+      await electronAPI().invoke('mr-refresh-checksums', { mapFolder: workFolder });
 
       return { workFolder, workName, swap };
     } catch (err) {
@@ -228,7 +229,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     // handler does is copy a folder, and anything that fails after that point
     // leaves an orphan behind. A placeholder is not a failure here — that is the
     // case the working copy exists for.
-    const preflight = await window.electronAPI.invoke('mr-find-scmap', { mapFolder });
+    const preflight = await electronAPI().invoke('mr-find-scmap', { mapFolder });
     if (!preflight.success && !preflight.notMap) {
       setScmapError(preflight.error);
       await luxuryAlert({ title: 'Cannot Rotate', message: preflight.error, type: 'error' });
@@ -266,39 +267,39 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         activeMapFolder = ws.workFolder;
         newVersionName  = ws.workName;
       } else if (createNewVersion) {
-        const dupRes = await window.electronAPI.invoke('mr-duplicate-map-version', { mapFolder });
+        const dupRes = await electronAPI().invoke('mr-duplicate-map-version', { mapFolder });
         if (!dupRes.success) throw new Error(dupRes.error);
         activeMapFolder = dupRes.newMapFolder;
         newVersionName  = dupRes.newVersionName;
       }
 
-      const findRes = await window.electronAPI.invoke('mr-find-scmap', { mapFolder: activeMapFolder });
+      const findRes = await electronAPI().invoke('mr-find-scmap', { mapFolder: activeMapFolder });
       if (!findRes.success) throw new Error(findRes.error);
 
-      const unpackRes = await window.electronAPI.invoke('scmap-unpack', { scmapPath: findRes.scmapPath });
+      const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath: findRes.scmapPath });
       if (!unpackRes.success) throw new Error(unpackRes.error);
 
-      const rotRes = await window.electronAPI.invoke('mrot-rotate-scmap', {
+      const rotRes = await electronAPI().invoke('mrot-rotate-scmap', {
         unpackFolder: unpackRes.outputFolder,
         size, angle: normAngle,
         rotateProps, rotateDecals, rotateWater, rotateTerrain, rotateSun, patchScripts,
       });
       if (!rotRes.success) throw new Error(rotRes.error);
 
-      const packRes = await window.electronAPI.invoke('scmap-pack', {
+      const packRes = await electronAPI().invoke('scmap-pack', {
         unpackFolder: unpackRes.outputFolder,
         scmapPath: findRes.scmapPath,
       });
       if (!packRes.success) throw new Error(packRes.error);
 
-      const saveRes = await window.electronAPI.invoke('mrot-rotate-save-lua', {
+      const saveRes = await electronAPI().invoke('mrot-rotate-save-lua', {
         mapFolder: activeMapFolder, size, angle: normAngle,
         rotateMarkers, rotateUnits, rotateAreas,
       });
       if (!saveRes.success) throw new Error(saveRes.error);
 
       // The .scmap and the save.lua just changed; bring the manifest back in step.
-      await window.electronAPI.invoke('mr-refresh-checksums', { mapFolder: activeMapFolder });
+      await electronAPI().invoke('mr-refresh-checksums', { mapFolder: activeMapFolder });
 
       if (newVersionName) setMapName(newVersionName);
 

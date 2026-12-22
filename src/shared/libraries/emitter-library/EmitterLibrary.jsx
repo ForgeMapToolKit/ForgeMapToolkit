@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import '../../../design-system/index.css';
 import './EmitterLibrary.css';
+import { electronAPI } from '../../../ipc';
 
 const SORT_OPTIONS = [
   { value: 'name-asc',  label: 'Name A→Z' },
@@ -45,7 +46,7 @@ export default function EmitterLibraryOverlay({
     (async () => {
       setGameLoading(true);
       try {
-        const data = await window.electronAPI.invoke('library-load');
+        const data = await electronAPI().invoke('library-load');
         if (data?.emitters?.length) setGameEmitters(data.emitters);
       } catch (e) { console.error(e); }
       finally { setGameLoading(false); }
@@ -58,7 +59,7 @@ export default function EmitterLibraryOverlay({
     (async () => {
       setCustomLoading(true);
       try {
-        const res = await window.electronAPI.invoke('scan-map-emitters', { mapsFolder, mapName });
+        const res = await electronAPI().invoke('scan-map-emitters', { mapsFolder, mapName });
         setCustomEmitters(res?.emitters || []);
       } catch (e) { console.error('scan-map-emitters:', e); setCustomEmitters([]); }
       finally { setCustomLoading(false); }
@@ -68,8 +69,8 @@ export default function EmitterLibraryOverlay({
   const handleReload = async () => {
     setGameLoading(true);
     try {
-      await window.electronAPI.invoke('library-scan');
-      const data = await window.electronAPI.invoke('library-load');
+      await electronAPI().invoke('library-scan');
+      const data = await electronAPI().invoke('library-load');
       if (data?.emitters?.length) setGameEmitters(data.emitters);
     } catch (e) { console.error(e); }
     finally { setGameLoading(false); }
@@ -78,7 +79,7 @@ export default function EmitterLibraryOverlay({
   const handleRescanCustom = async () => {
     setCustomLoading(true);
     try {
-      const res = await window.electronAPI.invoke('scan-map-emitters', { mapsFolder, mapName });
+      const res = await electronAPI().invoke('scan-map-emitters', { mapsFolder, mapName });
       setCustomEmitters(res?.emitters || []);
     } catch (e) { console.error(e); }
     finally { setCustomLoading(false); }

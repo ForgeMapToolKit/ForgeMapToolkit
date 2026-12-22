@@ -1,8 +1,8 @@
 import React from 'react';
 import { getNodeDef, nodeColor } from '../engine/registry.js';
-import { ColorPicker } from '../../../../design-system/components/color-picker/ColorPicker.jsx';
+import { ColorPicker } from '../../../design-system/components/color-picker/ColorPicker.jsx';
 import NumberField from './NumberField.jsx';
-import { Dropdown } from '../../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 /**
  * Inspector — the parameter panel for the selected node.

@@ -1,3 +1,4 @@
+import { electronAPI } from '../ipc';
 // ─── Central README Generator ────────────────────────────────────────────────
 // Shared utility for all ForgeMapToolkit tabs.
 // Usage:
@@ -123,6 +124,6 @@ export function generateReadme({ tool, mapName, mapSize, sections = [], footer }
  * @param {string} content    – Content returned by generateReadme().
  */
 export async function writeReadme(filePath, content) {
-  const r = await window.electronAPI.invoke('write-file', { filePath, content });
+  const r = await electronAPI().invoke('write-file', { filePath, content });
   if (!r?.success) throw new Error(r?.error || 'write-file failed');
 }

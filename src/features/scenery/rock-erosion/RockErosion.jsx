@@ -20,6 +20,7 @@ import RockErosionConfiguration from './Configuration.jsx';
 import RockErosionChannels from './Channels.jsx';
 import RockErosionRules from './Rules.jsx';
 import RockErosionExport from './Export.jsx';
+import { electronAPI } from '../../../ipc';
 
 // ─── DEFAULTS ────────────────────────────────────────────────────────────────
 
@@ -124,7 +125,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     const folder = (mapsFolderPath || settings?.mapsFolder || '').trim();
     if (!name || !folder) { setExclusions([]); return; }
     let cancelled = false;
-    window.electronAPI.invoke('symmetry-read-map', { mapFolderPath: `${folder}\\${finalizeMapName(name)}`, includeMasks: false })
+    electronAPI().invoke('symmetry-read-map', { mapFolderPath: `${folder}\\${finalizeMapName(name)}`, includeMasks: false })
       .then(res => { if (!cancelled) setExclusions(res?.success ? exclusionsFromMarkers(res.markers) : []); })
       .catch(() => { if (!cancelled) setExclusions([]); });
     return () => { cancelled = true; };
@@ -330,7 +331,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   };
 
   const listDir = async (dirPath) => {
-    const res = await window.electronAPI.invoke('list-dir', { dirPath });
+    const res = await electronAPI().invoke('list-dir', { dirPath });
     if (!res?.success) throw new Error(res?.error || 'list-dir failed');
     return res.entries;
   };
@@ -385,11 +386,11 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
         scmapPath = `${mapFolderPath}\\${scmapEntry.name}`;
 
         setGenerationProgress({ current: 1, total: chunks.length + 2, file: `Unpacking ${scmapEntry.name}...` });
-        const unpackRes = await window.electronAPI.invoke('scmap-unpack', { scmapPath });
+        const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath });
         if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
         unpackedFolder = unpackRes.outputFolder;
 
-        const snapBeforeRes = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
+        const snapBeforeRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
         snapBefore = snapBeforeRes?.snapshot ?? null;
       }
 
@@ -402,15 +403,15 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       }
 
       if (!exportRawLua) {
-        const snapAfterRes = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
+        const snapAfterRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
         const snapAfter = snapAfterRes?.snapshot ?? null;
         if (snapBefore && snapAfter) onRecordSnapshot('rockerosion', finalMapName, snapBefore, snapAfter);
 
         setGenerationProgress({ current: chunks.length + 1, total: chunks.length + 2, file: `Repacking ${scmapEntryName}...` });
         const mapNameForPack = unpackedFolder.split(/[\\/]/).pop();
-        const packRes = await window.electronAPI.invoke('scmap-pack', { mapName: mapNameForPack });
+        const packRes = await electronAPI().invoke('scmap-pack', { mapName: mapNameForPack });
         if (!packRes.success) throw new Error(`Pack failed: ${packRes.error}`);
-        const copyBackRes = await window.electronAPI.invoke('copy-file', { src: packRes.outputPath, dest: scmapPath });
+        const copyBackRes = await electronAPI().invoke('copy-file', { src: packRes.outputPath, dest: scmapPath });
         if (!copyBackRes?.success) throw new Error('Failed to copy repacked .scmap back');
       }
 
@@ -450,9 +451,9 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
         await writeReadme(`${mapFolderPath}\\RockErosion_Generation_README.txt`, readmeContent);
       }
 
-      const currentSettings = await window.electronAPI.invoke('settings-load');
+      const currentSettings = await electronAPI().invoke('settings-load');
       if (currentSettings?.autoOpenExportFolder) {
-        await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+        await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
       }
 
       await luxuryAlert(

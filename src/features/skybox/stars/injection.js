@@ -17,7 +17,7 @@
 // (`list-dir`, `scmap-unpack`, `scmap-snapshot-folder`, `scmap-pack`,
 // `copy-file`, `settings-load`, `open-folder`) are NOT in the
 // documented shared/map-logic export list, so they stay as direct
-// `window.electronAPI.invoke` calls here — but now isolated in this
+// `electronAPI().invoke` calls here — but now isolated in this
 // one module instead of inline in the component. If a generic
 // "unpack → patch lua → repack → copy back" helper already exists in
 // scmapIO, this whole module should be replaced with a call to it.
@@ -25,6 +25,7 @@
 
 import { ensureDir, writeFile, readFile, finalizeMapName } from '../../../shared/map-logic';
 import { buildPlanetLua, buildPlanetsJson } from './generation';
+import { electronAPI } from '../../../ipc';
 
 function mapFolderPathFor(mapName, mapsFolder) {
   const finalName = finalizeMapName(mapName.trim());
@@ -41,7 +42,7 @@ export async function exportPlanetsJson({ mapName, mapsFolder, stars }) {
   // Listing the folder to avoid clobbering a previous export still goes
   // through the raw IPC channel — `list-dir` isn't part of the documented
   // shared/map-logic surface.
-  const dirEntries = await window.electronAPI.invoke('list-dir', { dirPath: mapFolderPath });
+  const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
   let maxIdx = 0, hasSingle = false;
   for (const e of (dirEntries?.entries || [])) {
     if (e.name === 'stars_planets.json') hasSingle = true;
@@ -59,17 +60,17 @@ export async function exportPlanetsJson({ mapName, mapsFolder, stars }) {
 export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, settings, onRecordSnapshot }) {
   const { finalName, mapFolderPath } = mapFolderPathFor(mapName, mapsFolder);
 
-  const dirEntries = await window.electronAPI.invoke('list-dir', { dirPath: mapFolderPath });
+  const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
   if (!dirEntries?.success) throw new Error('Could not read map folder.');
   const scmapEntry = dirEntries.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
   if (!scmapEntry) throw new Error(`No .scmap file found in ${mapFolderPath} `);
   const scmapPath = `${mapFolderPath}\\${scmapEntry.name}`;
 
-  const unpackRes = await window.electronAPI.invoke('scmap-unpack', { scmapPath });
+  const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath });
   if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
   const unpackedFolder = unpackRes.outputFolder;
 
-  const snapBeforeRes = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
+  const snapBeforeRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
   const snapBefore = snapBeforeRes?.snapshot ?? null;
 
   const dataLuaPath = `${unpackedFolder}\\data.lua`;
@@ -84,20 +85,20 @@ export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, setting
 
   await writeFile(dataLuaPath, dataLua);
 
-  const snapAfterRes = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
+  const snapAfterRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
   const snapAfter = snapAfterRes?.snapshot ?? null;
   if (snapBefore && snapAfter) onRecordSnapshot('stars', finalName, snapBefore, snapAfter);
 
   const mapNameForPack = unpackedFolder.split(/[\\/]/).pop();
-  const packRes = await window.electronAPI.invoke('scmap-pack', { mapName: mapNameForPack });
+  const packRes = await electronAPI().invoke('scmap-pack', { mapName: mapNameForPack });
   if (!packRes.success) throw new Error(`Pack failed: ${packRes.error}`);
 
-  const copyRes = await window.electronAPI.invoke('copy-file', { src: packRes.outputPath, dest: scmapPath });
+  const copyRes = await electronAPI().invoke('copy-file', { src: packRes.outputPath, dest: scmapPath });
   if (!copyRes?.success) throw new Error('Could not copy repacked .scmap back.');
 
-  const currentSettings = await window.electronAPI.invoke('settings-load');
+  const currentSettings = await electronAPI().invoke('settings-load');
   if (currentSettings?.autoOpenExportFolder) {
-    await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+    await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
   }
 
   return { finalName, mapFolderPath, scmapName: scmapEntry.name };

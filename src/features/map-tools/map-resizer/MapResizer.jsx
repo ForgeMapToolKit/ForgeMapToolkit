@@ -8,6 +8,7 @@ import './MapResizer.css';
 import { luxuryAlert, luxuryConfirm } from '../../../design-system/components/notifications/notifications';
 import { MapResizerHelp, MapResizerHelpButton } from './Help.jsx';
 import { usePersistentState, useMapInfo, finalizeMapName } from '../../../shared/map-logic';
+import { electronAPI } from '../../../ipc';
 
 // ── Size Options ───────────────────────────────────────────────────────────────
 
@@ -145,37 +146,37 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       let newVersionName  = null;
 
       if (createNewVersion) {
-        const dupRes = await window.electronAPI.invoke('mr-duplicate-map-version', { mapFolder });
+        const dupRes = await electronAPI().invoke('mr-duplicate-map-version', { mapFolder });
         if (!dupRes.success) throw new Error(dupRes.error);
         activeMapFolder = dupRes.newMapFolder;
         newVersionName  = dupRes.newVersionName;
       }
 
-      const findRes = await window.electronAPI.invoke('mr-find-scmap', { mapFolder: activeMapFolder });
+      const findRes = await electronAPI().invoke('mr-find-scmap', { mapFolder: activeMapFolder });
       if (!findRes.success) throw new Error(findRes.error);
 
-      const unpackRes = await window.electronAPI.invoke('scmap-unpack', { scmapPath: findRes.scmapPath });
+      const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath: findRes.scmapPath });
       if (!unpackRes.success) throw new Error(unpackRes.error);
 
-      const scaleRes = await window.electronAPI.invoke('mr-scale-scmap', {
+      const scaleRes = await electronAPI().invoke('mr-scale-scmap', {
         unpackFolder: unpackRes.outputFolder,
         fromSize, toSize: targetSize, factor: f,
         scaleProps, scaleDecals, scaleTextures, scaleSkybox, scaleFog,
       });
       if (!scaleRes.success) throw new Error(scaleRes.error);
 
-      const packRes = await window.electronAPI.invoke('scmap-pack', {
+      const packRes = await electronAPI().invoke('scmap-pack', {
         unpackFolder: unpackRes.outputFolder,
         scmapPath: findRes.scmapPath,
       });
       if (!packRes.success) throw new Error(packRes.error);
 
-      const saveRes = await window.electronAPI.invoke('mr-scale-save-lua', {
+      const saveRes = await electronAPI().invoke('mr-scale-save-lua', {
         mapFolder: activeMapFolder, factor: f, toSize: targetSize, scaleMarkers, scaleAreas,
       });
       if (!saveRes.success) throw new Error(saveRes.error);
 
-      const scenRes = await window.electronAPI.invoke('mr-update-scenario-lua', {
+      const scenRes = await electronAPI().invoke('mr-update-scenario-lua', {
         mapFolder: activeMapFolder, toSize: targetSize, factor: f,
       });
       if (!scenRes.success) throw new Error(scenRes.error);

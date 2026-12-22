@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import './FooterContentViewer.css';
+import { electronAPI } from '../../../ipc';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FooterContentViewer
@@ -56,7 +57,7 @@ function FooterContentViewer({
     const load = async () => {
       try {
         let text;
-        if (window.electronAPI?.invoke) {
+        if (electronAPI()?.invoke) {
           // Bare filename -- 'read-footer-article' is expected to scope this
           // to its own content root on the main-process side, the same way
           // 'read-guide' scopes a bare htmlFile to guides/content/. (Passing
@@ -65,7 +66,7 @@ function FooterContentViewer({
           // fallback below uses either -- if 'read-footer-article' isn't
           // wired up yet in preload.js/ipcMain, that mismatch wasn't the
           // only thing blocking this; see the file-level note above.)
-          text = await window.electronAPI.invoke(contentChannel, `${slug}.html`);
+          text = await electronAPI().invoke(contentChannel, `${slug}.html`);
           if (text === null || text === undefined) throw new Error('not found');
         } else {
           const res = await fetch(`/${contentRoot}/content/${slug}.html`);

@@ -7,8 +7,9 @@
 
 import { useState, useEffect } from 'react';
 import { finalizeMapName } from './mapGeometry';
+import { electronAPI } from '../../ipc';
 
-const api = () => window.electronAPI;
+const api = () => electronAPI();
 
 /**
  * Fetches the raw heightmap + water elevation for the current map whenever

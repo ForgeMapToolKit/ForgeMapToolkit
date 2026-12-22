@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { electronAPI } from '../../../ipc';
 
 // ── Hook: resolve a previewUrl that may be a local file:///...dds path ───────
 // Returns a usable src string: data URL for local DDS files, original URL otherwise.
@@ -16,7 +17,7 @@ function useDdsPreview(previewUrl) {
 
     setResolvedSrc(null); // show loading state
     const filePath = previewUrl.replace(/^file:\/+/, '').replace(/\//g, '\\');
-    window.electronAPI.invoke('dds-to-dataurl', { filePath })
+    electronAPI().invoke('dds-to-dataurl', { filePath })
       .then(result => {
         const src = result?.success ? result.dataUrl : null;
         cache[previewUrl] = src;

@@ -9,6 +9,7 @@ import {
   searchGuides,
 } from './guideData.js';
 import './GuideSection.css';
+import { electronAPI } from '../../../ipc';
 
 const TAB_COLOR = '#C86FFF';
 const ACCENT    = '#ff8c00';
@@ -254,8 +255,8 @@ function GuideImage({ src, alt, widthPct, widthPx, assetCache, setAssetCache }) 
     const timer = setTimeout(async () => {
       try {
         let result;
-        if (window.electronAPI?.invoke) {
-          result = await window.electronAPI.invoke('read-guide-asset', src);
+        if (electronAPI()?.invoke) {
+          result = await electronAPI().invoke('read-guide-asset', src);
         } else {
           const GITHUB_RAW = 'https://raw.githubusercontent.com/ForgeMapToolKit/ForgeMapToolkit-Assets/main/guides/assets';
           const url = `${GITHUB_RAW}/${src.replace(/\\/g, '/')}`;
@@ -378,8 +379,8 @@ function VideoClip({ src, widthPct, assetCache, setAssetCache }) {
     const load = async () => {
       try {
         let result;
-        if (window.electronAPI?.invoke) {
-          result = await window.electronAPI.invoke('read-guide-asset', src);
+        if (electronAPI()?.invoke) {
+          result = await electronAPI().invoke('read-guide-asset', src);
         } else {
           const GITHUB_RAW = 'https://raw.githubusercontent.com/ForgeMapToolKit/ForgeMapToolkit-Assets/main/guides/assets';
           const url = `${GITHUB_RAW}/${src.replace(/\\/g, '/')}`;
@@ -516,8 +517,8 @@ function HtmlEmbedBlock({ src, widthPct, assetCache, setAssetCache }) {
     const load = async () => {
       try {
         let text;
-        if (window.electronAPI?.invoke) {
-          const result = await window.electronAPI.invoke('read-guide-asset', src);
+        if (electronAPI()?.invoke) {
+          const result = await electronAPI().invoke('read-guide-asset', src);
           if (result?.content) text = result.content;
           else { setError(true); return; }
         } else {
@@ -608,8 +609,8 @@ function HtmlViewer({ htmlFile, onHeadingsReady }) {
     const load = async () => {
       try {
         let text;
-        if (window.electronAPI?.invoke) {
-          text = await window.electronAPI.invoke('read-guide', htmlFile);
+        if (electronAPI()?.invoke) {
+          text = await electronAPI().invoke('read-guide', htmlFile);
           if (text === null || text === undefined) throw new Error('not found');
         } else {
           const res = await fetch(`/guides/content/${htmlFile}`);
@@ -850,7 +851,7 @@ function ContentViewer({ guide, category, onHeadingsReady }) {
   const hasExternal = Boolean(guide.externalUrl);
 
   const openExternal = (url) => {
-    if (window.electronAPI?.invoke) window.electronAPI.invoke('open-external', url);
+    if (electronAPI()?.invoke) electronAPI().invoke('open-external', url);
     else window.open(url, '_blank');
   };
 
@@ -1135,8 +1136,8 @@ function CategoryThumbnail({ categoryId, color, guideThumb }) {
     const tryLoad = async (path) => {
       try {
         let result;
-        if (window.electronAPI?.invoke) {
-          result = await window.electronAPI.invoke('read-guide-asset', path);
+        if (electronAPI()?.invoke) {
+          result = await electronAPI().invoke('read-guide-asset', path);
         } else {
           const url = `https://raw.githubusercontent.com/ForgeMapToolKit/ForgeMapToolkit-Assets/main/guides/assets/${path}`;
           const res = await fetch(url);
@@ -1151,8 +1152,8 @@ function CategoryThumbnail({ categoryId, color, guideThumb }) {
     const tryLoadSvg = async (path) => {
       try {
         let result;
-        if (window.electronAPI?.invoke) {
-          result = await window.electronAPI.invoke('read-guide-asset', path);
+        if (electronAPI()?.invoke) {
+          result = await electronAPI().invoke('read-guide-asset', path);
         } else {
           const url = `https://raw.githubusercontent.com/ForgeMapToolKit/ForgeMapToolkit-Assets/main/guides/assets/${path}`;
           const res = await fetch(url);
@@ -1651,7 +1652,7 @@ function MdPreview({ md }) {
     em:     ({ children }) => <em     className="gs-md-em">{children}</em>,
     a:  ({ href, children }) => (
       <a className="gs-md-link" href={href}
-        onClick={e => { e.preventDefault(); if (href) { if (window.electronAPI?.invoke) window.electronAPI.invoke('open-external', href); else window.open(href, '_blank'); } }}>
+        onClick={e => { e.preventDefault(); if (href) { if (electronAPI()?.invoke) electronAPI().invoke('open-external', href); else window.open(href, '_blank'); } }}>
         {children}
       </a>
     ),
@@ -1785,12 +1786,12 @@ const _assetListCache = { data: null };
 async function fetchAssetList() {
   if (_assetListCache.data) return _assetListCache.data;
   try {
-    if (window.electronAPI?.invoke) {
-      const list = await window.electronAPI.invoke('guide-asset-list');
+    if (electronAPI()?.invoke) {
+      const list = await electronAPI().invoke('guide-asset-list');
       console.log('[PathInput] guide-asset-list returned', Array.isArray(list) ? list.length : list, 'items');
       _assetListCache.data = Array.isArray(list) ? list : [];
     } else {
-      console.warn('[PathInput] window.electronAPI.invoke not available, electronAPI=', window.electronAPI);
+      console.warn('[PathInput] electronAPI().invoke not available, electronAPI=', electronAPI());
       _assetListCache.data = [];
     }
   } catch (e) {
@@ -2682,7 +2683,7 @@ function GuideEditor({ onClose }) {
   }, [md]);
 
   const handleSaveHtml = useCallback(async () => {
-    if (!window.electronAPI?.invoke) {
+    if (!electronAPI()?.invoke) {
       alert('Save as HTML is only available in the desktop app.');
       return;
     }
@@ -2690,7 +2691,7 @@ function GuideEditor({ onClose }) {
     const titleMatch = md.match(/^#\s+(.+)/m);
     const title = titleMatch ? titleMatch[1].trim() : 'guide';
     try {
-      const result = await window.electronAPI.invoke('save-guide', { mdContent: md, title });
+      const result = await electronAPI().invoke('save-guide', { mdContent: md, title });
       if (result?.canceled) setSaveState('idle');
       else if (result?.success) { setSaveState('done'); setTimeout(() => setSaveState('idle'), 2500); }
       else { setSaveState('error'); setTimeout(() => setSaveState('idle'), 3000); }

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Field, Slider, Select, Readout, Toggle } from './Fields.jsx';
 import { nearestEngineTexture } from '../../../shared/ocean/faWater.js';
+import { electronAPI } from '../../../ipc';
 
 const FORMATS = [
   { value: 'RGBA', label: 'A8R8G8B8 — lossless (recommended)' },
@@ -58,7 +59,7 @@ export default function WaveExport({
 
   const copy = async () => {
     try {
-      await window.electronAPI.invoke('clipboard-write-text', { text: settingsBlock() });
+      await electronAPI().invoke('clipboard-write-text', { text: settingsBlock() });
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch { /* clipboard is a convenience, not a requirement */ }

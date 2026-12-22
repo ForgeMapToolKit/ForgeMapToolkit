@@ -1,3 +1,4 @@
+import { electronAPI } from '../../../ipc';
 /**
  * exportDds.js — read the output node's texture back and write a DDS.
  *
@@ -65,7 +66,7 @@ export async function exportGraphToDds({ ctx, evaluator, graph, outputId, dir })
   const filename = (node.params.filename || 'texture').replace(/[^\w.-]/g, '_');
   const filePath = `${dir.replace(/[\\/]+$/, '')}\\${filename}.dds`;
 
-  const res = await window.electronAPI.invoke('write-dds', {
+  const res = await electronAPI().invoke('write-dds', {
     filePath,
     levels: levels.map(v => ({ width: v.width, height: v.height, data: v.data })),
     format,

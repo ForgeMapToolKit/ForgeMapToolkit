@@ -1,4 +1,5 @@
 import './notifications.css';
+import { electronAPI } from '../../../ipc';
 
 /* ═══════════════════════════════════════════════════════════════════
    NOTIFICATIONS — Shared/Ui/Notifications/notifications.js
@@ -207,8 +208,8 @@ export function initErrorBridge() {
     luxuryAlert(msg || 'Unhandled rejection', 'Unexpected Error', 'error');
   });
 
-  if (window.electronAPI) {
-    window.electronAPI.on('app-error', ({ title, message, type = 'error' } = {}) => {
+  if (electronAPI()) {
+    electronAPI().on('app-error', ({ title, message, type = 'error' } = {}) => {
       luxuryAlert(message || 'An error occurred', title || 'Error', type);
     });
   }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { electronAPI } from '../../ipc';
 
 const UpdateModal = ({ currentVersion, latestVersion, downloadUrl, onClose }) => (
   <div style={{
@@ -24,7 +25,7 @@ const UpdateModal = ({ currentVersion, latestVersion, downloadUrl, onClose }) =>
           border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px',
           color: '#666', fontSize: '11px', cursor: 'pointer', fontFamily: 'Poppins, sans-serif',
         }}>Later</button>
-        <button onClick={() => { window.electronAPI.invoke('open-external', downloadUrl); onClose(); }} style={{
+        <button onClick={() => { electronAPI().invoke('open-external', downloadUrl); onClose(); }} style={{
           padding: '9px 20px', background: 'rgba(255,140,0,0.15)',
           border: '1px solid rgba(255,140,0,0.4)', borderRadius: '4px',
           color: '#ff8c00', fontSize: '11px', fontWeight: 700, cursor: 'pointer',

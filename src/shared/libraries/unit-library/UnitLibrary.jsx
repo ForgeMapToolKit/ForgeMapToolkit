@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import './UnitLibrary.css';
+import { electronAPI } from '../../../ipc';
 
 // ─── Faction Config ───────────────────────────────────────────────────────────
 const FACTION_ORDER = ['aeon', 'cybran', 'uef', 'seraphim', 'nomads'];
@@ -235,7 +236,7 @@ function resolveFactionId(catName) {
 const iconCache = {};
 
 function getIpcRenderer() {
-  return window.electronAPI;
+  return electronAPI();
 }
 
 async function loadFactionIcon(factionId) {

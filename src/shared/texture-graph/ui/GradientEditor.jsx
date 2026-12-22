@@ -1,5 +1,5 @@
 import React, { useRef, useState, useCallback } from 'react';
-import { ColorPicker } from '../../../../design-system/components/color-picker/ColorPicker.jsx';
+import { ColorPicker } from '../../../design-system/components/color-picker/ColorPicker.jsx';
 import NumberField from './NumberField.jsx';
 
 /**

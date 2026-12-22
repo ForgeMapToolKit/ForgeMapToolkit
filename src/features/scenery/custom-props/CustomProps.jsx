@@ -5,8 +5,8 @@ import '../../../design-system/trace.css';
 import './CustomProps.css';
 import { luxuryAlert, luxuryConfirm } from '../../../design-system/components/notifications/notifications';
 import PropsLibraryOverlay from '../../../shared/libraries/props-library/PropsLibrary';
-import { adjHasChanges, DEFAULT_ADJUSTMENTS } from './texture-editor/adjustments';
-import TextureEditor from './texture-editor/TextureEditor';
+import { adjHasChanges, DEFAULT_ADJUSTMENTS } from '../../../shared/prop-texture-editor/adjustments';
+import TextureEditor from '../../../shared/prop-texture-editor/TextureEditor';
 import { CustomPropsHelp, CustomPropsHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { usePersistentState, useMapInfo } from '../../../shared/map-logic';
@@ -15,6 +15,7 @@ import CustomPropsConfiguration from './Configuration.jsx';
 import PropList from './PropList.jsx';
 import PropDetail from './PropDetail.jsx';
 import CustomPropsExport from './Export.jsx';
+import { electronAPI } from '../../../ipc';
 
 const CPT_SECTIONS = [
   { id: 'props',  index: '01', label: 'Props',    desc: 'Set the target map, then add custom props from library or drag-and-drop and configure textures.' },
@@ -57,7 +58,7 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
       const gp = entry.originalProp?.gamePath || entry.targetBpPath;
       if (!gp) return;
       try {
-        const res = await window.electronAPI.invoke('resolve-lod-preview-urls', {
+        const res = await electronAPI().invoke('resolve-lod-preview-urls', {
           mapsFolder: mf, mapName: mn,
           gamePath:    entry.originalProp?.gamePath,
           targetBpPath: entry.targetBpPath,
@@ -304,7 +305,7 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
     setGenerating(true);
     try {
       if (opsToRun.length > 0) {
-        const result = await window.electronAPI.invoke('generate-prop-files', {
+        const result = await electronAPI().invoke('generate-prop-files', {
           textureOps: opsToRun.map(p => {
             const name = p.customName?.trim() || '';
             const effectiveBpPath = (name && p.adjustments)
@@ -456,9 +457,9 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
       }
 
       // ── Auto-open export folder ───────────────────────────────────────────────
-      const currentSettings = await window.electronAPI.invoke('settings-load');
+      const currentSettings = await electronAPI().invoke('settings-load');
       if (currentSettings?.autoOpenExportFolder) {
-        await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+        await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
       }
 
       await luxuryAlert(

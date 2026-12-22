@@ -18,6 +18,7 @@ import TreesConfiguration from './Configuration.jsx';
 import TreesChannels from './Channels.jsx';
 import TreesCards from './Cards.jsx';
 import TreesExport from './Export.jsx';
+import { electronAPI } from '../../../ipc';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DEFAULT CARD CONSTANTS
@@ -679,7 +680,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   // ─── File system helpers (IPC) ────────────────────────────────────────────
 
   const listDir = async (dirPath) => {
-    const res = await window.electronAPI.invoke('list-dir', { dirPath });
+    const res = await electronAPI().invoke('list-dir', { dirPath });
     if (!res?.success) throw new Error(res?.error || 'list-dir failed');
     return res.entries;
   };
@@ -850,9 +851,9 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
           await writeReadme(`${mapFolderPath}\\TreeMap_Generation_README.txt`, readmeContent);
         }
 
-        const currentSettings = await window.electronAPI.invoke('settings-load');
+        const currentSettings = await electronAPI().invoke('settings-load');
         if (currentSettings?.autoOpenExportFolder) {
-          await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+          await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
         }
 
         await luxuryAlert(`✓ ${total} props written to map folder (${writtenFiles.join(', ')}) — SCMAP not modified.`);
@@ -869,11 +870,11 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       const scmapPath = `${mapFolderPath}\\${scmapEntry.name}`;
 
       setGenerationProgress({ current: 2, total: 4, file: `Unpacking ${scmapEntry.name}…` });
-      const unpackRes = await window.electronAPI.invoke('scmap-unpack', { scmapPath });
+      const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath });
       if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
       const unpackedFolder = unpackRes.outputFolder;
 
-      const snapBeforeRes = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
+      const snapBeforeRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
       const snapBefore = snapBeforeRes?.snapshot ?? null;
 
       setGenerationProgress({ current: 3, total: 4, file: 'Writing props into unpacked folder…' });
@@ -892,16 +893,16 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
         }
       }
 
-      const snapAfterRes = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
+      const snapAfterRes = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder });
       const snapAfter = snapAfterRes?.snapshot ?? null;
       if (snapBefore && snapAfter) onRecordSnapshot('treemap', finalMapName, snapBefore, snapAfter);
 
       setGenerationProgress({ current: 4, total: 4, file: `Repacking ${scmapEntry.name}…` });
       const mapNameForPack = unpackedFolder.split(/[\\\/]/).pop();
-      const packRes = await window.electronAPI.invoke('scmap-pack', { mapName: mapNameForPack });
+      const packRes = await electronAPI().invoke('scmap-pack', { mapName: mapNameForPack });
       if (!packRes.success) throw new Error(`Pack failed: ${packRes.error}`);
 
-      const copyBackRes = await window.electronAPI.invoke('copy-file', {
+      const copyBackRes = await electronAPI().invoke('copy-file', {
         src: packRes.outputPath,
         dest: scmapPath,
       });
@@ -1017,9 +1018,9 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
         await writeReadme(`${mapFolderPath}\\TreeMap_Generation_README.txt`, readmeContent);
       }
 
-      const currentSettings = await window.electronAPI.invoke('settings-load');
+      const currentSettings = await electronAPI().invoke('settings-load');
       if (currentSettings?.autoOpenExportFolder) {
-        await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+        await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
       }
 
       await luxuryAlert(`✓ ${total} props injected into ${scmapEntry.name} successfully!`);

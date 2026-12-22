@@ -21,8 +21,9 @@ import TERRAIN_TYPES from './terrainTypes.json';
 import TerrainTypeConfiguration from './Configuration.jsx';
 import TerrainTypeLayers from './Layers.jsx';
 import TerrainTypeExport from './Export.jsx';
+import { electronAPI } from '../../../ipc';
 
-const api = () => window.electronAPI;
+const api = () => electronAPI();
 
 // Fallback palette so the segmentation is legible before a (possibly near-black)
 // editor colour is assigned. Index = slot 0..8.

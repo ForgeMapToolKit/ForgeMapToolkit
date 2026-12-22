@@ -23,6 +23,7 @@ import {
   applyInvertedDiff,
 } from '../../../shared/ScmapHistoryTracker.js';
 import './History.css';
+import { electronAPI } from '../../../ipc';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -385,18 +386,18 @@ function LuaEditorModal({ filename, content, folderPath, contentDiff, onClose, o
       const filePath    = cleanFolder + '\\' + filename;
 
       // Snapshot BEFORE
-      const snapBefore = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
+      const snapBefore = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
 
-      const wr = await window.electronAPI.invoke('write-file', { filePath, content: code });
+      const wr = await electronAPI().invoke('write-file', { filePath, content: code });
       if (!wr?.success) throw new Error(wr?.error || 'write-file failed');
       setSaving(false); setSaved(true); setPacking(true);
 
-      const pk = await window.electronAPI.invoke('scmap-pack', { mapName, _caller: 'history-undo' });
+      const pk = await electronAPI().invoke('scmap-pack', { mapName, _caller: 'history-undo' });
       if (!pk?.success) throw new Error(pk?.error || 'scmap-pack failed');
       setPacking(false);
 
       // Snapshot AFTER + commit history entry
-      const snapAfter = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
+      const snapAfter = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
       if (snapBefore?.success && snapAfter?.success) {
         commitHistoryEntry(
           'history-editor',
@@ -641,22 +642,22 @@ const FileChangeCard = ({ item, kind, folderPath, onRefresh }) => {
       const filePath    = cleanFolder + '\\' + item.name;
 
       // Snapshot BEFORE
-      const snapBefore = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
+      const snapBefore = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
 
       if (kind === 'added') {
         // File was added by this change → delete it
-        const res = await window.electronAPI.invoke('delete-file', { filePath });
+        const res = await electronAPI().invoke('delete-file', { filePath });
         if (!res?.success) throw new Error(res?.error || 'delete-file failed');
 
       } else if (kind === 'removed') {
         // File was removed by this change → restore full before content
-        const res = await window.electronAPI.invoke('write-file', { filePath, content: beforeContent });
+        const res = await electronAPI().invoke('write-file', { filePath, content: beforeContent });
         if (!res?.success) throw new Error(res?.error || 'write-file failed');
 
       } else if (kind === 'modified') {
         // File was modified → read current disk content and apply inverted diff
         // so only the specific lines from this change are reverted
-        const readRes = await window.electronAPI.invoke('read-file', { path: filePath });
+        const readRes = await electronAPI().invoke('read-file', { path: filePath });
         if (!readRes?.success) throw new Error(readRes?.error || 'read-file failed');
 
         let patchedContent;
@@ -668,15 +669,15 @@ const FileChangeCard = ({ item, kind, folderPath, onRefresh }) => {
           patchedContent = beforeContent;
         }
 
-        const res = await window.electronAPI.invoke('write-file', { filePath, content: patchedContent });
+        const res = await electronAPI().invoke('write-file', { filePath, content: patchedContent });
         if (!res?.success) throw new Error(res?.error || 'write-file failed');
       }
 
-      const pk = await window.electronAPI.invoke('scmap-pack', { mapName, _caller: 'history-undo' });
+      const pk = await electronAPI().invoke('scmap-pack', { mapName, _caller: 'history-undo' });
       if (!pk?.success) throw new Error(pk?.error || 'scmap-pack failed');
 
       // Snapshot AFTER + commit history entry
-      const snapAfter = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
+      const snapAfter = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
       if (snapBefore?.success && snapAfter?.success) {
         commitHistoryEntry(
           'history-editor',
@@ -858,15 +859,15 @@ const SnapshotRestorePanel = ({ entry, onRefresh }) => {
       for (const [name, fileInfo] of Object.entries(files)) {
         if (fileInfo.binary || fileInfo.content == null) continue;
         const filePath = cleanFolder + '\\' + name;
-        const wr = await window.electronAPI.invoke('write-file', { filePath, content: fileInfo.content });
+        const wr = await electronAPI().invoke('write-file', { filePath, content: fileInfo.content });
         if (!wr?.success) throw new Error(`write-file failed for ${name}: ${wr?.error}`);
       }
 
       // Repack
-      const snapBefore = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
-      const pk = await window.electronAPI.invoke('scmap-pack', { mapName, _caller: 'history-restore' });
+      const snapBefore = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
+      const pk = await electronAPI().invoke('scmap-pack', { mapName, _caller: 'history-restore' });
       if (!pk?.success) throw new Error(pk?.error || 'scmap-pack failed');
-      const snapAfter = await window.electronAPI.invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
+      const snapAfter = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
 
       if (snapBefore?.success && snapAfter?.success) {
         commitHistoryEntry(
@@ -1070,7 +1071,7 @@ const EntryDetail = ({ entry, onRefresh }) => {
 // ─── Main HistoryTab component ─────────────────────────────────────────────────
 
 function HistoryTab() {
-  const api = window.electronAPI;
+  const api = electronAPI();
 
   // ── State ─────────────────────────────────────────────────────────────────
   const [allEntries,    setAllEntries]    = useState([]);

@@ -13,7 +13,8 @@
 const path  = require('path');
 const fs    = require('fs');
 const https = require('https');
-const { app, ipcMain, BrowserWindow } = require('electron');
+const { app, ipcMain } = require('electron');
+const { broadcast } = require('../infra/events');
 const { openArchive } = require('../infra/archives');
 const { log, yieldTick } = require('../infra/logger');
 const { readSettings, writeSettings, LIBRARIES_FILE, getGamedataPaths } = require('./settings');
@@ -743,11 +744,7 @@ for (const u of nomadsResult.units) {
 }
 
 function notifyRenderer(channel, data) {
-  // FIX: mainWindow war nicht in diesem Modul definiert → ReferenceError.
-  // BrowserWindow.getAllWindows() ist korrekt und bereits importiert.
-  for (const win of BrowserWindow.getAllWindows()) {
-    try { if (!win.isDestroyed()) win.webContents.send(channel, data); } catch (_) {}
-  }
+  broadcast(channel, data);
 }
 // ═══════════════════════════════════════════════════════════════════════════════
 // IPC — LIBRARIES

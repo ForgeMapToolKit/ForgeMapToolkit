@@ -25,6 +25,7 @@ import WaveFoam from './Foam.jsx';
 import WaveFidelity from './Fidelity.jsx';
 import WaveExport from './Export.jsx';
 import { WaveNormalsHelp, WaveNormalsHelpButton } from './Help.jsx';
+import { electronAPI } from '../../../ipc';
 
 const DEFAULT_RATES = RECOMMENDED_SLOTS.map(s => s.repeatRate);
 
@@ -292,7 +293,7 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       for (const l of selected) {
         const levels = buildMipChain(l.rgba, l.width);
         const filePath = `${dir}\\${baseName}_${l.index}.dds`;
-        const res = await window.electronAPI.invoke('write-dds', {
+        const res = await electronAPI().invoke('write-dds', {
           filePath,
           levels: levels.map(v => ({ width: v.width, height: v.height, data: v.data })),
           format,
@@ -311,13 +312,13 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       let scmapPatched = false, sunLifted = false;
       if (writeScmap) {
         const mapFolderPath = `${folder}\\${finalName}`;
-        const listed = await window.electronAPI.invoke('list-dir', { dirPath: mapFolderPath });
+        const listed = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
         const scmapFile = (listed?.entries || [])
           .find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
         if (!scmapFile) throw new Error(`No .scmap found in ${mapFolderPath}`);
         const scmapPath = `${mapFolderPath}\\${scmapFile.name}`;
 
-        const unpack = await window.electronAPI.invoke('scmap-unpack', { scmapPath });
+        const unpack = await electronAPI().invoke('scmap-unpack', { scmapPath });
         if (!unpack?.success) throw new Error(`Unpack failed: ${unpack?.error}`);
 
         // All four slots in order: generated path where written, stock texture
@@ -332,17 +333,17 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
         }));
         const waveNormalRepeats = editorRows.map(r => r.repeatRate);
 
-        const patch = await window.electronAPI.invoke('scmap-patch-water', {
+        const patch = await electronAPI().invoke('scmap-patch-water', {
           folder: unpack.outputFolder, waveTextures, waveNormalRepeats, liftSun,
         });
         if (!patch?.success) throw new Error(`Water patch failed: ${patch?.error}`);
         sunLifted = patch.sunLifted;
 
         const packName = unpack.outputFolder.split(/[\\/]/).pop();
-        const pack = await window.electronAPI.invoke('scmap-pack', { mapName: packName });
+        const pack = await electronAPI().invoke('scmap-pack', { mapName: packName });
         if (!pack?.success) throw new Error(`Pack failed: ${pack?.error}`);
 
-        const copyBack = await window.electronAPI.invoke('copy-file', { src: pack.outputPath, dest: scmapPath });
+        const copyBack = await electronAPI().invoke('copy-file', { src: pack.outputPath, dest: scmapPath });
         if (!copyBack?.success) throw new Error('Failed to copy the repacked .scmap back');
         scmapPatched = true;
       }

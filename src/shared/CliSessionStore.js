@@ -1,3 +1,4 @@
+import { electronAPI } from '../ipc';
 // utils/CliSessionStore.js
 //
 // Persistiert CLI-Terminal-Sessions über App-Neustarts hinweg — gleiches
@@ -22,7 +23,7 @@ function createSessionId() {
 async function listSessions() {
   if (listCache) return listCache;
   try {
-    listCache = await window.electronAPI.invoke('cli-session-list');
+    listCache = await electronAPI().invoke('cli-session-list');
   } catch (e) {
     console.warn('[CliSessionStore] listSessions failed:', e);
     listCache = [];
@@ -33,7 +34,7 @@ async function listSessions() {
 /** Volle Session inkl. lines für die Wiedergabe im Terminal. */
 async function loadSession(id) {
   try {
-    return await window.electronAPI.invoke('cli-session-load', { id });
+    return await electronAPI().invoke('cli-session-load', { id });
   } catch (e) {
     console.warn('[CliSessionStore] loadSession failed:', e);
     return null;
@@ -55,7 +56,7 @@ async function saveSession(id, lines, startedAt) {
     preview: firstEcho ? firstEcho.text.replace(/^>\s*/, '').slice(0, 60) : '(leer)',
   };
   try {
-    await window.electronAPI.invoke('cli-session-save', { meta, lines });
+    await electronAPI().invoke('cli-session-save', { meta, lines });
     if (listCache) {
       listCache = [meta, ...listCache.filter(s => s.id !== id)].slice(0, MAX_SESSIONS);
     }

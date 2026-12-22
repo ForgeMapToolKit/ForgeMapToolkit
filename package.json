@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "lint:design": "node scripts/design-lint.mjs",
     "check:architecture": "node scripts/check-architecture.mjs",
-    "docs:ipc": "node scripts/ipc-count.mjs"
+    "docs:ipc": "node scripts/ipc-count.mjs",
+    "gen:ipc": "node scripts/gen-ipc.mjs"
   },
   "dependencies": {
     "react": "^18.2.0",

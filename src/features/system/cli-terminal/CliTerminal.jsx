@@ -11,6 +11,7 @@ import {
 //   doesn't sit exactly one folder below where History.jsx resolves the
 //   ScmapHistoryTracker import from.
 import './CliTerminal.css';
+import { electronAPI } from '../../../ipc';
 
 /**
  * CLI Terminal — an actual terminal, not a form.
@@ -157,7 +158,7 @@ const CliTerminalTab = ({ settings }) => {
 
   // App version for the banner
   useEffect(() => {
-    window.electronAPI.invoke('settings-get-version').then(v => setVersion(v || '0.0.0'));
+    electronAPI().invoke('settings-get-version').then(v => setVersion(v || '0.0.0'));
   }, []);
 
   // (Re)print the welcome screen (logo + recent activity) once we know the version
@@ -172,7 +173,7 @@ const CliTerminalTab = ({ settings }) => {
 
   // Streaming output from the main process (long-running commands like `preview`)
   useEffect(() => {
-    const unsub = window.electronAPI.on('cli-output', msg => {
+    const unsub = electronAPI().on('cli-output', msg => {
       setLines(prev => [...prev, msg]);
     });
     return unsub;
@@ -265,7 +266,7 @@ const CliTerminalTab = ({ settings }) => {
     try {
       // Failures are already streamed as an 'error' line via 'cli-output'
       // before the invoke resolves — nothing further to render here.
-      await window.electronAPI.invoke('cli-exec', { input: trimmed });
+      await electronAPI().invoke('cli-exec', { input: trimmed });
     } catch (e) {
       addLine('error', `✖ ${e.message}`);
     } finally {
@@ -330,7 +331,7 @@ const CliTerminalTab = ({ settings }) => {
 
     if (e.ctrlKey && (e.key === 'c' || e.key === 'C') && running) {
       e.preventDefault();
-      window.electronAPI.invoke('cli-abort');
+      electronAPI().invoke('cli-abort');
       addLine('error', '^C');
       setRunning(false);
     }

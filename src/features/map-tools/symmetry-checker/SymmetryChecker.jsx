@@ -27,8 +27,9 @@ import { SymmetryHelp, SymmetryHelpButton } from './Help.jsx';
 import SymmetryConfiguration from './Configuration.jsx';
 import SymmetryFindings from './Findings.jsx';
 import SymmetryReport from './Report.jsx';
+import { electronAPI } from '../../../ipc';
 
-const api = () => window.electronAPI;
+const api = () => electronAPI();
 
 // The eight layers a mirrored map has to agree on. `kind` picks the comparison:
 // grids are compared per sample, entities per placed object.

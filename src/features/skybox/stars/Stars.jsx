@@ -22,6 +22,7 @@ import {
   buildStars,
 } from './generation';
 import { exportPlanetsJson, injectStarsIntoScmap } from './injection';
+import { electronAPI } from '../../../ipc';
 
 // ─────────────────────────────────────────────────────────────────
 // Stars.jsx — Parent (Orchestrierung): State, Hooks, Handler, Overlays.
@@ -210,8 +211,8 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
     const isDds = file.name.toLowerCase().endsWith('.dds');
     if (isDds) {
       try {
-        const filePath = window.electronAPI.getPathForFile(file);
-        const result = await window.electronAPI.invoke('dds-to-dataurl', { filePath });
+        const filePath = electronAPI().getPathForFile(file);
+        const result = await electronAPI().invoke('dds-to-dataurl', { filePath });
         if (!result?.success) { await luxuryAlert('Failed to load DDS file: ' + (result?.error || 'Unknown error'), 'DDS Load Failed', 'error'); return; }
         setTextureDataUrl(result.dataUrl);
       } catch (err) {

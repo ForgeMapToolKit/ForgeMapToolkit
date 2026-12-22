@@ -6,9 +6,10 @@ import TabLayout                                        from '../../../design-sy
 import { useFileDrop, FileDragOverlay, DropSlot }      from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import './Scmap.css';
 import { ScmapHelp, ScmapHelpButton } from './Help.jsx';
+import { electronAPI } from '../../../ipc';
 
 const getFilePath = (file) => {
-  try { if (window.electronAPI?.getPathForFile) return window.electronAPI.getPathForFile(file); } catch (_) {}
+  try { if (electronAPI()?.getPathForFile) return electronAPI().getPathForFile(file); } catch (_) {}
   return file.path ?? null;
 };
 
@@ -36,7 +37,7 @@ export default function ScmapTool({ settings }) {
 
   // ── Load map list (sorted by mtime desc) ─────────────────────────
   async function loadMaps() {
-    const res = await window.electronAPI.invoke('scmap-list');
+    const res = await electronAPI().invoke('scmap-list');
     if (res.success) {
       const normalised = (res.maps || []).map(m =>
         typeof m === 'string' ? { name: m, mtime: 0 } : m
@@ -49,7 +50,7 @@ export default function ScmapTool({ settings }) {
 
   // ── Browse for .scmap — triggers unpack immediately ──────────────
   async function browse() {
-    const res = await window.electronAPI.invoke('scmap-select-file');
+    const res = await electronAPI().invoke('scmap-select-file');
     if (res?.path) {
       setUnpackSrc(res.path);
       setUnpackDone(false);
@@ -72,14 +73,14 @@ export default function ScmapTool({ settings }) {
     setUnpacking(true);
     setUnpackDone(false);
     setUnpackStatus(null);
-    const res = await window.electronAPI.invoke('scmap-unpack', { scmapPath: srcPath });
+    const res = await electronAPI().invoke('scmap-unpack', { scmapPath: srcPath });
     if (res.success) {
       setUnpackDone(true);
       setUnpackStatus({ ok: true, text: `✓ Done — ${res.outputFolder}` });
       setLastOutputFolder(res.outputFolder);
       loadMaps();
       if (settings?.autoOpenExportFolder) {
-        await window.electronAPI.invoke('open-folder', { folderPath: res.outputFolder });
+        await electronAPI().invoke('open-folder', { folderPath: res.outputFolder });
       }
     } else {
       setUnpackStatus({ ok: false, text: `✗ ${res.error}` });
@@ -92,13 +93,13 @@ export default function ScmapTool({ settings }) {
     if (packing) return;
     setPacking(mapName);
     setPackStatus(null);
-    const res = await window.electronAPI.invoke('scmap-pack', { mapName, _caller: 'scmap-tab' });
+    const res = await electronAPI().invoke('scmap-pack', { mapName, _caller: 'scmap-tab' });
     if (res.success) {
       setPackStatus({ ok: true, text: `✓ ${res.outputPath} (${(res.bytes / 1024).toFixed(1)} KB)` });
       loadMaps();
       if (settings?.autoOpenExportFolder && res.outputPath) {
         const folder = res.outputPath.replace(/[\\/][^\\/]+$/, '');
-        await window.electronAPI.invoke('open-folder', { folderPath: folder });
+        await electronAPI().invoke('open-folder', { folderPath: folder });
       }
     } else {
       setPackStatus({ ok: false, text: `✗ ${res.error}` });
@@ -108,12 +109,12 @@ export default function ScmapTool({ settings }) {
 
   // ── Open folder helper ────────────────────────────────────────────
   async function openFolder(path) {
-    await window.electronAPI.invoke('open-folder', { folderPath: path });
+    await electronAPI().invoke('open-folder', { folderPath: path });
   }
 
   // ── Pop out ───────────────────────────────────────────────────────
   async function popOut() {
-    await window.electronAPI.invoke('open-tool-window', { tool: 'scmap' });
+    await electronAPI().invoke('open-tool-window', { tool: 'scmap' });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────
@@ -174,12 +175,12 @@ export default function ScmapTool({ settings }) {
           <span>Based on</span>
           <a
             href="https://github.com/The-Balthazar/BrewMapTool"
-            onClick={e => { e.preventDefault(); window.electronAPI.invoke('open-external', 'https://github.com/The-Balthazar/BrewMapTool'); }}
+            onClick={e => { e.preventDefault(); electronAPI().invoke('open-external', 'https://github.com/The-Balthazar/BrewMapTool'); }}
           >BrewMapTool</a>
           <span>by</span>
           <a
             href="https://github.com/The-Balthazar"
-            onClick={e => { e.preventDefault(); window.electronAPI.invoke('open-external', 'https://github.com/The-Balthazar'); }}
+            onClick={e => { e.preventDefault(); electronAPI().invoke('open-external', 'https://github.com/The-Balthazar'); }}
           >The-Balthazar</a>
         </div>
       </div>

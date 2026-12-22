@@ -1,3 +1,4 @@
+import { electronAPI } from '../../../ipc';
 /**
  * load.js — turning a blueprint into something the scene can hold.
  *
@@ -11,7 +12,7 @@
  *   node-editor-load-texture    .dds → RGBA  (general-purpose despite the name)
  */
 
-const ipc = () => window.electronAPI;
+const ipc = () => electronAPI();
 
 /**
  * Does this shader treat the albedo's alpha as a cutout mask?

@@ -13,6 +13,7 @@ import {
   parseSaveLua, generateOptionsLua, generateScriptLua, generateTablesLua,
   ARMY_COLORS,
 } from './luaGenerators';
+import { electronAPI } from '../../../ipc';
 
 const SECTIONS = [
   { id: 'canvas', index: '01', label: 'Canvas', desc: 'Assign mass and hydrocarbon markers to armies on the map.' },
@@ -80,11 +81,11 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     const finalName     = /\.v\d{4}$/.test(name) ? name : name+'.v0001';
     const mapFolderPath = folder+'\\'+finalName;
 
-    window.electronAPI.invoke('list-dir',{dirPath:mapFolderPath}).then(async res=>{
+    electronAPI().invoke('list-dir',{dirPath:mapFolderPath}).then(async res=>{
       if (!res?.success) { setParsed(null); return; }
       const saveEntry = res.entries.find(e=>!e.isDirectory&&e.name.toLowerCase().endsWith('_save.lua'));
       if (!saveEntry) { setParsed(null); return; }
-      const fileRes = await window.electronAPI.invoke('read-file',{path:mapFolderPath+'\\'+saveEntry.name});
+      const fileRes = await electronAPI().invoke('read-file',{path:mapFolderPath+'\\'+saveEntry.name});
       if (fileRes?.success&&fileRes.content) { setParsed(parseSaveLua(fileRes.content)); setAssignments({}); }
       else setParsed(null);
     }).catch(()=>setParsed(null));
@@ -145,7 +146,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
 
     const writtenFiles = [`${baseName}_tables.lua`];
     const writes = [
-      window.electronAPI.invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_tables.lua`, content: tables }),
+      electronAPI().invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_tables.lua`, content: tables }),
     ];
 
     if (!tablesOnly) {
@@ -154,8 +155,8 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
       const script = generateScriptLua(finalName);
       writtenFiles.push(`${baseName}_options.lua`, `${baseName}_script.lua`);
       writes.push(
-        window.electronAPI.invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_options.lua`, content: options }),
-        window.electronAPI.invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_script.lua`,  content: script  }),
+        electronAPI().invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_options.lua`, content: options }),
+        electronAPI().invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_script.lua`,  content: script  }),
       );
     }
 
@@ -190,7 +191,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
         setAdaptiveMsg('');
 
         try {
-          const res = await window.electronAPI.invoke('make-map-adaptive', { mapFolder: mapFolderPath });
+          const res = await electronAPI().invoke('make-map-adaptive', { mapFolder: mapFolderPath });
 
           if (res?.alreadyAdaptive) {
             setAdaptiveStatus('already');

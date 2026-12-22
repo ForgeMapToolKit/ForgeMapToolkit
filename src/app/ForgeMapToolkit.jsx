@@ -12,6 +12,7 @@ import { renderTab, CHROMELESS_SECTIONS } from './tabRoutes.jsx';
 import { loadPersistedShared, persistShared, projectMapName } from './sharedState.js';
 import Footer from './footer/Footer.jsx';
 import './ForgeMapToolkit.css';
+import { electronAPI } from '../ipc';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // LIBRARY CONTEXT
@@ -66,7 +67,7 @@ const ForgeMapToolkit = () => {
   const [scanCounts, setScanCounts] = useState(null);
 
   useEffect(() => {
-    window.electronAPI.invoke('settings-get-version').then(v => setAppVersion(v)).catch(() => {});
+    electronAPI().invoke('settings-get-version').then(v => setAppVersion(v)).catch(() => {});
   }, []);
 
   // Interface theme — single source of truth lives on <html data-theme>, read
@@ -78,33 +79,33 @@ const ForgeMapToolkit = () => {
   }, [settings?.colorTheme]);
 
   useEffect(() => {
-    window.electronAPI.invoke('settings-load').then(s => {
+    electronAPI().invoke('settings-load').then(s => {
       setSettings(s);
       if (s.firstRun) setShowFirstRun(true);
       else if (s.startTab) setActiveSection(s.startTab);
     });
 
-    window.electronAPI.invoke('library-load').then(data => {
+    electronAPI().invoke('library-load').then(data => {
       setLibrary({ emitters: data.emitters, props: data.props, units: data.units, scanned: data.scanned });
     });
 
-window.electronAPI.invoke('check-update').then(res => {
+electronAPI().invoke('check-update').then(res => {
   if (res?.latestVersion && res?.currentVersion) {
     const parse = s => s.split('.').map(Number).reduce((a, n, i) => a + n * Math.pow(1000, 2 - i), 0);
     if (parse(res.latestVersion) > parse(res.currentVersion)) setUpdateInfo(res);
   }
 }).catch(() => {});
 
-    window.electronAPI.on('library-scan-started', () => {
+    electronAPI().on('library-scan-started', () => {
       setScanning(true);
       setScanCounts(null);
     });
 
-    window.electronAPI.on('library-scan-complete', (event, result) => {
+    electronAPI().on('library-scan-complete', (event, result) => {
       setScanning(false);
       if (result.success) {
         setScanCounts(result.counts);
-        window.electronAPI.invoke('library-load').then(data => {
+        electronAPI().invoke('library-load').then(data => {
           setLibrary({ emitters: data.emitters, props: data.props, units: data.units, scanned: true });
         });
         setTimeout(() => setScanCounts(null), 4000);
@@ -112,19 +113,19 @@ window.electronAPI.invoke('check-update').then(res => {
     });
 
     return () => {
-      window.electronAPI.removeAllListeners('library-scan-started');
-      window.electronAPI.removeAllListeners('library-scan-complete');
+      electronAPI().removeAllListeners('library-scan-started');
+      electronAPI().removeAllListeners('library-scan-complete');
     };
   }, []);
 
   const reloadLibrary = async () => {
-    const data = await window.electronAPI.invoke('library-load');
+    const data = await electronAPI().invoke('library-load');
     setLibrary({ emitters: data.emitters, props: data.props, units: data.units, scanned: data.scanned });
   };
 
   const handleFirstRunSkip = async () => {
-    const s = await window.electronAPI.invoke('settings-load');
-    await window.electronAPI.invoke('settings-save', { ...s, firstRun: false });
+    const s = await electronAPI().invoke('settings-load');
+    await electronAPI().invoke('settings-save', { ...s, firstRun: false });
     setShowFirstRun(false);
   };
 

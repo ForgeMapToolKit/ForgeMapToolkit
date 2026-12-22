@@ -35,8 +35,9 @@ import FloatingTreesFindings from './Findings.jsx';
 import FloatingTreesPlacements from './Placements.jsx';
 import FloatingTreesRelocate from './Relocate.jsx';
 import FloatingTreesReport from './Report.jsx';
+import { electronAPI } from '../../../ipc';
 
-const api = () => window.electronAPI;
+const api = () => electronAPI();
 
 // The scan discards anything under this, and the tolerance slider is clamped to
 // it — a slider that could ask for detail the scan threw away would undercount

@@ -23,6 +23,7 @@ import '../../../design-system/index.css';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import './Contributions.css';
 import { ContributionsHelp, ContributionsHelpButton } from './Help.jsx';
+import { electronAPI } from '../../../ipc';
 
 // ── File → base64 ─────────────────────────────────────────────────────────────
 function readBase64(file) {
@@ -61,7 +62,7 @@ function notifyGH()      { _ghListeners.forEach(fn => fn()); }
 async function loadGitHubData(force = false) {
   if (_ghLoaded && !force) return;
   try {
-    const res = await window.electronAPI.invoke('contrib-load-github-data', { force });
+    const res = await electronAPI().invoke('contrib-load-github-data', { force });
     if (res) {
       _ghContributors = res.contributors || [];
       _ghAssets       = res.assets       || [];
@@ -1162,7 +1163,7 @@ function AssetDetailModal({ asset, contributors, onClose, onNavigateTab, autoSwi
     const key = subItemFilter || '__all__';
     setDownloading(d => ({ ...d, [key]: 'pending' }));
     try {
-      const res = await window.electronAPI.invoke('contrib-download-asset', { folder, assetName, subItemFilter });
+      const res = await electronAPI().invoke('contrib-download-asset', { folder, assetName, subItemFilter });
       setDownloading(d => ({ ...d, [key]: res?.success ? 'done' : 'error' }));
     } catch (_) { setDownloading(d => ({ ...d, [key]: 'error' })); }
   }
@@ -1274,7 +1275,7 @@ function useDownloadAssets({ onNavigateTab }) {
   const [autoSwitch, setAutoSwitch] = useState(true);
 
   useEffect(() => {
-    window.electronAPI.invoke('settings-load').then(s => {
+    electronAPI().invoke('settings-load').then(s => {
       setAutoSwitch(s?.contribSkyboxAutoSwitch !== false);
     });
   }, []);
@@ -1397,7 +1398,7 @@ function useUploadSection({ authState, onConnectGitHub, onDisconnectGitHub }) {
     if (!canSubmit) return;
     setSubmitting(true);
     try {
-      const result = await window.electronAPI.invoke('submit-contribution-pr', {
+      const result = await electronAPI().invoke('submit-contribution-pr', {
         useGitHubAuth: isConnected,
         contributorName: effectiveUsername,
         assetType,
@@ -1506,7 +1507,7 @@ export default function ContributionsTab({ onNavigateTab }) {
   const totalApproved = contributors.reduce((s, c) => s + c.approved, 0);
 
   useEffect(() => {
-    window.electronAPI.invoke('github-auth-status').then(res => {
+    electronAPI().invoke('github-auth-status').then(res => {
       if (res?.connected) setAuthState({ status: 'connected', username: res.username, avatarUrl: res.avatarUrl || null });
     });
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
@@ -1515,13 +1516,13 @@ export default function ContributionsTab({ onNavigateTab }) {
   const handleConnect = async () => {
     if (authState?.status === 'polling') return;
     if (pollRef.current) clearInterval(pollRef.current);
-    const result = await window.electronAPI.invoke('github-auth-start');
+    const result = await electronAPI().invoke('github-auth-start');
     if (result?.error) { console.error('[contrib] auth-start failed:', result.error); return; }
     setAuthState({ status: 'polling', code: result.user_code });
     const startPolling = (intervalMs) => {
       if (pollRef.current) clearInterval(pollRef.current);
       pollRef.current = setInterval(async () => {
-        const res = await window.electronAPI.invoke('github-auth-poll');
+        const res = await electronAPI().invoke('github-auth-poll');
         if (res?.confirmed) {
           clearInterval(pollRef.current);
           pollRef.current = null;
@@ -1541,7 +1542,7 @@ export default function ContributionsTab({ onNavigateTab }) {
 
   const handleDisconnect = () => {
     if (pollRef.current) clearInterval(pollRef.current);
-    window.electronAPI.invoke('github-auth-logout');
+    electronAPI().invoke('github-auth-logout');
     setAuthState(null);
   };
 

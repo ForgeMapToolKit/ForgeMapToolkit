@@ -29,6 +29,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Dropdown } from '../../entity-panel/EntityPanel.jsx';
 import './sections.css';
+import { electronAPI } from '../../../../ipc';
 
 const FREQUENCY_OPTIONS = [
   { id: 'always',    label: 'Every time' },
@@ -99,10 +100,10 @@ function buildDiscordMessage({ form, toolName, contextLabel, mapContext, discord
 
 async function openLogFolder() {
   try {
-    const logPath = await window.electronAPI.invoke('get-log-file-path');
+    const logPath = await electronAPI().invoke('get-log-file-path');
     if (!logPath) return;
     const folderPath = logPath.replace(/[\\/][^\\/]*$/, '');
-    await window.electronAPI.invoke('open-folder', { folderPath });
+    await electronAPI().invoke('open-folder', { folderPath });
   } catch (_) { /* best-effort — a closed folder is not worth blocking the report on */ }
 }
 
@@ -152,7 +153,7 @@ export default function TroubleshootSection({
     setSubmit({ status: 'working', message: '', links: [] });
 
     let appVersion = '—';
-    try { appVersion = await window.electronAPI.invoke('settings-get-version'); } catch (_) {}
+    try { appVersion = await electronAPI().invoke('settings-get-version'); } catch (_) {}
     const os = (typeof navigator !== 'undefined' && navigator.userAgent.match(/\(([^)]+)\)/)?.[1]) || 'unknown OS';
 
     const title = buildTitle(form, toolName);
@@ -161,11 +162,11 @@ export default function TroubleshootSection({
       const body = buildIssueBody({ form, toolName, contextLabel, mapContext, appVersion, os });
 
       let auth = { connected: false };
-      try { auth = await window.electronAPI.invoke('github-auth-status'); } catch (_) {}
+      try { auth = await electronAPI().invoke('github-auth-status'); } catch (_) {}
 
       if (auth.connected) {
         let res = { success: false };
-        try { res = await window.electronAPI.invoke('github-create-issue', { title, body }); } catch (e) { res = { success: false, error: e.message }; }
+        try { res = await electronAPI().invoke('github-create-issue', { title, body }); } catch (e) { res = { success: false, error: e.message }; }
 
         if (res.success) {
           await openLogFolder();
@@ -179,8 +180,8 @@ export default function TroubleshootSection({
         }
       } else {
         const url = `https://github.com/${repoSlug}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-        try { await window.electronAPI.invoke('open-external', url); } catch (_) {}
-        try { await window.electronAPI.invoke('clipboard-write-text', `${title}\n\n${body}`); } catch (_) {}
+        try { await electronAPI().invoke('open-external', url); } catch (_) {}
+        try { await electronAPI().invoke('clipboard-write-text', `${title}\n\n${body}`); } catch (_) {}
         await openLogFolder();
         setSubmit({
           status: 'success',
@@ -190,7 +191,7 @@ export default function TroubleshootSection({
       }
     } else {
       const message = buildDiscordMessage({ form, toolName, contextLabel, mapContext, discordHandle });
-      try { await window.electronAPI.invoke('clipboard-write-text', message); } catch (_) {}
+      try { await electronAPI().invoke('clipboard-write-text', message); } catch (_) {}
       await openLogFolder();
       setSubmit({
         status: 'success',
@@ -394,7 +395,7 @@ export default function TroubleshootSection({
                       type="button"
                       key={l.url}
                       className="ctrl-btn-add"
-                      onClick={() => window.electronAPI.invoke('open-external', l.url)}
+                      onClick={() => electronAPI().invoke('open-external', l.url)}
                     >
                       {l.label}
                     </button>

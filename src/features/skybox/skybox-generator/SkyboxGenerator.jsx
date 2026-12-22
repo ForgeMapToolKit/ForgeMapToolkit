@@ -48,6 +48,7 @@ import {
   defaultPlanet,
   defaultCirrusLayer,
 } from './utils.js';
+import { electronAPI } from '../../../ipc';
 
 // ─────────────────────────────────────────────────────────────────
 const ASSETS_RAW = 'https://raw.githubusercontent.com/ForgeMapToolKit/ForgeMapToolkit-Assets/main';
@@ -210,7 +211,7 @@ const SkyboxGeneratorTab = ({
 
   // ── Custom presets aus history laden ─────────────────────────
   useEffect(() => {
-    window.electronAPI.invoke('history-load').then(res => {
+    electronAPI().invoke('history-load').then(res => {
       const saved = res?.data?.cirrusCustomPresets;
       if (Array.isArray(saved) && saved.length) setCustomPresets(saved);
     }).catch(() => {});
@@ -219,9 +220,9 @@ const SkyboxGeneratorTab = ({
 
   useEffect(() => {
     if (!customPresets.length) return;
-    window.electronAPI.invoke('history-load').then(res => {
+    electronAPI().invoke('history-load').then(res => {
       const base = res?.data || {};
-      window.electronAPI.invoke('history-save',
+      electronAPI().invoke('history-save',
         { data: { ...base, cirrusCustomPresets: customPresets } }).catch(() => {});
     }).catch(() => {});
   }, [customPresets]);
@@ -238,7 +239,7 @@ const SkyboxGeneratorTab = ({
 
   // Abonniere State-Updates vom Main Process
   useEffect(() => {
-    const unsub = window.electronAPI.on('bridge-state-changed', ({ state, loadedMap }) => {
+    const unsub = electronAPI().on('bridge-state-changed', ({ state, loadedMap }) => {
       bridgeStateRef.current = state;
       setBridgeState(state);
       setBridgeLoadedMap(loadedMap ?? '');
@@ -261,7 +262,7 @@ const SkyboxGeneratorTab = ({
       parseInt(zenithColor.slice(3,5), 16) / 255,
       parseInt(zenithColor.slice(5,7), 16) / 255,
     ];
-    window.electronAPI.invoke('bridge-send-snapshot', {
+    electronAPI().invoke('bridge-send-snapshot', {
       mapName,
       payload: {
         subtractHeight:     parseFloat(subtractHeight)  || 1.2566,
@@ -280,11 +281,11 @@ const SkyboxGeneratorTab = ({
   const onBridgeConnect = useCallback(() => {
     console.log('[Bridge UI] Connect geklickt, mapName =', JSON.stringify(mapName));
     if (!mapName?.trim()) return;
-    window.electronAPI.invoke('bridge-connect', { mapName: mapName.trim() }).catch(() => {});
+    electronAPI().invoke('bridge-connect', { mapName: mapName.trim() }).catch(() => {});
   }, [mapName]);
 
   const onBridgeDisconnect = useCallback(() => {
-    window.electronAPI.invoke('bridge-disconnect').catch(() => {});
+    electronAPI().invoke('bridge-disconnect').catch(() => {});
   }, []);
  
 
@@ -351,10 +352,10 @@ const SkyboxGeneratorTab = ({
   const onDeleteCustomPreset = useCallback((id) => {
     setCustomPresets(ps => ps.filter(p => p.id !== id));
     if (activePresetId === id) setActivePresetId(null);
-    window.electronAPI.invoke('history-load').then(res => {
+    electronAPI().invoke('history-load').then(res => {
       const base = res?.data || {};
       const updated = (base.cirrusCustomPresets || []).filter(p => p.id !== id);
-      window.electronAPI.invoke('history-save',
+      electronAPI().invoke('history-save',
         { data: { ...base, cirrusCustomPresets: updated } }).catch(() => {});
     }).catch(() => {});
   }, [activePresetId, setActivePresetId, setCustomPresets]);
@@ -405,7 +406,7 @@ const SkyboxGeneratorTab = ({
       const content    = generateSkyboxJson({ mapSize, horizonHeight, horizonColor, zenithColor,
         zenithHeight, subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
         cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets, scale });
-      const dirEntries = await window.electronAPI.invoke('list-dir', { dirPath: mapFolderPath });
+      const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
       let maxIdx = 0, hasSingle = false;
       for (const e of (dirEntries?.entries || [])) {
         if (e.name === 'skybox_export.scmskybox') hasSingle = true;
@@ -432,15 +433,15 @@ const SkyboxGeneratorTab = ({
     const finalName     = /\.v\d{4}$/.test(mapName.trim()) ? mapName.trim() : mapName.trim() + '.v0001';
     const mapFolderPath = `${mapsFolder}\\${finalName}`;
     try {
-      const dirEntries = await window.electronAPI.invoke('list-dir', { dirPath: mapFolderPath });
+      const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
       if (!dirEntries?.success) throw new Error('Map folder unreadable.');
       const scmapEntry = dirEntries.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
       if (!scmapEntry) throw new Error(`No .scmap in ${mapFolderPath}`);
       const scmapPath    = `${mapFolderPath}\\${scmapEntry.name}`;
-      const unpackRes    = await window.electronAPI.invoke('scmap-unpack', { scmapPath });
+      const unpackRes    = await electronAPI().invoke('scmap-unpack', { scmapPath });
       if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
       const unpackedFolder = unpackRes.outputFolder;
-      const snapBefore   = (await window.electronAPI.invoke('scmap-snapshot-folder',
+      const snapBefore   = (await electronAPI().invoke('scmap-snapshot-folder',
         { folderPath: unpackedFolder }))?.snapshot ?? null;
       const dataLuaPath   = `${unpackedFolder}\\data.lua`;
       const dataLuaBefore = await readFile(dataLuaPath);
@@ -466,17 +467,17 @@ const SkyboxGeneratorTab = ({
       dataLua = dataLua.replace(/(\bversion\s*=\s*)(\d+)(\s*,)/, (m, pre, num, post) =>
         parseInt(num, 10) !== 60 ? `${pre}60${post}` : m);
       await writeFile(dataLuaPath, dataLua);
-      const snapAfter  = (await window.electronAPI.invoke('scmap-snapshot-folder',
+      const snapAfter  = (await electronAPI().invoke('scmap-snapshot-folder',
         { folderPath: unpackedFolder }))?.snapshot ?? null;
       if (snapBefore && snapAfter) onRecordSnapshot('skybox-generator', finalName, snapBefore, snapAfter);
       const mapNameForPack = unpackedFolder.split(/[\\/]/).pop();
-      const packRes  = await window.electronAPI.invoke('scmap-pack', { mapName: mapNameForPack });
+      const packRes  = await electronAPI().invoke('scmap-pack', { mapName: mapNameForPack });
       if (!packRes.success) throw new Error(`Pack failed: ${packRes.error}`);
-      const copyRes  = await window.electronAPI.invoke('copy-file', { src: packRes.outputPath, dest: scmapPath });
+      const copyRes  = await electronAPI().invoke('copy-file', { src: packRes.outputPath, dest: scmapPath });
       if (!copyRes?.success) throw new Error('Repack copy failed.');
-      const currentSettings = await window.electronAPI.invoke('settings-load');
+      const currentSettings = await electronAPI().invoke('settings-load');
       if (currentSettings?.autoOpenExportFolder)
-        await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+        await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
       await luxuryAlert('✓ Skybox injected into .scmap', 'Injected', 'success');
     } catch (e) {
       console.error('[onInjectSkybox]', e);
@@ -568,8 +569,8 @@ const SkyboxGeneratorTab = ({
     const isDds = file.name.toLowerCase().endsWith('.dds');
     if (isDds) {
       try {
-        const filePath = window.electronAPI.getPathForFile(file);
-        const result = await window.electronAPI.invoke('dds-to-dataurl', { filePath });
+        const filePath = electronAPI().getPathForFile(file);
+        const result = await electronAPI().invoke('dds-to-dataurl', { filePath });
         if (!result?.success) { await luxuryAlert('DDS load failed: ' + (result?.error || ''), 'DDS Load Failed', 'error'); return; }
         const img = new Image();
         img.onload = () => { setPreviewImage(img); setPreviewImageData(result.dataUrl); };

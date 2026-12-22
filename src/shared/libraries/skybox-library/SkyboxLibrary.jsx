@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import '../../../design-system/index.css';
 import './SkyboxLibrary.css';
+import { electronAPI } from '../../../ipc';
 
 const UV_COLORS = ['#ff4444','#44ff44','#4444ff','#ffff44','#ff44ff','#44ffff','#ff8844','#88ff44'];
 
@@ -21,13 +22,13 @@ const toHex = (c) => {
 export async function fetchSkyboxLibrary({ forceRefresh = false } = {}) {
   if (!forceRefresh) {
     // Try disk cache first — fast, no network, no rate limit
-    const cached = await window.electronAPI.invoke('skybox-library-load');
+    const cached = await electronAPI().invoke('skybox-library-load');
     if (cached?.cached && !cached.stale) {
       return cached.categories;
     }
   }
   // Cache missing, stale, or forceRefresh — fetch from GitHub in main process
-  const result = await window.electronAPI.invoke('skybox-library-fetch');
+  const result = await electronAPI().invoke('skybox-library-fetch');
   if (!result.success) throw new Error(result.error || 'skybox-library-fetch failed');
   return result.categories;
 }

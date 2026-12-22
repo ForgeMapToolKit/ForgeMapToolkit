@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
 import './TextureEditor.css';
 import { DEFAULT_ADJUSTMENTS, adjHasChanges } from './adjustments';
+import { electronAPI } from '../../ipc';
 
 const MAX_PREVIEW_PX = 512; 
 
@@ -8,7 +9,7 @@ async function loadPreviewUrlToCanvas(previewUrl) {
   let src = previewUrl;
   if (previewUrl.toLowerCase().endsWith('.dds')) {
     const filePath = previewUrl.replace(/^file:\/+/, '').replace(/\//g, '\\');
-    const result = await window.electronAPI.invoke('dds-to-dataurl', { filePath });
+    const result = await electronAPI().invoke('dds-to-dataurl', { filePath });
     if (!result?.success) return null;
     src = result.dataUrl;
   }

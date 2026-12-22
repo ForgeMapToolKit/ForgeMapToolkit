@@ -1,8 +1,9 @@
+import { electronAPI } from '../../ipc';
 // ── Shared Electron/IPC file helpers for the placement tabs ──────────────────────
-// All functions run in the renderer and use the global `window.electronAPI` bridge,
+// All functions run in the renderer and use the global `electronAPI()` bridge,
 // exactly like the inline helpers they replace in the Emitter / Props / Wreckage tabs.
 
-const api = () => window.electronAPI;
+const api = () => electronAPI();
 
 /** Create a directory (throws on failure). */
 export const ensureDir = async (dirPath) => {

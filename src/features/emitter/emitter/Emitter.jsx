@@ -31,6 +31,7 @@ import { EmitterHelp, EmitterHelpButton } from './Help.jsx';
 import EmitterConfiguration from './Configuration.jsx';
 import EmitterEmitters      from './Emitters.jsx';
 import EmitterExport        from './Export.jsx';
+import { electronAPI } from '../../../ipc';
 
 // ── Defaults ──────────────────────────────────────────────────────────────────
 
@@ -344,7 +345,7 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
   const resolveEmitterPath = (pi, value) => {
     if (!value.trim().toLowerCase().endsWith('_prop.bp')) return;
-    window.electronAPI.invoke('resolve-prop-to-emit', { propGamePath: value.trim() }).then(res => {
+    electronAPI().invoke('resolve-prop-to-emit', { propGamePath: value.trim() }).then(res => {
       if (res?.success && res.emitPath) {
         setEmitterPaths(prev => prev.map((p, j) => j === pi ? res.emitPath : p));
       }
@@ -431,7 +432,7 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
         if (!srcAbsolute) continue;
         const bpFileName = rawPath.replace(/\\/g, '/').split('/').pop();
         const dest       = `${emitterDestDir}\\${bpFileName}`;
-        await window.electronAPI.invoke('copy-file', { src: srcAbsolute, dest });
+        await electronAPI().invoke('copy-file', { src: srcAbsolute, dest });
       }
 
       const propsLuaEntries = [];
@@ -602,9 +603,9 @@ TypeClass = ${pairName}`;
         await writeReadme(`${mapFolderPath}\\Emitter_Generation_README.txt`, readmeContent);
       }
 
-      const currentSettings = await window.electronAPI.invoke('settings-load');
+      const currentSettings = await electronAPI().invoke('settings-load');
       if (currentSettings?.autoOpenExportFolder) {
-        await window.electronAPI.invoke('open-folder', { folderPath: mapFolderPath });
+        await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
       }
 
       let emSuccessMsg = `✓ ${propsLuaEntries.length} emitter placements generated!\n\nFiles:\n${mapFolderPath}\\env\\props\\emitter\\plain\\`;
@@ -662,7 +663,7 @@ TypeClass = ${pairName}`;
 
     newPaths.forEach((p) => {
       if (p.trim().toLowerCase().endsWith('_prop.bp')) {
-        window.electronAPI.invoke('resolve-prop-to-emit', { propGamePath: p.trim() }).then(res => {
+        electronAPI().invoke('resolve-prop-to-emit', { propGamePath: p.trim() }).then(res => {
           if (res?.success && res.emitPath) {
             setEmitterPaths(prev => prev.map(ep => ep === p ? res.emitPath : ep));
           }

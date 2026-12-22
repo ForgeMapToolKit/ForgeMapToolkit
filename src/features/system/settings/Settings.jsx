@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import '../../../design-system/index.css';
 import './Settings.css';
+import { electronAPI } from '../../../ipc';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const TAB_OPTIONS = [
@@ -217,7 +218,7 @@ const ChipSelector = ({ options, value, onChange }) => (
 
 const PathField = ({ label, sublabel, value, onChange, pickerTitle, optional = false }) => {
   const pick = async () => {
-    const res = await window.electronAPI.invoke('settings-pick-folder', { title: pickerTitle || label });
+    const res = await electronAPI().invoke('settings-pick-folder', { title: pickerTitle || label });
     if (res.success) onChange(res.path);
   };
   const isSet = value && value.trim().length > 3;
@@ -250,7 +251,7 @@ const PathField = ({ label, sublabel, value, onChange, pickerTitle, optional = f
 
 const FileField = ({ label, sublabel, value, onChange, pickerTitle, filter, optional = false }) => {
   const pick = async () => {
-    const res = await window.electronAPI.invoke('settings-pick-file', {
+    const res = await electronAPI().invoke('settings-pick-file', {
       title:   pickerTitle || label,
       filters: filter || [{ name: 'Executable', extensions: ['exe'] }],
     });
@@ -326,7 +327,7 @@ const NumericInput = ({ value, onChange, min, max, step, className }) => {
   );
 };
 
-const openLogWindow = () => window.electronAPI.invoke('open-log-window');
+const openLogWindow = () => electronAPI().invoke('open-log-window');
 
 // ─── Factory Reset button (needs confirm) ────────────────────────────────────
 function FactoryResetButton() {
@@ -342,7 +343,7 @@ function FactoryResetButton() {
       <div className="st-factory-actions">
         <button className="ctrl-btn-meta" onClick={() => setConfirm(false)}>Cancel</button>
         <button className="ctrl-btn-danger is-confirm" onClick={async () => {
-          await window.electronAPI.invoke('settings-save', { ...SETTINGS_DEFAULTS, ...DEFAULT_PATHS, firstRun: true });
+          await electronAPI().invoke('settings-save', { ...SETTINGS_DEFAULTS, ...DEFAULT_PATHS, firstRun: true });
           window.location.reload();
         }}>Confirm Reset</button>
       </div>
@@ -365,8 +366,8 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
     if (!canScan) return;
     setScanStatus('scanning');
     try {
-      await window.electronAPI.invoke('settings-save', { ...settings, firstRun: false });
-      const res = await window.electronAPI.invoke('library-scan');
+      await electronAPI().invoke('settings-save', { ...settings, firstRun: false });
+      const res = await electronAPI().invoke('library-scan');
       if (res.success) {
         setScanStatus({ emitters: res.counts.emitters, blueprints: res.counts.props, units: res.counts.units });
       } else {
@@ -589,8 +590,8 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
               disabled={runBusy}
               onClick={async () => {
                 setRunBusy(true);
-                await window.electronAPI.invoke('autosave-run-now');
-                const updated = await window.electronAPI.invoke('settings-load');
+                await electronAPI().invoke('autosave-run-now');
+                const updated = await electronAPI().invoke('settings-load');
                 set('autosaveLastRun', updated.autosaveLastRun);
                 setRunBusy(false);
               }}
@@ -926,7 +927,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
               key={c.id}
               className={`stc-donate-tile${live ? '' : ' is-pending'}`}
               style={{ '--don-color': c.color, '--don-i': i }}
-              onClick={live ? () => window.electronAPI.invoke('open-external', c.url) : undefined}
+              onClick={live ? () => electronAPI().invoke('open-external', c.url) : undefined}
               disabled={!live}
             >
               <div className="stc-donate-tick" aria-hidden="true" />
@@ -1122,12 +1123,12 @@ const SettingsTab = ({ onSave, compact = false }) => {
   });
 
   useEffect(() => {
-    window.electronAPI.invoke('settings-load').then(s => {
+    electronAPI().invoke('settings-load').then(s => {
       const loaded = applyDefaultPaths(s);
       setSettings(loaded);
       setBaseline(loaded);
     });
-    window.electronAPI.invoke('settings-get-version').then(v => setVersion(v));
+    electronAPI().invoke('settings-get-version').then(v => setVersion(v));
   }, []);
 
   // Boot: rail extends once with labels printed, then retracts.
@@ -1137,7 +1138,7 @@ const SettingsTab = ({ onSave, compact = false }) => {
   }, []);
 
   useEffect(() => {
-    if (settings?.logLevel) window.electronAPI.send('set-log-level', settings.logLevel);
+    if (settings?.logLevel) electronAPI().send('set-log-level', settings.logLevel);
   }, [settings?.logLevel]);
 
   // Live preview — theme flips instantly as the chip is toggled, independent
@@ -1164,7 +1165,7 @@ const SettingsTab = ({ onSave, compact = false }) => {
 
   const handleCommit = async () => {
     const updated = { ...settings, firstRun: false };
-    await window.electronAPI.invoke('settings-save', updated);
+    await electronAPI().invoke('settings-save', updated);
     setBaseline(updated);
     setSaved(true);
     setTimeout(() => setSaved(false), 2400);
@@ -1183,7 +1184,7 @@ const SettingsTab = ({ onSave, compact = false }) => {
 
   const handleCheckUpdate = async () => {
     setUpdateInfo('checking');
-    setUpdateInfo(await window.electronAPI.invoke('check-update'));
+    setUpdateInfo(await electronAPI().invoke('check-update'));
   };
 
   const currentSection = SECTIONS.find(s => s.id === activeSection);
@@ -1248,7 +1249,7 @@ const SettingsTab = ({ onSave, compact = false }) => {
           <div className="st-update-banner">
             <span>Update v{updateInfo.latestVersion} available</span>
             <button className="ctrl-btn-add"
-              onClick={() => window.electronAPI.invoke('open-external', updateInfo.downloadUrl)}>
+              onClick={() => electronAPI().invoke('open-external', updateInfo.downloadUrl)}>
               Download →
             </button>
           </div>

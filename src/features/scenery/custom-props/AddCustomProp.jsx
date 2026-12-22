@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './AddCustomProp.css';
 import { luxuryAlert } from '../../../design-system/components/notifications/notifications';
 import { DropSlot, ToggleSwitch } from '../../../design-system/components/entity-panel/EntityPanel';
+import { electronAPI } from '../../../ipc';
 
 // ── Defaults ──────────────────────────────────────────────────────────────────
 const DEFAULT_TREE = {
@@ -314,7 +315,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
 
   // Apply defaultPropType from settings on mount
   useEffect(() => {
-    window.electronAPI.invoke('settings-load').then(s => {
+    electronAPI().invoke('settings-load').then(s => {
       if (s?.defaultPropType) setPropType(s.defaultPropType);
     }).catch(() => {});
   }, []);
@@ -569,7 +570,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
             }
           }
 
-          const res = await window.electronAPI.invoke('save-custom-prop-folder', {
+          const res = await electronAPI().invoke('save-custom-prop-folder', {
             propName: folderName,
             propType: folderProps[0]?.propType || propType,
             files: sharedFiles,
@@ -592,7 +593,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
             for (const f of [...prop.scmFiles, ...prop.texFiles]) {
               propFiles[f.name] = { name: f.name, data: await readBase64(f), encoding: 'base64' };
             }
-            const res = await window.electronAPI.invoke('save-custom-prop-folder', {
+            const res = await electronAPI().invoke('save-custom-prop-folder', {
               propName: prop.name, propType: prop.propType, files: propFiles,
             });
             if (res?.success) results.push({ prop, result: res });
@@ -620,7 +621,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
           filePayloads[relPath] = { name: relPath, data: await readBase64(file), encoding: 'base64' };
         }
       }
-      const result = await window.electronAPI.invoke('save-custom-prop-folder', { propName: folderName, propType, files: filePayloads });
+      const result = await electronAPI().invoke('save-custom-prop-folder', { propName: folderName, propType, files: filePayloads });
       if (!result?.success) throw new Error(result?.error || 'Save failed');
       onSaved?.({ savedCount: 1, folderName });
       onClose();
@@ -648,7 +649,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
         encoding: 'utf8',
       };
 
-      const result = await window.electronAPI.invoke('save-custom-prop', { propName, propType, files });
+      const result = await electronAPI().invoke('save-custom-prop', { propName, propType, files });
       if (!result?.success) throw new Error(result?.error || 'Save failed');
       onSaved?.({ savedCount: 1, folderName: propName });
       onClose();

@@ -11,6 +11,7 @@ import ConverterConfiguration from './Configuration.jsx';
 import ConverterOutput from './Output.jsx';
 import ConverterChanges from './Changes.jsx';
 import { VERSIONS, versionMeta } from './versions.js';
+import { electronAPI } from '../../../ipc';
 
 /**
  * Version Converter — rewrite a map's .scmap into another format version.
@@ -70,7 +71,7 @@ const VersionConverterTab = ({ settings, shared = {}, onSharedChange = () => {} 
     let cancelled = false;
     const mapFolderPath = folder + '\\' + finalizeMapName(name);
 
-    window.electronAPI
+    electronAPI()
       .invoke('mr-find-scmap', { mapFolder: mapFolderPath })
       .then(async (res) => {
         if (cancelled) return;
@@ -81,7 +82,7 @@ const VersionConverterTab = ({ settings, shared = {}, onSharedChange = () => {} 
           return;
         }
         setScmapPath(res.scmapPath);
-        const info = await window.electronAPI.invoke('scmapv-inspect', { scmapPath: res.scmapPath });
+        const info = await electronAPI().invoke('scmapv-inspect', { scmapPath: res.scmapPath });
         if (cancelled) return;
         setScmapError(info?.success ? (info.error ?? null) : (info?.error || 'Cannot read the map header.'));
         setInspection(info?.success ? info : null);
@@ -111,7 +112,7 @@ const VersionConverterTab = ({ settings, shared = {}, onSharedChange = () => {} 
     let cancelled = false;
     setPlanning(true);
 
-    window.electronAPI
+    electronAPI()
       .invoke('scmapv-plan', { scmapPath, targetVersion })
       .then(res => {
         if (cancelled) return;
@@ -196,7 +197,7 @@ const VersionConverterTab = ({ settings, shared = {}, onSharedChange = () => {} 
       let newVersionName  = null;
 
       if (createNewVersion) {
-        const dup = await window.electronAPI.invoke('mr-duplicate-map-version', { mapFolder });
+        const dup = await electronAPI().invoke('mr-duplicate-map-version', { mapFolder });
         if (!dup.success) throw new Error(dup.error);
         activeMapFolder = dup.newMapFolder;
         newVersionName  = dup.newVersionName;
@@ -204,10 +205,10 @@ const VersionConverterTab = ({ settings, shared = {}, onSharedChange = () => {} 
 
       // The duplicate has its own .scmap, so the path is resolved again rather
       // than reusing the one the inspection found in the original folder.
-      const find = await window.electronAPI.invoke('mr-find-scmap', { mapFolder: activeMapFolder });
+      const find = await electronAPI().invoke('mr-find-scmap', { mapFolder: activeMapFolder });
       if (!find.success) throw new Error(find.error);
 
-      const res = await window.electronAPI.invoke('scmapv-convert', {
+      const res = await electronAPI().invoke('scmapv-convert', {
         scmapPath: find.scmapPath,
         targetVersion,
         // A fresh duplicate already is the backup; a second copy inside it would
@@ -217,7 +218,7 @@ const VersionConverterTab = ({ settings, shared = {}, onSharedChange = () => {} 
       if (!res.success) throw new Error(res.error);
 
       // The .scmap just changed size; bring the map's own manifest back in step.
-      await window.electronAPI.invoke('mr-refresh-checksums', { mapFolder: activeMapFolder });
+      await electronAPI().invoke('mr-refresh-checksums', { mapFolder: activeMapFolder });
 
       if (newVersionName) setMapName(newVersionName);
       else setInspection(prev => (prev ? { ...prev, version: targetVersion } : prev));

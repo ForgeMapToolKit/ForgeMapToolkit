@@ -16,28 +16,29 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import '../texture-editor/engine/nodes/index.js'; // side-effect: populate the registry
+import '../../../shared/texture-graph/engine/nodes/index.js'; // side-effect: populate the registry
 // Reuses the node-card/socket/wire vocabulary (.ne-*) that NodeGraph and
 // Inspector render — this pane never wears .node-editor-tab, so those rules
 // inherit --tab-color from .viewer3d-tab instead of the Texture Editor's own
 // accent. The toolbox markup written here uses its own .v3-palette-* rules
 // (Viewer3D.css), mirroring the editor's dock.
-import '../texture-editor/TextureEditor.css';
+import '../../../shared/texture-graph/TextureEditor.css';
 
-import { createGLContext } from '../texture-editor/engine/glContext.js';
-import { createEvaluator } from '../texture-editor/engine/evaluator.js';
-import { createTextureStore } from '../texture-editor/engine/textureStore.js';
-import { allNodeDefs, categoryColor, CATEGORY_ORDER } from '../texture-editor/engine/registry.js';
+import { createGLContext } from '../../../shared/texture-graph/engine/glContext.js';
+import { createEvaluator } from '../../../shared/texture-graph/engine/evaluator.js';
+import { createTextureStore } from '../../../shared/texture-graph/engine/textureStore.js';
+import { allNodeDefs, categoryColor, CATEGORY_ORDER } from '../../../shared/texture-graph/engine/registry.js';
 import {
   addNode, removeNode, removeNodes, setNodeParams, setNodePos, setNodePositions,
   setNodeLabel, setNodeBypass, connect, disconnect, findOutput,
-} from '../texture-editor/engine/graph.js';
-import { MODES, SOURCE_NODE_ID } from '../texture-editor/engine/modes.js';
-import { exportGraphToDds } from '../texture-editor/engine/exportDds.js';
+} from '../../../shared/texture-graph/engine/graph.js';
+import { MODES, SOURCE_NODE_ID } from '../../../shared/texture-graph/engine/modes.js';
+import { exportGraphToDds } from '../../../shared/texture-graph/engine/exportDds.js';
 
-import NodeGraph from '../texture-editor/ui/NodeGraph.jsx';
-import Inspector from '../texture-editor/ui/Inspector.jsx';
+import NodeGraph from '../../../shared/texture-graph/ui/NodeGraph.jsx';
+import Inspector from '../../../shared/texture-graph/ui/Inspector.jsx';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { electronAPI } from '../../../ipc';
 
 /** A fresh graph for this object: the propalbedo template, source path filled
  *  in and canvas sized to the object's own albedo when known. */
@@ -207,7 +208,7 @@ const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTex
     setStatus('Selecting folder…');
     let res;
     try {
-      res = await window.electronAPI.invoke('settings-pick-folder', { title: 'Export shaded texture to folder' });
+      res = await electronAPI().invoke('settings-pick-folder', { title: 'Export shaded texture to folder' });
     } catch { setStatus('⚠ folder picker unavailable'); return; }
     if (!res?.success || !res.path) { setStatus(''); return; }
     setStatus('Rendering + encoding…');

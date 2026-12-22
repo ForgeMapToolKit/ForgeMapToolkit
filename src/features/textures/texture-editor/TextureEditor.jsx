@@ -1,20 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback, useReducer } from 'react';
-import './TextureEditor.css';
-import './engine/nodes/index.js'; // side-effect: populate the registry
+import '../../../shared/texture-graph/TextureEditor.css';
+import '../../../shared/texture-graph/engine/nodes/index.js'; // side-effect: populate the registry
 
-import { createGLContext } from './engine/glContext.js';
-import { createEvaluator } from './engine/evaluator.js';
-import { createTextureStore } from './engine/textureStore.js';
-import { allNodeDefs, getNodeDef, hasNodeDef, categoryColor, CATEGORY_ORDER } from './engine/registry.js';
-import { addNode, removeNode, removeNodes, setNodeParams, setNodePos, setNodePositions, setNodeLabel, setNodeBypass, connect, disconnect, findOutput } from './engine/graph.js';
-import { MODES, MODE_LIST, DEFAULT_MODE } from './engine/modes.js';
-import { exportGraphToDds } from './engine/exportDds.js';
+import { createGLContext } from '../../../shared/texture-graph/engine/glContext.js';
+import { createEvaluator } from '../../../shared/texture-graph/engine/evaluator.js';
+import { createTextureStore } from '../../../shared/texture-graph/engine/textureStore.js';
+import { allNodeDefs, getNodeDef, hasNodeDef, categoryColor, CATEGORY_ORDER } from '../../../shared/texture-graph/engine/registry.js';
+import { addNode, removeNode, removeNodes, setNodeParams, setNodePos, setNodePositions, setNodeLabel, setNodeBypass, connect, disconnect, findOutput } from '../../../shared/texture-graph/engine/graph.js';
+import { MODES, MODE_LIST, DEFAULT_MODE } from '../../../shared/texture-graph/engine/modes.js';
+import { exportGraphToDds } from '../../../shared/texture-graph/engine/exportDds.js';
 
-import Viewport from './ui/Viewport.jsx';
-import NodeGraph from './ui/NodeGraph.jsx';
-import Inspector from './ui/Inspector.jsx';
-import NumberField from './ui/NumberField.jsx';
+import Viewport from '../../../shared/texture-graph/ui/Viewport.jsx';
+import NodeGraph from '../../../shared/texture-graph/ui/NodeGraph.jsx';
+import Inspector from '../../../shared/texture-graph/ui/Inspector.jsx';
+import NumberField from '../../../shared/texture-graph/ui/NumberField.jsx';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { electronAPI } from '../../../ipc';
 
 /**
  * TextureEditor — the tab parent. Route id stays `node-editor` (see below).
@@ -278,7 +279,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
 
   const refreshProjectList = useCallback(async () => {
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) return;
       const res = await api.invoke('node-editor-list-projects');
       setProjectList(res?.projects || []);
@@ -290,7 +291,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     if (!name) { setWorkspace(w => ({ ...w, projectName: null })); return; }
     setStatus('Opening project…');
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('projects need the desktop app');
       const res = await api.invoke('node-editor-load-project', { name });
       if (!res?.success) { setStatus(`⚠ ${res?.error || 'open failed'}`); return; }
@@ -311,7 +312,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     const name = newProjectName.trim();
     if (!name) return;
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('projects need the desktop app');
       const res = await api.invoke('node-editor-create-project', { name });
       if (!res?.success) { setStatus(`⚠ ${res?.error || 'create failed'}`); return; }
@@ -579,7 +580,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     if (!projectName) { downloadGraph(activeTab.label, activeTab.graph); setStatus('✓ Saved .fmtgraph'); return; }
     setStatus('Saving…');
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('project saves need the desktop app');
       const res = await api.invoke('node-editor-save-graph', { project: projectName, label: activeTab.label, graph: activeTab.graph });
       setStatus(res?.success ? `✓ Saved "${activeTab.label}" to ${projectName}` : `⚠ ${res?.error || 'save failed'}`);
@@ -592,7 +593,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     if (!projectName) return;
     setStatus('Saving all…');
     try {
-      const api = window.electronAPI;
+      const api = electronAPI();
       if (!api?.invoke) throw new Error('project saves need the desktop app');
       for (const t of tabs) {
         const res = await api.invoke('node-editor-save-graph', { project: projectName, label: t.label, graph: t.graph });
@@ -642,7 +643,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     const defaultPath = (mapsFolder && activeMap ? `${mapsFolder.replace(/[\\/]+$/, '')}\\${activeMap}` : mapsFolder) || undefined;
     let res;
     try {
-      res = await window.electronAPI.invoke('settings-pick-folder', { title: 'Export DDS to folder', defaultPath });
+      res = await electronAPI().invoke('settings-pick-folder', { title: 'Export DDS to folder', defaultPath });
     } catch { setStatus('⚠ folder picker unavailable'); return; }
     if (!res?.success || !res.path) { setStatus(''); return; }
 

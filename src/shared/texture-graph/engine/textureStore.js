@@ -1,3 +1,4 @@
+import { electronAPI } from '../../../ipc';
 /**
  * textureStore.js — async game-texture cache for source nodes.
  *
@@ -40,7 +41,7 @@ export function createTextureStore(ctx, onChange) {
 
     (async () => {
       try {
-        const api = typeof window !== 'undefined' && window.electronAPI;
+        const api = electronAPI();
         if (!api?.invoke) throw new Error('texture loading needs the desktop app');
         const res = await api.invoke('node-editor-load-texture', { texturePath, mapName });
         if (!res?.success) throw new Error(res?.error || 'load failed');
