@@ -22,6 +22,7 @@ import { usePresets } from '../../../shared/presets/usePresets.js';
 import TreesExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import { KEEP_AWAY_DEFAULTS, useKeepAwayZones, isKeptAway } from '../../../shared/map-logic/keepAway.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DEFAULT CARD CONSTANTS
@@ -108,6 +109,9 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   });
   const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
+  // Starts, mass points and the map's own props, kept clear of trees.
+  const [keepAway, setKeepAway] = usePersistentState(s, 'tm_keepAway', KEEP_AWAY_DEFAULTS, onSharedChange);
+  const keepAwayZones = useKeepAwayZones({ mapName, mapsFolderPath, settings, options: keepAway });
 
   // Real terrain elevation — read straight out of the .scmap binary so markers
   // get placed at their actual in-game height instead of the y=0 placeholder
@@ -332,6 +336,18 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       });
     }
     const currentMirror = mirrorModeValueRef.current;
+    // Keep Clear: a point goes only if it and its mirror image are both free,
+    // so the clearing does not break the symmetry.
+    if (keepAwayZones.length) {
+      const far = (o) => 2 * o + mapSizeNum;
+      const mirrorOf = (m) => currentMirror === 'diagonal' ? [far(mapOffsetX) - m.x, far(mapOffsetY) - m.z]
+        : currentMirror === 'horizontal' ? [m.x, far(mapOffsetY) - m.z]
+        : currentMirror === 'vertical' ? [far(mapOffsetX) - m.x, m.z] : null;
+      for (let k = markers.length - 1; k >= 0; k--) {
+        const m = markers[k]; const mm = mirrorOf(m);
+        if (isKeptAway(m.x, m.z, keepAwayZones) || (mm && isKeptAway(mm[0], mm[1], keepAwayZones))) markers.splice(k, 1);
+      }
+    }
     if (currentMirror !== 'none') {
       const baseMarkers = [...markers];
       baseMarkers.forEach(m => {
@@ -369,7 +385,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       generatePropMarkers(densityMapData, densityMapData.width, densityMapData.height, exclusionZoneData, heightmapData, propCards);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propCards, seed, densityMultiplier, gridResolution, mapSize, treeline, treelineGradient, treelineMin, treelineMinGradient, heightmapData, terrainSampler]);
+  }, [propCards, seed, densityMultiplier, gridResolution, mapSize, treeline, treelineGradient, treelineMin, treelineMinGradient, heightmapData, terrainSampler, keepAwayZones]);
 
   const handleRandomize = () => {
     setSeed(Date.now());
@@ -1047,6 +1063,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     densityMultiplier, setDensityMultiplier,
     diffusion, setDiffusion,
     onRandomize: handleRandomize,
+    keepAway, setKeepAway, keepAwayZones,
   };
 
   const channelsProps = {

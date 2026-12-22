@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
+import KeepAwayBlock from '../../../design-system/components/keep-away/KeepAwayBlock.jsx';
 export default function RockErosionConfiguration({
+  keepAway, setKeepAway, keepAwayZones,
   mapName, setMapName, mapInfo,
   gridResolution, setGridResolution,
   onRandomize,
@@ -73,6 +75,8 @@ export default function RockErosionConfiguration({
           </div>
         </div>
       </div>
+
+      <KeepAwayBlock options={keepAway} setOptions={setKeepAway} zones={keepAwayZones} />
 
     </div>
   );

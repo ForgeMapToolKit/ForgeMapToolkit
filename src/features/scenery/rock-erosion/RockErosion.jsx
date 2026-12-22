@@ -15,7 +15,8 @@ import {
   loadImageChannel, drawPlacementCanvas,
   useTerrainData, createTerrainSampler, finalizeMapName,
 } from '../../../shared/map-logic';
-import { generateRockMarkers, exclusionsFromMarkers, RULE_DEFAULTS } from './placement.js';
+import { generateRockMarkers, RULE_DEFAULTS } from './placement.js';
+import { KEEP_AWAY_DEFAULTS, useKeepAwayZones } from '../../../shared/map-logic/keepAway.js';
 import RockErosionConfiguration from './Configuration.jsx';
 import PresetBar from '../../../shared/presets/PresetBar.jsx';
 import { usePresets } from '../../../shared/presets/usePresets.js';
@@ -128,18 +129,9 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const mirrorModeRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  // Mexes and spawns from the map's _save.lua, kept clear of rocks.
-  const [exclusions, setExclusions] = useState([]);
-  useEffect(() => {
-    const name = (mapName || '').trim();
-    const folder = (mapsFolderPath || settings?.mapsFolder || '').trim();
-    if (!name || !folder) { setExclusions([]); return; }
-    let cancelled = false;
-    electronAPI().invoke('symmetry-read-map', { mapFolderPath: `${folder}\\${finalizeMapName(name)}`, includeMasks: false })
-      .then(res => { if (!cancelled) setExclusions(res?.success ? exclusionsFromMarkers(res.markers) : []); })
-      .catch(() => { if (!cancelled) setExclusions([]); });
-    return () => { cancelled = true; };
-  }, [mapName, mapsFolderPath, settings?.mapsFolder]);
+  // Starts, mass points and the map's own props, kept clear of rocks.
+  const [keepAway, setKeepAway] = usePersistentState(s, 're_keepAway', KEEP_AWAY_DEFAULTS, onSharedChange);
+  const exclusions = useKeepAwayZones({ mapName, mapsFolderPath, settings, options: keepAway });
 
   const [placementWarnings, setPlacementWarnings] = useState([]);
 
@@ -490,6 +482,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     mapName, setMapName, mapInfo,
     gridResolution, setGridResolution,
     onRandomize: handleRandomize,
+    keepAway, setKeepAway, keepAwayZones: exclusions,
   };
 
   const channelsProps = {

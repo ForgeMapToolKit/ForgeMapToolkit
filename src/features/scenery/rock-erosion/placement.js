@@ -21,6 +21,8 @@
 // the twin is spacing-checked as well, so the result is exactly symmetric and the
 // density is the one that was set (not doubled by mirroring a full-map pass).
 
+import { isKeptAway } from '../../../shared/map-logic/keepAway.js';
+
 export const STYLE_OPTIONS = [
   { value: 'rockfall', label: 'Rockfall (below cliffs)' },
   { value: 'scatter',  label: 'Mask Scatter' },
@@ -50,8 +52,6 @@ export function withRuleDefaults(rule) {
 
 const FLAT_DEG = 12;            // rockfall: a rolling rock stops falling below this slope
 const MAX_REST_DEG = 25;        // no rock comes to rest on ground steeper than this
-const MEX_CLEAR = 5;            // world units kept free around mass markers (+ rock radius)
-const SPAWN_CLEAR = 20;         // world units kept free around ARMY_ start markers
 
 const num = (v, fallback) => {
   const n = parseFloat(v);
@@ -207,9 +207,7 @@ export function generateRockMarkers({
     * channelFactor(prefs.deposition, sample('deposition', x, z));
 
   const clear = (x, z, r) => {
-    for (const ex of exclusions) {
-      if (Math.hypot(ex.x - x, ex.z - z) < ex.r + r) return false;
-    }
+    if (isKeptAway(x, z, exclusions, r)) return false;
     return true;
   };
 
@@ -370,15 +368,4 @@ export function generateRockMarkers({
   }
 
   return { markers, warnings };
-}
-
-/** Mexes and spawns from symmetry-read-map's marker list, as keep-clear circles. */
-export function exclusionsFromMarkers(markers) {
-  const out = [];
-  for (const m of markers || []) {
-    const [x, , z] = m.position;
-    if (m.type === 'Mass') out.push({ x, z, r: MEX_CLEAR });
-    else if (/^ARMY_\d+$/i.test(m.name)) out.push({ x, z, r: SPAWN_CLEAR });
-  }
-  return out;
 }

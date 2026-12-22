@@ -4,6 +4,7 @@ export * from './mapCanvas';
 export { usePersistentState } from './usePersistentState';
 export { useUndoHistory } from './useUndoHistory';
 export { moveCoords, removeCoords, editMarkedCoords } from './coordEdit';
+export { KEEP_AWAY_DEFAULTS, keepAwayZones, isKeptAway, useKeepAwayZones } from './keepAway';
 export { useMapInfo } from './useMapInfo';
 export { useScmapPreview } from './useScmapPreview';
 export { loadImageChannel, sampleChannel } from './imageChannels';
