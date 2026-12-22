@@ -17,7 +17,15 @@ const path   = require('path');
 const fs     = require('fs');
 const https  = require('https');
 const crypto = require('crypto');
-const hljs   = require('highlight.js');
+// highlight.js serves only the guide editor, which is not routed yet (v2),
+// so it is a devDependency and is not packaged. Without it, saved guides
+// show their code blocks unhighlighted. Move it back to dependencies when
+// the Guides tab ships.
+let hljs = null;
+function highlighter() {
+  if (hljs === null) { try { hljs = require('highlight.js'); } catch (_) { hljs = false; } }
+  return hljs || null;
+}
 
 const CONTENT_ROOT = path.join(__dirname, '../../src/guides/content');
 const ASSETS_ROOT  = path.join(__dirname, '../../src/guides/assets');
@@ -191,6 +199,8 @@ function mdToHtml(md) {
       const rawCode = codeLines.join('\n');
       let highlighted;
       try {
+        const hljs = highlighter();
+        if (!hljs) throw new Error('highlight.js not packaged');
         highlighted = lang && hljs.getLanguage(lang)
           ? hljs.highlight(rawCode, { language: lang }).value
           : hljs.highlightAuto(rawCode).value;
