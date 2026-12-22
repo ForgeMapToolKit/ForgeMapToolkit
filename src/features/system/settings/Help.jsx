@@ -125,7 +125,7 @@ function SectionPerformance() {
         <p>
           The emitter, prop and unit libraries are built by scanning the gamedata once and kept
           until the paths change. With Scan library on startup, the toolkit scans again when it
-          starts — at every start, or only when the library is older than the maximum age. Your
+          starts once the library is older than the maximum age; at 0 the library never expires. Your
           own emitter tags survive a re-scan.
         </p>
       </Block>

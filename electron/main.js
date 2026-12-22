@@ -342,15 +342,15 @@ app.whenReady().then(() => {
     const settings = readSettings();
     // Settings → Performance: "Scan library on startup" re-scans a library
     // that already exists, when it is older than "Library Cache Max Age"
-    // (0 = on every start). A missing library is always scanned.
+    // (0 = never expires). A missing library is always scanned.
     let reason = null;
     if (!fs.existsSync(LIBRARIES_FILE)) {
       reason = 'No libraries.json found';
     } else if (settings.scanOnStartup) {
       const maxAgeDays = Number(settings.cacheMaxAgeDays) || 0;
       const ageDays = (Date.now() - fs.statSync(LIBRARIES_FILE).mtimeMs) / 86_400_000;
-      if (maxAgeDays === 0 || ageDays > maxAgeDays) {
-        reason = `Scan on startup (library is ${ageDays.toFixed(1)} days old, limit ${maxAgeDays || 'none'})`;
+      if (maxAgeDays > 0 && ageDays > maxAgeDays) {
+        reason = `Scan on startup (library is ${ageDays.toFixed(1)} days old, limit ${maxAgeDays})`;
       }
     }
     if (reason) {

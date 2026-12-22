@@ -848,7 +848,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
       <div className="st-field">
         <div className="st-field-header">
           <label className="st-label">Library Cache Max Age (days)</label>
-          <span className="st-sublabel">Used by Scan library on startup — 0 = re-scan at every start</span>
+          <span className="st-sublabel">Re-scan if cache is older than this — 0 = never expire</span>
         </div>
         <NumericInput min={0} max={365}
           value={settings.cacheMaxAgeDays ?? 0}
