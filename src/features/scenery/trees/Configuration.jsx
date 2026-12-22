@@ -8,6 +8,7 @@ export default function TreesConfiguration({
   mapName, setMapName, mapInfo,
   gridResolution, setGridResolution,
   minDistance, setMinDistance,
+  softEdge, setSoftEdge,
   densityMultiplier, setDensityMultiplier,
   diffusion, setDiffusion,
   onRandomize,
@@ -79,10 +80,22 @@ export default function TreesConfiguration({
             <input
               type="number" step="0.5" min="0" max="64"
               className="ctrl-input"
-              title="No two props, mirror images included, closer than this. Thins clumps and grid rows; the masks still decide where props go. 0 is off."
+              title="No two props, mirror images included, closer than this. Thins clumps and grid rows; the masks still decide where props go. Group props (*_Group*) keep 2.5 times the distance. 0 is off."
               value={minDistance}
               onChange={(e) => setMinDistance(e.target.value)}
               onBlur={(e) => { const v = parseFloat(e.target.value); if (isNaN(v) || v < 0) setMinDistance('0'); else if (v > 64) setMinDistance('64'); }}
+            />
+          </div>
+
+          <div className="ctrl-field">
+            <div className="ctrl-label">Soft Forest Edge <span className="tm-grid-point-count">{parseFloat(softEdge) > 0 ? 'map units' : 'off'}</span></div>
+            <input
+              type="number" step="1" min="0" max="64"
+              className="ctrl-input"
+              title="Reads the masks as the average over this radius, so a hard mask edge thins out into single trees instead of stopping in a wall. 0 is off."
+              value={softEdge}
+              onChange={(e) => setSoftEdge(e.target.value)}
+              onBlur={(e) => { const v = parseFloat(e.target.value); if (isNaN(v) || v < 0) setSoftEdge('0'); else if (v > 64) setSoftEdge('64'); }}
             />
           </div>
 

@@ -26,10 +26,11 @@ function rng32(seed) {
 /**
  * @param {Array<{x:number,z:number}>} markers  in map units
  * @param {number} distance                    map units; 0 or less keeps all
- * @param {{ seed?: number, mirrorOf?: (m) => [number, number] | null }} opts
+ * @param {{ seed?: number, mirrorOf?: (m) => [number, number] | null, scaleOf?: (m) => number }} opts
+ *   scaleOf: a marker's distance factor; two markers keep the mean of theirs
  * @returns the kept markers, in their original order
  */
-export function thinByDistance(markers, distance, { seed = 1, mirrorOf = null } = {}) {
+export function thinByDistance(markers, distance, { seed = 1, mirrorOf = null, scaleOf = null } = {}) {
   const d = Number(distance);
   if (!(d > 0) || markers.length < 2) return markers;
   const n = markers.length;
@@ -40,41 +41,46 @@ export function thinByDistance(markers, distance, { seed = 1, mirrorOf = null } 
     [order[i], order[j]] = [order[j], order[i]];
   }
 
+  const scales = markers.map((m) => { const k = scaleOf ? Number(scaleOf(m)) : 1; return k > 0 ? k : 1; });
+  const kMax = Math.max(...scales);
   const d2 = d * d;
   const grid = new Map();
-  const cellOf = (v) => Math.floor(v / d);
-  const near = (x, z) => {
+  const cell = d * kMax;
+  const cellOf = (v) => Math.floor(v / cell);
+  const near = (x, z, k) => {
     const cx = cellOf(x), cz = cellOf(z);
     for (let ox = -1; ox <= 1; ox++) {
       for (let oz = -1; oz <= 1; oz++) {
         const list = grid.get(`${cx + ox},${cz + oz}`);
         if (!list) continue;
-        for (let k = 0; k < list.length; k += 2) {
-          const dx = list[k] - x, dz = list[k + 1] - z;
-          if (dx * dx + dz * dz < d2) return true;
+        for (let j = 0; j < list.length; j += 3) {
+          const dx = list[j] - x, dz = list[j + 1] - z;
+          const r = (k + list[j + 2]) / 2;
+          if (dx * dx + dz * dz < d2 * r * r) return true;
         }
       }
     }
     return false;
   };
-  const add = (x, z) => {
+  const add = (x, z, k) => {
     const key = `${cellOf(x)},${cellOf(z)}`;
     const list = grid.get(key);
-    if (list) list.push(x, z); else grid.set(key, [x, z]);
+    if (list) list.push(x, z, k); else grid.set(key, [x, z, k]);
   };
 
   const keep = new Uint8Array(n);
   for (const i of order) {
     const m = markers[i];
-    if (near(m.x, m.z)) continue;
+    const k = scales[i];
+    if (near(m.x, m.z, k)) continue;
     const mm = mirrorOf ? mirrorOf(m) : null;
     if (mm) {
       const dx = mm[0] - m.x, dz = mm[1] - m.z;
-      if (dx * dx + dz * dz < d2 || near(mm[0], mm[1])) continue;
+      if (dx * dx + dz * dz < d2 * k * k || near(mm[0], mm[1], k)) continue;
     }
     keep[i] = 1;
-    add(m.x, m.z);
-    if (mm) add(mm[0], mm[1]);
+    add(m.x, m.z, k);
+    if (mm) add(mm[0], mm[1], k);
   }
   return markers.filter((_, i) => keep[i]);
 }

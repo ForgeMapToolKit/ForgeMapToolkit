@@ -26,6 +26,9 @@ import { KEEP_AWAY_DEFAULTS, useKeepAwayZones, isKeptAway } from '../../../share
 import { thinByDistance } from './spacing.js';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
+// How many times the minimum distance a group prop (*_Group*) keeps.
+const GROUP_SPACING = 2.5;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // DEFAULT CARD CONSTANTS
 // ─────────────────────────────────────────────────────────────────────────────
@@ -79,6 +82,9 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const [diffusion,           setDiffusion]           = usePersistentState(s, 'tm_diffusion', '0', onSharedChange);
   const [gridResolution,      setGridResolution]      = usePersistentState(s, 'tm_gridResolution', '100', onSharedChange);
   const [minDistance,         setMinDistance]         = usePersistentState(s, 'tm_minDistance', '0', onSharedChange);
+  // Soft forest edge: the masks are read as the average over a ring of this
+  // radius (map units), so a hard mask edge thins out instead of stopping.
+  const [softEdge,            setSoftEdge]            = usePersistentState(s, 'tm_softEdge', '0', onSharedChange);
   const [mirrorMode,          setMirrorMode]          = usePersistentState(s, 'tm_mirrorMode', settings?.defaultMirrorMode ?? 'none', onSharedChange);
   const [treeline,            setTreeline]            = usePersistentState(s, 'tm_treeline', '200', onSharedChange);
   const [treelineGradient,    setTreelineGradient]    = usePersistentState(s, 'tm_treelineGradient', '30', onSharedChange);
@@ -197,6 +203,20 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     const mapSizeNum = parseFloat(mapSize);
     const globalDensityMult = parseFloat(densityMultiplier);
     const globalDiffusionAmount = parseFloat(diffusion) / 100;
+    // a mask's brightness at (x, y), averaged over the soft-edge ring
+    const edgePx = Math.max(0, (parseFloat(softEdge) || 0) / (mapSizeNum || 1) * width);
+    const ring = edgePx >= 1 ? Array.from({ length: 12 }, (_, k) => [Math.cos(k * Math.PI / 6) * edgePx, Math.sin(k * Math.PI / 6) * edgePx]) : null;
+    const maskAt = (data, x, y) => {
+      const at = (px, py) => {
+        const xx = Math.max(0, Math.min(width - 1, Math.round(px))), yy = Math.max(0, Math.min(height - 1, Math.round(py)));
+        const j = (yy * width + xx) * 4;
+        return (data[j] + data[j + 1] + data[j + 2]) / 3;
+      };
+      if (!ring) return at(x, y);
+      let sum = at(x, y) * 2;
+      for (const [dx, dy] of ring) sum += at(x + dx, y + dy);
+      return sum / 14;
+    };
     let currentSeed = seed;
     const treelineValue = parseFloat(treeline);
     const gradientWidth = parseFloat(treelineGradient);
@@ -224,8 +244,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
       if (exclusionData && isInExclusionZone(x, y, exclusionData, width, height)) continue;
 
-      const i = (y * width + x) * 4;
-      const globalBrightness = (imageData.data[i] + imageData.data[i + 1] + imageData.data[i + 2]) / 3;
+      const globalBrightness = maskAt(imageData.data, x, y);
 
       cards.forEach(card => {
         const valid = card.blueprintPaths.filter(bp => bp && bp.trim());
@@ -234,10 +253,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
         let brightness;
         if (card.propDensityMapData) {
-          const propI = (y * width + x) * 4;
-          brightness = (card.propDensityMapData.data[propI] +
-                       card.propDensityMapData.data[propI + 1] +
-                       card.propDensityMapData.data[propI + 2]) / 3;
+          brightness = maskAt(card.propDensityMapData.data, x, y);
         } else {
           brightness = globalBrightness;
         }
@@ -355,7 +371,12 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     }
     // Minimum distance: thin the grid's candidates so no two props, mirror
     // images included, stand closer than this. 0 keeps every candidate.
-    const spaced = thinByDistance(markers, parseFloat(minDistance) || 0, { seed, mirrorOf: currentMirror !== 'none' ? mirrorOf : null });
+    // Group props (a blueprint of several trees, *_Group*) cover more ground
+    // than one tree: they keep GROUP_SPACING times the distance.
+    const spaced = thinByDistance(markers, parseFloat(minDistance) || 0, {
+      seed, mirrorOf: currentMirror !== 'none' ? mirrorOf : null,
+      scaleOf: (m) => (/_group/i.test(m.blueprint || '') ? GROUP_SPACING : 1),
+    });
     if (spaced !== markers) markers.splice(0, markers.length, ...spaced);
     if (currentMirror !== 'none') {
       const baseMarkers = [...markers];
@@ -394,7 +415,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       generatePropMarkers(densityMapData, densityMapData.width, densityMapData.height, exclusionZoneData, heightmapData, propCards);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propCards, seed, densityMultiplier, gridResolution, minDistance, mapSize, treeline, treelineGradient, treelineMin, treelineMinGradient, heightmapData, terrainSampler, keepAwayZones]);
+  }, [propCards, seed, densityMultiplier, gridResolution, minDistance, softEdge, mapSize, treeline, treelineGradient, treelineMin, treelineMinGradient, heightmapData, terrainSampler, keepAwayZones]);
 
   const handleRandomize = () => {
     setSeed(Date.now());
@@ -1054,6 +1075,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     diffusion: [diffusion, setDiffusion],
     gridResolution: [gridResolution, setGridResolution],
     minDistance: [minDistance, setMinDistance],
+    softEdge: [softEdge, setSoftEdge],
     treeline: [treeline, setTreeline],
     treelineGradient: [treelineGradient, setTreelineGradient],
     treelineMin: [treelineMin, setTreelineMin],
@@ -1072,6 +1094,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     mapName, setMapName, mapInfo,
     gridResolution, setGridResolution,
     minDistance, setMinDistance,
+    softEdge, setSoftEdge,
     densityMultiplier, setDensityMultiplier,
     diffusion, setDiffusion,
     onRandomize: handleRandomize,
