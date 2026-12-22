@@ -74,7 +74,7 @@ export const nextPropsLuaName = (entries = []) => {
  * Lists the map folder internally to determine the next free filename.
  * @returns {Promise<{ propsLuaFileName: string }>}
  */
-export const injectPropsLua = async ({ mapFolderPath, content, exportRawLua }) => {
+export const injectPropsLua = async ({ mapFolderPath, content, exportRawLua, record }) => {
   const existing = await api().invoke('list-dir', { dirPath: mapFolderPath });
   const entries = existing?.entries || [];
   const propsLuaFileName = nextPropsLuaName(entries);
@@ -95,7 +95,14 @@ export const injectPropsLua = async ({ mapFolderPath, content, exportRawLua }) =
   const unpacked = await api().invoke('list-dir', { dirPath: unpackedFolder });
   if (!unpacked?.success) throw new Error(`Could not read ${unpackedFolder}`);
   const chunkName = nextPropsLuaName(unpacked.entries);
+  // History: the unpacked folder before and after the new chunk, so the
+  // run can be undone (record(mapName, before, after), as TreeMap does).
+  const snapBefore = record ? (await api().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder }))?.snapshot : null;
   await writeFile(`${unpackedFolder}\\${chunkName}`, content);
+  if (record && snapBefore) {
+    const snapAfter = (await api().invoke('scmap-snapshot-folder', { folderPath: unpackedFolder }))?.snapshot;
+    if (snapAfter) record(unpackedFolder.split(/[\\/]/).pop(), snapBefore, snapAfter);
+  }
 
   const mapNameForPack = unpackedFolder.split(/[\\/]/).pop();
   const packRes = await api().invoke('scmap-pack', { mapName: mapNameForPack });

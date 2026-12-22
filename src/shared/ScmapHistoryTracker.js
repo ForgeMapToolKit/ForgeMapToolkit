@@ -10,12 +10,14 @@
  * No localStorage / sessionStorage used — avoids QuotaExceededError.
  */
 
+import { electronAPI } from '../ipc';
+
 const MAX_ENTRIES = 10;
 
 const ALL_TABS = [
   'wreckages','props','emitter','customprops','treemap',
   'rockerosion','stars','skybox-generator','scmaptool','previewimage',
-  'history-editor',
+  'biomechanger', 'history-editor',
 ];
 
 // ─── In-memory store ──────────────────────────────────────────────────────────
@@ -29,9 +31,12 @@ const _pendingBefore = new Map();
 
 // ─── IPC helper ───────────────────────────────────────────────────────────────
 
+// The preload's bridge. window.require does not exist with context
+// isolation on, so the old ipcRenderer lookup returned null and no entry
+// ever reached the disk, where the History tab reads them from.
 function getIpc() {
   try {
-    return window?.require?.('electron')?.ipcRenderer ?? null;
+    return electronAPI() ?? null;
   } catch {
     return null;
   }

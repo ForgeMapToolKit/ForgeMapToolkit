@@ -191,7 +191,6 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
 
     setApplying(true); setError(null);
     try {
-      onRecordSnapshot?.();
       const { mapFolderPath } = await resolveMap();
 
       // mr-duplicate-map-version is a generic map-folder utility (it only bumps
@@ -215,8 +214,11 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
       if (!up?.success) throw new Error(up.error || 'unpack failed');
 
       setApplyMsg('Patching…');
+      const snapBefore = (await api().invoke('scmap-snapshot-folder', { folderPath: up.outputFolder }))?.snapshot;
       const res = await api().invoke('biome-apply', { unpackFolder: up.outputFolder, patch });
       if (!res?.success) throw new Error(res.error || 'biome-apply failed');
+      const snapAfter = (await api().invoke('scmap-snapshot-folder', { folderPath: up.outputFolder }))?.snapshot;
+      if (snapBefore && snapAfter) onRecordSnapshot('biomechanger', up.outputFolder.split(/[\\/]/).pop(), snapBefore, snapAfter);
 
       setApplyMsg('Packing…');
       const pk = await api().invoke('scmap-pack', { unpackFolder: up.outputFolder, scmapPath: find.scmapPath });

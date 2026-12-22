@@ -1247,6 +1247,7 @@ TypeClass = ${instanceName}`;
       // -- props.lua schreiben (raw oder via SCMAP-Repack) -------------------
       const { propsLuaFileName } = await injectPropsLua({
         mapFolderPath, content: propsLuaContent, exportRawLua,
+        record: (name, before, after) => onRecordSnapshot('wreckages', name, before, after),
       });
 
       if (generateReadme) {

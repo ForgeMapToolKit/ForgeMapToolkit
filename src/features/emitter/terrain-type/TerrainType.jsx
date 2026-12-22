@@ -220,7 +220,8 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
 
     setApplying(true); setError(null); setApplyMsg('Unpacking…');
     try {
-      onRecordSnapshot?.();
+      // Not in History: a snapshot keeps text files only, and this run
+      // changes terrainType.raw alone, so there would be nothing to undo.
       const { scmapPath } = await resolveScmapPath();
       const up = await api().invoke('scmap-unpack', { scmapPath });
       if (!up?.success) throw new Error(up?.error || 'unpack failed');
@@ -242,7 +243,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     } finally {
       setApplying(false); setApplyMsg('');
     }
-  }, [strata, dominance, slotToIdArray, threshold, mapName, assignedCount, resolveScmapPath, onRecordSnapshot]);
+  }, [strata, dominance, slotToIdArray, threshold, mapName, assignedCount, resolveScmapPath]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];

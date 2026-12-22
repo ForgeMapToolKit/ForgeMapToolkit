@@ -542,6 +542,7 @@ TypeClass = ${pairName}`;
 
       const { propsLuaFileName } = await injectPropsLua({
         mapFolderPath, content: propsLuaContent, exportRawLua,
+        record: (name, before, after) => onRecordSnapshot('emitter', name, before, after),
       });
 
       if (generateReadme) {
