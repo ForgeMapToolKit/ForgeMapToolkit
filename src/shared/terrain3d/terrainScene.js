@@ -531,6 +531,9 @@ export function createTerrainScene(mount) {
       clearMap();
       refraction.dispose();
       renderer.dispose();
+      // Give the GL context back now: Chromium keeps ~16 and drops the
+      // oldest (the navbar haze) when a new one would pass the limit.
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     },
   };

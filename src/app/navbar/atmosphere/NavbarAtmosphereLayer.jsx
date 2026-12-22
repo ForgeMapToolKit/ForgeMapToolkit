@@ -113,6 +113,17 @@ const NavbarAtmosphereLayer = ({
     engineRef.current.setState({ color });
   }, [hoveredTabColor]);
 
+  // The singleton is the oldest GL context of the app, so it is the one
+  // Chromium drops when too many are open (3D previews, viewers). A lost
+  // context draws nothing, ever: build a new engine as the panel opens.
+  useEffect(() => {
+    if (!visible || !containerRef.current || !_engine?.isContextLost?.()) return;
+    _engine.dispose();
+    _engine = null;
+    engineRef.current = getOrCreateEngine(containerRef.current);
+    engineRef.current?.setState({ color: resolveColor(hoveredTabColor) });
+  }, [visible, hoveredTabColor]);
+
   return (
     <div
       ref={containerRef}

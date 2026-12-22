@@ -144,7 +144,14 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
     raf = requestAnimationFrame(frame);
   }
 
+  // three rebuilds its state after a restored context; a static haze also
+  // needs its one frame painted again.
+  renderer.domElement.addEventListener('webglcontextrestored', () => { if (isStatic) renderFrame(0); });
+
   return {
+    /** True once the browser took the GL context away (too many open). */
+    isContextLost: () => renderer.getContext().isContextLost(),
+
     // Retarget the grade. `color` is an [r,g,b] (0..1) or null for standby.
     setState({ color } = {}) {
       const c = color || STANDBY_COLOR;
