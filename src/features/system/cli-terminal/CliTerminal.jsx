@@ -13,6 +13,7 @@ import {
 import './CliTerminal.css';
 import { CliTerminalHelp, CliTerminalHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
+import { complete } from './complete.js';
 
 /**
  * CLI Terminal — an actual terminal, not a form.
@@ -206,6 +207,29 @@ const CliTerminalTab = ({ settings }) => {
   }, [lines]);
 
   const addLine = (type, text) => setLines(prev => [...prev, { type, text }]);
+
+  // Tab completion: map names are the folders in the maps folder, read once
+  // per Tab press series (a new map shows up without reopening the tab).
+  const mapsCache = useRef({ at: 0, maps: [] });
+  const mapNames = async () => {
+    const folder = settings?.mapsFolder;
+    if (!folder) return [];
+    if (Date.now() - mapsCache.current.at < 5000) return mapsCache.current.maps;
+    try {
+      const res = await electronAPI().invoke('list-dir', { dirPath: folder });
+      const maps = res?.success ? res.entries.filter(e => e.isDirectory).map(e => e.name).sort((a, b) => a.localeCompare(b)) : [];
+      mapsCache.current = { at: Date.now(), maps };
+      return maps;
+    } catch { return []; }
+  };
+  const tabComplete = async (line) => {
+    const res = complete(line, { maps: await mapNames() });
+    setInput(res.line);
+    if (res.options.length > 1) {
+      const shown = res.options.slice(0, 24).join('   ');
+      addLine('info', res.options.length > 24 ? `${shown}   … ${res.options.length - 24} more` : shown);
+    }
+  };
   const [showHelp, setShowHelp] = useState(false);
   // A click anywhere in the terminal focuses the prompt, except inside the
   // help console, which renders in this tree and has its own controls.
@@ -307,6 +331,12 @@ const CliTerminalTab = ({ settings }) => {
       // Any other keystroke (typing to search, etc.) closes the picker and
       // falls through to normal input handling below.
       closePicker();
+    }
+
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      if (!running) tabComplete(input);
+      return;
     }
 
     if (e.key === 'Enter') {

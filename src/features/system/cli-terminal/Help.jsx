@@ -128,6 +128,7 @@ function SectionTerminal() {
       <Block title="Keys">
         <KV rows={[
           ['↑ / ↓',   'Earlier and later commands of this session'],
+          ['Tab',     'Completes the command, the map name (the folders in your maps folder), the size or a flag; with several matches it lists them'],
           ['Ctrl+C',  'Stops the running command'],
         ]} />
       </Block>
