@@ -16,7 +16,7 @@ const { DEV_ORIGIN, DEV_WS } = require('./dev-server');
 const {
   log, LOG_FILE, LOG_LEVELS, logBuffer, yieldTick, instrumentIpc, bridgeRendererConsole,
   registerIpc: registerLoggerIpc,
-  setLogLevel,
+  setLogLevel, setVerboseIpc,
 } = require('./infra/logger');
 
 // ── instrumentIpc VOR allen anderen require() aufrufen ────────────────────────
@@ -325,6 +325,7 @@ app.whenReady().then(() => {
   if (startSettings?.logLevel && LOG_LEVELS[startSettings.logLevel] !== undefined) {
     setLogLevel(startSettings.logLevel);
   }
+  setVerboseIpc(startSettings?.verboseIpc);
 
   log.info(`\u2550\u2550\u2550 App started \u2014 v${app.getVersion()} \u2014 log level: ${startSettings?.logLevel ?? 'all'} \u2550\u2550\u2550`);
   log.info(`Platform: ${process.platform} ${process.arch} | Node: ${process.version} | Electron: ${process.versions.electron}`);

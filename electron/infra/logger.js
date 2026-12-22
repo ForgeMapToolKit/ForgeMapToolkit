@@ -124,6 +124,26 @@ function yieldTick(yieldEvery = 50) {
  * Wraps ipcMain.handle and ipcMain.on so every call/response/error
  * is logged automatically. Call this ONCE, before any handler is registered.
  */
+// Settings → Diagnostics → Verbose IPC Logging. Off: every call is logged at
+// debug level with its arguments cut at 300 characters. On: at info level,
+// arguments in full (binary payloads as their size), so they show at any log
+// level but warn and error.
+let verboseIpc = false;
+function setVerboseIpc(on) { verboseIpc = !!on; }
+
+function ipcText(value) {
+  if (!verboseIpc) return JSON.stringify(value).slice(0, 300);
+  const text = JSON.stringify(value, (_k, v) => {
+    if (v && v.type === 'Buffer' && Array.isArray(v.data)) return `<${v.data.length} bytes>`;
+    if (ArrayBuffer.isView(v)) return `<${v.byteLength} bytes>`;
+    if (v instanceof ArrayBuffer) return `<${v.byteLength} bytes>`;
+    if (typeof v === 'string' && v.length > 2000 && v.startsWith('data:')) return `<data URL, ${v.length} chars>`;
+    return v;
+  });
+  return text ?? String(value);
+}
+const ipcLog = (...a) => (verboseIpc ? log.info : log.debug)(...a);
+
 function instrumentIpc(ipcMain) {
   // Save a reference to the real emitter methods BEFORE wrapping.
   // registerIpc() uses _rawOn to register log-plumbing channels so they
@@ -137,13 +157,13 @@ function instrumentIpc(ipcMain) {
   ipcMain.handle = (channel, handler) => {
     return _origHandle(channel, async (event, ...args) => {
       const start  = Date.now();
-      const argStr = args.length ? JSON.stringify(args).slice(0, 300) : '(no args)';
-      log.debug(`IPC ▶ ${channel}`, argStr);
+      const argStr = args.length ? ipcText(args) : '(no args)';
+      ipcLog(`IPC ▶ ${channel}`, argStr);
       try {
         const result = await handler(event, ...args);
         const ms     = Date.now() - start;
-        const resStr = result !== undefined ? JSON.stringify(result).slice(0, 300) : '(void)';
-        log.debug(`IPC ◀ ${channel} [${ms}ms]`, resStr);
+        const resStr = result !== undefined ? ipcText(result) : '(void)';
+        ipcLog(`IPC ◀ ${channel} [${ms}ms]`, resStr);
         return result;
       } catch (err) {
         log.error(`IPC ✗ ${channel} threw:`, err);
@@ -157,8 +177,8 @@ function instrumentIpc(ipcMain) {
     if (['log-line', 'log-request-history', 'set-log-level'].includes(channel))
       return _origOn(channel, handler);
     return _origOn(channel, (event, ...args) => {
-      const argStr = args.length ? JSON.stringify(args).slice(0, 300) : '(no args)';
-      log.debug(`IPC (on) ▶ ${channel}`, argStr);
+      const argStr = args.length ? ipcText(args) : '(no args)';
+      ipcLog(`IPC (on) ▶ ${channel}`, argStr);
       try {
         handler(event, ...args);
       } catch (err) {
@@ -285,6 +305,7 @@ module.exports = {
   logBuffer,
   yieldTick,
   instrumentIpc,
+  setVerboseIpc,
   bridgeRendererConsole,
   registerIpc,
   setLogLevel,

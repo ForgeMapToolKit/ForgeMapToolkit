@@ -3,30 +3,9 @@ import './PropsLibrary.css';
 import buildtimeIcon from '../../../../public/assets/icons/Library/time.js';
 import TextureEditor from '../../prop-texture-editor/TextureEditor';
 import { electronAPI } from '../../../ipc';
+import useDdsPreview from '../../dds/useDdsPreview';
 
 
-// ── DDS preview cache + hook (mirrors CustomPropsTab) ────────────────────────
-const _ddsCache = {};
-function useDdsPreview(previewUrl) {
-  // a .dds never goes into <img> directly: the renderer may not load file:// and cannot decode DDS
-  const [resolvedSrc, setResolvedSrc] = useState(() =>
-    !previewUrl ? null : previewUrl.toLowerCase().endsWith('.dds') ? (_ddsCache[previewUrl] ?? null) : previewUrl);
-  useEffect(() => {
-    if (!previewUrl) { setResolvedSrc(null); return; }
-    if (!previewUrl.toLowerCase().endsWith('.dds')) { setResolvedSrc(previewUrl); return; }
-    if (_ddsCache[previewUrl]) { setResolvedSrc(_ddsCache[previewUrl]); return; }
-    setResolvedSrc(null);
-    const filePath = previewUrl.replace(/^file:\/+/, '').replace(/\//g, '\\');
-    electronAPI().invoke('dds-to-dataurl', { filePath })
-      .then(result => {
-        const src = result?.success ? result.dataUrl : null;
-        _ddsCache[previewUrl] = src;
-        setResolvedSrc(src);
-      })
-      .catch(() => setResolvedSrc(null));
-  }, [previewUrl]);
-  return resolvedSrc;
-}
 
 const TYPE_ICON = {
   trees:      '',

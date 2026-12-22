@@ -103,7 +103,7 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   const [bakedSig, setBakedSig] = useState(null);
 
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath, settings });
-  const { layers, busy, progress, error, elapsed, run } = useBake();
+  const { layers, busy, progress, error, elapsed, run } = useBake({ maxWorkers: settings?.maxWorkers ?? 4 });
 
   useEffect(() => {
     if (settings?.mapsFolder) setMapsFolderPath(settings.mapsFolder);

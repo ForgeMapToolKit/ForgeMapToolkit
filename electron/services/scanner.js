@@ -260,7 +260,11 @@ const scdFiles = fs.readdirSync(gamedataFolder)
 
   log.info(`Scanning ${gamedataFolder} — ${scdFiles.length} SCD/ZIP files`);
 
-  for (const scdFile of scdFiles) {
+  // Settings → Performance → Max Parallel File Reads: that many archives are
+  // read at once. Each fills its own result; they are joined in file order,
+  // so the libraries come out exactly as from one file after the other.
+  const scanOne = async (scdFile) => {
+    const result = { emitters: [], props: [], units: [] };
     await yieldTick(1); // yield between SCD files — each is a large ZIP
     try {
       log.debug(`  Reading: ${scdFile}`);
@@ -480,13 +484,29 @@ result.units.push({
 });
       }
 
-      log.debug(`  ${scdFile}: ${result.emitters.length} emitters, ${result.props.length} props, ${result.units.length} units (running total)`);
+      log.debug(`  ${scdFile}: ${result.emitters.length} emitters, ${result.props.length} props, ${result.units.length} units`);
 
     } catch (e) {
       log.error(`scanGamedataFolder: failed to read ${scdFile}:`, e);
     }
-  }
+    return result;
+  };
 
+  const limit = Math.max(1, Math.min(16, Math.round(Number(readSettings().maxParallelFileReads)) || 2));
+  const parts = new Array(scdFiles.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < scdFiles.length) {
+      const i = next++;
+      parts[i] = await scanOne(scdFiles[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, scdFiles.length) }, lane));
+  for (const p of parts) {
+    for (const e of p.emitters) result.emitters.push(e);
+    for (const e of p.props) result.props.push(e);
+    for (const e of p.units) result.units.push(e);
+  }
   return result;
 }
 

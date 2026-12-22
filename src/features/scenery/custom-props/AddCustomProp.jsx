@@ -317,6 +317,7 @@ export default function AddCustomPropOverlay({ onConfirm, onSaved, onClose, inli
   useEffect(() => {
     electronAPI().invoke('settings-load').then(s => {
       if (s?.defaultPropType) setPropType(s.defaultPropType);
+      setPackTogether(s?.defaultPackTogether !== false);
     }).catch(() => {});
   }, []);
   const [bpMode, setBpMode]       = useState(null);

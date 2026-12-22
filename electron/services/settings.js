@@ -55,7 +55,7 @@ function resolveUserDataPath() {
   return path.join(os.homedir(), '.config', 'ForgeMapToolkit');
 }
 
-const { log, yieldTick, LOG_LEVELS } = require('../infra/logger');
+const { log, yieldTick, LOG_LEVELS, setVerboseIpc } = require('../infra/logger');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FILE PATHS
@@ -88,6 +88,8 @@ const DEFAULT_SETTINGS = {
   defaultDecimalCoords: 2,
   defaultDecimalHeading:2,
   maxWorkers:           4,
+  maxParallelFileReads: 2,
+  verboseIpc:           false,
   hardwareAccel:        true,
   logLevel:             'all',
   devTools:             false,
@@ -294,6 +296,7 @@ function register(deps) {
     try {
       const old = readSettings();
       writeSettings(newSettings);
+      setVerboseIpc(newSettings.verboseIpc);
 
       if (newSettings.logLevel && LOG_LEVELS[newSettings.logLevel] !== undefined) {
         log.info(`Log level set to: ${newSettings.logLevel}`);

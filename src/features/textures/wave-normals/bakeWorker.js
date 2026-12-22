@@ -29,7 +29,8 @@ self.onmessage = (e) => {
 
   try {
     const bands = resolveSlotBands(slots, bandMode, seed, sea);
-    const targets = only == null ? bands.map((_, i) => i) : [only];
+    // useBake spreads the layers over several workers and names each one's share.
+    const targets = e.data.targets ?? (only == null ? bands.map((_, i) => i) : [only]);
     const results = [];
 
     for (const i of targets) {

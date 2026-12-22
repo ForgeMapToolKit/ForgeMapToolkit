@@ -816,15 +816,16 @@ TypeClass = ${instanceName}`;
       }
     }
 
+    const dp = settings?.defaultDecimalCoords ?? 2; // Settings → Export → Decimal Places
     let propsLuaContent = 'return {\n';
     for (const entry of propsLuaEntries) {
       propsLuaContent +=
 `    {
         path = "${entry.path}",
         position = {
-            ${entry.x.toFixed(3)},
+            ${entry.x.toFixed(dp)},
             0,
-            ${entry.z.toFixed(3)},
+            ${entry.z.toFixed(dp)},
         },
         rotationX = {
             1,

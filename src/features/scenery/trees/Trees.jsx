@@ -717,8 +717,9 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       const mapFolderPath = `${mapsFolder}\\${finalMapName}`;
       await ensureDir(mapFolderPath);
 
-      const coordDecimals = 1;
-      const headingDecimals = 1;
+      // Settings → Export → Decimal Places
+      const coordDecimals = settings?.defaultDecimalCoords ?? 2;
+      const headingDecimals = settings?.defaultDecimalHeading ?? 2;
 
       const markersByBlueprint = {};
       propMarkers.forEach(marker => {

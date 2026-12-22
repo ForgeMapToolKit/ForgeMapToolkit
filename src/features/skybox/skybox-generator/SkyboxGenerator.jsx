@@ -559,6 +559,22 @@ const SkyboxGeneratorTab = ({
       loadSkyboxLibrary({ forceRefresh: false });
   }, [skyboxLibLoaded, loadSkyboxLibrary]);
 
+  // Settings → Performance → Load Skybox Previews on Start: fetch the library
+  // (disk cache first) and warm the thumbnails as the tab opens, so the
+  // library overlay shows them at once. Off: nothing loads before it is opened.
+  const preloadSkyboxPreviews = settings?.loadSkyboxPreviewsOnStart !== false;
+  useEffect(() => {
+    if (preloadSkyboxPreviews) loadSkyboxLibrary({ forceRefresh: false });
+  }, [preloadSkyboxPreviews, loadSkyboxLibrary]);
+  useEffect(() => {
+    if (!preloadSkyboxPreviews) return;
+    for (const c of skyboxCategories) {
+      for (const sb of c.skyboxes || []) {
+        if (sb.images?.[0]) { const img = new Image(); img.src = sb.images[0]; }
+      }
+    }
+  }, [preloadSkyboxPreviews, skyboxCategories]);
+
   // Image upload (UV preview) — DropSlot hands us the File directly
   const onImageUpload = useCallback(async (file) => {
     if (!file) return;

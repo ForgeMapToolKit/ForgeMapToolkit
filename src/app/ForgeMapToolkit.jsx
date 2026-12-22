@@ -14,6 +14,7 @@ import { renderTab, preloadTabs, loadTab, hasTab, CHROMELESS_SECTIONS } from './
 const START_TAB_ALIASES = { scmap: 'scmaptool' };
 import { loadPersistedShared, persistShared, projectMapName } from './sharedState.js';
 import { primeMapFolders } from '../shared/map-logic/mapFolders.js';
+import { setDdsCacheSize } from '../shared/dds/useDdsPreview';
 import Footer from './footer/Footer.jsx';
 import './ForgeMapToolkit.css';
 import { electronAPI } from '../ipc';
@@ -201,6 +202,7 @@ electronAPI().invoke('check-update').then(res => {
   // Which map folders exist, for finalizeMapName; again whenever the maps
   // folder changes in Settings.
   useEffect(() => { primeMapFolders(settings?.mapsFolder); }, [settings?.mapsFolder]);
+  useEffect(() => { setDdsCacheSize(settings?.ddsCacheSize ?? 200); }, [settings?.ddsCacheSize]);
 
   // Project a saved settings.mapName into every tab's map field (authoritative
   // when non-empty; empty leaves tabs untouched).

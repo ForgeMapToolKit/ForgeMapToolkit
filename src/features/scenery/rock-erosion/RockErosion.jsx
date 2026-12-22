@@ -24,8 +24,9 @@ import { electronAPI } from '../../../ipc';
 
 // ─── DEFAULTS ────────────────────────────────────────────────────────────────
 
-const COORD_DECIMALS = 2;
-const ROTATION_DECIMALS = 4;
+// Positions and headings follow Settings → Export → Decimal Places; the
+// scale keeps four, a rock's size is not a coordinate.
+const SCALE_DECIMALS = 4;
 
 const makeRule = () => ({
   ...RULE_DEFAULTS,
@@ -307,6 +308,8 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   // ─── LUA BUILDER ─────────────────────────────────────────────────────────────
 
   const buildPropLuaChunk = (markers) => {
+    const COORD_DECIMALS = settings?.defaultDecimalCoords ?? 2;
+    const ROTATION_DECIMALS = settings?.defaultDecimalHeading ?? 2;
     let lua = 'return {\n';
     for (const marker of markers) {
       const h = marker.heading;
@@ -316,7 +319,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       const x = marker.x.toFixed(COORD_DECIMALS);
       const y = (marker.y || 0).toFixed(COORD_DECIMALS);
       const z = marker.z.toFixed(COORD_DECIMALS);
-      const s = (marker.size != null ? marker.size : 1).toFixed(ROTATION_DECIMALS);
+      const s = (marker.size != null ? marker.size : 1).toFixed(SCALE_DECIMALS);
       lua += `    {\n`;
       lua += `        path = "${marker.blueprint}",\n`;
       lua += `        position = {\n            ${x},\n            ${y},\n            ${z},\n        },\n`;

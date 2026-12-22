@@ -1,11 +1,11 @@
 /**
- * useBake — owns the bake worker and the layer results it produces.
+ * useBake — owns the bake workers and the layer results they produce.
  *
- * One worker is kept alive for the lifetime of the tab rather than spawned per
- * run: startup costs more than a small bake, and the user re-bakes constantly
- * while dialling in a sea state. A run that is superseded gets its worker
- * terminated and replaced, which is the only reliable way to cancel work inside
- * a synchronous FFT.
+ * The layers of a bake are independent, so a run spreads them over up to
+ * Settings → Performance → Max Worker Threads workers, each baking its share.
+ * A run that is superseded gets its workers terminated, which is the only
+ * reliable way to cancel work inside a synchronous FFT. Every worker holds its
+ * own FFT buffers: more workers trade memory for time.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,8 +15,15 @@ const PHASE_LABEL = {
   transform: 'inverse transform + scatter',
 };
 
-export default function useBake() {
-  const workerRef = useRef(null);
+/** Deals `targets` round-robin into at most `n` groups. */
+function deal(targets, n) {
+  const groups = Array.from({ length: Math.max(1, Math.min(n, targets.length)) }, () => []);
+  targets.forEach((t, i) => groups[i % groups.length].push(t));
+  return groups;
+}
+
+export default function useBake({ maxWorkers = 4 } = {}) {
+  const workersRef = useRef([]);
   const runIdRef  = useRef(0);
 
   const [layers, setLayers] = useState(null);
@@ -25,76 +32,83 @@ export default function useBake() {
   const [error, setError]   = useState(null);
   const [elapsed, setElapsed] = useState(null);
 
-  const spawn = useCallback(() => {
-    const w = new Worker(new URL('./bakeWorker.js', import.meta.url), { type: 'module' });
-    workerRef.current = w;
-    return w;
+  const stopAll = useCallback(() => {
+    for (const w of workersRef.current) w.terminate();
+    workersRef.current = [];
   }, []);
 
-  useEffect(() => () => workerRef.current?.terminate(), []);
+  useEffect(() => stopAll, [stopAll]);
 
   const run = useCallback((payload) => {
-    workerRef.current?.terminate();
-    const worker = spawn();
+    stopAll();
     const runId = ++runIdRef.current;
     const t0 = performance.now();
 
+    const targets = payload.only == null ? payload.slots.map((_, i) => i) : [payload.only];
+    const limit = Math.max(1, Math.min(16, Math.round(Number(maxWorkers)) || 1));
+    const groups = deal(targets, limit);
+    const total = targets.length;
+    let done = 0;
+
     setBusy(true);
     setError(null);
-    setProgress({ slot: 0, total: payload.only == null ? payload.slots.length : 1, phase: 'spectrum' });
+    setProgress({ slot: 0, total, phase: 'spectrum', label: PHASE_LABEL.spectrum });
 
-    return new Promise((resolve) => {
-      worker.onmessage = (e) => {
+    const one = (group) => new Promise((resolve, reject) => {
+      const w = new Worker(new URL('./bakeWorker.js', import.meta.url), { type: 'module' });
+      workersRef.current.push(w);
+      w.onmessage = (e) => {
         if (runId !== runIdRef.current) return;   // a newer run took over
         const msg = e.data;
-
         if (msg.type === 'progress') {
-          setProgress({ ...msg, label: PHASE_LABEL[msg.phase] || msg.phase });
+          setProgress({ slot: Math.min(done, total - 1), total, phase: msg.phase, label: PHASE_LABEL[msg.phase] || msg.phase });
           return;
         }
-        if (msg.type === 'error') {
-          setError(msg.message);
-          setBusy(false);
-          setProgress(null);
-          resolve(null);
-          return;
-        }
-
-        setLayers(prev => {
-          if (payload.only == null) return msg.results;
-          // Single-layer re-bake: splice the new result into the existing set.
-          const next = [...(prev || [])];
-          for (const r of msg.results) {
-            const at = next.findIndex(l => l.index === r.index);
-            if (at >= 0) next[at] = r; else next.push(r);
-          }
-          return next;
-        });
-        setElapsed(performance.now() - t0);
-        setBusy(false);
-        setProgress(null);
+        if (msg.type === 'error') { reject(new Error(msg.message)); return; }
+        done += msg.results.length;
         resolve(msg.results);
       };
-
-      worker.onerror = (ev) => {
-        if (runId !== runIdRef.current) return;
-        setError(ev.message || 'worker failed to start');
-        setBusy(false);
-        setProgress(null);
-        resolve(null);
-      };
-
-      worker.postMessage(payload);
+      w.onerror = (ev) => reject(new Error(ev.message || 'worker failed to start'));
+      w.postMessage({ ...payload, targets: group });
     });
-  }, [spawn]);
+
+    return Promise.all(groups.map(one)).then((parts) => {
+      if (runId !== runIdRef.current) return null;
+      // Back into the order one worker would have produced: group g's k-th
+      // result belongs to groups[g][k].
+      const byTarget = new Map();
+      parts.forEach((part, g) => part.forEach((r, k) => byTarget.set(groups[g][k], r)));
+      const results = targets.map(t => byTarget.get(t));
+      setLayers(prev => {
+        if (payload.only == null) return results;
+        // Single-layer re-bake: splice the new result into the existing set.
+        const next = [...(prev || [])];
+        for (const r of results) {
+          const at = next.findIndex(l => l.index === r.index);
+          if (at >= 0) next[at] = r; else next.push(r);
+        }
+        return next;
+      });
+      setElapsed(performance.now() - t0);
+      return results;
+    }, (err) => {
+      if (runId !== runIdRef.current) return null;
+      setError(err.message);
+      return null;
+    }).finally(() => {
+      if (runId !== runIdRef.current) return;
+      stopAll();
+      setBusy(false);
+      setProgress(null);
+    });
+  }, [maxWorkers, stopAll]);
 
   const cancel = useCallback(() => {
     runIdRef.current++;
-    workerRef.current?.terminate();
-    workerRef.current = null;
+    stopAll();
     setBusy(false);
     setProgress(null);
-  }, []);
+  }, [stopAll]);
 
   const reset = useCallback(() => {
     setLayers(null);
