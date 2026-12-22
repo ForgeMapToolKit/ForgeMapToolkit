@@ -93,6 +93,15 @@ export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists 
                   ariaLabel="Wave speed"
                 />
               </div>
+              <div className="v3-note" data-water-used>
+                Drawn from the map: surface colour, colour lerp, refraction, sky
+                reflection, sun shininess, colour and direction, the cubemap, the
+                water ramp and the four wave normals with their speed and repeat.
+                Fresnel bias and power, sun strength, sun reflection, sun glow and
+                unit reflection are stored in the map, but FAF&apos;s water2.fx no
+                longer reads them (its fresnel is fixed), so they change nothing
+                here or in the game. Shoreline wave generators are not drawn.
+              </div>
             </>
           ) : <div className="v3-note">This map has no water.</div>}
 

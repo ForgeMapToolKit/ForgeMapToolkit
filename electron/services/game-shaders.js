@@ -328,8 +328,13 @@ function register() {
           const data = scmapUtils.readDatastream(fs.readFileSync(path.join(mapFolder, scmap)));
           water = data.waterSettings;
           lighting = data.lightingSettings;
-          lowerPath = data.textures?.[0]?.path || null;
-          lowerScale = data.textures?.[0]?.scale || 0;
+          // TerrainPS's lower stratum. Terrain 2xx, 301 and 4xx keep the map-wide
+          // albedo in slot 0 (one image over the whole map, scale = map size):
+          // tiled under an open sea it made a kaleidoscope of the map. Their
+          // first tiled stratum is slot 1.
+          const lower = /^Terrain(2\d\d|301|40\d)T?$/.test(String(data.shaderPath || '').trim()) ? 1 : 0;
+          lowerPath = data.textures?.[lower]?.path || null;
+          lowerScale = data.textures?.[lower]?.scale || 0;
         }
 
         let cube = null;
