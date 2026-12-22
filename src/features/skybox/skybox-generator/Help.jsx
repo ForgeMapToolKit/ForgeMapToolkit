@@ -240,6 +240,28 @@ output = lerp(horizonColor, skyColor, 1 − tv)`}</CodeBox>
             <TsItem problem="Dome is a single flat colour — no gradient" solution="horizonHeight and zenithHeight are equal or inverted. Ensure zenithHeight is clearly above horizonHeight." />
             <TsItem problem="Colour seam visible at terrain edge" solution="Set horizonHeight to a negative value (e.g. −100). Pure horizonColor below horizonBegin extends below the terrain, hiding the boundary line." />
           </Block>
+
+          <Block title="Show in Editor — Live Bridge">
+            <p>
+              Connect streams the dome values — colours, heights, subdivisions — to a running FAF
+              Map Editor while you edit them, and the Editor redraws its sky at once. Nothing is
+              written to the map: the bridge is a preview. Inject still writes the file.
+            </p>
+            <Step index="Wait" title="Waiting for Editor"
+              notes={['Needs an Editor build with the ForgeMapToolkit bridge', 'Retries every 2 s — start the Editor whenever you like', 'Cancel stops the retries']}>
+              The Editor is not running, or it has no bridge. The toolkit keeps trying and connects
+              as soon as the Editor is up.
+            </Step>
+            <Step index="Mis" title="Map Mismatch"
+              notes={['Tartaron matches Tartaron.v0006', 'Tartaron.v0005 does not match Tartaron.v0006', 'Retry is only needed after changing the Map Name']}>
+              The Editor has another map open, shown next to the badge. Open the right map in the
+              Editor and the badge turns Live by itself within a few seconds.
+            </Step>
+            <Step index="Live" title="Live"
+              notes={['The current sky is sent once on connect', 'Every change after that is sent as you make it', 'Cirrus, planets and stars are not part of the preview']}>
+              The Editor shows your dome. It keeps redrawing while the toolkit has the focus.
+            </Step>
+          </Block>
         </>
       )}
 

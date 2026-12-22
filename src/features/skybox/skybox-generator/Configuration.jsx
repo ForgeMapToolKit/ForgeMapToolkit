@@ -182,6 +182,7 @@ export const FullscreenDome = ({
 const BRIDGE_LABEL = {
   disconnected: 'Show in Editor',
   connecting:   'Connecting…',
+  waiting:      'Waiting for Editor',
   mismatch:     'Map Mismatch',
   live:         'Live',
 };
@@ -189,6 +190,7 @@ const BRIDGE_LABEL = {
 const BRIDGE_BADGE_VARIANT = {
   disconnected: '',
   connecting:   'ctrl-badge--warn',
+  waiting:      'ctrl-badge--warn',
   mismatch:     'ctrl-badge--warn',
   live:         'ctrl-badge--ok',
 };
@@ -196,6 +198,7 @@ const BRIDGE_BADGE_VARIANT = {
 export const EditorBridgeBadge = ({ bridgeState, bridgeLoadedMap, mapName, onBridgeConnect, onBridgeDisconnect }) => {
   const isLive         = bridgeState === 'live';
   const isMismatch     = bridgeState === 'mismatch';
+  const isWaiting      = bridgeState === 'waiting';
   const isDisconnected = bridgeState === 'disconnected';
   const noMapName      = !mapName?.trim();
 
@@ -206,23 +209,38 @@ export const EditorBridgeBadge = ({ bridgeState, bridgeLoadedMap, mapName, onBri
           {BRIDGE_LABEL[bridgeState]}
         </span>
       )}
-      {isMismatch && bridgeLoadedMap && (
-        <span className="sb-field-help">Editor has: {bridgeLoadedMap}</span>
+      {isMismatch && (
+        <span className="sb-field-help">
+          {bridgeLoadedMap ? <>Editor has: {bridgeLoadedMap}</> : 'No map open in the Editor'}
+        </span>
+      )}
+      {isWaiting && (
+        <span className="sb-field-help">Start the FAF Map Editor — retrying</span>
       )}
 
-      {/* Action button */}
-      {(isDisconnected || isMismatch) ? (
+      {/* Action button. The bridge follows the Editor on its own (a map
+          loaded there turns Mismatch into Live), so Retry is only needed
+          after the Map Name was changed. */}
+      {isDisconnected ? (
         <button
           className="btn-library"
           onClick={onBridgeConnect}
           disabled={noMapName}
           title={noMapName ? 'Set a Map Name first' : 'Connect to running FAF Map Editor'}
         >
-          {isMismatch ? '↺ Retry' : '⇄ Connect'}
+          ⇄ Connect
         </button>
-      ) : isLive ? (
-        <button className="ctrl-btn-add" onClick={onBridgeDisconnect}>Disconnect</button>
-      ) : null /* connecting — no button */ }
+      ) : (
+        <>
+          {isMismatch && (
+            <button className="btn-library" onClick={onBridgeConnect} disabled={noMapName}
+              title="Connect again with the current Map Name">↺ Retry</button>
+          )}
+          <button className="ctrl-btn-add" onClick={onBridgeDisconnect}>
+            {isLive ? 'Disconnect' : 'Cancel'}
+          </button>
+        </>
+      )}
     </div>
   );
 };

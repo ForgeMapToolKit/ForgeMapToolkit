@@ -233,25 +233,21 @@ const SkyboxGeneratorTab = ({
   const [bridgeState,     setBridgeState]     = useState('disconnected');
   const [bridgeLoadedMap, setBridgeLoadedMap] = useState('');
 
-  // Ref hält immer den aktuellen bridgeState — wird im Snapshot-Effekt
-  // gelesen ohne ihn als Dependency zu listen.
-  const bridgeStateRef = useRef('disconnected');
-
   // Abonniere State-Updates vom Main Process
   useEffect(() => {
     const unsub = electronAPI().on('bridge-state-changed', ({ state, loadedMap }) => {
-      bridgeStateRef.current = state;
       setBridgeState(state);
       setBridgeLoadedMap(loadedMap ?? '');
     });
     return unsub;
   }, []);
 
-  // Schicke Snapshot bei jeder Atmosphere-Wertänderung, solange live.
-  // bridgeState per Ref lesen — nicht als Dependency — damit dieser Effekt
-  // nie durch einen State-Wechsel während des Renderns feuert.
+  // Schicke Snapshot bei jeder Atmosphere-Wertänderung, solange live — und
+  // einmal beim Wechsel auf live, damit der Editor sofort den aktuellen
+  // Himmel zeigt und nicht erst nach der nächsten Änderung.
+  const bridgeLive = bridgeState === 'live';
   useEffect(() => {
-    if (bridgeStateRef.current !== 'live') return;
+    if (!bridgeLive) return;
     const [hr, hg, hb] = [
       parseInt(horizonColor.slice(1,3), 16) / 255,
       parseInt(horizonColor.slice(3,5), 16) / 255,
@@ -274,12 +270,11 @@ const SkyboxGeneratorTab = ({
         zenithColor:        [zr, zg, zb],
       },
     }).catch(() => {});
-  }, [subtractHeight, subdivAxis, subdivHeight,
+  }, [bridgeLive, subtractHeight, subdivAxis, subdivHeight,
       horizonHeight, zenithHeight, horizonColor, zenithColor, mapName]);
 
   // Handler
   const onBridgeConnect = useCallback(() => {
-    console.log('[Bridge UI] Connect geklickt, mapName =', JSON.stringify(mapName));
     if (!mapName?.trim()) return;
     electronAPI().invoke('bridge-connect', { mapName: mapName.trim() }).catch(() => {});
   }, [mapName]);
