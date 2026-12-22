@@ -17,22 +17,30 @@ import { finalizeMapName } from './mapGeometry.js';
 
 /** World units kept free: around a mass point, a spawn, an existing prop. */
 export const KEEP_AWAY_DEFAULTS = {
-  markers: true, mexRadius: 5, spawnRadius: 20,
+  mex: true, mexRadius: 5,
+  spawns: true, spawnRadius: 20,
   props: true, propRadius: 2,
 };
 
+/** Every option present; a state saved before the boxes were split had one
+ *  "markers" switch for mass points and starts together. */
+export function normalizeKeepAway(options) {
+  const o = { ...KEEP_AWAY_DEFAULTS, ...(options || {}) };
+  if (options && 'markers' in options && !('mex' in options)) o.mex = o.spawns = !!options.markers;
+  delete o.markers;
+  return o;
+}
+
 /** Circles { x, z, r } from a symmetry-read-map result. */
 export function keepAwayZones(read, options = KEEP_AWAY_DEFAULTS) {
-  const o = { ...KEEP_AWAY_DEFAULTS, ...options };
+  const o = normalizeKeepAway(options);
   const out = [];
   if (!read) return out;
-  if (o.markers) {
-    for (const m of read.markers || []) {
-      const [x, , z] = m.position || [];
-      if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
-      if (m.type === 'Mass') out.push({ x, z, r: Number(o.mexRadius) || 0, kind: 'mass' });
-      else if (/^ARMY_\d+$/i.test(m.name || '')) out.push({ x, z, r: Number(o.spawnRadius) || 0, kind: 'spawn' });
-    }
+  for (const m of read.markers || []) {
+    const [x, , z] = m.position || [];
+    if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+    if (m.type === 'Mass') { if (o.mex) out.push({ x, z, r: Number(o.mexRadius) || 0, kind: 'mass' }); }
+    else if (/^ARMY_\d+$/i.test(m.name || '')) { if (o.spawns) out.push({ x, z, r: Number(o.spawnRadius) || 0, kind: 'spawn' }); }
   }
   if (o.props) {
     const r = Number(o.propRadius) || 0;

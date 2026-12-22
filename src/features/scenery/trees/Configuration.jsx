@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 import KeepAwayBlock from '../../../design-system/components/keep-away/KeepAwayBlock.jsx';
+import { normalizeKeepAway } from '../../../shared/map-logic/keepAway.js';
 export default function TreesConfiguration({
   keepAway, setKeepAway, keepAwayZones,
   mapName, setMapName, mapInfo,
@@ -107,7 +108,7 @@ export default function TreesConfiguration({
         </div>
       </div>
 
-      <KeepAwayBlock options={keepAway} setOptions={setKeepAway} zones={keepAwayZones} />
+      <KeepAwayBlock options={normalizeKeepAway(keepAway)} setOptions={setKeepAway} zones={keepAwayZones} />
 
     </div>
   );
