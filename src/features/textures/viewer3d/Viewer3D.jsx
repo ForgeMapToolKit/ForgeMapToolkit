@@ -43,7 +43,7 @@ import { MapTerrainStage, MapTerrainPanel } from './MapTerrain.jsx';
 import { useMapTerrain } from './useMapTerrain.js';
 import { Viewer3DHelp, Viewer3DHelpButton } from './Help.jsx';
 
-import { loadAsset, loadLooseMesh } from './load.js';
+import { loadAsset, loadLooseMesh } from '../../../shared/scene3d/load.js';
 import { useGameShading } from './useGameShading.js';
 import { REFERENCE_UNITS, unitBlueprintPath, UNIT_PREFER, PROP_PREFER } from './referenceUnits.js';
 

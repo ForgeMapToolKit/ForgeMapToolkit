@@ -1,4 +1,4 @@
-import { electronAPI } from '../../../ipc';
+import { electronAPI } from '../../ipc';
 /**
  * load.js — turning a blueprint into something the scene can hold.
  *

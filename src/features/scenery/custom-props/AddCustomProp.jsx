@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import './AddCustomProp.css';
+import PropPreview3D from './PropPreview3D.jsx';
 import { luxuryAlert } from '../../../design-system/components/notifications/notifications';
 import { DropSlot, ToggleSwitch } from '../../../design-system/components/entity-panel/EntityPanel';
 import { electronAPI } from '../../../ipc';
@@ -754,7 +755,17 @@ export default function AddCustomPropOverlay({ onSaved, onClose, inline = false 
                 const vals = getPropBp(prop);
                 const hasEdits = !!propBpEdits[prop.name];
                 const isTree = prop.propType === 'tree';
+                const lod0 = prop.scmFiles.find(f => /lod0/i.test(f.name)) || prop.scmFiles[0] || null;
+                const albedo = prop.texFiles.find(f => /albedo/i.test(f.name)) || null;
                 return (
+                  <>
+                  <div className="ctrl-block">
+                    <div className="ctrl-subtitle">3D Preview{folderProps.length > 1 ? `: ${prop.name}` : ''}</div>
+                    <div className="ctrl-content">
+                      <PropPreview3D scmFile={lod0} albedoFile={albedo} scale={vals.uniformScale}
+                        declared={{ x: vals.sizeX, y: vals.sizeY, z: vals.sizeZ }} />
+                    </div>
+                  </div>
                   <div className="ctrl-block">
                     <div className="ctrl-subtitle" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {folderProps.length > 1 ? `Values: ${prop.name}` : 'Values from prop.bp'}
@@ -801,6 +812,7 @@ export default function AddCustomPropOverlay({ onSaved, onClose, inline = false 
                     )}
                     </div>
                   </div>
+                  </>
                 );
               })()}
 
@@ -877,6 +889,15 @@ export default function AddCustomPropOverlay({ onSaved, onClose, inline = false 
                       )}
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* 3D preview of what will be saved */}
+              <div className="ctrl-block">
+                <div className="ctrl-subtitle">3D Preview</div>
+                <div className="ctrl-content">
+                  <PropPreview3D scmFile={scmLod0} albedoFile={albedoFile} scale={bp.uniformScale}
+                    declared={{ x: bp.sizeX, y: bp.sizeY, z: bp.sizeZ }} />
                 </div>
               </div>
 

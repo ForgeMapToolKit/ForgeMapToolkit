@@ -337,3 +337,27 @@ details[open] .acpo-bp-raw-summary::before { content: '▼ '; }
   color: var(--ink-35);
   line-height: 1.4;
 }
+
+/* 3D preview of the prop being created (PropPreview3D). */
+.acpo-preview3d {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.acpo-preview3d-scene {
+  height: 280px;
+  border: 1px solid var(--ink-12);
+}
+
+.acpo-preview3d-readout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  font-size: var(--text-xs);
+  color: var(--ink-50);
+}
+
+.acpo-preview3d-readout [role='alert'] {
+  color: var(--status-warn-text);
+}
