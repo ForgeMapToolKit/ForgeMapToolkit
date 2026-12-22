@@ -24,7 +24,6 @@
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
-    "sharp": "^0.35.3",
     "three": "^0.184.0"
   },
   "devDependencies": {
@@ -74,11 +73,7 @@
     "linux": {
       "target": "AppImage",
       "icon": "public/assets/icons/App/icon.png"
-    },
-    "asarUnpack": [
-      "node_modules/sharp/**/*",
-      "node_modules/@img/**/*"
-    ]
+    }
   },
   "packageManager": "pnpm@11.7.0",
   "engines": {

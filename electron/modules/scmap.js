@@ -19,9 +19,7 @@ const { readSettings, SCMAP_DIR } = require('./settings');
 const scmapUtils = require('../../utils/scmap');
 const { withPathGuard: _withPathGuardBase } = require('./security');
 
-// ── sharp (optional) ─────────────────────────────────────────────────────────
-let sharp;
-try { sharp = require('sharp'); } catch (e) { log.warn('[scmap] sharp not installed — png-to-preview-dds unavailable:', e.message); }
+const { decodeImageBuffer } = require('../infra/images');
 
 // ── Helper: RGBA Buffer → uncompressed A8R8G8B8 DDS ─────────────────────────
 function encodeToDDS(rgbaData, width, height) {
@@ -425,8 +423,6 @@ ipcMain.handle('scmap-select-file', async () => {
 
 ipcMain.handle('png-to-preview-dds', async (event, { pngPath, destPath }) => {
   try {
-    if (!sharp) throw new Error('sharp is not available — run: npm install sharp');
-
     // Guard: both paths must be absolute and within safe locations.
     // pngPath must exist; destPath must share the same parent directory
     // to prevent writing outside temp/app-controlled folders.
@@ -444,10 +440,7 @@ ipcMain.handle('png-to-preview-dds', async (event, { pngPath, destPath }) => {
 
     // Read PNG and extract raw RGBA pixels
     const pngBuffer = fs.readFileSync(resolvedPng);
-    const { data, info } = await sharp(pngBuffer)
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
+    const { data, ...info } = await decodeImageBuffer(pngBuffer);
 
     // Reuse the existing encodeToDDS helper already defined in main.js
     const ddsBuffer = encodeToDDS(data, info.width, info.height);

@@ -104,8 +104,7 @@ async function decodeDDSToPNG(ddsBuffer) {
       rgba[i*4+2] = ddsBuffer[s]   ?? 0;  // B (from R)
       rgba[i*4+3] = bytes >= 4 ? (ddsBuffer[s+3] ?? 255) : 255;
     }
-    if (!sharp) return null;
-    return sharp(rgba, { raw: { width, height, channels: 4 } }).png().toBuffer();
+    return pngCodec.encode(rgba, width, height);
   }
 
   const fourCCStr = Buffer.from([
@@ -156,8 +155,7 @@ async function decodeDDSToPNG(ddsBuffer) {
     return null;
   }
 
-  if (!sharp) return null;
-  return sharp(rgba, { raw: { width, height, channels: 4 } }).png().toBuffer();
+  return pngCodec.encode(rgba, width, height);
 }
 
 // ── IPC: local DDS file → base64 PNG data URL (for renderer preview) ─────────
@@ -549,9 +547,8 @@ ipcMain.handle('scan-map-emitters', withPathGuard(
   }
 }));
 
-// npm install sharp  (only dependency needed)
-let sharp;
-try { sharp = require('sharp'); } catch(e) { console.warn('sharp not installed:', e.message); }
+const pngCodec = require('../domain/png');
+const { decodeImageBuffer } = require('../infra/images');
 
 // ── Helper: download a URL to Buffer ────────────────────────────────────────
 function fetchBuffer(url) {
@@ -604,7 +601,7 @@ function encodeToDDS(rgbaData, width, height) {
   return Buffer.concat([header, pixelData]);
 }
 
-// ── Helper: apply image adjustments with sharp ───────────────────────────────
+// ── Helper: apply image adjustments ──────────────────────────────────────────
 // adj: {
 //   hue: number,          // -180 to +180, default 0
 //   saturation: number,   // 0-200, default 100
@@ -627,15 +624,8 @@ function encodeToDDS(rgbaData, width, height) {
 // }
 // Returns { data: Buffer<RGBA>, width, height }
 async function applyAdjustments(pngBuffer, adj) {
-  if (!sharp) throw new Error('sharp not installed. Run: npm install sharp');
-
   // ── Get raw RGBA pixels ───────────────────────────────────────────────────
-  const { data: rawData, info } = await sharp(pngBuffer)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-
-  const { width, height } = info;
+  const { data: rawData, width, height } = await decodeImageBuffer(pngBuffer);
   const pixels = Buffer.from(rawData); // mutable copy
 
   // ── Precompute selection mask ─────────────────────────────────────────────
@@ -1055,7 +1045,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
 
           // ── LOD2/LOD3 albedos from disk — apply same adjustments as main albedo ──
           // Detect LOD albedo files by _LOD\d+_albedo pattern, process each one.
-          if (sharp) {
+          {
             const allDiskFiles = fs.readdirSync(origDirOnDisk);
             for (const f of allDiskFiles) {
               const lodAlbMatch = f.match(/_LOD(\d+)_albedo\.dds$/i);
@@ -1274,7 +1264,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
             fs.writeFileSync(destPath, dds);
             log.info(`  ✓ wrote baked+adjusted ${label} dds (${adjusted.width}x${adjusted.height})`);
           } else {
-            const { data, info } = await sharp(pngBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+            const { data, ...info } = await decodeImageBuffer(pngBuf);
             const dds = encodeToDDS(data, info.width, info.height);
             fs.writeFileSync(destPath, dds);
             log.info(`  ✓ wrote baked ${label} dds (${info.width}x${info.height})`);
@@ -1285,14 +1275,14 @@ ipcMain.handle('generate-prop-files', withPathGuard(
           fs.writeFileSync(destPath, dds);
           log.info(`  ✓ wrote adjusted ${label} dds (${adjusted.width}x${adjusted.height})`);
         } else {
-          const { data, info } = await sharp(pngBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+          const { data, ...info } = await decodeImageBuffer(pngBuf);
           const dds = encodeToDDS(data, info.width, info.height);
           fs.writeFileSync(destPath, dds);
           log.info(`  ✓ wrote ${label} dds (${info.width}x${info.height})`);
         }
       };
 
-      if (originalProp.previewUrl && sharp) {
+      if (originalProp.previewUrl) {
         // ── lod0 main albedo — skip for linked props (they reference source's albedo) ──
         if (!isLinked) {
           try {
@@ -1364,7 +1354,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
               fs.writeFileSync(lodDestPath, dds);
               log.info(`  ✓ wrote LOD${lodN} albedo dds (adjusted, ${adjusted.width}x${adjusted.height})`);
             } else {
-              const { data, info } = await sharp(pngBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+              const { data, ...info } = await decodeImageBuffer(pngBuf);
               const dds = encodeToDDS(data, info.width, info.height);
               fs.writeFileSync(lodDestPath, dds);
               log.info(`  ✓ wrote LOD${lodN} albedo dds (${info.width}x${info.height})`);
@@ -1395,7 +1385,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
               (lodAdj.selection?.enabled) ||
               (lodAdj._hasBakedPasses === true)
             );
-            if (lodScanUrl && sharp) {
+            if (lodScanUrl) {
               // Use the actual LOD DDS from disk/scan, apply its own adjustments
               try {
                 const lodBakedPng = lodAdj?._bakedImageDataUrl
@@ -1408,7 +1398,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
                   fs.writeFileSync(lodDestPath, dds);
                   log.info(`  LOD${lodN} albedo: from scan url (adjusted)`);
                 } else {
-                  const { data, info } = await sharp(pngBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+                  const { data, ...info } = await decodeImageBuffer(pngBuf);
                   const dds = encodeToDDS(data, info.width, info.height);
                   fs.writeFileSync(lodDestPath, dds);
                   log.info(`  LOD${lodN} albedo: from scan url (no adj)`);
@@ -1432,8 +1422,8 @@ ipcMain.handle('generate-prop-files', withPathGuard(
           log.info(`  linked — no previewUrl, LOD2+ also skipped`);
           foundDds = true;
         } else {
-          warnings.push(`No previewUrl or sharp unavailable: ${originalProp.id}`);
-          log.warn(`  albedo skipped — no previewUrl or sharp missing`);
+          warnings.push(`No previewUrl: ${originalProp.id}`);
+          log.warn(`  albedo skipped — no previewUrl`);
         }
       }
 

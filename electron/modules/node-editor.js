@@ -274,9 +274,10 @@ async function resolveTexture(texturePath, settings, mapName) {
   return null;
 }
 
-// Non-DDS formats a texture picked off the web arrives in — decoded via sharp
-// rather than the DDS decoder. TGA is absent: sharp doesn't read it.
+// Non-DDS formats a texture picked off the web arrives in — decoded by
+// infra/images rather than the DDS decoder. TGA and WebP are not read.
 const PLAIN_IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif|tiff?)$/i;
+const { decodeImageBuffer } = require('../infra/images');
 
 async function decodeTextureBuffer(buf, texturePath) {
   if (/\.dds$/i.test(String(texturePath))) {
@@ -285,10 +286,7 @@ async function decodeTextureBuffer(buf, texturePath) {
     return { width: img.width, height: img.height, data: img.data };
   }
   if (PLAIN_IMAGE_EXT_RE.test(String(texturePath))) {
-    let sharp;
-    try { sharp = require('sharp'); } catch (_) { throw new Error('sharp is not available — run: npm install sharp'); }
-    const { data, info } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    return { width: info.width, height: info.height, data };
+    return decodeImageBuffer(buf);
   }
   throw new Error(`unsupported texture format: ${texturePath}`);
 }

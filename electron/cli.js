@@ -392,15 +392,18 @@ async function cmdPreview(pos, flags) {
   // ── Step 4 — PNG → DDS ───────────────────────────────────────────────────────
   print('[preview] Converting PNG → DDS…');
   try {
-    const sharp = require('sharp');
-    const { data: pixels, info } = await sharp(finalPng).raw().toBuffer({ resolveWithObject: true });
-    fs.writeFileSync(ddsPath, Buffer.concat([buildDdsHeader(info.width, info.height), pixels]));
+    const { decode } = require('./domain/png');
+    const img = decode(fs.readFileSync(finalPng));
+    // The header declares A8R8G8B8, which is B, G, R, A in memory.
+    const pixels = Buffer.alloc(img.data.length);
+    for (let i = 0; i < pixels.length; i += 4) {
+      pixels[i] = img.data[i + 2]; pixels[i + 1] = img.data[i + 1]; pixels[i + 2] = img.data[i]; pixels[i + 3] = img.data[i + 3];
+    }
+    fs.writeFileSync(ddsPath, Buffer.concat([buildDdsHeader(img.width, img.height), pixels]));
     fs.unlinkSync(finalPng);
     print('[preview] PNG → DDS done');
   } catch (e) {
     fs.rmSync(unpackDir, { recursive: true, force: true });
-    if (e.code === 'MODULE_NOT_FOUND')
-      throw new Error('sharp is not installed. Run "npm install sharp" in the project folder.');
     throw new Error(`PNG → DDS failed: ${e.message}`);
   }
 
