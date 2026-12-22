@@ -23,6 +23,7 @@ export const MAP_NAME_SHARED_KEYS = [
   'amh_mapName', // AdaptiveMapHelper
   'mr_mapName',  // MapResizer
   'wn_mapName',  // WaveNormals
+  'v3_mapName',  // Viewer3D, Map workspace
   'tt_mapName',  // TerrainType
   'st_mapName',  // Stars (its own key; sb_mapName only seeds it)
   'mrot_mapName', // MapRotator

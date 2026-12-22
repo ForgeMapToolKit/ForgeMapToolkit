@@ -1,0 +1,116 @@
+/**
+ * MapTerrain.jsx — the Map workspace: a map's terrain and water, drawn with
+ * Forged Alliance's own shaders (src/shared/terrain3d, src/shared/water3d).
+ *
+ *   useMapTerrain (useMapTerrain.js)                 the scene and what it loaded
+ *   <MapTerrainStage terrain={…} />                  the canvas, inside .v3-viewport
+ *   <MapTerrainPanel terrain={…} … />                the side panel
+ *
+ * The scene is created the first time the workspace opens and lives as long as
+ * the tab, like the Layout engine: switching workspaces never reloads a map.
+ */
+
+import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+
+const SPEEDS = [0, 0.5, 1, 2];
+
+const STATE_TEXT = {
+  match: 'matches FAF',
+  compatible: 'matches FAF',
+  differs: 'FAF ships a different version: the game may look different',
+  missing: 'not found in the game files',
+};
+
+const FAMILY_TEXT = {
+  TTERRAIN: 'TerrainNormalsPS + TerrainPS',
+  TTERRAINXP: 'TerrainNormalsXP + TerrainAlbedoXP',
+  T200: 'Terrain200NormalsPS + Terrain200AlbedoPS',
+  T400: 'Terrain400NormalsPS + Terrain400AlbedoPS',
+  T301: 'Terrain301NormalsPS + Terrain301AlbedoPS',
+};
+
+export function MapTerrainStage({ terrain, hidden }) {
+  const { status } = terrain;
+  return (
+    <div className="v3-terrain" hidden={hidden}>
+      <div className="v3-terrain-mount" ref={terrain.mountRef} />
+      <div className="v3-readout">
+        {terrain.failed ? <div className="v3-readout-empty">No WebGL 2 here: the terrain view needs it</div>
+          : status?.loading ? <div className="v3-readout-empty">Loading the map…</div>
+          : status?.error ? <div className="v3-readout-empty">{status.error}</div>
+          : status?.scmap ? (
+            <div className="v3-readout-name">
+              {status.scmap}
+              <span className="v3-fact-aside">{status.size?.[0]} × {status.size?.[1]} · {status.technique}</span>
+            </div>
+          ) : <div className="v3-readout-empty">Name a map on the right</div>}
+      </div>
+      <div className="v3-viewport-actions">
+        <button className="ctrl-btn-meta" onClick={terrain.frame} title="Fit the view to the whole map">Frame</button>
+      </div>
+      <div className="v3-disclaimer">Game shaders · no shadows, decals or props</div>
+    </div>
+  );
+}
+
+export function MapTerrainPanel({ terrain, mapName, onMapName, mapExists }) {
+  const { status } = terrain;
+  return (
+    <section className="v3-panel">
+      <div className="ctrl-subtitle ctrl-subtitle--flush">Map</div>
+      <div className="ctrl-field">
+        <input
+          type="text"
+          className="ctrl-input ctrl-input--text"
+          value={mapName}
+          onChange={(e) => onMapName(e.target.value)}
+          placeholder="Map name — e.g. Hades_Dust.v0002"
+          aria-label="Map name"
+        />
+      </div>
+      {mapName && !mapExists && <div className="v3-panel-error">No such map in the maps folder.</div>}
+
+      {status?.scmap && (
+        <>
+          <div className="ctrl-subtitle">Terrain shader</div>
+          <div className="v3-note">
+            {status.exact
+              ? <>{status.technique}: {FAMILY_TEXT[status.family]}, ported from terrain.fx.</>
+              : <>{status.technique || 'No technique'} is not one of the ported shaders; drawn with TTerrainXP.</>}
+          </div>
+
+          <div className="ctrl-subtitle">Water</div>
+          {status.hasWater ? (
+            <>
+              <label className="v3-check">
+                <input type="checkbox" checked={terrain.water} onChange={(e) => terrain.setWater(e.target.checked)} />
+                <span>Show the water</span>
+              </label>
+              <div className="ctrl-field">
+                <span className="v3-note">Wave speed</span>
+                <Dropdown
+                  options={SPEEDS.map((s) => ({ value: s, label: s === 0 ? 'paused' : `${s}×` }))}
+                  value={terrain.speed}
+                  onChange={terrain.setSpeed}
+                  ariaLabel="Wave speed"
+                />
+              </div>
+            </>
+          ) : <div className="v3-note">This map has no water.</div>}
+
+          <div className="ctrl-subtitle">Game shaders</div>
+          <ul className="v3-shader-list">
+            {status.shaders.map((s) => (
+              <li key={s.file} title={`ported from ${s.ported}\ninstalled ${s.installed ?? '—'}${s.archive ? ` (${s.archive})` : ''}`}>
+                <span className="v3-shader-file">{s.file}</span> {STATE_TEXT[s.state] ?? s.state}
+              </li>
+            ))}
+          </ul>
+          {status.missing.length > 0 && (
+            <div className="v3-panel-error">Not found: {status.missing.join(', ')}</div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

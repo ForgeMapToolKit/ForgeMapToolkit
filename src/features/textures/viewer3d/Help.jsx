@@ -101,6 +101,30 @@ const SectionLimits = () => (
   </div>
 );
 
+const SectionMap = () => (
+  <div className="hc-section">
+    <div className="hc-block">
+      <p>
+        The <strong>Map</strong> workspace is the exception: it draws a map&rsquo;s
+        terrain and water with Forged Alliance&rsquo;s own shaders, ported line for
+        line to WebGL. Name a map in the maps folder and the view reads its
+        heightmap, strata, masks, lighting and water from the .scmap and picks
+        the terrain technique the map names.
+      </p>
+    </div>
+
+    <div className="hc-block">
+      <KV rows={[
+        ['Techniques', 'TTerrain, TTerrainXP, Terrain200–252, the triplanar 200T–252T, Terrain400–402 and 400T–402T, and Terrain301. Any other name is drawn with TTerrainXP, and the panel says so.'],
+        ['Shader sources', 'terrain.fx (including the open Terrain4xx pull request), frame.fx for the normal composition, water2.fx for the water. The panel compares each with the file FAF ships: when FAF changes one, it tells you the game may look different.'],
+        ['Not drawn', 'Shadows, decals, props, units and the sky behind the map. The terrain is the heightmap at up to 1024 samples per side.'],
+        ['Textures', 'Every stratum is resampled to one size per slot type (at most 1024) because WebGL offers fewer texture slots than the shaders use; the sampling itself is the game’s.'],
+        ['Missing textures', 'A stratum the game files and the map folder do not have is listed under the shader states and drawn empty.'],
+      ]} />
+    </div>
+  </div>
+);
+
 const SectionProblems = () => (
   <div className="hc-section">
     <div className="hc-block">
@@ -127,21 +151,23 @@ const HELP_LINKS = [
   { id: 'overview', label: 'Overview',       hint: 'What the viewer shows and the terms it uses — ogrid, UniformScale, footprint, pivot.' },
   { id: 'workflow', label: 'Workflow',       hint: 'The full pass: pick a source, set its scale, add a reference, read the numbers.' },
   { id: 'limits',   label: 'What It Shows',  hint: 'Which parts are exact, which are approximated, and which are not applied at all.' },
+  { id: 'map',      label: 'Map Workspace',  hint: 'A map’s terrain and water on the game’s own shaders: what is ported and what is left out.' },
   { id: 'problems', label: 'Common Problems', hint: 'Oversized meshes, grey meshes, solid foliage, a disabled reference section.' },
 ];
 
 const HELP_CATEGORIES = [
   { id: 'orient', label: 'Getting oriented', hint: "I'm new here — what does this tab do?", sectionIds: ['overview', 'workflow'] },
-  { id: 'wrong',  label: 'It looks wrong',   hint: 'Size, colour or shading is not what I expected.', sectionIds: ['problems', 'limits'] },
+  { id: 'wrong',  label: 'It looks wrong',   hint: 'Size, colour or shading is not what I expected.', sectionIds: ['problems', 'limits', 'map'] },
 ];
 
 const SECTIONS = [
   { id: 'overview',     index: '01', label: 'Overview',        render: () => <SectionOverview /> },
   { id: 'workflow',     index: '02', label: 'Workflow', bare: true, render: () => <SectionWorkflow /> },
   { id: 'limits',       index: '03', label: 'What It Shows',   render: () => <SectionLimits /> },
-  { id: 'problems',     index: '04', label: 'Common Problems', render: () => <SectionProblems /> },
+  { id: 'map',          index: '04', label: 'Map Workspace',   render: () => <SectionMap /> },
+  { id: 'problems',     index: '05', label: 'Common Problems', render: () => <SectionProblems /> },
   {
-    id: 'troubleshoot', index: '05', label: 'Troubleshooting',
+    id: 'troubleshoot', index: '06', label: 'Troubleshooting',
     render: (nav) => (
       <TroubleshootSection {...nav} helpLinks={HELP_LINKS} helpCategories={HELP_CATEGORIES} contextLabel="3D Viewer" />
     ),

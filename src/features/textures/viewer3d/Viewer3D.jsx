@@ -20,6 +20,9 @@
  * The 3D rendering is a neutral studio rig, **not** the game shader — the
  * viewport says so. Vanilla props use sixteen different ShaderNames; matching
  * them is a separate phase.
+ *
+ *   Map      — a map's terrain and water on the game's own terrain and water
+ *              shaders (MapTerrain.jsx), with its own scene.
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -28,13 +31,16 @@ import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './Viewer3D.css';
 
-import { usePersistentState } from '../../../shared/map-logic';
+import { usePersistentState, useMapInfo } from '../../../shared/map-logic';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 import { Scene3D } from '../../../shared/scene3d';
 import PropsLibraryOverlay from '../../../shared/libraries/props-library/PropsLibrary.jsx';
 import { luxuryAlert } from '../../../design-system/components/notifications/notifications.js';
 
 import Objects from './Objects.jsx';
 import Shading from './Shading.jsx';
+import { MapTerrainStage, MapTerrainPanel } from './MapTerrain.jsx';
+import { useMapTerrain } from './useMapTerrain.js';
 import { Viewer3DHelp, Viewer3DHelpButton } from './Help.jsx';
 
 import { loadAsset, loadLooseMesh } from './load.js';
@@ -51,6 +57,7 @@ const toSlot = (asset) => ({
 const WORKSPACES = [
   { id: 'layout', label: 'Layout' },
   { id: 'shading', label: 'Shading' },
+  { id: 'map', label: 'Map' },
 ];
 
 const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) => {
@@ -63,6 +70,14 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   const [activeId, setActiveId]     = usePersistentState(s, 'v3_activeId', null, onSharedChange);
   const [shadingGraphs, setShadingGraphs] = usePersistentState(s, 'v3_shadingGraphs', {}, onSharedChange);
   const [wireframe, setWireframe]   = usePersistentState(s, 'v3_wireframe', false, onSharedChange);
+  const [mapName, setMapName]       = usePersistentState(s, 'v3_mapName', '', onSharedChange);
+
+  // ── Map workspace ─────────────────────────────────────────────────────────
+  const { mapInfo } = useMapInfo({ mapName, mapsFolderPath: settings.mapsFolder, settings });
+  const mapFolderName = mapName?.trim() ? finalizeMapName(mapName.trim()) : '';
+  const mapFolder = mapInfo?.ok && mapFolderName && settings.mapsFolder
+    ? `${settings.mapsFolder.trim()}\\${mapFolderName}` : '';
+  const terrain = useMapTerrain({ active: workspace === 'map', mapFolder, mapName: mapFolderName });
 
   // ── Lokaler UI-State ──────────────────────────────────────────────────────
   const [showLibrary, setShowLibrary] = useState(false);
@@ -241,7 +256,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
         </div>
       </div>
 
-      <div className={`v3-body v3-body--${workspace}`}>
+      <div className={`v3-body v3-body--${workspace === 'map' ? 'layout' : workspace}`}>
         <div className="v3-viewport">
           <Scene3D onEngine={onEngine} className="v3-canvas" />
 
@@ -265,15 +280,17 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
                 </button>
               </div>
             </>
-          ) : (
+          ) : workspace === 'shading' ? (
             <div className="v3-viewport-actions">
               <button className="ctrl-btn-meta" onClick={() => engineRef.current?.frame(activeId, { reset: true })} title="Fit the view to the shaded object">
                 Frame
               </button>
             </div>
-          )}
+          ) : null}
 
           <div className="v3-disclaimer">Neutral lighting — not the in-game shader</div>
+
+          <MapTerrainStage terrain={terrain} hidden={workspace !== 'map'} />
         </div>
 
         {/* Both panes stay mounted for the life of the tab, same as Scene3D
@@ -296,6 +313,14 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
             onToggleVisible={setVisible}
             onSelect={setActiveId}
             activeId={activeId}
+          />
+        </aside>
+        <aside className="v3-side" hidden={workspace !== 'map'}>
+          <MapTerrainPanel
+            terrain={terrain}
+            mapName={mapName}
+            onMapName={setMapName}
+            mapExists={!!mapInfo?.ok}
           />
         </aside>
         <div className="v3-shading-pane" hidden={workspace !== 'shading'}>

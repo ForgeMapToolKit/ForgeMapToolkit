@@ -117,6 +117,7 @@ const INVOKE_CHANNELS = new Set([
   'skybox-library-load',
   'submit-contribution-pr',
   'symmetry-read-map',
+  'terrain-preview-load',
   'viewer3d-load-mesh',
   'viewer3d-resolve-blueprint',
   'water-preview-load',

@@ -6,6 +6,8 @@
  *   INVOKE 'water-preview-load'  { mapFolder, mapName } → { success, water, lighting, cube, ramp, shaders }
  *                                (no mapFolder: water2.fx's defaults, the stock sky cube and ramp)
  *   INVOKE 'game-texture-rgba'   { gamePath, mapName }  → { success, width, height, data }
+ *   INVOKE 'terrain-preview-load' { mapFolder, mapName } → { success, scmap, technique, size, heightmap,
+ *                                albedo, normal, tiles, masks, waterMap, lighting, water, cube, ramp, shaders }
  *
  * The shader check reads the .fx files FAF ships (gamedata/effects.nx2) and
  * compares them with the ones the GLSL ports were made from (domain/game-shaders.js).
@@ -23,6 +25,7 @@ const { readSettings } = require('./settings');
 const { resolveGameFile } = require('./gamefiles');
 const { decodeDDSToRGBA, decodeDDSCube } = require('../domain/dds-decode');
 const { SHADER_PORTS, compareShader } = require('../domain/game-shaders');
+const terrainPreview = require('../domain/terrain-preview');
 const scmapUtils = require('../infra/scmap-files');
 
 const guard = (extract, handler) => guardBase(extract, handler, readSettings, log);
@@ -77,9 +80,93 @@ function isGamePath(p) {
   return s.startsWith('/') && !s.startsWith('//') && !s.split('/').includes('..');
 }
 
-async function loadTexture(gamePath, settings, mapName) {
+async function loadTexture(gamePath, settings, mapName, mapFolder = null) {
   if (!isGamePath(gamePath)) return null;
+  // '/maps/<this folder>/…' is the map's own file: read it from the folder the
+  // user opened, wherever that is (the guard has already checked it).
+  if (mapFolder) {
+    const m = /^\/maps\/([^/]+)\/(.+)$/i.exec(String(gamePath).replace(/\\/g, '/'));
+    if (m && m[1].toLowerCase() === path.basename(mapFolder).toLowerCase()) {
+      const local = path.join(mapFolder, ...m[2].split('/'));
+      if (fs.existsSync(local)) return fs.readFileSync(local);
+    }
+  }
   return resolveGameFile(gamePath, settings, mapName, { prefer: ['textures.', 'env.'] });
+}
+
+/** One stratum slot as RGBA, or null when it is empty or unreadable. */
+async function loadSlot(slot, settings, mapName, mapFolder, missing) {
+  if (!slot?.path) return null;
+  const buf = await loadTexture(slot.path, settings, mapName, mapFolder).catch(() => null);
+  const img = buf && decodeDDSToRGBA(buf);
+  if (!img) { missing.push(slot.path); return null; }
+  return img;
+}
+
+const blobImage = (blob) => (blob?.data?.length ? decodeDDSToRGBA(blob.data) : null);
+
+/** Everything the terrain shaders read, from the .scmap and the textures it names. */
+async function loadTerrain(mapFolder, mapName) {
+  const settings = readSettings();
+  const scmap = fs.readdirSync(mapFolder).find((f) => f.toLowerCase().endsWith('.scmap'));
+  if (!scmap) return { success: false, error: `No .scmap in ${mapFolder}` };
+  const data = scmapUtils.readDatastream(fs.readFileSync(path.join(mapFolder, scmap)));
+  const [w, h] = data.size;
+  const missing = [];
+
+  // slot order: albedo 0 Lower, 1-8 Stratum0-7, 9 Upper; normal 0 Lower, 1-8 Stratum0-7
+  const albedoSlots = Array.from({ length: 10 }, (_, i) => data.textures[i] || null);
+  const normalSlots = Array.from({ length: 9 }, (_, i) => data.normals[i] || null);
+  const albedoImgs = [];
+  for (const s of albedoSlots) albedoImgs.push(await loadSlot(s, settings, mapName, mapFolder, missing));
+  const normalImgs = [];
+  for (const s of normalSlots) normalImgs.push(await loadSlot(s, settings, mapName, mapFolder, missing));
+  const albedoSize = terrainPreview.layerSize(albedoImgs);
+  const normalSize = terrainPreview.layerSize(normalImgs);
+
+  const maskA = blobImage(data.textureMaskLow);
+  const maskB = blobImage(data.textureMaskHigh) || maskA;   // pre-56: the engine uses the low mask twice
+  const waterImg = blobImage(data.waterMap);
+
+  const water = data.waterSettings;
+  let cube = null, ramp = null;
+  const cubeBuf = await loadTexture(water.texPathCubeMap, settings, mapName, mapFolder).catch(() => null);
+  if (cubeBuf) cube = decodeDDSCube(cubeBuf);
+  if (!cube) missing.push(water.texPathCubeMap);
+  const rampBuf = await loadTexture(water.texPathWaterRamp, settings, mapName, mapFolder).catch(() => null);
+  if (rampBuf) ramp = decodeDDSToRGBA(rampBuf);
+  if (!ramp) missing.push(water.texPathWaterRamp);
+
+  // the four wave normal maps the map names
+  const waves = [];
+  for (const t of water.waveTextures || []) waves.push(await loadSlot(t, settings, mapName, mapFolder, missing));
+
+  const shaders = await checkShaders(['terrain.fx', 'frame.fx', 'water2.fx']);
+  log.info(`[game-shaders] terrain preview for ${scmap}: ${w}x${h} ${data.shaderPath}, albedo ${albedoSize}, normal ${normalSize}, ` +
+    `${missing.length} missing, ` + shaders.map((s) => `${s.file} ${s.state}`).join(', '));
+  const img = (i) => i && { width: i.width, height: i.height, data: i.data };
+  return {
+    success: true,
+    scmap,
+    technique: data.shaderPath,
+    size: [w, h],
+    heightmapScale: data.heightmapScale,
+    heightmap: data.heightmap.data,
+    albedo: { size: albedoSize, layers: 10, data: terrainPreview.packLayers(albedoImgs, albedoSize, terrainPreview.EMPTY_ALBEDO) },
+    normal: { size: normalSize, layers: 9, data: terrainPreview.packLayers(normalImgs, normalSize, terrainPreview.EMPTY_NORMAL) },
+    albedoTile: terrainPreview.tiles(albedoSlots, w),
+    normalTile: terrainPreview.tiles(normalSlots, w),
+    slots: { albedo: albedoSlots.map((s) => s?.path || ''), normal: normalSlots.map((s) => s?.path || '') },
+    masks: [img(maskA), img(maskB)],
+    waterMap: img(waterImg),
+    lighting: data.lightingSettings,
+    water,
+    cube: cube && { size: cube.size, faces: cube.faces },
+    ramp: ramp && { width: ramp.width, height: ramp.height, data: ramp.data },
+    waves: waves.map(img),
+    missing,
+    shaders,
+  };
 }
 
 function register() {
@@ -99,6 +186,17 @@ function register() {
       return { success: false, error: e.message };
     }
   });
+
+  ipcMain.handle('terrain-preview-load', guard(
+    ({ mapFolder }) => [mapFolder],
+    async (_event, { mapFolder, mapName = null } = {}) => {
+      try { return await loadTerrain(mapFolder, mapName); }
+      catch (e) {
+        log.error('[game-shaders] terrain-preview-load failed:', e.message);
+        return { success: false, error: e.message };
+      }
+    },
+  ));
 
   ipcMain.handle('water-preview-load', guard(
     ({ mapFolder }) => [mapFolder],

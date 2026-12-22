@@ -52,6 +52,7 @@ module.exports = {
     'game-shaders-check',
     'game-texture-rgba',
     'water-preview-load',
+    'terrain-preview-load',
     // file-ipc
     'check-update',
     'copy-file',

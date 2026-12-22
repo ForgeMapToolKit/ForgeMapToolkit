@@ -1,0 +1,354 @@
+/**
+ * terrainScene.js — a map's terrain and water in three.js, drawn with the
+ * game's own shaders: the technique the .scmap names (terrain.glsl.js) on the
+ * heightmap, then Water_HighFidelity (water3d) over it, refracting the terrain
+ * the way the engine does.
+ *
+ *   const scene = createTerrainScene(mount);
+ *   scene.setMap(res);          // the result of 'terrain-preview-load'
+ *   scene.setWaterVisible(true); scene.setSpeed(1); scene.frame();
+ *   scene.dispose();
+ *
+ * Units are FA world units (ogrids). Colour is not managed: the game writes
+ * its shader output straight to an 8-bit back buffer, so this does too.
+ */
+
+import * as THREE from 'three';
+import { createOrbit } from '../scene3d/orbit.js';
+import { WATER_VERTEX, WATER_FRAGMENT } from '../water3d/water2.glsl.js';
+import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
+import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
+
+/** Heightmap vertices per side at most; larger maps are sampled every n-th sample. */
+const MAX_GRID = 1024;
+
+function dataTexture(rgba, width, height, { mips = true } = {}) {
+  const tex = new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.flipY = false;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;   // terrain.fx: every sampler WRAP
+  tex.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = mips;
+  tex.anisotropy = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function arrayTexture({ size, layers, data }) {
+  const tex = new THREE.DataArrayTexture(new Uint8Array(data), size, size, layers);
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.UnsignedByteType;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.flipY = false;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function cubeTexture(cube) {
+  const faces = cube.faces.map((data) => {
+    const t = new THREE.DataTexture(new Uint8Array(data), cube.size, cube.size, THREE.RGBAFormat);
+    t.flipY = false;
+    return t;
+  });
+  const tex = new THREE.CubeTexture(faces);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.flipY = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * The heightmap as a grid in three space (z negated), with the geometric
+ * normal in FA space as its own attribute: the base normal of BasisPS.
+ */
+export function buildTerrainGeometry(heightBytes, [w, h], heightScale) {
+  const bytes = new Uint8Array(heightBytes);
+  const hm = new Uint16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + (w + 1) * (h + 1) * 2));
+  const W = w + 1;
+  const height = (x, z) => hm[Math.min(h, Math.max(0, z)) * W + Math.min(w, Math.max(0, x))] * heightScale;
+  const step = Math.max(1, Math.ceil(Math.max(w, h) / MAX_GRID));
+  const nx = Math.floor(w / step) + 1;
+  const nz = Math.floor(h / step) + 1;
+  const pos = new Float32Array(nx * nz * 3);
+  const nrm = new Float32Array(nx * nz * 3);
+  let minY = Infinity, maxY = -Infinity;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const x = i * step, z = j * step, k = (j * nx + i) * 3;
+      const y = height(x, z);
+      pos[k] = x; pos[k + 1] = y; pos[k + 2] = -z;
+      // central differences, one ogrid apart
+      const dx = (height(x + 1, z) - height(x - 1, z)) / 2;
+      const dz = (height(x, z + 1) - height(x, z - 1)) / 2;
+      const l = Math.hypot(dx, 1, dz);
+      nrm[k] = -dx / l; nrm[k + 1] = 1 / l; nrm[k + 2] = -dz / l;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  const index = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let o = 0;
+  for (let j = 0; j < nz - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      index[o++] = a; index[o++] = b; index[o++] = c;
+      index[o++] = b; index[o++] = d; index[o++] = c;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('geoNormal', new THREE.BufferAttribute(nrm, 3));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.computeBoundingSphere();
+  return { geometry: g, minY, maxY, step };
+}
+
+const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+
+export function createTerrainScene(mount) {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+  } catch {
+    return null;
+  }
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
+  mount.appendChild(renderer.domElement);
+
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 20000);
+  const scene = new THREE.Scene();
+  const refraction = new THREE.WebGLRenderTarget(4, 4, {
+    type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true,
+  });
+  refraction.texture.colorSpace = THREE.NoColorSpace;
+
+  const orbit = createOrbit(renderer.domElement, camera, () => {});
+  const owned = [];          // textures and geometry of the current map
+  let terrain = null;
+  let water = null;
+  let terrainMat = null;
+  let waterMat = null;
+  let mapSize = [512, 512];
+  let center = new THREE.Vector3(256, 0, -256);
+  let showWater = true;
+  let speed = 1;
+  let time = 0;
+  let last = null;
+  let frame = 0;
+  let visible = true;
+
+  function clearMap() {
+    if (terrain) scene.remove(terrain);
+    if (water) scene.remove(water);
+    terrainMat?.dispose(); waterMat?.dispose();
+    owned.forEach((o) => o.dispose());
+    owned.length = 0;
+    terrain = water = terrainMat = waterMat = null;
+  }
+
+  function resize() {
+    const w = Math.max(1, mount.clientWidth), h = Math.max(1, mount.clientHeight);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    const pr = renderer.getPixelRatio();
+    refraction.setSize(Math.round(w * pr), Math.round(h * pr));
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(mount);
+  resize();
+  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) loop(); });
+  io.observe(mount);
+
+  function draw(now) {
+    if (last != null) time += ((now - last) / 1000) * speed;
+    last = now;
+    renderer.setClearColor(0x0b0e12, 1);
+    if (!terrain) { renderer.setRenderTarget(null); renderer.clear(); return; }
+    camera.updateMatrixWorld();
+    const p = camera.position;
+    const fa = new THREE.Vector3(p.x, p.y, -p.z);
+    terrainMat.uniforms.CameraPosition.value.copy(fa);
+    const withWater = showWater && water;
+    if (withWater) {
+      waterMat.uniforms.ViewPosition.value.copy(fa);
+      waterMat.uniforms.Time.value = time;
+      // 1. the refraction map: the terrain, alpha 0 under the water line
+      water.visible = false;
+      terrainMat.uniforms.refractionPass.value = true;
+      renderer.setRenderTarget(refraction);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.setClearColor(0x0b0e12, 1);
+    }
+    // 2. the frame: terrain, then the water over it
+    terrainMat.uniforms.refractionPass.value = false;
+    if (water) water.visible = !!withWater;
+    renderer.setRenderTarget(null);
+    renderer.clear();
+    renderer.render(scene, camera);
+  }
+
+  function loop() {
+    cancelAnimationFrame(frame);
+    const tick = (now) => {
+      if (!visible || document.hidden) { last = null; return; }
+      draw(now);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+  }
+  loop();
+
+  function frameMap({ reset = false } = {}) {
+    orbit.frame(center, Math.max(mapSize[0], mapSize[1]) * 0.42, { reset });
+  }
+
+  return {
+    /** The result of 'terrain-preview-load'. Returns what the view should say about it. */
+    setMap(res) {
+      clearMap();
+      const [w, h] = res.size;
+      mapSize = [w, h];
+      const tech = techniqueFor(res.technique);
+      const { geometry, minY, maxY } = buildTerrainGeometry(res.heightmap, res.size, res.heightmapScale);
+      owned.push(geometry);
+
+      const albedo = arrayTexture(res.albedo);
+      const normal = arrayTexture(res.normal);
+      const blank = dataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, { mips: false });
+      const tex = (img) => (img ? dataTexture(new Uint8Array(img.data), img.width, img.height) : blank);
+      const maskA = tex(res.masks?.[0]);
+      const maskB = tex(res.masks?.[1]);
+      const waterMap = tex(res.waterMap);
+      const rampImg = res.ramp;
+      const ramp = rampImg
+        // tex1D samples the first row; the file is a few identical rows
+        ? dataTexture(new Uint8Array(rampImg.data.slice(0, rampImg.width * 4)), rampImg.width, 1, { mips: false })
+        : dataTexture(new Uint8Array([0, 128, 160, 255]), 1, 1, { mips: false });
+      ramp.wrapS = ramp.wrapT = THREE.ClampToEdgeWrapping;
+      owned.push(albedo, normal, blank, maskA, maskB, waterMap, ramp);
+
+      const l = res.lighting || {};
+      const ws = { ...SHADER_DEFAULTS, ...(res.water || {}) };
+      const elevation = ws.elevation;
+      const hasWater = !!res.water?.waterPresent;
+
+      terrainMat = new THREE.ShaderMaterial({
+        vertexShader: TERRAIN_VERTEX,
+        fragmentShader: terrainFragment(tech.family),
+        defines: { MACRO: 0, ...tech.defines },
+        uniforms: {
+          AlbedoArray: { value: albedo },
+          NormalArray: { value: normal },
+          UtilitySamplerA: { value: maskA },
+          UtilitySamplerB: { value: maskB },
+          UtilitySamplerC: { value: waterMap },
+          WaterRampSampler: { value: ramp },
+          AlbedoTile: { value: res.albedoTile },
+          NormalTile: { value: res.normalTile },
+          TerrainScale: { value: 1 / w },
+          CameraPosition: { value: new THREE.Vector3() },
+          LightingMultiplier: { value: l.lightingMultiplier ?? 1.5 },
+          SunDirection: { value: v3(l.sunDirection ?? [0, 1, 0]) },
+          SunAmbience: { value: v3(l.sunAmbience ?? [0.2, 0.2, 0.2]) },
+          SunColor: { value: v3(l.sunColor ?? [1, 1, 1]) },
+          ShadowFillColor: { value: v3(l.shadowFillColor ?? [0, 0, 0]) },
+          SpecularColor: { value: new THREE.Vector4(...(l.specularColor ?? [0, 0, 0, 0])) },
+          // without water, the engine's elevation is below everything
+          WaterElevation: { value: hasWater ? elevation : -10000 },
+          refractionPass: { value: false },
+        },
+      });
+      terrain = new THREE.Mesh(geometry, terrainMat);
+      scene.add(terrain);
+
+      if (hasWater) {
+        const cube = res.cube ? cubeTexture(res.cube) : new THREE.CubeTexture();
+        owned.push(cube);
+        const flat = dataTexture(new Uint8Array([128, 128, 255, 0]), 1, 1);
+        owned.push(flat);
+        const waves = (res.waves || []).map((wv) => (wv ? dataTexture(new Uint8Array(wv.data), wv.width, wv.height) : flat));
+        waves.forEach((t) => t !== flat && owned.push(t));
+        const mv = (ws.waveTextures || []).map((t) => t.movement);
+        const rr = ws.waveNormalRepeats ? [...ws.waveNormalRepeats] : [];
+        waterMat = new THREE.ShaderMaterial({
+          vertexShader: WATER_VERTEX,
+          fragmentShader: WATER_FRAGMENT,
+          defines: { UTILITY_TEXTURE: 1 },
+          transparent: false,
+          uniforms: {
+            WaterElevation: { value: elevation },
+            Time: { value: 0 },
+            ViewPosition: { value: new THREE.Vector3() },
+            TerrainScale: { value: 1 / w },
+            normalRepeatRate: { value: rr.length === 4 ? new THREE.Vector4(...rr) : new THREE.Vector4(0.0009, 0.009, 0.05, 0.5) },
+            normal1Movement: { value: new THREE.Vector2(...(mv[0] || [0.5, -0.95])) },
+            normal2Movement: { value: new THREE.Vector2(...(mv[1] || [0.05, -0.095])) },
+            normal3Movement: { value: new THREE.Vector2(...(mv[2] || [0.01, 0.03])) },
+            normal4Movement: { value: new THREE.Vector2(...(mv[3] || [0.0005, 0.0009])) },
+            SkySampler: { value: cube },
+            NormalSampler0: { value: waves[0] || flat },
+            NormalSampler1: { value: waves[1] || flat },
+            NormalSampler2: { value: waves[2] || flat },
+            NormalSampler3: { value: waves[3] || flat },
+            RefractionSampler: { value: refraction.texture },
+            UtilitySamplerC: { value: waterMap },
+            waterColor: { value: v3(ws.surfaceColor) },
+            waterLerp: { value: new THREE.Vector2(...ws.colorLerp) },
+            refractionScale: { value: ws.refractionScale },
+            skyreflectionAmount: { value: ws.skyReflection },
+            waveCrestThreshold: { value: 1 },
+            waveCrestColor: { value: new THREE.Vector3(1, 1, 1) },
+            SunShininess: { value: ws.sunShininess },
+            SunDirection: { value: v3(ws.sunDirection) },
+            SunColor: { value: v3(ws.sunColor) },
+          },
+        });
+        // the game draws water over the map only
+        const plane = new THREE.PlaneGeometry(w, h, 1, 1);
+        plane.rotateX(-Math.PI / 2);
+        owned.push(plane);
+        water = new THREE.Mesh(plane, waterMat);
+        water.position.set(w / 2, 0, -h / 2);
+        scene.add(water);
+      }
+
+      center = new THREE.Vector3(w / 2, (minY + maxY) / 2, -h / 2);
+      camera.far = Math.max(w, h) * 12;
+      camera.near = Math.max(0.5, Math.max(w, h) / 20000);
+      camera.updateProjectionMatrix();
+      frameMap({ reset: true });
+      return { technique: res.technique, family: tech.family, exact: tech.exact, hasWater };
+    },
+
+    setWaterVisible(on) { showWater = !!on; },
+    setSpeed(s) { speed = s; },
+    frame: frameMap,
+
+    dispose() {
+      cancelAnimationFrame(frame);
+      visible = false;
+      ro.disconnect();
+      io.disconnect();
+      orbit.dispose();
+      clearMap();
+      refraction.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}

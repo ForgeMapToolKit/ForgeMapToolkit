@@ -536,3 +536,36 @@
   background: var(--surface-deep);
   overflow-y: auto;
 }
+
+/* ── Map workspace: the terrain view covers the Layout viewport ── */
+.v3-terrain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--surface-canvas);
+}
+.v3-terrain[hidden] { display: none; }
+
+.v3-terrain-mount {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.v3-shader-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-3xs);
+  line-height: 1.6;
+  color: var(--ink-40);
+}
+
+.v3-shader-file {
+  color: var(--ink-80);
+  font-variant-numeric: tabular-nums;
+}

@@ -29,7 +29,13 @@ const SHADER_PORTS = {
     // Terrain4xx shaders of the open pull request, so it is pinned to that.
     source: 'FAForever/fa pull request #7344 dec3cc530 (Terrain400/401/402, 400T-402T; triplanar 2xxT; 301)',
     alsoMatches: ['047fccefa96e8a049829ef999dda2048aa193119adc409d7676426b24c99d2b5'],
-    ported: 'ApplyWaterColor, CalculateLighting',
+    ported: 'TTerrain, TTerrainXP, Terrain200-252, 200T-252T, 400-402, 400T-402T, 301 (Normals + Albedo PS), ' +
+      'PBR, ApplyWaterColor, CalculateLighting',
+  },
+  'frame.fx': {
+    sha256: '7e5f74b49498ba938cc726c112d5d0c87ea1ddb8c225e42a2138623a38358387',
+    source: 'FAForever/fa develop 5db76627a (2026-12-21), file last changed in 01c2c0cfa',
+    ported: 'BasisPS (the terrain normal composition)',
   },
   'mesh.fx': {
     sha256: 'd9739a0941b4511fd186048076fff7369c3cd91d3d23c717b6547f7d6ddf8e54',

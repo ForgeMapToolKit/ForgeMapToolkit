@@ -52,6 +52,10 @@ varying vec2 mLayer2;
 varying vec2 mLayer3;
 varying vec3 mViewVec;
 varying vec4 mScreenPos;
+#ifdef UTILITY_TEXTURE
+uniform float TerrainScale;          // 1 / map width
+varying vec2 mTexUV;
+#endif
 
 ${TO_FA}
 
@@ -72,6 +76,10 @@ void main() {
 
   // calculate the view vector
   mViewVec = ViewPosition - inPos;
+#ifdef UTILITY_TEXTURE
+  // the engine's 0..1 map coordinate
+  mTexUV = inPos.xz * TerrainScale;
+#endif
 }
 `;
 
@@ -84,8 +92,14 @@ uniform sampler2D NormalSampler2;
 uniform sampler2D NormalSampler3;
 uniform sampler2D RefractionSampler;
 
-// UtilityTextureC, one value for the surface: r shadow, g depth, b shoreline, a foam reduction
+// UtilityTextureC: r shadow, g depth, b shoreline, a foam reduction. Over a
+// map it is the map's water map; without one, one value for the surface.
+#ifdef UTILITY_TEXTURE
+uniform sampler2D UtilitySamplerC;
+varying vec2 mTexUV;
+#else
 uniform vec4 UtilityC;
+#endif
 
 uniform vec3  waterColor;
 uniform vec2  waterLerp;
@@ -163,7 +177,11 @@ vec3 calculateSunReflection(vec3 R, vec3 v, vec3 n) {
 
 void main() {
   // calculate the depth of water at this pixel
+#ifdef UTILITY_TEXTURE
+  vec4 waterTexture = texture2D(UtilitySamplerC, mTexUV);
+#else
   vec4 waterTexture = UtilityC;
+#endif
   float waterDepth = waterTexture.g;
 
   vec3 viewVector = normalize(mViewVec);
