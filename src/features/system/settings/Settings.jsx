@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import '../../../design-system/index.css';
 import './Settings.css';
 import { SettingsHelp, SettingsHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 import { TOOLS, CATEGORIES } from '../../../app/home/data/toolRegistry.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -193,23 +194,9 @@ function sectionStatus(id, s) {
 
 // ─── Controls ─────────────────────────────────────────────────────────────────
 
+// The toolkit's one on/off control (design-system/components/switch).
 const Toggle = ({ value, onChange, label, sublabel }) => (
-  <div
-    className="stc-switch-row"
-    role="switch"
-    aria-checked={!!value}
-    tabIndex={0}
-    onClick={() => onChange(!value)}
-    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChange(!value); } }}
-  >
-    <div className={`stc-switch${value ? ' on' : ''}`}>
-      <div className="stc-switch-pole" />
-    </div>
-    <div className="stc-switch-text">
-      <div className="stc-switch-label">{label}</div>
-      {sublabel && <div className="stc-switch-sub">{sublabel}</div>}
-    </div>
-  </div>
+  <Switch value={!!value} onChange={onChange} label={label} sublabel={sublabel} />
 );
 
 const ChipSelector = ({ options, value, onChange }) => (
@@ -1073,7 +1060,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
 
 const ConsoleRail = ({
   activeSection, onSelect, pinned, onTogglePin, booting,
-  settings, dirtyCount, saved, onCommit, onDiscard,
+  settings, dirtyCount, saved,
 }) => (
   <aside className={`stc-rail${pinned || booting ? ' stc-rail--open' : ''}`}>
 
@@ -1115,23 +1102,14 @@ const ConsoleRail = ({
       })}
     </nav>
 
-    {/* Commit cell — dead while clean, glows when changes are pending */}
-    <div className={`stc-commit${dirtyCount ? ' is-dirty' : ''}${saved ? ' is-saved' : ''}`}>
-      <button
-        className="stc-commit-btn"
-        disabled={!dirtyCount}
-        onClick={onCommit}
-        title={dirtyCount ? `Commit ${dirtyCount} change${dirtyCount > 1 ? 's' : ''}` : 'No uncommitted changes'}
-      >
+    {/* Save state — every change is written on its own, a moment after the
+        last keystroke; the cell only reports it. */}
+    <div className={`stc-commit${dirtyCount ? ' is-dirty' : ''}${saved ? ' is-saved' : ''}`} role="status">
+      <div className="stc-commit-btn" title="Settings save on their own">
         <span className="stc-commit-lamp" aria-hidden="true" />
-        <span className="stc-commit-count">{saved ? '✓' : dirtyCount || '—'}</span>
-        <span className="stc-commit-label">
-          {saved ? 'COMMITTED' : dirtyCount ? `COMMIT ${dirtyCount} CHANGE${dirtyCount > 1 ? 'S' : ''}` : 'NO CHANGES'}
-        </span>
-      </button>
-      {dirtyCount > 0 && !saved && (
-        <button className="stc-commit-discard" onClick={onDiscard}>DISCARD</button>
-      )}
+        <span className="stc-commit-count">{dirtyCount ? '…' : '✓'}</span>
+        <span className="stc-commit-label">{dirtyCount ? 'SAVING' : saved ? 'SAVED' : 'SAVED AUTOMATICALLY'}</span>
+      </div>
     </div>
 
   </aside>
@@ -1290,11 +1268,26 @@ const SettingsTab = ({ onSave, compact = false }) => {
     await electronAPI().invoke('settings-save', updated);
     setBaseline(updated);
     setSaved(true);
-    setTimeout(() => setSaved(false), 2400);
+    clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setSaved(false), 2400);
     onSave?.(updated);
   };
 
-  const handleDiscard = () => setSettings(baseline);
+  // Autosave: a change is written 450 ms after the last one, so typing a
+  // path saves once, not per letter. The first-run modal keeps its own
+  // "Save & Continue", which also closes it.
+  const savedTimer = useRef(null);
+  const commitRef = useRef(handleCommit);
+  commitRef.current = handleCommit;
+  useEffect(() => {
+    if (compact || !dirtyCount) return undefined;
+    const t = setTimeout(() => commitRef.current(), 450);
+    return () => clearTimeout(t);
+  }, [settings, dirtyCount, compact]);
+  // Leaving the tab inside the delay still saves.
+  const dirtyRef = useRef(0);
+  dirtyRef.current = dirtyCount;
+  useEffect(() => () => { if (!compact && dirtyRef.current) commitRef.current(); }, [compact]);
 
   const handleTogglePin = () => {
     setRailPinned(p => {
@@ -1343,8 +1336,6 @@ const SettingsTab = ({ onSave, compact = false }) => {
         settings={settings}
         dirtyCount={dirtyCount}
         saved={saved}
-        onCommit={handleCommit}
-        onDiscard={handleDiscard}
       />
 
       <main className="stc-plate">

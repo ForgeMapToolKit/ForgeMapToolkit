@@ -282,11 +282,10 @@
   padding: 0 0 0 16px;
   background: none;
   border: none;
-  cursor: pointer;
+  cursor: default;
   white-space: nowrap;
   text-align: left;
 }
-.stc-commit-btn:disabled { cursor: default; }
 
 /* Lamp — dead while clean, warn-hue while dirty, ok-hue after commit */
 .stc-commit-lamp {
@@ -331,26 +330,6 @@
 .stc-commit.is-dirty .stc-commit-label { color: var(--stc-warn); }
 .stc-commit.is-saved .stc-commit-label { color: var(--status-ok); }
 
-.stc-commit-discard {
-  align-self: flex-start;
-  margin: 0 0 12px 44px;
-  padding: 2px 0;
-  background: none;
-  border: none;
-  border-bottom: 1px solid transparent;
-  font-family: inherit;
-  font-size: 0.56rem;
-  font-weight: 500;
-  letter-spacing: 0.2em;
-  color: var(--ink-25);
-  cursor: pointer;
-  clip-path: inset(0 100% 0 0);
-  transition: clip-path 0.3s var(--stc-out), color 0.2s linear;
-  white-space: nowrap;
-}
-.stc-rail:hover .stc-commit-discard,
-.stc-rail--open .stc-commit-discard { clip-path: inset(0 0 0 0); }
-.stc-commit-discard:hover { color: var(--ink-60); border-bottom-color: var(--ink-20); }
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -1053,66 +1032,6 @@
 .st-chip.active {
   border-bottom-color: var(--tab-color);
   color: var(--ink-100);
-}
-
-/* ── Machined switch (stc namespace — st-toggle-* belongs to Skybox) */
-.stc-switch-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 12px 12px 0;
-  cursor: pointer;
-  user-select: none;
-}
-
-/* design-lint-allow: §5 functional box — the switch track IS the control's
-   mechanism (the pole travels inside it), same exception as .ctrl-toggle. */
-.stc-switch {
-  flex-shrink: 0;
-  width: 38px;
-  height: 18px;
-  border: 1px solid var(--ink-14);
-  background: var(--sheen-022);
-  position: relative;
-  transition: border-color 0.25s linear, background 0.25s linear;
-}
-.stc-switch.on {
-  border-color: var(--ink-40);
-  background: var(--line-faint);
-}
-
-/* The pole — a square block that travels, no bounce */
-.stc-switch-pole {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 10px;
-  height: 10px;
-  background: var(--ink-25);
-  transition: left 0.26s cubic-bezier(0.55, 0, 0.15, 1), background 0.26s linear, box-shadow 0.26s linear;
-}
-.stc-switch.on .stc-switch-pole {
-  left: 23px;
-  background: var(--tab-color);
-  box-shadow: 0 0 10px var(--tab-glow-strong);
-}
-
-.stc-switch-row:hover .stc-switch { border-color: var(--ink-30); }
-
-.stc-switch-text { display: flex; flex-direction: column; gap: 3px; }
-.stc-switch-label {
-  font-family: var(--font-display);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-72);
-}
-.stc-switch-sub {
-  font-size: 0.64rem;
-  font-weight: 400;
-  color: var(--ink-28);
-  line-height: 1.6;
 }
 
 /* ── Factory reset ────────────────────────────────────────────────── */
