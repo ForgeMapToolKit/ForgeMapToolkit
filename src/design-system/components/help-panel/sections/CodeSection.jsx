@@ -90,9 +90,9 @@ function tokeniseJson(line) {
   // JSON key: "word":
   const keyRx = /^(\s*)("(?:[^"\\]|\\.)*")(\s*:)/;
   const strRx  = /^"(?:[^"\\]|\\.)*"/;
-  const numRx  = /^-?[0-9]+(?:\.[0-9]+)?(?:[eE][+\-]?[0-9]+)?/;
+  const numRx  = /^-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/;
   const boolRx = /^(true|false|null)/;
-  const punctRx = /^[{}\[\],:]/;
+  const punctRx = /^[{}[\],:]/;
 
   let rem = line;
   while (rem.length) {

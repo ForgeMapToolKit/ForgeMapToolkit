@@ -359,7 +359,7 @@ ipcMain.handle('submit-contribution-pr', async (event, {
   try {
     const { token, authorName } = getContribToken(useGitHubAuth);
     const displayName = authorName || contributorName || 'anonymous';
-    const safeName    = assetName.replace(/[^a-zA-Z0-9_\-]/g, '_');
+    const safeName    = assetName.replace(/[^a-zA-Z0-9_-]/g, '_');
     const branchName  = `contributions/${displayName}-${safeName}-${Date.now()}`.toLowerCase().replace(/[^a-z0-9\-_/]/g, '-');
 
     const apiHeaders  = { Authorization: `Bearer ${token}` };
@@ -690,7 +690,7 @@ ipcMain.handle('contrib-load-github-data', async (_event, { force = false } = {}
       const branch = pr.head?.ref || '';
       const m = branch.match(/^contributions\/(?:[^/]+?)-(.+?)-(\d{10,})$/);
       if (m) return m[1];
-      return (pr.title || '').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_\-]/g, '');
+      return (pr.title || '').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '');
     }
 
     // Extract preview/subProps/subEmitters from already-fetched PR files
@@ -935,7 +935,7 @@ ipcMain.handle('contrib-parse-scmskybox', async (event, { folder, assetName }) =
         if (valRaw.startsWith('{')) {
           const inner = valRaw.replace(/[{}]/g, '').trim();
           const named = {}; let hadNamed = false;
-          inner.replace(/(\w+)\s*=\s*([\d.eE+\-]+)/g, (_, k, v) => { named[k] = parseFloat(v); hadNamed = true; });
+          inner.replace(/(\w+)\s*=\s*([\d.eE+-]+)/g, (_, k, v) => { named[k] = parseFloat(v); hadNamed = true; });
           if (hadNamed) { data[key] = named; continue; }
           const nums = inner.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
           if (nums.length) { data[key] = nums; continue; }

@@ -18,6 +18,7 @@ const ACCENT    = '#ff8c00';
 const stripEmoji = (str) => {
   if (!str) return str;
   return str.replace(
+    // eslint-disable-next-line no-misleading-character-class -- the range covers the variation selectors on purpose: they are stripped with the emoji
     /[\u{1F300}-\u{1FFFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FEFF}\u{1F000}-\u{1F02F}\u{1F0A0}-\u{1F0FF}\u{1F100}-\u{1F1FF}\u{1F200}-\u{1F2FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}]/gu,
     ''
   ).trim();
@@ -2477,7 +2478,7 @@ function GuideEditor({ onClose }) {
     const ta = textareaRef.current;
     const ov = overlayRef.current;
     if (!ta) return;
-    const text = ta.textContent.replace(/​/g, '');
+    const text = ta.textContent.replace(/\u200B/g, '');
     if (!term) {
       setEditorSearchTotal(0);
       setEditorSearchIdx(0);
@@ -3215,7 +3216,7 @@ function GuideEditor({ onClose }) {
                   suppressContentEditableWarning
                   spellCheck={false}
                   onInput={e => {
-                    const newMd = e.currentTarget.textContent.replace(/​/g, '');
+                    const newMd = e.currentTarget.textContent.replace(/\u200B/g, '');
                     if (newMd !== md) { setMd(newMd); pushHistory(newMd); }
                   }}
                   onKeyDown={handleKeyDown}

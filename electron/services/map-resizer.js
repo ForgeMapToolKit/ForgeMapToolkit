@@ -491,7 +491,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
 
           for (const p of arr) {
             const propPath = p.path || '';
-            if (!/\_prop\.bp$/i.test(propPath)) continue;
+            if (!/_prop\.bp$/i.test(propPath)) continue;
 
             const scriptMapPath = propPath.replace(/_prop\.bp$/i, '_script.lua');
             const rel           = scriptMapPath.replace(/^\/maps\//i, '');
@@ -505,7 +505,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
             let changed = false;
 
             src = src.replace(
-              /(CreateUnitHPR\s*\([^,]+,[^,]+,\s*)([\d.eE+\-]+)(\s*,\s*)([\d.eE+\-]+)(\s*,\s*)([\d.eE+\-]+)/g,
+              /(CreateUnitHPR\s*\([^,]+,[^,]+,\s*)([\d.eE+-]+)(\s*,\s*)([\d.eE+-]+)(\s*,\s*)([\d.eE+-]+)/g,
               (m, pre, x, s1, y, s2, z) => {
                 changed = true;
                 return `${pre}${(parseFloat(x) * factor).toFixed(5)}${s1}${(parseFloat(y) * factor).toFixed(5)}${s2}${(parseFloat(z) * factor).toFixed(5)}`;
@@ -513,7 +513,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
             );
 
             src = src.replace(
-              /(CreatePropHPR\s*\([^,]+,\s*)([\d.eE+\-]+)(\s*,\s*)([\d.eE+\-]+)(\s*,\s*)([\d.eE+\-]+)/g,
+              /(CreatePropHPR\s*\([^,]+,\s*)([\d.eE+-]+)(\s*,\s*)([\d.eE+-]+)(\s*,\s*)([\d.eE+-]+)/g,
               (m, pre, x, s1, y, s2, z) => {
                 changed = true;
                 return `${pre}${(parseFloat(x) * factor).toFixed(5)}${s1}${(parseFloat(y) * factor).toFixed(5)}${s2}${(parseFloat(z) * factor).toFixed(5)}`;
@@ -627,7 +627,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
         const blockRe = new RegExp(`(${blockName}\\s*=\\s*\\{)([\\s\\S]*?)(\\n    \\})`, 'g');
         return src.replace(blockRe, (full, open, inner, close) => {
           const scaled = inner.replace(
-            /(\bscale\s*=\s*)([\d.eE+\-]+)/g,
+            /(\bscale\s*=\s*)([\d.eE+-]+)/g,
             (m, prefix, val) => {
               const n = parseFloat(val);
               if (isNaN(n) || n === 0) return m;
@@ -684,28 +684,28 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
           (m, before, after) => `${before}position = { ${toSize / 2}, 0, ${toSize / 2} }${after}`
         );
         src = src.replace(
-          /(skyBox\s*=\s*\{[\s\S]*?\n)([ \t]*scale\s*=\s*)([\d.eE+\-]+)(\s*,?\s*\n[\s\S]*?skyCubePath)/,
+          /(skyBox\s*=\s*\{[\s\S]*?\n)([ \t]*scale\s*=\s*)([\d.eE+-]+)(\s*,?\s*\n[\s\S]*?skyCubePath)/,
           (m, before, pre, _old, after) => `${before}${pre}${parseFloat((toSize * 2.288245).toFixed(4))}${after}`
         );
         if (sb.horizonHeight != null) {
           src = src.replace(
-            /(\bhorizonHeight\s*=\s*)([\d.eE+\-]+)/g,
+            /(\bhorizonHeight\s*=\s*)([\d.eE+-]+)/g,
             (m, pre, val) => `${pre}${parseFloat((parseFloat(val) * factor).toFixed(4))}`
           );
         }
         if (sb.zenithHeight != null) {
           src = src.replace(
-            /(\bzenithHeight\s*=\s*)([\d.eE+\-]+)/g,
+            /(\bzenithHeight\s*=\s*)([\d.eE+-]+)/g,
             (m, pre, val) => `${pre}${parseFloat((parseFloat(val) * factor).toFixed(4))}`
           );
         }
         src = src.replace(
-          /(\bfrequency\s*=\s*\{)\s*([\d.eE+\-]+)\s*,\s*([\d.eE+\-]+)\s*(\})/g,
+          /(\bfrequency\s*=\s*\{)\s*([\d.eE+-]+)\s*,\s*([\d.eE+-]+)\s*(\})/g,
           (m, open, f0, f1, close) =>
             `${open} ${parseFloat((parseFloat(f0) / factor).toPrecision(5))}, ${parseFloat((parseFloat(f1) / factor).toPrecision(5))} ${close}`
         );
         src = src.replace(
-          /(\bspeed\s*=\s*)([\d.eE+\-]+)/g,
+          /(\bspeed\s*=\s*)([\d.eE+-]+)/g,
           (m, pre, val) => `${pre}${parseFloat((parseFloat(val) * factor).toPrecision(5))}`
         );
 
@@ -829,11 +829,11 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
     if (scaleFog) {
       let src = fs.readFileSync(dataLuaPath, 'utf8');
       let changed = false;
-      src = src.replace(/(\bfogStart\s*=\s*)([\d.eE+\-]+)/g, (m, pre, val) => {
+      src = src.replace(/(\bfogStart\s*=\s*)([\d.eE+-]+)/g, (m, pre, val) => {
         changed = true;
         return `${pre}${parseFloat((parseFloat(val) * factor).toFixed(4))}`;
       });
-      src = src.replace(/(\bfogEnd\s*=\s*)([\d.eE+\-]+)/g, (m, pre, val) => {
+      src = src.replace(/(\bfogEnd\s*=\s*)([\d.eE+-]+)/g, (m, pre, val) => {
         changed = true;
         return `${pre}${parseFloat((parseFloat(val) * factor).toFixed(4))}`;
       });
@@ -940,7 +940,7 @@ async function scaleSaveLua({ mapFolder, factor, toSize, scaleMarkers, scaleArea
 
     if (scaleMarkers) {
       src = src.replace(
-        /\['position'\]\s*=\s*VECTOR3\(\s*([\d.eE+\-]+)\s*,\s*([\d.eE+\-]+)\s*,\s*([\d.eE+\-]+)\s*\)/g,
+        /\['position'\]\s*=\s*VECTOR3\(\s*([\d.eE+-]+)\s*,\s*([\d.eE+-]+)\s*,\s*([\d.eE+-]+)\s*\)/g,
         (match, x, y, z) => {
           markersScaled++;
           const snapToHalf = v => Math.floor(v) + 0.5;
@@ -952,7 +952,7 @@ async function scaleSaveLua({ mapFolder, factor, toSize, scaleMarkers, scaleArea
       );
 
       src = src.replace(
-        /(\bPosition\s*=\s*\{\s*)([\d.eE+\-]+)(\s*,\s*)([\d.eE+\-]+)(\s*,\s*)([\d.eE+\-]+)(\s*\})/g,
+        /(\bPosition\s*=\s*\{\s*)([\d.eE+-]+)(\s*,\s*)([\d.eE+-]+)(\s*,\s*)([\d.eE+-]+)(\s*\})/g,
         (match, open, x, sep1, y, sep2, z, close) => {
           unitsScaled++;
           return `${open}${(parseFloat(x)*factor).toFixed(5)}${sep1}${(parseFloat(y)*factor).toFixed(5)}${sep2}${(parseFloat(z)*factor).toFixed(5)}${close}`;
@@ -962,7 +962,7 @@ async function scaleSaveLua({ mapFolder, factor, toSize, scaleMarkers, scaleArea
 
     if (scaleAreas) {
       src = src.replace(
-        /RECTANGLE\(\s*([\d.eE+\-]+)\s*,\s*([\d.eE+\-]+)\s*,\s*([\d.eE+\-]+)\s*,\s*([\d.eE+\-]+)\s*\)/g,
+        /RECTANGLE\(\s*([\d.eE+-]+)\s*,\s*([\d.eE+-]+)\s*,\s*([\d.eE+-]+)\s*,\s*([\d.eE+-]+)\s*\)/g,
         (match, x1, y1, x2, y2) => {
           areasScaled++;
           return `RECTANGLE( ${(parseFloat(x1)*factor).toFixed(2)}, ${(parseFloat(y1)*factor).toFixed(2)}, ${(parseFloat(x2)*factor).toFixed(2)}, ${(parseFloat(y2)*factor).toFixed(2)} )`;
@@ -995,7 +995,7 @@ async function updateScenarioLua({ mapFolder, toSize, factor }) {
       `size = { ${toSize}, ${toSize} }`
     );
     src = src.replace(
-      /norushradius\s*=\s*([\d.eE+\-]+)/g,
+      /norushradius\s*=\s*([\d.eE+-]+)/g,
       (match, val) => `norushradius = ${Math.round(parseFloat(val) * factor * 100) / 100}`
     );
 

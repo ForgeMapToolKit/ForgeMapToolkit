@@ -337,6 +337,7 @@ function inlineHtml(str) {
   str = str.replace(/\*([^*]+)\*/g,          '<em class="gs-md-em">$1</em>');
   str = str.replace(/(?<![_])_([^_]+)_(?![_])/g, '<em class="gs-md-em">$1</em>');
   str = str.replace(/~~([^~]+)~~/g,          '<del>$1</del>');
+  // eslint-disable-next-line no-control-regex -- NUL delimits the placeholders, it never occurs in guide text
   str = str.replace(/\x00SLOT(\d+)\x00/g, (_, i) => slots[+i]);
   return str;
 }
@@ -491,8 +492,10 @@ function convertMarkdownToGuideHtml(mdContent) {
   text = protectHtmlBlocks(text, htmlSlots);
 
   let body = mdToHtml(text);
+  /* eslint-disable no-control-regex -- NUL delimits the HTML placeholders */
   body = body.replace(/\x00HTML(\d+)\x00/g, (_, idx) => htmlSlots[+idx]);
   body = body.replace(/<p[^>]*>\s*\x00HTML(\d+)\x00\s*<\/p>/g, (_, idx) => htmlSlots[+idx]);
+  /* eslint-enable no-control-regex */
   body = processImages(body, resolveAsset);
 
   return body;

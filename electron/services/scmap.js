@@ -325,7 +325,7 @@ ipcMain.handle('scmap-pack', withPathGuard(
       if (settings.mapsFolder) {
         const entries = fs.readdirSync(settings.mapsFolder, { withFileTypes: true });
         const versionedDir = entries
-          .filter(e => e.isDirectory() && new RegExp('^' + baseMapName + '\.v\\d+$', 'i').test(e.name))
+          .filter(e => e.isDirectory() && new RegExp('^' + baseMapName + '.v\\d+$', 'i').test(e.name))
           .sort((a, b) => b.name.localeCompare(a.name))[0];
         if (versionedDir) {
           originalPath = path.join(settings.mapsFolder, versionedDir.name, `${baseMapName}.scmap`);

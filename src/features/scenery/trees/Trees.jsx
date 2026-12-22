@@ -898,7 +898,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       if (snapBefore && snapAfter) onRecordSnapshot('treemap', finalMapName, snapBefore, snapAfter);
 
       setGenerationProgress({ current: 4, total: 4, file: `Repacking ${scmapEntry.name}…` });
-      const mapNameForPack = unpackedFolder.split(/[\\\/]/).pop();
+      const mapNameForPack = unpackedFolder.split(/[\\/]/).pop();
       const packRes = await electronAPI().invoke('scmap-pack', { mapName: mapNameForPack });
       if (!packRes.success) throw new Error(`Pack failed: ${packRes.error}`);
 

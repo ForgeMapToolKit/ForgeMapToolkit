@@ -493,16 +493,16 @@ export const parseCirrusFromText = (raw) => {
   if (!layers) {
     const texMatch = raw.match(/cirrusTexture\s*=\s*"([^"]+)"/);
     if (texMatch) texture = texMatch[1];
-    const multMatch = raw.match(/cirrusMultiplier\s*=\s*([\d.eE+\-]+)/i);
+    const multMatch = raw.match(/cirrusMultiplier\s*=\s*([\d.eE+-]+)/i);
     if (multMatch) cirrusMult = multMatch[1];
     const layersBlock = raw.match(/cirrusLayers\s*=\s*\{([\s\S]*?)\},?\s*(?:cirrus|decal|glow|horizon|zenith|planet|position|scale|subDiv|subHeight|albedo|\})/);
     if (layersBlock) {
       const block   = layersBlock[1];
       const entries = block.split(/\},?\s*\{/);
       const parsed  = entries.map(entry => {
-        const dx = entry.match(/direction\s*=\s*\{\s*([\d.eE+\-]+)\s*,\s*([\d.eE+\-]+)/i);
-        const fx = entry.match(/frequency\s*=\s*\{\s*([\d.eE+\-]+)\s*,\s*([\d.eE+\-]+)/i);
-        const sp = entry.match(/speed\s*=\s*([\d.eE+\-]+)/i);
+        const dx = entry.match(/direction\s*=\s*\{\s*([\d.eE+-]+)\s*,\s*([\d.eE+-]+)/i);
+        const fx = entry.match(/frequency\s*=\s*\{\s*([\d.eE+-]+)\s*,\s*([\d.eE+-]+)/i);
+        const sp = entry.match(/speed\s*=\s*([\d.eE+-]+)/i);
         if (!fx) return null;
         return {
           frequency: { x: parseFloat(fx[1]), y: parseFloat(fx[2]) },

@@ -231,6 +231,7 @@ ipcMain.handle('make-map-adaptive', async (event, { mapFolder }) => {
       const newNameRe   = new RegExp(escRe(newMapName), 'gi');
       text = text.replace(newNameRe, placeholder);
       text = text.replace(fileNameRe, (m, prefix, _name) => prefix + newMapName);
+      // eslint-disable-next-line no-control-regex -- NUL delimits the placeholder, it never occurs in Lua
       text = text.replace(/\x00ADAPTIVE_PLACEHOLDER\x00/g, newMapName);
 
       // Step C: fix the display `name = "…"` field in _scenario.lua.

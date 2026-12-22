@@ -1513,9 +1513,9 @@ ipcMain.handle('scan-global-props', async () => {
         try {
           const bpContent = fs.readFileSync(bpPath, 'utf8');
 
-          const massMatch   = bpContent.match(/ReclaimMassMax\s*=\s*([\d.eE+\-]+)/);
-          const energyMatch = bpContent.match(/ReclaimEnergyMax\s*=\s*([\d.eE+\-]+)/);
-          const timeMatch   = bpContent.match(/ReclaimTime\s*=\s*([\d.eE+\-]+)/);
+          const massMatch   = bpContent.match(/ReclaimMassMax\s*=\s*([\d.eE+-]+)/);
+          const energyMatch = bpContent.match(/ReclaimEnergyMax\s*=\s*([\d.eE+-]+)/);
+          const timeMatch   = bpContent.match(/ReclaimTime\s*=\s*([\d.eE+-]+)/);
           if (massMatch)   reclaimMass   = parseFloat(massMatch[1]);
           if (energyMatch) reclaimEnergy = parseFloat(energyMatch[1]);
           if (timeMatch)   reclaimTime   = parseFloat(timeMatch[1]);
