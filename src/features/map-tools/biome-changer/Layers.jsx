@@ -79,7 +79,7 @@ export default function BiomeLayers({
                   <span className="bc-layer-title">{r.label}</span>
                   {r.skip
                     ? <span className="bc-layer-note">{r.skip}</span>
-                    : <span className="bc-layer-note bc-layer-note--go">{r.changed ? 'will change' : 'identical'}</span>}
+                    : <span className="bc-layer-note bc-layer-note--go">{r.changed ? 'will change' : 'identical'}{r.fallbackRole ? ` · as ${r.fallbackRole}` : ''}</span>}
                 </div>
 
                 <div className="bc-layer-swap">

@@ -14,6 +14,7 @@ export default function BiomeSelection({
   channels, onChannel,
   skyboxUnavailable,
   adoptScales, onAdoptScales,
+  fillMissing, onFillMissing,
 }) {
   return (
     <div className="ctrl-col">
@@ -102,6 +103,23 @@ export default function BiomeSelection({
               <span className="ctrl-toggle-sub">
                 Off keeps this map&apos;s own tiling — safer, because scale is authored for the
                 map&apos;s size. On takes the preset&apos;s scale values with the textures.
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`ctrl-toggle-row bc-channel${fillMissing ? ' on' : ''}`}
+            role="switch"
+            aria-checked={!!fillMissing}
+            onClick={() => onFillMissing(!fillMissing)}
+          >
+            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
+            <span className="ctrl-toggle-text">
+              <span className="ctrl-toggle-label">Fill missing roles</span>
+              <span className="ctrl-toggle-sub">
+                A layer whose role the preset lacks takes the closest one it has — grass
+                becomes dirt or sand on a desert. Off leaves such layers as they are.
               </span>
             </span>
           </button>

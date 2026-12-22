@@ -55,6 +55,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   const [channels,       setChannels]       = usePersistentState(s, 'bc_channels', DEFAULT_CHANNELS, onSharedChange);
   const [roleBySlot,     setRoleBySlot]     = usePersistentState(s, 'bc_roleBySlot', {}, onSharedChange);
   const [adoptScales,    setAdoptScales]    = usePersistentState(s, 'bc_adoptScales', false, onSharedChange);
+  const [fillMissing,    setFillMissing]    = usePersistentState(s, 'bc_fillMissing', true, onSharedChange);
   const [propPolicy,     setPropPolicy]     = usePersistentState(s, 'bc_propPolicy', 'keep', onSharedChange);
   const [matchReclaim,   setMatchReclaim]   = usePersistentState(s, 'bc_matchReclaim', false, onSharedChange);
   const [newVersion,     setNewVersion]     = usePersistentState(s, 'bc_newVersion', true, onSharedChange);
@@ -103,16 +104,16 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   const problems = useMemo(() => (preset ? validatePreset(preset) : []), [preset]);
 
   const textureRows = useMemo(
-    () => planTextureSwap({ state: biome, preset, roleBySlot, adoptScales }),
-    [biome, preset, roleBySlot, adoptScales],
+    () => planTextureSwap({ state: biome, preset, roleBySlot, adoptScales, fillMissing }),
+    [biome, preset, roleBySlot, adoptScales, fillMissing],
   );
   const propPlan = useMemo(
     () => planPropSwap({ state: biome, library, preset, policy: propPolicy, matchReclaim }),
     [biome, library, preset, propPolicy, matchReclaim],
   );
   const patch = useMemo(
-    () => buildBiomePatch({ state: biome, preset, roleBySlot, channels, adoptScales, propPlan }),
-    [biome, preset, roleBySlot, channels, adoptScales, propPlan],
+    () => buildBiomePatch({ state: biome, preset, roleBySlot, channels, adoptScales, fillMissing, propPlan }),
+    [biome, preset, roleBySlot, channels, adoptScales, fillMissing, propPlan],
   );
   const patchRows = useMemo(() => describePatch(patch, propPlan), [patch, propPlan]);
 
@@ -293,6 +294,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
         channels={channels} onChannel={setChannel}
         skyboxUnavailable={skyboxUnavailable}
         adoptScales={adoptScales} onAdoptScales={setAdoptScales}
+        fillMissing={fillMissing} onFillMissing={setFillMissing}
       />
     ),
     layers: (
