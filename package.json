@@ -1,6 +1,6 @@
 {
   "name": "ForgeMapToolkit",
-  "version": "0.1.0-beta.1",
+  "version": "1.0.0",
   "description": "Advanced Mapping Toolkit",
   "main": "electron/main.js",
   "bin": {

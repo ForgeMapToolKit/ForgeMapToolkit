@@ -42,7 +42,7 @@ const {
 const { SCMAP_DIR, readSettings } = require('./services/settings');
 
 // ── Version ───────────────────────────────────────────────────────────────────
-let _version = '0.1.0';
+let _version = '1.0.0';   // fallback only: package.json is read below
 try { _version = require('../package.json').version; } catch (_) {}
 
 // ── Active-child registry ─────────────────────────────────────────────────────
