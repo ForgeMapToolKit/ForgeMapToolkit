@@ -17,7 +17,7 @@ const path  = require('path');
 const fs    = require('fs');
 const https = require('https');
 const { app, ipcMain, dialog, shell } = require('electron');
-const JSZip = require('jszip');
+const { openArchive } = require('../infra/archives');
 
 const { log }                                                        = require('./logger');
 const { withPathGuard: _withPathGuardBase }                          = require('./security');
@@ -377,18 +377,9 @@ function savePropEmitCache() {
   try { fs.writeFileSync(PROP_EMIT_CACHE_FILE, JSON.stringify(_propEmitCache, null, 2)); } catch (_) {}
 }
 
-// Session-level ZIP cache — avoids reloading env.scd multiple times per session
-const _scdZipCache = {};
-async function getScdZip(scdPath) {
-  const mtime = fs.statSync(scdPath).mtimeMs;
-  if (_scdZipCache[scdPath] && _scdZipCache[scdPath].mtime === mtime) {
-    return _scdZipCache[scdPath].zip;
-  }
-  const buf = fs.readFileSync(scdPath);
-  const zip = await JSZip.loadAsync(buf);
-  _scdZipCache[scdPath] = { zip, mtime };
-  return zip;
-}
+// infra/archives caches each archive's directory (keyed on size + mtime),
+// so looking into env.scd again costs a stat, not a reload.
+const getScdZip = (scdPath) => openArchive(scdPath);
 
 ipcMain.handle('resolve-prop-to-emit', async (event, { propGamePath }) => {
   try {
@@ -430,13 +421,13 @@ ipcMain.handle('resolve-prop-to-emit', async (event, { propGamePath }) => {
         try {
           const zip = await getScdZip(scdPath);
 
-          const entry = Object.entries(zip.files).find(([p]) =>
-            p.replace(/\\/g, '/').toLowerCase() === scriptInZip.toLowerCase()
+          const entry = zip.entries.find((e) =>
+            e.name.replace(/\\/g, '/').toLowerCase() === scriptInZip.toLowerCase()
           );
 
           if (!entry) continue;
 
-          const luaContent = await entry[1].async('string');
+          const luaContent = await zip.readText(entry);
           log.info(`[resolve-prop-to-emit] Found script in ${scdFile}`);
 
           const match = luaContent.match(/CreateEmitterAtBone\s*\([^,]+,[^,]+,[^,]+,\s*['"]([^'"]+_emit\.bp)['"]/i);

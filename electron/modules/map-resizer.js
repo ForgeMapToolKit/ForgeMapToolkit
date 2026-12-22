@@ -18,7 +18,6 @@
 
 const path  = require('path');
 const fs    = require('fs');
-const JSZip = require('jszip');
 const { log, yieldTick } = require('./logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
 const scmapUtils = require('../../utils/scmap');

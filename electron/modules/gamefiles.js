@@ -23,24 +23,16 @@
 
 const path  = require('path');
 const fs    = require('fs');
-const JSZip = require('jszip');
+const { openArchive } = require('../infra/archives');
 const { log } = require('./logger');
 const { SCMAP_DIR, getGamedataPaths } = require('./settings');
 
 const isAbsolute = (p) => /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith('\\\\');
 
-// Archives are opened once per session and keyed by mtime, so a re-scan after
-// the user patches their install picks the new file up without a restart.
-const _zipCache = new Map(); // absolute .scd path -> { zip, mtime }
-
-async function loadZip(file) {
-  const mtime = fs.statSync(file).mtimeMs;
-  const hit = _zipCache.get(file);
-  if (hit && hit.mtime === mtime) return hit.zip;
-  const zip = await JSZip.loadAsync(fs.readFileSync(file));
-  _zipCache.set(file, { zip, mtime });
-  return zip;
-}
+// infra/archives keeps each archive's directory keyed on size + mtime, so a
+// re-scan after the user patches their install picks the new file up
+// without a restart.
+const loadZip = (file) => openArchive(file);
 
 /** The gamedata archives of one install root, likely candidates first. */
 function archivesIn(installRoot, prefer) {
@@ -107,9 +99,9 @@ async function resolveGameFile(filePath, settings, mapName = null, opts = {}) {
     for (const archive of archivesIn(root, prefer)) {
       try {
         const zip = await loadZip(archive);
-        const key = Object.keys(zip.files).find(k =>
-          k.replace(/\\/g, '/').toLowerCase() === rel.toLowerCase());
-        if (key && !zip.files[key].dir) return await zip.files[key].async('nodebuffer');
+        const entry = zip.entries.find(e =>
+          e.name.replace(/\\/g, '/').toLowerCase() === rel.toLowerCase());
+        if (entry && !entry.dir) return await zip.read(entry);
       } catch (e) {
         log.warn(`[gamefiles] unreadable archive ${path.basename(archive)}: ${e.message}`);
       }

@@ -16,7 +16,6 @@ const fs    = require('fs');
 const { app, ipcMain, dialog } = require('electron');
 const { log } = require('./logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
-const JSZip = require('jszip');
 const scmapUtils = require('../../utils/scmap');
 const { withPathGuard: _withPathGuardBase } = require('./security');
 

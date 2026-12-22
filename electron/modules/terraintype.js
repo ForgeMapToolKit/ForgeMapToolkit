@@ -24,7 +24,7 @@ const { readSettings } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('./security');
 const { decodeDDSToRGBA } = require('./dds-decode');
 const scmapUtils = require('../../utils/scmap');
-const JSZip = require('jszip');
+const { openArchive } = require('../infra/archives');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -128,13 +128,13 @@ ipcMain.handle('scmap-write-terraintype', withPathGuard(
 // albedos live), cache them, and return small decoded thumbnails. Missing FA
 // install / texture → null; the UI falls back to the path name.
 
-const _scdCache = new Map(); // scdPath -> { zip, index: Map(lowerName -> realName) }
+const _scdCache = new Map(); // scdPath -> { zip, index: Map(lowerName -> entry) }
 
 async function openScd(scdPath) {
   if (_scdCache.has(scdPath)) return _scdCache.get(scdPath);
-  const zip = await JSZip.loadAsync(fs.readFileSync(scdPath));
+  const zip = await openArchive(scdPath);
   const index = new Map();
-  zip.forEach((rel) => index.set(rel.toLowerCase(), rel));
+  for (const e of zip.entries) index.set(e.name.toLowerCase(), e);
   const entry = { zip, index };
   _scdCache.set(scdPath, entry);
   return entry;
@@ -177,7 +177,7 @@ async function loadAlbedoThumb(gamePath, mapFolderPath, faInstallPath) {
       try {
         const { zip, index } = await openScd(scdPath);
         const hit = index.get(norm.toLowerCase());
-        if (hit) { ddsBuf = await zip.file(hit).async('nodebuffer'); break; }
+        if (hit) { ddsBuf = await zip.read(hit); break; }
       } catch (_) { /* skip bad scd */ }
     }
   }

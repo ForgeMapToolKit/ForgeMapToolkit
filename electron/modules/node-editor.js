@@ -22,7 +22,7 @@
 const path  = require('path');
 const fs    = require('fs');
 const { ipcMain, dialog } = require('electron');
-const JSZip = require('jszip');
+const { openArchive } = require('../infra/archives');
 const { log } = require('./logger');
 const { readSettings, SCMAP_DIR, USER_DATA, getGamedataPaths } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('./security');
@@ -225,14 +225,9 @@ ipcMain.handle('node-editor-read-skybox', async (event, { mapName } = {}) => {
 // Game paths look like "/textures/environment/foo.dds" (inside a gamedata .scd)
 // or "/maps/<map>/env/skybox/bar.dds" (next to the map). Absolute paths are
 // allowed too, gated by the standard path guard.
-const _scdCache = new Map(); // scdFile -> JSZip
-
-async function loadZip(file) {
-  if (_scdCache.has(file)) return _scdCache.get(file);
-  const zip = await JSZip.loadAsync(fs.readFileSync(file));
-  _scdCache.set(file, zip);
-  return zip;
-}
+// Directories only: the old cache held every archive opened this session in
+// memory whole (textures.scd alone is several hundred MB).
+const loadZip = (file) => openArchive(file);
 
 async function resolveTexture(texturePath, settings, mapName) {
   const p = String(texturePath || '').replace(/\\/g, '/').trim();
@@ -271,8 +266,8 @@ async function resolveTexture(texturePath, settings, mapName) {
     for (const f of ordered) {
       try {
         const zip = await loadZip(path.join(gdDir, f));
-        const key = Object.keys(zip.files).find(k => k.toLowerCase() === rel.toLowerCase());
-        if (key) return await zip.files[key].async('nodebuffer');
+        const entry = zip.entries.find(e => e.name.toLowerCase() === rel.toLowerCase());
+        if (entry) return await zip.read(entry);
       } catch (_) { /* try the next archive */ }
     }
   }
@@ -382,8 +377,8 @@ async function indexGamedata(gdDir) {
   for (const f of files) {
     try {
       const zip = await loadZip(path.join(gdDir, f));
-      for (const k of Object.keys(zip.files)) {
-        if (/\.dds$/i.test(k) && !zip.files[k].dir) out.push('/' + k.replace(/^\/+/, ''));
+      for (const e of zip.entries) {
+        if (/\.dds$/i.test(e.name) && !e.dir) out.push('/' + e.name.replace(/^\/+/, ''));
       }
     } catch (_) { /* skip unreadable archive */ }
   }

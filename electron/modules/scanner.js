@@ -14,7 +14,7 @@ const path  = require('path');
 const fs    = require('fs');
 const https = require('https');
 const { app, ipcMain, BrowserWindow } = require('electron');
-const JSZip = require('jszip');
+const { openArchive } = require('../infra/archives');
 const { log, yieldTick } = require('./logger');
 const { readSettings, writeSettings, LIBRARIES_FILE, getGamedataPaths } = require('./settings');
 
@@ -263,10 +263,11 @@ const scdFiles = fs.readdirSync(gamedataFolder)
     await yieldTick(1); // yield between SCD files — each is a large ZIP
     try {
       log.debug(`  Reading: ${scdFile}`);
-      const buf = fs.readFileSync(path.join(gamedataFolder, scdFile));
-      const zip = await JSZip.loadAsync(buf);
+      // Only the central directory is read here; entries are inflated on demand.
+      const zip = await openArchive(path.join(gamedataFolder, scdFile));
       const unitBpEntries = {};
-for (const [filePath, file] of Object.entries(zip.files)) {
+for (const file of zip.entries) {
+        const filePath = file.name;
         if (file.dir) continue;
         await yieldTick(100); // yield every 100 zip entries
         const lower    = filePath.toLowerCase();
@@ -339,7 +340,7 @@ for (const [filePath, file] of Object.entries(zip.files)) {
           }
 
           try {
-            const bpContent = await file.async('string');
+            const bpContent = await zip.readText(file);
 
             // AlbedoName — take only basename, lowercase
             const albedoMatch = bpContent.match(/AlbedoName\s*=\s*['"]([^'"]+\.dds)['"]/i);
@@ -430,7 +431,7 @@ for (const [unitId, { file, normPath, scdFile: src }] of Object.entries(unitBpEn
   let parsed      = {};
 
   try {
-    const content = await file.async('string');
+    const content = await zip.readText(file);
     parsed = parseBlueprintData(content);
     if (parsed.tech !== null)  tech        = parsed.tech;
     if (parsed.unitName)       unitName    = parsed.unitName;

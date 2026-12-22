@@ -4,7 +4,7 @@
  * caches the result, so the Node Editor's "Texture Import" node can browse
  * without re-reading every .scd on each open.
  *
- * Mirrors scanner.js's archive-walking pattern (same JSZip loop, same
+ * Mirrors scanner.js's archive-walking pattern (same archive loop, same
  * getGamedataPaths() source list) but only collects texture entries instead
  * of parsing blueprints — this is a *much* cheaper pass, so it's kept as its
  * own cache/IPC surface rather than piggy-backing on runFullScan.
@@ -31,7 +31,7 @@
 const path  = require('path');
 const fs    = require('fs');
 const { app, ipcMain } = require('electron');
-const JSZip = require('jszip');
+const { openArchive } = require('../infra/archives');
 const { log, yieldTick } = require('./logger');
 const { readSettings, getGamedataPaths } = require('./settings');
 
@@ -72,9 +72,9 @@ async function scanTextureFolder(gamedataFolder) {
   for (const scdFile of scdFiles) {
     await yieldTick(1);
     try {
-      const buf = fs.readFileSync(path.join(gamedataFolder, scdFile));
-      const zip = await JSZip.loadAsync(buf);
-      for (const [filePath, file] of Object.entries(zip.files)) {
+      const zip = await openArchive(path.join(gamedataFolder, scdFile));
+      for (const file of zip.entries) {
+        const filePath = file.name;
         if (file.dir) continue;
         if (!filePath.toLowerCase().endsWith('.dds')) continue;
         await yieldTick(200);
@@ -151,11 +151,10 @@ ipcMain.handle('texture-extract', async (event, { source, gamePath }) => {
     for (const gdPath of gdPaths) {
       const archivePath = path.join(gdPath, source);
       if (!fs.existsSync(archivePath)) continue;
-      const buf = fs.readFileSync(archivePath);
-      const zip = await JSZip.loadAsync(buf);
-      const entry = zip.files[entryPath];
+      const zip = await openArchive(archivePath);
+      const entry = zip.get(entryPath);
       if (!entry) continue;
-      const ddsBuf = await entry.async('nodebuffer');
+      const ddsBuf = await zip.read(entry);
       // TODO: replace with real decode once modules/dds.js exposes a
       // buffer-based function, e.g. decodeDdsBufferToDataUrl(ddsBuf).
       const { decodeDdsBufferToDataUrl } = require('./dds');

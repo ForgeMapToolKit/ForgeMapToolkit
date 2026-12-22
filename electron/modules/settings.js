@@ -56,7 +56,6 @@ function resolveUserDataPath() {
 }
 
 const { log, yieldTick, LOG_LEVELS } = require('./logger');
-const JSZip = require('jszip');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FILE PATHS

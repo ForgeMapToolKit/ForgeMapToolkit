@@ -7,7 +7,6 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, MenuItem, safeStorage, shell 
 const path = require('path');
 const fs   = require('fs');
 const https  = require('https');
-const JSZip = require('jszip');
 const scmapUtils = require('../utils/scmap');
 
 // Dev-server address — one constant, shared with vite.config.js and the dev CSP.

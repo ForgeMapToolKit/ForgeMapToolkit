@@ -15,7 +15,7 @@ const fs    = require('fs');
 const http  = require('http');
 const https = require('https');
 const { app, ipcMain } = require('electron');
-const JSZip = require('jszip');
+const { openArchive } = require('../infra/archives');
 const { log, yieldTick } = require('./logger');
 const { readSettings, getGamedataPaths } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('./security');
@@ -1098,8 +1098,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
 
           let zip;
           try {
-            const buf = fs.readFileSync(path.join(gdPath, scdFile));
-            zip = await JSZip.loadAsync(buf);
+            zip = await openArchive(path.join(gdPath, scdFile));
           } catch (e) {
             log.warn(`generate-prop-files: skip ${scdFile}: ${e.message}`);
             continue;
@@ -1107,8 +1106,8 @@ ipcMain.handle('generate-prop-files', withPathGuard(
 
           // Build lowercase lookup map for case-insensitive matching
           const zipLower = {};
-          for (const key of Object.keys(zip.files)) {
-            zipLower[key.toLowerCase()] = key;
+          for (const { name } of zip.entries) {
+            zipLower[name.toLowerCase()] = name;
           }
 
           // Case-insensitive entry finder
@@ -1116,7 +1115,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
             const realKey = zipLower[inZipPath.toLowerCase()];
             if (realKey) {
               log.debug(`  found "${inZipPath}" as "${realKey}" in ${scdFile}`);
-              return zip.files[realKey];
+              return zip.get(realKey);
             }
             return null;
           };
@@ -1126,7 +1125,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
             const entry = findEntry(origInZip);
             if (entry) {
               try {
-                let bpText = await entry.async('string');
+                let bpText = await zip.readText(entry);
 
                 // ── Cache lod0 AlbedoName and collect LOD-specific albedo paths ──
                 if (!cachedAlbedoPathInZip) {
@@ -1181,7 +1180,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
               const lodEntry = findEntry(scmInZip);
               if (lodEntry) {
                 try {
-                  const buf  = await lodEntry.async('nodebuffer');
+                  const buf  = await zip.read(lodEntry);
                   fs.writeFileSync(path.join(targetDir, `${customBaseName}_lod${lodIdx}.scm`), buf);
                   log.info(`  ✓ wrote scm lod${lodIdx}: ${customBaseName}_lod${lodIdx}.scm`);
                   copiedAnyLod = true;
@@ -1205,7 +1204,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
             const normEntry = findEntry(`${origDir}/${origName}_normalsTS.dds`);
             if (normEntry) {
               try {
-                const buf  = await normEntry.async('nodebuffer');
+                const buf  = await zip.read(normEntry);
                 const dest = path.join(targetDir, `${customBaseName}_normalsTS.dds`);
                 if (!fs.existsSync(dest)) {
                   fs.writeFileSync(dest, buf);
