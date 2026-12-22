@@ -29,7 +29,7 @@ export const Slider = ({
     </div>
     <input
       type="range"
-      className="wn-slider"
+      className="ctrl-range"
       min={min} max={max} step={step}
       value={value}
       disabled={disabled}

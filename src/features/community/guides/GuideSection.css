@@ -1069,38 +1069,7 @@
   display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px;
 }
 
-/* ── Image size slider */
-.gs-modal-slider {
-  width: 100%;
-  appearance: none;
-  -webkit-appearance: none;
-  height: 3px;
-  background: var(--gs-border);
-  outline: none;
-  cursor: pointer;
-  border-radius: 0;
-  margin: 8px 0 6px 0;
-}
-.gs-modal-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px; height: 14px;
-  border-radius: 50%;
-  background: var(--gs-tab);
-  box-shadow: 0 0 8px var(--gs-tab-glow);
-  cursor: pointer;
-  transition: box-shadow 0.12s;
-}
-.gs-modal-slider::-webkit-slider-thumb:hover {
-  box-shadow: 0 0 14px var(--gs-tab-glow-s);
-}
-.gs-modal-slider::-moz-range-thumb {
-  width: 14px; height: 14px;
-  border-radius: 50%;
-  background: var(--gs-tab);
-  border: none;
-  cursor: pointer;
-}
-.gs-modal-slider-marks {
+/* ── Image size slider */.gs-modal-slider-marks {
   display: flex; gap: 6px;
 }
 .gs-modal-slider-mark {

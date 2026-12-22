@@ -1,4 +1,4 @@
-import { EntityCard, EntityCardGrid, AddTile } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { EntityCard, EntityCardGrid, AddTile, Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import PropPreviewImg from './PropPreviewImg.jsx';
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -29,24 +29,14 @@ function LinkGroupRow({ entry, allProps, onCreateGroup, onJoinGroup, onLeave }) 
           + Add Link
         </button>
         {joinableGroups.length > 0 && (
-          <select
-            className="cpt-link-select"
-            defaultValue=""
-            onClick={e => e.stopPropagation()}
-            onChange={e => {
-              e.stopPropagation();
-              const gid = e.target.value;
-              if (gid) onJoinGroup(gid);
-              e.target.value = '';
-            }}
-          >
-            <option value="">Join group…</option>
-            {joinableGroups.map(({ gid, src }) => (
-              <option key={gid} value={gid}>
-                {src.customName || src.originalProp?.name}
-              </option>
-            ))}
-          </select>
+          <div className="cpt-link-select">
+            <Dropdown
+              ariaLabel="Join a link group"
+              options={[{ value: '', label: 'Join group…' }, ...joinableGroups.map(({ gid, src }) => ({ value: gid, label: src.customName || src.originalProp?.name }))]}
+              value=""
+              onChange={(gid) => { if (gid) onJoinGroup(gid); }}
+            />
+          </div>
         )}
       </div>
     );

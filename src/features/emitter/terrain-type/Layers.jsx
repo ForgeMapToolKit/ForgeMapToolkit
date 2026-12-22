@@ -83,7 +83,7 @@ export default function TerrainTypeLayers({
             <div className="ctrl-label">Dominance threshold — {Math.round(threshold * 100)}%</div>
             <input
               type="range" min="0" max="1" step="0.01"
-              className="tt-range"
+              className="ctrl-range"
               value={threshold}
               onChange={(e) => onThreshold(parseFloat(e.target.value))}
             />

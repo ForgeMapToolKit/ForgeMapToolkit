@@ -1176,33 +1176,10 @@
   flex-shrink: 0;
 }
 
-/* Native select styled to match wr-mirror-trigger */
+/* The source Dropdown takes the rest of the row. */
 .emitter-source-select-wrap {
   flex: 1;
   min-width: 0;
-}
-
-.emitter-source-select {
-  appearance: none;
-  -webkit-appearance: none;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--line-faint);
-  border-radius: 0;
-  padding: 2px var(--space-lg) 2px 0;
-  width: 100%;
-  cursor: pointer;
-}
-
-.emitter-source-select:hover {
-  color: var(--ink-55);
-  border-bottom-color: var(--line-strong);
-}
-
-.emitter-source-select:focus {
-  outline: none;
-  color: var(--ink-72);
-  border-bottom-color: color-mix(in srgb, var(--tab-color) 70%, var(--ink-35));
 }
 
 /* Picked with Shift+click; moved together by a drag, removed with Delete. */

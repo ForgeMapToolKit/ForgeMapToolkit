@@ -271,7 +271,7 @@
 }
 .pte-slider-input::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px; height: 14px; border-radius: 50%;
+  width: 14px; height: 14px; border-radius: 0;
   margin-top: -5px;
   background: var(--accent, var(--ink-100));
   border: 2px solid color-mix(in srgb, var(--shade-pure) 55%, transparent);
@@ -286,7 +286,7 @@
   height: 4px; background: var(--ink-16); border-radius: var(--radius-sm);
 }
 .pte-slider-input::-moz-range-thumb {
-  width: 14px; height: 14px; border-radius: 50%;
+  width: 14px; height: 14px; border-radius: 0;
   background: var(--accent, var(--ink-100));
   border: 2px solid color-mix(in srgb, var(--shade-pure) 55%, transparent);
   box-shadow: 0 0 8px var(--accent, var(--ink-30));

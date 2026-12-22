@@ -301,46 +301,6 @@
 /* ── 9. Custom RangeSlider ────────────────────────────────────────── */
 
 .sb-range-wrap { flex: 1; display: flex; align-items: center; padding: 4px 0; }
-.sb-range {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 4px;
-  background: linear-gradient(to right,
-    var(--tab-color) 0%, var(--tab-color) var(--fill, 0%),
-    var(--ink-16) var(--fill, 0%), var(--ink-16) 100%);
-  border: none;
-  outline: none;
-  cursor: pointer;
-  transition: background 0.1s;
-}
-.sb-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--tab-color);
-  border: 2px solid color-mix(in srgb, var(--shade-pure) 60%, transparent);
-  box-shadow: 0 0 8px var(--tab-glow), 0 0 0 1px var(--line-strong);
-  cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.15s, background 0.2s;
-}
-.sb-range::-webkit-slider-thumb:hover { box-shadow: 0 0 14px var(--tab-glow), 0 0 0 2px var(--tab-color); transform: scale(1.2); }
-.sb-range:active::-webkit-slider-thumb { transform: scale(1.3); box-shadow: 0 0 20px var(--tab-glow), 0 0 0 2px var(--tab-color); }
-.sb-range::-moz-range-thumb {
-  width: 14px; height: 14px; border-radius: 50%;
-  background: var(--tab-color);
-  border: 2px solid color-mix(in srgb, var(--shade-pure) 60%, transparent);
-  box-shadow: 0 0 8px var(--tab-glow);
-  cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.15s;
-}
-.sb-range::-moz-range-thumb:hover { box-shadow: 0 0 14px var(--tab-glow); transform: scale(1.2); }
-.sb-range::-moz-range-progress { background: var(--tab-color); height: 4px; }
-.sb-range::-moz-range-track { background: var(--ink-16); height: 4px; }
-.sb-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--tab-color); outline-offset: 2px; }
-
 /* ── 10. Stars sub-widgets ────────────────────────────────────────── */
 
 

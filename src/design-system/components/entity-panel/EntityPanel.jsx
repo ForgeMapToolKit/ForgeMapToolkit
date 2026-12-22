@@ -154,6 +154,46 @@ export const CoordinateList = ({
    button). `items` = [{ label, sub?, checked, onToggle }]. The subtitle
    labels are overridable so non-wreckage tabs can rename them. */
 
+/* ── CommitBlock — a tab's one primary action, as its last block ──────
+   The commit button (primitives.css §5d) under a subtitle. Every tab ends
+   with it: Generate, Check, Scan. While a run is going the button is locked
+   and busyText stands in for the ready state; the lock also holds while the
+   promise onCommit returns is pending. Children render under the button
+   (errors, results of the run). */
+export const CommitBlock = ({
+  title, label, ariaLabel, ready, readyText = 'Ready', notReadyText = 'Not Ready',
+  onCommit, busy = false, busyText = 'Working…', notes = [], children,
+}) => {
+  const [running, setRunning] = useState(false);
+  const locked = busy || running;
+  const commit = async () => {
+    if (locked) return;
+    setRunning(true);
+    try { await onCommit?.(); } finally { setRunning(false); }
+  };
+  return (
+    <div className="ctrl-block">
+      <div className="ctrl-subtitle">{title}</div>
+      <div className="ctrl-content">
+        <button
+          className="commit-button"
+          disabled={!ready || locked}
+          aria-busy={locked || undefined}
+          onClick={ready && !locked ? commit : undefined}
+          aria-label={ariaLabel}
+        >
+          <span className="commit-button-label">{label}</span>
+          <span className="commit-button-status">{locked ? busyText : ready ? readyText : notReadyText}</span>
+          <span className="commit-button-bloom" aria-hidden="true" />
+          <span className="commit-button-line" aria-hidden="true" />
+        </button>
+        {notes.map((n, i) => <span key={i} className="field-hint" role="note">{n}</span>)}
+        {children}
+      </div>
+    </div>
+  );
+};
+
 export const OutputChecklist = ({
   items,
   commitLabel,
@@ -172,15 +212,7 @@ export const OutputChecklist = ({
   busyText = 'Generating…',
   /* Lines the user should read before generating, such as placement warnings. */
   notes = [],
-}) => {
-  const [running, setRunning] = useState(false);
-  const locked = busy || running;
-  const commit = async () => {
-    if (locked) return;
-    setRunning(true);
-    try { await onCommit?.(); } finally { setRunning(false); }
-  };
-  return (
+}) => (
   <div className="ctrl-col">
 
     {/* ── Block 1: Generate Options ── */}
@@ -207,28 +239,14 @@ export const OutputChecklist = ({
     </div>
 
     {/* ── Block 2: Generate Files — primary CTA ── */}
-    <div className="ctrl-block">
-      <div className="ctrl-subtitle">{filesLabel}</div>
-      <div className="ctrl-content">
-        <button
-          className="commit-button"
-          disabled={!ready || locked}
-          aria-busy={locked || undefined}
-          onClick={ready && !locked ? commit : undefined}
-          aria-label={commitAriaLabel}
-        >
-          <span className="commit-button-label">{commitLabel}</span>
-          <span className="commit-button-status">{locked ? busyText : ready ? readyText : notReadyText}</span>
-          <span className="commit-button-bloom" aria-hidden="true" />
-          <span className="commit-button-line" aria-hidden="true" />
-        </button>
-        {notes.map((n, i) => <span key={i} className="field-hint" role="note">{n}</span>)}
-      </div>
-    </div>
+    <CommitBlock
+      title={filesLabel} label={commitLabel} ariaLabel={commitAriaLabel}
+      ready={ready} readyText={readyText} notReadyText={notReadyText}
+      onCommit={onCommit} busy={busy} busyText={busyText} notes={notes}
+    />
 
   </div>
-  );
-};
+);
 
 /* ── LegendRail — collapsible legend anchored to the canvas edge ──────
    A spine tab (always reachable) + a panel of collapsed unit cards that
@@ -425,23 +443,16 @@ export function EmitterToggleBlock({
                 <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
               </button>
               {!isSource && sources.length > 0 && (
-                <div className="wr-mirror-wrap emitter-source-select-wrap">
-                  <select
-                    className="wr-mirror-trigger emitter-source-select"
+                <div className="emitter-source-select-wrap" onClick={e => e.stopPropagation()}>
+                  <Dropdown
+                    ariaLabel="Follow the emitters of"
+                    options={[{ value: '', label: 'None' }, ...sources.map(e => ({ value: String(e.id), label: labelOf(e, allEntities.indexOf(e)) }))]}
                     value={sourceEntity ? String(sourceEntity.id) : ''}
-                    onClick={e => e.stopPropagation()}
-                    onChange={e => {
-                      e.stopPropagation();
-                      const val = e.target.value;
+                    onChange={(val) => {
                       const picked = sources.find(e => String(e.id) === val);
                       picked ? onSetSource(entityIdx, picked.id) : onClearSource(entityIdx);
                     }}
-                  >
-                    <option value="">None</option>
-                    {sources.map((e) => (
-                      <option key={e.id} value={String(e.id)}>{labelOf(e, allEntities.indexOf(e))}</option>
-                    ))}
-                  </select>
+                  />
                 </div>
               )}
             </div>

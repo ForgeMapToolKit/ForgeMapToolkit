@@ -1906,7 +1906,7 @@ function ImageModal({ onClose, onInsert }) {
         <div className="gs-modal-row">
           <label className="gs-modal-label">Width — {pct}%</label>
           <input type="range" min="10" max="100" step="5" value={pct}
-            onChange={e => setPct(+e.target.value)} className="gs-modal-slider" />
+            onChange={e => setPct(+e.target.value)} className="ctrl-range" />
           <div className="gs-modal-slider-marks">
             {[25,50,75,100].map(v => (
               <button key={v} className={`gs-modal-slider-mark${pct===v?' active':''}`}
@@ -1940,7 +1940,7 @@ function HtmlModal({ onClose, onInsert }) {
         <div className="gs-modal-row">
           <label className="gs-modal-label">Width — {pct}%</label>
           <input type="range" min="10" max="100" step="5" value={pct}
-            onChange={e => setPct(+e.target.value)} className="gs-modal-slider" />
+            onChange={e => setPct(+e.target.value)} className="ctrl-range" />
           <div className="gs-modal-slider-marks">
             {[25,50,75,100].map(v => (
               <button key={v} className={`gs-modal-slider-mark${pct===v?' active':''}`}

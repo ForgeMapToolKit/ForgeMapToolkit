@@ -620,6 +620,53 @@
   line-height: 1.5;
 }
 
+/* ── §5c' RANGE — the one slider ─────────────────────────────────────
+   <input type="range" class="ctrl-range">. A hairline track and a square
+   block, the switch pole's shape, in --tab-color. --fill (a percentage set
+   inline) lights the track up to the value where a tab sets it. */
+.ctrl-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ctrl-range::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(to right,
+    var(--tab-color) 0%, var(--tab-color) var(--fill, 0%),
+    var(--ink-16) var(--fill, 0%), var(--ink-16) 100%);
+}
+.ctrl-range::-moz-range-track { height: 2px; background: var(--ink-16); }
+.ctrl-range::-moz-range-progress { height: 2px; background: var(--tab-color); }
+.ctrl-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border: none;
+  border-radius: 0;
+  background: var(--tab-color);
+  box-shadow: 0 0 8px var(--tab-glow);
+  transition: box-shadow var(--dur-base) var(--ease-decay);
+}
+.ctrl-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: none;
+  border-radius: 0;
+  background: var(--tab-color);
+  box-shadow: 0 0 8px var(--tab-glow);
+}
+.ctrl-range:hover::-webkit-slider-thumb,
+.ctrl-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 12px var(--tab-glow-strong); }
+.ctrl-range:active::-webkit-slider-thumb { box-shadow: 0 0 16px var(--tab-glow-strong), 0 0 4px var(--tab-color); }
+.ctrl-range:focus-visible { outline: none; }
+.ctrl-range:disabled { opacity: 0.4; cursor: default; }
+
 /* A switch without text, inside a list row (components/switch/Switch.jsx). */
 .ctrl-toggle-row--bare {
   width: auto;

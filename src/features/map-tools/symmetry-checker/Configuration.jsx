@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import { Dropdown, CommitBlock } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { SYMMETRY_MODE_OPTIONS, symmetryModeById } from '../../../shared/map-logic';
 
 /**
@@ -59,14 +59,6 @@ export default function SymmetryConfiguration({
               </div>
             )}
           </div>
-
-          <div className="ctrl-action-row">
-            <button className="ctrl-btn-add" onClick={onAnalyze} disabled={loading}>
-              {loading ? 'Reading map…' : 'Check Symmetry'}
-            </button>
-          </div>
-
-          {error && <div className="sy-error">{error}</div>}
 
           {map && (
             <div className="sy-meta">
@@ -145,7 +137,7 @@ export default function SymmetryConfiguration({
               {heightSteps != null && <> · {heightSteps} raw step{heightSteps === 1 ? '' : 's'}</>}
             </span>
             <input
-              type="range" className="sy-range"
+              type="range" className="ctrl-range"
               min="0" max="2" step="0.01"
               value={heightTolerance}
               onChange={(e) => setHeightTolerance(Number(e.target.value))}
@@ -155,7 +147,7 @@ export default function SymmetryConfiguration({
           <div className="ctrl-field">
             <span className="ctrl-label">Mask — {maskTolerance} of 255</span>
             <input
-              type="range" className="sy-range"
+              type="range" className="ctrl-range"
               min="0" max="32" step="1"
               value={maskTolerance}
               onChange={(e) => setMaskTolerance(Number(e.target.value))}
@@ -165,7 +157,7 @@ export default function SymmetryConfiguration({
           <div className="ctrl-field">
             <span className="ctrl-label">World — {worldTolerance.toFixed(2)} units</span>
             <input
-              type="range" className="sy-range"
+              type="range" className="ctrl-range"
               min="0" max="4" step="0.05"
               value={worldTolerance}
               onChange={(e) => setWorldTolerance(Number(e.target.value))}
@@ -215,6 +207,20 @@ export default function SymmetryConfiguration({
           </button>
         </div>
       </div>
+
+
+      {/* ── Check — the tab's one action, last like every tab's ── */}
+      <CommitBlock
+        title="Check"
+        label="Check Symmetry"
+        ready={!!mapName.trim()}
+        notReadyText="Enter a map name"
+        busy={loading}
+        busyText="Reading map…"
+        onCommit={onAnalyze}
+      >
+        {error && <div className="sy-error">{error}</div>}
+      </CommitBlock>
 
     </div>
   );

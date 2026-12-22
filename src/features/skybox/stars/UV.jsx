@@ -108,7 +108,7 @@ export function UVAside({
             <div className="ctrl-label">Texture Opacity</div>
             <div className="st-opacity-row">
               <div className="st-range-wrap">
-                <input type="range" className="st-range" min="0" max="1" step="0.01"
+                <input type="range" className="ctrl-range" min="0" max="1" step="0.01"
                   value={Math.min(parseFloat(texOpacity) || 0, 1)}
                   onChange={e => onTexOpacityChange(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)} />
               </div>
@@ -121,7 +121,7 @@ export function UVAside({
           <div className="ctrl-label">UV Overlay Opacity</div>
           <div className="st-opacity-row">
             <div className="st-range-wrap">
-              <input type="range" className="st-range" min="0" max="1" step="0.01"
+              <input type="range" className="ctrl-range" min="0" max="1" step="0.01"
                 value={Math.min(parseFloat(uvOpacity) || 0, 1)}
                 onChange={e => onUvOpacityChange(e.target.value)} />
             </div>

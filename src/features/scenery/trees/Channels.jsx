@@ -42,22 +42,22 @@ export default function TreesChannels({
             <div className="tm-cutoff-grid">
               <div className="ctrl-field">
                 <div className="ctrl-label">Treeline Cutoff (0–255) <span className="tm-slider-value">{treeline}</span></div>
-                <input type="range" min="0" max="255" step="1" value={treeline} onChange={(e) => setTreeline(e.target.value)} />
+                <input type="range" className="ctrl-range" min="0" max="255" step="1" value={treeline} onChange={(e) => setTreeline(e.target.value)} />
                 <input type="number" min="0" max="255" step="1" className="ctrl-input tm-slider-number" value={treeline} onChange={(e) => setTreeline(e.target.value)} />
               </div>
               <div className="ctrl-field">
                 <div className="ctrl-label">Gradient Width <span className="tm-slider-value">{treelineGradient}</span></div>
-                <input type="range" min="0" max="255" step="1" value={treelineGradient} onChange={(e) => setTreelineGradient(e.target.value)} />
+                <input type="range" className="ctrl-range" min="0" max="255" step="1" value={treelineGradient} onChange={(e) => setTreelineGradient(e.target.value)} />
                 <input type="number" min="0" max="255" step="1" className="ctrl-input tm-slider-number" value={treelineGradient} onChange={(e) => setTreelineGradient(e.target.value)} />
               </div>
               <div className="ctrl-field">
                 <div className="ctrl-label">Treeline Min (0–255) <span className="tm-slider-value">{treelineMin}</span></div>
-                <input type="range" min="0" max="255" step="1" value={treelineMin} onChange={(e) => setTreelineMin(e.target.value)} />
+                <input type="range" className="ctrl-range" min="0" max="255" step="1" value={treelineMin} onChange={(e) => setTreelineMin(e.target.value)} />
                 <input type="number" min="0" max="255" step="1" className="ctrl-input tm-slider-number" value={treelineMin} onChange={(e) => setTreelineMin(e.target.value)} />
               </div>
               <div className="ctrl-field">
                 <div className="ctrl-label">Min Gradient Width <span className="tm-slider-value">{treelineMinGradient}</span></div>
-                <input type="range" min="0" max="255" step="1" value={treelineMinGradient} onChange={(e) => setTreelineMinGradient(e.target.value)} />
+                <input type="range" className="ctrl-range" min="0" max="255" step="1" value={treelineMinGradient} onChange={(e) => setTreelineMinGradient(e.target.value)} />
                 <input type="number" min="0" max="255" step="1" className="ctrl-input tm-slider-number" value={treelineMinGradient} onChange={(e) => setTreelineMinGradient(e.target.value)} />
               </div>
             </div>

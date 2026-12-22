@@ -67,8 +67,6 @@
 /* ── controls ── */
 /* Spacing only — .ctrl-toggle-row supplies the track/pole/label mechanic. */
 .sy-toggle { margin-bottom: var(--space-xs); }
-.sy-range { accent-color: var(--tab-color); width: 100%; }
-
 /* ── detected-mode scores ────────────────────────────────────────────────
    A ranking, not a form: the bar length IS the value, so no frame around it. */
 .sy-scores {

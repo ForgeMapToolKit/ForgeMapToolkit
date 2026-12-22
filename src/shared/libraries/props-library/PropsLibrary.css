@@ -704,7 +704,7 @@
 .pl-range-track { position: absolute; left: 0; right: 0; height: 3px; background: var(--line-ghost-border); border-radius: 2px; }
 .pl-range-fill { position: absolute; height: 100%; background: var(--ink-35); border-radius: 2px; }
 .pl-range-thumb { position: absolute; width: 100%; -webkit-appearance: none; appearance: none; background: transparent; pointer-events: none; height: 18px; margin: 0; }
-.pl-range-thumb::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--ink-100); border: 2px solid rgba(0,0,0,0.5); box-shadow: 0 0 6px rgba(0,0,0,0.4); pointer-events: all; cursor: pointer; transition: transform 0.1s; }
+.pl-range-thumb::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 0; background: var(--ink-100); border: 2px solid rgba(0,0,0,0.5); box-shadow: 0 0 6px rgba(0,0,0,0.4); pointer-events: all; cursor: pointer; transition: transform 0.1s; }
 .pl-range-thumb::-webkit-slider-thumb:hover { transform: scale(1.2); }
 .pl-range-thumb-low { z-index: 3; }
 .pl-range-thumb-high { z-index: 4; }

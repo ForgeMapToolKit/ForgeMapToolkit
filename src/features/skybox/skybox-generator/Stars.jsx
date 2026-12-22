@@ -21,7 +21,7 @@ const RangeSlider = ({ min, max, step, value, onChange }) => {
   const pct    = Math.max(0, Math.min(100, ((numVal - numMin) / (numMax - numMin)) * 100));
   return (
     <div className="sb-range-wrap">
-      <input type="range" className="sb-range" min={min} max={max} step={step}
+      <input type="range" className="ctrl-range" min={min} max={max} step={step}
         value={numVal} onChange={onChange} style={{ '--fill': `${pct}%` }}/>
     </div>
   );

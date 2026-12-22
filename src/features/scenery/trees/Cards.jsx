@@ -166,17 +166,17 @@ export default function TreesCards({
                       />
                       <div className="ctrl-field trace-subsection-body">
                         <div className="ctrl-label">Treeline Cutoff (0–255) <span className="tm-slider-value">{card.customTreeline}</span></div>
-                        <input type="range" min="0" max="255" step="1" value={card.customTreeline} onChange={(e) => updatePropCard(idx, 'customTreeline', e.target.value)} />
+                        <input type="range" className="ctrl-range" min="0" max="255" step="1" value={card.customTreeline} onChange={(e) => updatePropCard(idx, 'customTreeline', e.target.value)} />
                         <input type="number" min="0" max="255" step="1" className="ctrl-input tm-slider-number" value={card.customTreeline} onChange={(e) => updatePropCard(idx, 'customTreeline', e.target.value)} />
                       </div>
                       <div className="ctrl-field">
                         <div className="ctrl-label">Treeline Min (0–255) <span className="tm-slider-value">{card.customTreelineMin}</span></div>
-                        <input type="range" min="0" max="255" step="1" value={card.customTreelineMin} onChange={(e) => updatePropCard(idx, 'customTreelineMin', e.target.value)} />
+                        <input type="range" className="ctrl-range" min="0" max="255" step="1" value={card.customTreelineMin} onChange={(e) => updatePropCard(idx, 'customTreelineMin', e.target.value)} />
                         <input type="number" min="0" max="255" step="1" className="ctrl-input tm-slider-number" value={card.customTreelineMin} onChange={(e) => updatePropCard(idx, 'customTreelineMin', e.target.value)} />
                       </div>
                       <div className="ctrl-field">
                         <div className="ctrl-label">Min Gradient Width <span className="tm-slider-value">{card.customTreelineMinGradient}</span></div>
-                        <input type="range" min="0" max="255" step="1" value={card.customTreelineMinGradient} onChange={(e) => updatePropCard(idx, 'customTreelineMinGradient', e.target.value)} />
+                        <input type="range" className="ctrl-range" min="0" max="255" step="1" value={card.customTreelineMinGradient} onChange={(e) => updatePropCard(idx, 'customTreelineMinGradient', e.target.value)} />
                         <input type="number" min="0" max="255" step="1" className="ctrl-input tm-slider-number" value={card.customTreelineMinGradient} onChange={(e) => updatePropCard(idx, 'customTreelineMinGradient', e.target.value)} />
                       </div>
                     </CardSubsection>

@@ -87,39 +87,6 @@
   font-size: var(--text-xs);
   color: var(--tab-color);
 }
-
-.wn-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: var(--space-md);
-  margin: var(--space-3xs) 0 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.wn-slider::-webkit-slider-runnable-track {
-  height: 2px;
-  border-radius: 1px;
-  background: var(--line-medium);
-}
-.wn-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: var(--space-sm);
-  height: var(--space-sm);
-  margin-top: calc((var(--space-sm) / -2) + 1px);
-  border: none;
-  border-radius: 50%;
-  background: var(--tab-color);
-  box-shadow: 0 0 0 4px var(--tab-glow);
-  transition: box-shadow var(--dur-fast) var(--ease-out);
-}
-.wn-slider:hover::-webkit-slider-thumb  { box-shadow: 0 0 0 6px var(--tab-glow); }
-.wn-slider:active::-webkit-slider-thumb { box-shadow: 0 0 0 8px var(--tab-glow-strong); }
-.wn-slider:focus-visible { outline: none; }
-.wn-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px var(--tab-glow-strong); }
-
 /* ── 4. Slot table ───────────────────────────────────────────────── */
 
 /* §5: one surface, no border. The head is separated by a single T-line, not by

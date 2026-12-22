@@ -4,6 +4,7 @@ import './Settings.css';
 import { SettingsHelp, SettingsHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
+import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { TOOLS, CATEGORIES } from '../../../app/home/data/toolRegistry.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -747,19 +748,15 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
           <label className="st-label">Start Tab</label>
           <span className="st-sublabel">Which tab opens automatically on launch</span>
         </div>
-        <div className="st-select-wrap">
-          <select className="st-select"
-            value={TAB_OPTIONS.some(o => o.value === settings.startTab) ? settings.startTab : ''}
-            onChange={e => set('startTab', e.target.value || null)}>
-            <option value="">{TAB_OPTIONS[0].label}</option>
-            {TAB_GROUPS.map(g => (
-              <optgroup key={g.label} label={g.label}>
-                {g.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-          <span className="st-select-arrow" />
-        </div>
+        <Dropdown
+          ariaLabel="Start tab"
+          options={[
+            { value: '', label: TAB_OPTIONS[0].label },
+            ...TAB_GROUPS.flatMap(g => g.options.map(o => ({ value: o.value, label: `${g.label} · ${o.label}` }))),
+          ]}
+          value={TAB_OPTIONS.some(o => o.value === settings.startTab) ? settings.startTab : ''}
+          onChange={v => set('startTab', v || null)}
+        />
       </div>
       <Divider />
       <Toggle
@@ -827,31 +824,21 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
           <div className="st-field-header">
             <label className="st-label">Decimal Places — Coords</label>
           </div>
-          <div className="st-select-wrap">
-            <select className="st-select"
-              value={settings.defaultDecimalCoords ?? 2}
-              onChange={e => set('defaultDecimalCoords', parseInt(e.target.value))}>
-              <option value={1}>1</option>
-              <option value={2}>2</option>
-              <option value={3}>3</option>
-            </select>
-            <span className="st-select-arrow" />
-          </div>
+          <ChipSelector
+            options={[1, 2, 3].map(n => ({ value: n, label: String(n) }))}
+            value={settings.defaultDecimalCoords ?? 2}
+            onChange={v => set('defaultDecimalCoords', v)}
+          />
         </div>
         <div className="st-field">
           <div className="st-field-header">
             <label className="st-label">Decimal Places — Heading</label>
           </div>
-          <div className="st-select-wrap">
-            <select className="st-select"
-              value={settings.defaultDecimalHeading ?? 2}
-              onChange={e => set('defaultDecimalHeading', parseInt(e.target.value))}>
-              <option value={1}>1</option>
-              <option value={2}>2</option>
-              <option value={3}>3</option>
-            </select>
-            <span className="st-select-arrow" />
-          </div>
+          <ChipSelector
+            options={[1, 2, 3].map(n => ({ value: n, label: String(n) }))}
+            value={settings.defaultDecimalHeading ?? 2}
+            onChange={v => set('defaultDecimalHeading', v)}
+          />
         </div>
       </div>
     </div>

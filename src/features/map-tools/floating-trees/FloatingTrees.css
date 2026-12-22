@@ -84,8 +84,6 @@
 /* ── controls ── */
 /* Spacing only — .ctrl-toggle-row supplies the track/pole/label mechanic. */
 .ft-toggle { margin-bottom: var(--space-xs); }
-.ft-range { accent-color: var(--tab-color); width: 100%; }
-
 /* ── verdict banner ──────────────────────────────────────────────────────
    Carries feedback colour (§7 Role 3): one left edge in the state hue, wash of
    the same hue. No neutral frame. */

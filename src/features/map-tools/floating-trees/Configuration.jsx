@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CommitBlock } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 /**
  * Floating Trees · Section 01 — Configuration.
@@ -52,14 +53,6 @@ export default function FloatingTreesConfiguration({
             )}
           </div>
 
-          <div className="ctrl-action-row">
-            <button className="ctrl-btn-add" onClick={onScan} disabled={loading}>
-              {loading ? 'Measuring props…' : 'Scan for Floating Props'}
-            </button>
-          </div>
-
-          {error && <div className="ft-error">{error}</div>}
-
           {scan && (
             <div className="ft-meta">
               <span>Grid <b>{scan.size[0]}×{scan.size[1]}</b></span>
@@ -90,7 +83,7 @@ export default function FloatingTreesConfiguration({
               {effectiveTolerance > tolerance && <> · raised to the scan floor</>}
             </span>
             <input
-              type="range" className="ft-range"
+              type="range" className="ctrl-range"
               min={scanFloor} max="3" step="0.05"
               value={tolerance}
               onChange={(e) => setTolerance(Number(e.target.value))}
@@ -132,6 +125,19 @@ export default function FloatingTreesConfiguration({
           </button>
         </div>
       </div>
+
+      {/* ── Scan — the tab's one action, last like every tab's ── */}
+      <CommitBlock
+        title="Scan"
+        label="Scan for Floating Props"
+        ready={!!mapName.trim()}
+        notReadyText="Enter a map name"
+        busy={loading}
+        busyText="Measuring props…"
+        onCommit={onScan}
+      >
+        {error && <div className="ft-error">{error}</div>}
+      </CommitBlock>
 
     </div>
   );

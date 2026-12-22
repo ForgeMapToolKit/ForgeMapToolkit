@@ -52,8 +52,6 @@
 /* ── blend controls ── */
 /* Spacing only — .ctrl-toggle-row supplies the track/pole/label mechanic. */
 .tt-toggle { margin-bottom: var(--space-xs); }
-.tt-range { accent-color: var(--tab-color); width: 100%; }
-
 /* ── layer slots ── */
 .tt-slots { display: flex; flex-direction: column; gap: var(--space-sm); }
 

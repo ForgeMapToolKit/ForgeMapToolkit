@@ -64,7 +64,7 @@ export default function Inspector({ graph, selectedId, selectedCount = 0, onPara
                 </label>
                 <div className="ne-slider-row">
                   <input
-                    type="range" min={spec.min ?? 0} max={spec.max ?? 1} step={spec.step ?? 0.01}
+                    type="range" className="ctrl-range" min={spec.min ?? 0} max={spec.max ?? 1} step={spec.step ?? 0.01}
                     value={val} onChange={e => set(key, Number(e.target.value))}
                   />
                   <NumberField
