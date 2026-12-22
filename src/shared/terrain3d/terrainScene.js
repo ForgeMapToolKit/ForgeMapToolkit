@@ -256,7 +256,9 @@ export function createTerrainScene(mount) {
           NormalArray: { value: normal },
           UtilitySamplerA: { value: maskA },
           UtilitySamplerB: { value: maskB },
-          UtilitySamplerC: { value: waterMap },
+          // A map without water still stores the editor's depth map (from the
+          // elevation it would have); the game draws no water colour there.
+          UtilitySamplerC: { value: hasWater ? waterMap : blank },
           WaterRampSampler: { value: ramp },
           AlbedoTile: { value: res.albedoTile },
           NormalTile: { value: res.normalTile },
