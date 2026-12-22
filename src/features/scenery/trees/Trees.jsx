@@ -23,6 +23,7 @@ import TreesExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 import { KEEP_AWAY_DEFAULTS, useKeepAwayZones, isKeptAway } from '../../../shared/map-logic/keepAway.js';
+import { thinByDistance } from './spacing.js';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,6 +78,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const [treelineMinGradient, setTreelineMinGradient] = usePersistentState(s, 'tm_treelineMinGradient', '30', onSharedChange);
   const [diffusion,           setDiffusion]           = usePersistentState(s, 'tm_diffusion', '0', onSharedChange);
   const [gridResolution,      setGridResolution]      = usePersistentState(s, 'tm_gridResolution', '100', onSharedChange);
+  const [minDistance,         setMinDistance]         = usePersistentState(s, 'tm_minDistance', '0', onSharedChange);
   const [mirrorMode,          setMirrorMode]          = usePersistentState(s, 'tm_mirrorMode', settings?.defaultMirrorMode ?? 'none', onSharedChange);
   const [treeline,            setTreeline]            = usePersistentState(s, 'tm_treeline', '200', onSharedChange);
   const [treelineGradient,    setTreelineGradient]    = usePersistentState(s, 'tm_treelineGradient', '30', onSharedChange);
@@ -339,18 +341,22 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       });
     }
     const currentMirror = mirrorModeValueRef.current;
+    const far = (o) => 2 * o + mapSizeNum;
+    const mirrorOf = (m) => currentMirror === 'diagonal' ? [far(mapOffsetX) - m.x, far(mapOffsetY) - m.z]
+      : currentMirror === 'horizontal' ? [m.x, far(mapOffsetY) - m.z]
+      : currentMirror === 'vertical' ? [far(mapOffsetX) - m.x, m.z] : null;
     // Keep Clear: a point goes only if it and its mirror image are both free,
     // so the clearing does not break the symmetry.
     if (keepAwayZones.length) {
-      const far = (o) => 2 * o + mapSizeNum;
-      const mirrorOf = (m) => currentMirror === 'diagonal' ? [far(mapOffsetX) - m.x, far(mapOffsetY) - m.z]
-        : currentMirror === 'horizontal' ? [m.x, far(mapOffsetY) - m.z]
-        : currentMirror === 'vertical' ? [far(mapOffsetX) - m.x, m.z] : null;
       for (let k = markers.length - 1; k >= 0; k--) {
         const m = markers[k]; const mm = mirrorOf(m);
         if (isKeptAway(m.x, m.z, keepAwayZones) || (mm && isKeptAway(mm[0], mm[1], keepAwayZones))) markers.splice(k, 1);
       }
     }
+    // Minimum distance: thin the grid's candidates so no two props, mirror
+    // images included, stand closer than this. 0 keeps every candidate.
+    const spaced = thinByDistance(markers, parseFloat(minDistance) || 0, { seed, mirrorOf: currentMirror !== 'none' ? mirrorOf : null });
+    if (spaced !== markers) markers.splice(0, markers.length, ...spaced);
     if (currentMirror !== 'none') {
       const baseMarkers = [...markers];
       baseMarkers.forEach(m => {
@@ -388,7 +394,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       generatePropMarkers(densityMapData, densityMapData.width, densityMapData.height, exclusionZoneData, heightmapData, propCards);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propCards, seed, densityMultiplier, gridResolution, mapSize, treeline, treelineGradient, treelineMin, treelineMinGradient, heightmapData, terrainSampler, keepAwayZones]);
+  }, [propCards, seed, densityMultiplier, gridResolution, minDistance, mapSize, treeline, treelineGradient, treelineMin, treelineMinGradient, heightmapData, terrainSampler, keepAwayZones]);
 
   const handleRandomize = () => {
     setSeed(Date.now());
@@ -848,6 +854,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
               { title: 'GENERATION SETTINGS', entries: [
                 ['Global Density Multiplier', densityMultiplier],
                 ['Global Diffusion',          `${diffusion}%`],
+                ['Minimum Distance',          parseFloat(minDistance) > 0 ? minDistance : 'off'],
                 ['Treeline Cutoff',           treeline],
                 ['Treeline Gradient',         treelineGradient],
                 ['Treeline Min',              treelineMin],
@@ -1046,6 +1053,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     densityMultiplier: [densityMultiplier, setDensityMultiplier],
     diffusion: [diffusion, setDiffusion],
     gridResolution: [gridResolution, setGridResolution],
+    minDistance: [minDistance, setMinDistance],
     treeline: [treeline, setTreeline],
     treelineGradient: [treelineGradient, setTreelineGradient],
     treelineMin: [treelineMin, setTreelineMin],
@@ -1063,6 +1071,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const configProps = {
     mapName, setMapName, mapInfo,
     gridResolution, setGridResolution,
+    minDistance, setMinDistance,
     densityMultiplier, setDensityMultiplier,
     diffusion, setDiffusion,
     onRandomize: handleRandomize,

@@ -7,6 +7,7 @@ export default function TreesConfiguration({
   keepAway, setKeepAway, keepAwayZones,
   mapName, setMapName, mapInfo,
   gridResolution, setGridResolution,
+  minDistance, setMinDistance,
   densityMultiplier, setDensityMultiplier,
   diffusion, setDiffusion,
   onRandomize,
@@ -70,6 +71,18 @@ export default function TreesConfiguration({
               value={gridResolution}
               onChange={(e) => setGridResolution(e.target.value)}
               onBlur={(e) => { const v = parseInt(e.target.value, 10); if (isNaN(v) || v < 1) setGridResolution('1'); else if (v > 2000) setGridResolution('2000'); }}
+            />
+          </div>
+
+          <div className="ctrl-field">
+            <div className="ctrl-label">Minimum Distance <span className="tm-grid-point-count">{parseFloat(minDistance) > 0 ? 'map units' : 'off'}</span></div>
+            <input
+              type="number" step="0.5" min="0" max="64"
+              className="ctrl-input"
+              title="No two props, mirror images included, closer than this. Thins clumps and grid rows; the masks still decide where props go. 0 is off."
+              value={minDistance}
+              onChange={(e) => setMinDistance(e.target.value)}
+              onBlur={(e) => { const v = parseFloat(e.target.value); if (isNaN(v) || v < 0) setMinDistance('0'); else if (v > 64) setMinDistance('64'); }}
             />
           </div>
 

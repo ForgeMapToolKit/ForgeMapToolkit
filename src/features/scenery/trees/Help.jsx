@@ -128,6 +128,7 @@ function SectionConfig() {
       <Block title="Sampling">
         <KV rows={[
           ['Grid Resolution', <>Default <Tag>100</Tag>, 1–2000. Sample points per side, laid over the Density Map — the badge shows the total (<Tag>100</Tag> → 10,000 points). Each point sits at a random spot inside its cell.</>],
+          ['Minimum Distance', <>Default <Tag>0</Tag> (off), up to <Tag>64</Tag> map units. No two props stand closer than this, mirror images included. The grid points are visited in an order shuffled from the seed and each one too close to a prop already kept is dropped, so clumps and grid rows thin out while the masks still decide where props go. Raise Density Multiplier with it to keep the count.</>],
           ['Randomize Seed',  'Same settings, new layout. The seed is not saved, so reopening the tab also gives a fresh layout.'],
         ]} />
       </Block>
