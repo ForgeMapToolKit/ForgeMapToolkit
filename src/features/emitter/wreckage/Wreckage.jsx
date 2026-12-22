@@ -15,7 +15,7 @@ import {
   getMirroredCoords, kmLabel,
   ensureDir, writeFile, injectPropsLua,
   drawPlacementCanvas,
-  usePersistentState, useMapInfo, useScmapPreview,
+  usePersistentState, useMapInfo, useScmapPreview, useUndoHistory,
 } from '../../../shared/map-logic';
 import WreckageConfiguration from './Configuration.jsx';
 import WreckageUnits from './Units.jsx';
@@ -46,6 +46,9 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
   const [blueprintPaths,      setBlueprintPaths]      = usePersistentState(s, 'wr_blueprintPaths', [''], onSharedChange);
   const [blueprintPublicPaths, setBlueprintPublicPaths] = usePersistentState(s, 'wr_blueprintPublicPaths', {}, onSharedChange);
   const [units,               setUnits]               = usePersistentState(s, 'wr_units', [{ ...DEFAULT_UNIT, id: Date.now() }], onSharedChange);
+  // Ctrl+Z / Ctrl+Y over the units and their placed points. The edits below
+  // copy with structuredClone, so a step in the history is never changed later.
+  useUndoHistory(units, setUnits);
   const [generateReadme,      setGenerateReadme]      = usePersistentState(s, 'wr_generateReadme', settings?.generateReadme !== false, onSharedChange);
   const [exportRawLua,        setExportRawLua]        = usePersistentState(s, 'wr_exportRawLua', false, onSharedChange);
   const [mirrorMode,          setMirrorMode]          = usePersistentState(s, 'wr_mirrorMode', settings?.defaultMirrorMode ?? 'diagonal', onSharedChange);
@@ -573,7 +576,7 @@ const addUnit = () => {
 };
 
 const updateUnit = (index, field, value) => {
-  const newUnits = [...units];
+  const newUnits = structuredClone(units);
   newUnits[index][field] = value;
   
   if (field === 'unitType') {
@@ -668,7 +671,7 @@ const deleteUnit = (index) => {
 };
 
   const addCoordinate = (unitIndex) => {
-    const newUnits = [...units];
+    const newUnits = structuredClone(units);
     newUnits[unitIndex].coordinates.push({
       x: '', 
       y: '', 
@@ -686,7 +689,7 @@ const deleteUnit = (index) => {
   // -- Coordinate CRUD -----------------------------------------------------------
 
   const updateCoordinate = (unitIndex, coordIndex, field, value) => {
-    const newUnits = [...units];
+    const newUnits = structuredClone(units);
     const coord = newUnits[unitIndex].coordinates[coordIndex];
     
     newUnits[unitIndex].coordinates[coordIndex][field] = value;
@@ -786,7 +789,7 @@ const deleteUnit = (index) => {
   };
 
   const deleteCoordinate = (unitIndex, coordIndex) => {
-    const newUnits = [...units];
+    const newUnits = structuredClone(units);
     const coord = newUnits[unitIndex].coordinates[coordIndex];
     
     if (coord.mirrorPairId) {
@@ -829,7 +832,7 @@ const deleteUnit = (index) => {
   };
 
   const deleteAllCoordinates = (unitIndex) => {
-    const newUnits = [...units];
+    const newUnits = structuredClone(units);
     newUnits[unitIndex].coordinates = [{
       x: '', y: '', z: '', heading: 'math.pi', pitch: '0.0', roll: 'math.pi', isMirrored: false, mirrorPairId: null
     }];
@@ -855,7 +858,7 @@ const deleteUnit = (index) => {
     const worldZ = canvasZ * scale + mapOffsetY;
 
     const clickTolerance = 10 * scale;
-    const newUnits = [...units];
+    const newUnits = structuredClone(units);
     
     let clickedCoordIndex = -1;
     for (let i = 0; i < newUnits[selectedUnit].coordinates.length; i++) {
@@ -1580,7 +1583,7 @@ TypeClass = ${instanceName}`;
     unitLibrary={unitLibrary}
     libraryLoading={libraryLoading}
     onSelect={(unit) => {
-      const newUnits = [...units];
+      const newUnits = structuredClone(units);
       if (selectedUnit >= 0 && selectedUnit < newUnits.length) {
         newUnits[selectedUnit].unitType = unit.id;
         newUnits[selectedUnit].unitName = unit.name;

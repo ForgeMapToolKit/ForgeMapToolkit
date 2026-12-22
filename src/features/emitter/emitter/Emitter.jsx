@@ -17,7 +17,7 @@ import {
   getMirroredCoords, kmLabel,
   ensureDir, writeFile, injectPropsLua,
   resolveToolkitEmitterPublicPaths, drawPlacementCanvas,
-  usePersistentState, useMapInfo, useScmapPreview,
+  usePersistentState, useMapInfo, useScmapPreview, useUndoHistory,
 } from '../../../shared/map-logic';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
@@ -155,6 +155,8 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const [mirrorMode,          setMirrorMode]          = usePersistentState(s, 'em_mirrorMode', settings?.defaultMirrorMode ?? 'diagonal', onSharedChange);
   const [globalRandomness,    setGlobalRandomness]    = usePersistentState(s, 'em_globalRandomness', { ...DEFAULT_RANDOMNESS }, onSharedChange);
   const [emitterCards,        setEmitterCards]        = usePersistentState(s, 'em_emitterCards', [makeEmitterCard()], onSharedChange);
+  // Ctrl+Z / Ctrl+Y over the cards and their placed points
+  useUndoHistory(emitterCards, setEmitterCards);
   const [emitterPaths,        setEmitterPaths]        = usePersistentState(s, 'em_emitterPaths', [''], onSharedChange);
   const [emitterPublicPaths,  setEmitterPublicPaths]  = usePersistentState(s, 'em_emitterPublicPaths', {}, onSharedChange);
   const [generateReadme,      setGenerateReadme]      = usePersistentState(s, 'em_generateReadme', settings?.generateReadme !== false, onSharedChange);

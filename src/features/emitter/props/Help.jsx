@@ -300,6 +300,17 @@ function SectionMirror() {
         </p>
       </Block>
 
+      <Block title="Undo">
+        <KV rows={[
+          [<Tag>Ctrl+Z</Tag>, 'Takes back the last change to the cards: a placed or deleted point, a cleared list, an edited field.'],
+          [<Tag>Ctrl+Y</Tag>, <>Puts it back again, as does <Tag>Ctrl+Shift+Z</Tag>.</>],
+        ]} />
+        <p>
+          While a text field has focus, the keys undo the typing in it instead.
+          A mirror pair goes and comes back together.
+        </p>
+      </Block>
+
       <Block title="Modes">
         <KV rows={[
           [<Tag>No Mirror</Tag>,  '1 click = 1 coordinate. Freeform placement for asymmetric maps.'],

@@ -9,7 +9,7 @@ import EmitterLibraryOverlay from '../../../shared/libraries/emitter-library/Emi
 import { PropsHelp, PropsHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { MapPreview, MirrorDropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
-import { getMirroredCoords, kmLabel, ensureDir, writeFile, injectPropsLua, resolveToolkitEmitterPublicPaths, drawPlacementCanvas, usePersistentState, useMapInfo, useScmapPreview, } from '../../../shared/map-logic';
+import { getMirroredCoords, kmLabel, ensureDir, writeFile, injectPropsLua, resolveToolkitEmitterPublicPaths, drawPlacementCanvas, usePersistentState, useMapInfo, useScmapPreview, useUndoHistory, } from '../../../shared/map-logic';
 import PropsConfiguration from './Configuration.jsx';
 import PropsPropList from './PropList.jsx';
 import PropsExport from './Export.jsx';
@@ -34,6 +34,9 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   const [emitters,            setEmitters]            = usePersistentState(s, 'pt_emitters', [''], onSharedChange);
   const [emitterPublicPaths,  setEmitterPublicPaths]  = usePersistentState(s, 'pt_emitterPublicPaths', {}, onSharedChange);
   const [props,               setProps]               = usePersistentState(s, 'pt_props', [{ ...DEFAULT_PROP, id: Date.now() }], onSharedChange);
+  // Ctrl+Z / Ctrl+Y over the props and their placed points. The edits below
+  // copy with structuredClone, so a step in the history is never changed later.
+  useUndoHistory(props, setProps);
   const [generateReadme,      setGenerateReadme]      = usePersistentState(s, 'pt_generateReadme', settings?.generateReadme !== false, onSharedChange);
   const [exportRawLua,        setExportRawLua]        = usePersistentState(s, 'pt_exportRawLua', false, onSharedChange);
   const [mirrorMode,          setMirrorMode]          = usePersistentState(s, 'pt_mirrorMode', settings?.defaultMirrorMode ?? 'diagonal', onSharedChange);
@@ -335,13 +338,13 @@ const newProp = {
   };
 
   const updatePropName = (index, value) => {
-    const newProps = [...props];
+    const newProps = structuredClone(props);
     newProps[index].propName = value;
     setProps(newProps);
   };
 
   const updateBlueprintPath = (propIndex, pathIndex, value) => {
-    const newProps = [...props];
+    const newProps = structuredClone(props);
     newProps[propIndex].blueprintPaths[pathIndex] = value;
     
     const lastPath = newProps[propIndex].blueprintPaths[newProps[propIndex].blueprintPaths.length - 1];
@@ -353,7 +356,7 @@ const newProp = {
   };
 
   const deleteBlueprintPath = (propIndex, pathIndex) => {
-    const newProps = [...props];
+    const newProps = structuredClone(props);
     if (newProps[propIndex].blueprintPaths.length === 1) {
       newProps[propIndex].blueprintPaths = [''];
     } else {
@@ -389,25 +392,25 @@ setProps([{
   };
 
   const updatePropColor = (index, color) => {
-    const newProps = [...props];
+    const newProps = structuredClone(props);
     newProps[index].color = color;
     setProps(newProps);
   };
 
   const addCoordinate = (propIndex) => {
-    const newProps = [...props];
+    const newProps = structuredClone(props);
     newProps[propIndex].coordinates.push({ x: '', y: '', z: '', isMirrored: false, mirrorPairId: null });
     setProps(newProps);
   };
 
   const updateCoordinate = (propIndex, coordIndex, field, value) => {
-    const newProps = [...props];
+    const newProps = structuredClone(props);
     newProps[propIndex].coordinates[coordIndex][field] = value;
     setProps(newProps);
   };
 
   const deleteCoordinate = (propIndex, coordIndex) => {
-    const newProps = [...props];
+    const newProps = structuredClone(props);
     const coord = newProps[propIndex].coordinates[coordIndex];
 
     if (coord.mirrorPairId) {
@@ -442,7 +445,7 @@ setProps([{
   };
 
   const deleteAllCoordinates = (propIndex) => {
-    const newProps = [...props];
+    const newProps = structuredClone(props);
     newProps[propIndex].coordinates = [{ x: '', y: '', z: '', isMirrored: false, mirrorPairId: null }];
     setProps(newProps);
   };
@@ -465,7 +468,7 @@ setProps([{
     const worldZ = canvasZ * scale + mapOffsetY;
 
     const clickTolerance = 10 * scale;
-    const newProps = [...props];
+    const newProps = structuredClone(props);
 
     // ─── Check if click hits an existing coordinate of the selected prop ──────
     let clickedCoordIndex = -1;
