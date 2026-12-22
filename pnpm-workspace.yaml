@@ -12,3 +12,13 @@
 allowBuilds:
   electron: true
   electron-winstaller: false
+
+# Versions forced past what a dependency's own range would settle on.
+#
+#   @ungap/structured-clone  1.3.0 is deprecated for CWE-502 (deserialization
+#                        of untrusted data). It reaches us through
+#                        react-markdown -> mdast-util-to-hast, whose range
+#                        (^1.0.0) allows the fixed release; this keeps the
+#                        lockfile from ever resolving below it.
+overrides:
+  '@ungap/structured-clone': '^1.3.1'

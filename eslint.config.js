@@ -17,9 +17,32 @@
 
 const js           = require('@eslint/js');
 const globals      = require('globals');
-const react        = require('eslint-plugin-react');
 const reactHooks   = require('eslint-plugin-react-hooks');
 const reactRefresh = require('eslint-plugin-react-refresh');
+
+// Core `no-unused-vars` does not understand JSX: `<TabLayout />` does not
+// count as a use, so every imported component is reported as dead. That turns
+// the warning list into a trap during cleanup — it invites deleting imports
+// that are load-bearing. This rule marks JSX-referenced bindings as used, as
+// eslint-plugin-react's jsx-uses-vars does; that one rule was the only reason
+// that plugin and its few dozen polyfill packages were installed.
+const jsxUsesVars = {
+  meta: { type: 'problem', schema: [], docs: { description: 'JSX element names count as uses' } },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        let name = node.name;
+        if (name.type === 'JSXNamespacedName') return;
+        if (name.type === 'JSXIdentifier') {
+          if (/^[a-z]/.test(name.name)) return;   // <div>: a tag, not a binding
+        } else {
+          while (name.type === 'JSXMemberExpression') name = name.object;   // <motion.div>, <Ctx.Provider>
+        }
+        context.sourceCode.markVariableAsUsed(name.name, node);
+      },
+    };
+  },
+};
 
 module.exports = [
   {
@@ -45,21 +68,16 @@ module.exports = [
       globals: { ...globals.browser, process: 'readonly' },
     },
     plugins: {
-      react: react,
+      local: { rules: { 'jsx-uses-vars': jsxUsesVars } },
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-      // Core `no-unused-vars` does not understand JSX: `<TabLayout />` does not
-      // count as a use, so every imported component is reported as dead. That
-      // turns the warning list into a trap during cleanup — it invites deleting
-      // imports that are load-bearing. This rule marks JSX-referenced bindings
-      // as used and is the only reason the plugin is here.
-      'react/jsx-uses-vars': 'error',
-      // `react/jsx-uses-react` is deliberately NOT enabled. The build uses the
-      // automatic JSX runtime (@vitejs/plugin-react default), so a bare
+      'local/jsx-uses-vars': 'error',
+      // Nothing marks `React` itself as used: the build uses the automatic JSX
+      // runtime (@vitejs/plugin-react default), so a bare
       // `import React from 'react'` genuinely is dead and should be reported.
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-empty': ['warn', { allowEmptyCatch: true }],
