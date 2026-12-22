@@ -71,6 +71,8 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
 
 
   const [selectedProp, setSelectedProp] = useState(0);
+  // The point whose coordinates are being typed in: { entity, coord } or null.
+  const [focusPoint, setFocusPoint] = useState(null);
   const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
   const [showColorPicker, setShowColorPicker] = useState(null);
@@ -1024,6 +1026,7 @@ TypeClass = ${instanceName}`;
   };
 
   const propListProps = {
+    setFocusPoint,
     props, selectedProp, setSelectedProp,
     availableColors, showColorPicker, setShowColorPicker,
     coordsOpen, setCoordsOpen,
@@ -1124,6 +1127,7 @@ TypeClass = ${instanceName}`;
         onSelect={setActivePtSection}
         asideSlot={
           <MapPreview
+            focusId={focusPoint ? markers.find((m) => m.propIdx === focusPoint.entity && m.coordIdx === focusPoint.coord)?.id : null}
             render3d={render3d}
             previewLoading={previewLoading}
             previewImageData={previewImageData}

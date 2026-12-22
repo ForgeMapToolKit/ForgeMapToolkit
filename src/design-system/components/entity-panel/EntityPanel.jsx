@@ -91,7 +91,8 @@ export const EntityCard = ({
 /* ── CoordinateList — the collapsible point register inside a card ──
    `fields` is an array of rows; each row is an array of
    { key, label, placeholder }. Wreckage uses two rows (x/y/z and
-   heading/pitch/roll); Props uses one (x/y/z). */
+   heading/pitch/roll); Props uses one (x/y/z). onFocusPoint(index | null)
+   reports the point whose fields have the focus, so the map can mark it. */
 
 export const CoordinateList = ({
   coordinates,
@@ -105,6 +106,7 @@ export const CoordinateList = ({
   onDeleteAll,
   hasPlaced,
   addLabel = 'Add Coordinate',
+  onFocusPoint,
 }) => {
   const count = coordinates.filter(c => c.x && c.z).length;
   return (
@@ -130,6 +132,8 @@ export const CoordinateList = ({
                       value={coord[f.key] ?? ''}
                       placeholder={f.placeholder}
                       onChange={(e) => onUpdate(ci, f.key, e.target.value)}
+                      onFocus={() => onFocusPoint?.(ci)}
+                      onBlur={() => onFocusPoint?.(null)}
                     />
                   </div>
                 ))}
@@ -539,6 +543,9 @@ export const MapPreview = ({
      fractions { u, v } of the preview; onPick({ u, v }) places through the
      host's own onCanvasClick, as a click on the flat preview would. */
   render3d,
+  /* Optional. The id of the marker whose coordinates are being typed in:
+     ringed on the map, a larger pin in 3D. */
+  focusId = null,
 }) => {
   /* The rail must escape .preview-panel-body, whose overflow-y:auto forces
      its overflow-x to clip — anything in normal flow is trapped. We portal
@@ -662,7 +669,7 @@ export const MapPreview = ({
     if (out) out.textContent = p ? `X ${p.x.toFixed(1)}   Z ${p.z.toFixed(1)}` : 'X  -  Z';
   };
   const pins = view === '3d'
-    ? markers.map((m) => ({ u: m.x / 100, v: m.z / 100, color: m.color, selected: !!m.isSelected }))
+    ? markers.map((m) => ({ u: m.x / 100, v: m.z / 100, color: m.color, selected: !!m.isSelected, focus: m.id === focusId }))
     : null;
 
   useEffect(() => {
@@ -729,7 +736,7 @@ export const MapPreview = ({
                 onPointerMove={canMove ? markerMove : undefined}
                 onPointerUp={canMove ? markerUp : undefined}
                 onPointerCancel={canMove ? () => { dragRef.current = null; setDrag(null); } : undefined}
-                className={`ec-marker${marker.isSelected ? ' ec-marker--selected' : ''}${picked.has(marker.id) ? ' ec-marker--picked' : ''}${moving ? ' ec-marker--moving' : ''}`}
+                className={`ec-marker${marker.isSelected ? ' ec-marker--selected' : ''}${marker.id === focusId ? ' ec-marker--focus' : ''}${picked.has(marker.id) ? ' ec-marker--picked' : ''}${moving ? ' ec-marker--moving' : ''}`}
                 style={{
                   '--uc-color': marker.color,
                   left: `${marker.x + (moving ? drag.dx : 0)}%`,

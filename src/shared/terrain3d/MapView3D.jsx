@@ -41,7 +41,7 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   const oz = Number(frame?.offsetY) || 0;
 
   useEffect(() => {
-    t.sceneRef.current?.setPins(pins.map((p) => ({ x: ox + p.u * size, z: oz + p.v * size, color: p.color, selected: p.selected })));
+    t.sceneRef.current?.setPins(pins.map((p) => ({ x: ox + p.u * size, z: oz + p.v * size, color: p.color, selected: p.selected, focus: p.focus })));
   }, [pins, t.status, t.sceneRef, size, ox, oz]);
 
   const onPointerDown = (e) => { down.current = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; };

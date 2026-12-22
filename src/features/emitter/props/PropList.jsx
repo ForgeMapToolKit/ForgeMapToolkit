@@ -4,7 +4,7 @@ import { EntityCard, EntityCardGrid, AddTile, CoordinateList, EmitterToggleBlock
 const propLabelOf = (p, i) => p.propName?.toUpperCase() || `Prop ${i + 1}`;
 
 export default function PropsPropList({
-  props, selectedProp, setSelectedProp,
+  props, selectedProp, setSelectedProp, setFocusPoint,
   availableColors, showColorPicker, setShowColorPicker,
   coordsOpen, setCoordsOpen,
   handleOpenPropsImport, propsImportLoading,
@@ -113,6 +113,7 @@ export default function PropsPropList({
                       onToggle={() => setCoordsOpen(prev => ({ ...prev, [propIdx]: !prev[propIdx] }))}
                       labelFor={(coord, ci) => `Point ${ci + 1}${coord.isMirrored ? ' · mirror' : ''}`}
                       onUpdate={(ci, key, value) => updateCoordinate(propIdx, ci, key, value)}
+                      onFocusPoint={(c) => setFocusPoint?.(c == null ? null : { entity: propIdx, coord: c })}
                       onDelete={(ci) => deleteCoordinate(propIdx, ci)}
                       onAdd={() => addCoordinate(propIdx)}
                       hasPlaced={prop.coordinates.some(c => c.x && c.z)}

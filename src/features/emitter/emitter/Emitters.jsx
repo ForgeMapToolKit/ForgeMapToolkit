@@ -97,7 +97,7 @@ function GridPlacementBlock({ card, cardIdx, updateCard, handleGenerateGrid }) {
 }
 
 export default function EmitterEmitters({
-  emitterCards, selectedCard, setSelectedCard,
+  emitterCards, selectedCard, setSelectedCard, setFocusPoint,
   availableColors, showColorPicker, setShowColorPicker,
   coordsOpen, setCoordsOpen,
   deleteAllEmitterCards, addEmitterCard, deleteEmitterCard, updateCard,
@@ -224,6 +224,7 @@ export default function EmitterEmitters({
                       onToggle={() => setCoordsOpen(prev => ({ ...prev, [ci]: !prev[ci] }))}
                       labelFor={(coord, coordIdx) => `Point ${coordIdx + 1}${coord.isMirrored ? ' · mirror' : ''}`}
                       onUpdate={(coordIdx, key, val) => updateCoordinate(ci, coordIdx, key, val)}
+                      onFocusPoint={(c) => setFocusPoint?.(c == null ? null : { entity: ci, coord: c })}
                       onDelete={(coordIdx) => deleteCoordinate(ci, coordIdx)}
                       onAdd={() => addManualCoordinate(ci)}
                       hasPlaced={card.coordinates.some(c => c.x && c.z)}

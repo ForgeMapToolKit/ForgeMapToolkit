@@ -184,6 +184,8 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   // ── Local UI State ────────────────────────────────────────────────────────────
 
   const [selectedCard,       setSelectedCard]       = useState(0);
+  // The point whose coordinates are being typed in: { entity, coord } or null.
+  const [focusPoint, setFocusPoint] = useState(null);
   const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
   const [showEmitterLibrary, setShowEmitterLibrary] = useState(false);
@@ -743,6 +745,7 @@ TypeClass = ${pairName}`;
   };
 
   const emittersProps = {
+    setFocusPoint,
     emitterCards, selectedCard, setSelectedCard,
     availableColors, showColorPicker, setShowColorPicker,
     coordsOpen, setCoordsOpen,
@@ -801,6 +804,7 @@ TypeClass = ${pairName}`;
 
         asideSlot={
           <MapPreview
+            focusId={focusPoint ? markers.find((m) => m.entityIdx === focusPoint.entity && m.coordIdx === focusPoint.coord)?.id : null}
             render3d={render3d}
             previewLoading={previewLoading}
             previewImageData={previewImageData}

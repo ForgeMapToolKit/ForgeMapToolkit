@@ -1188,6 +1188,17 @@
   outline-offset: 3px;
 }
 
+/* Its coordinates are being typed in: a ring that pulses, on top of the rest. */
+.ec-marker--focus {
+  z-index: 3;
+  animation: ec-marker-focus 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes ec-marker-focus {
+  from { box-shadow: 0 0 0 2px var(--ink-95), 0 0 6px 2px var(--ink-45); }
+  to   { box-shadow: 0 0 0 4px var(--ink-95), 0 0 16px 6px var(--ink-45); }
+}
+
 .ec-marker--moving {
   transition: none;
   cursor: grabbing;

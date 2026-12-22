@@ -272,7 +272,7 @@ export function createTerrainScene(mount) {
     const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial(), pins.length);
     const m = new THREE.Matrix4(), c = new THREE.Color();
     pins.forEach((p, i) => {
-      const k = p.selected ? 1.5 : 1;
+      const k = p.focus ? 2.6 : p.selected ? 1.5 : 1;
       m.makeScale(k, k, k);
       m.setPosition(p.x, heightAt(Math.round(p.x), Math.round(p.z)) + r * k, -p.z);
       inst.setMatrixAt(i, m);
@@ -522,7 +522,7 @@ export function createTerrainScene(mount) {
     /** What the last setProps drew, and the blueprints it could not. */
     propStats: () => propStats,
 
-    /** Pins on the ground: [{ x, z, color, selected }] in map units. */
+    /** Pins on the ground: [{ x, z, color, selected, focus }] in map units. */
     setPins(list) { touch(); pins = Array.isArray(list) ? list : []; buildPins(); },
 
     /** The map point under a screen point, { x, z } in map units, or null. */

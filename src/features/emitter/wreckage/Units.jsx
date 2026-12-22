@@ -8,7 +8,7 @@ const unitLabelOf = (u, i) => u.unitType?.toUpperCase() || `Unit ${i + 1}`;
 /* ── WreckageUnits ───────────────────────────────────────────────────── */
 
 export default function WreckageUnits({
-  units, selectedUnit, setSelectedUnit,
+  units, selectedUnit, setSelectedUnit, setFocusPoint,
   availableColors, showColorPicker, setShowColorPicker,
   coordsOpen, setCoordsOpen,
   handleImportFromMap, deleteAllUnits, addUnit, deleteUnit, updateUnit,
@@ -114,6 +114,7 @@ export default function WreckageUnits({
                         onToggle={() => setCoordsOpen(prev => ({ ...prev, [unitIdx]: !prev[unitIdx] }))}
                         labelFor={(coord, ci) => `Point ${ci + 1}${coord.isMirrored ? ' · mirror' : ''}`}
                         onUpdate={(ci, key, value) => updateCoordinate(unitIdx, ci, key, value)}
+                        onFocusPoint={(c) => setFocusPoint?.(c == null ? null : { entity: unitIdx, coord: c })}
                         onDelete={(ci) => deleteCoordinate(unitIdx, ci)}
                         onAdd={() => addCoordinate(unitIdx)}
                         hasPlaced={unit.coordinates.some(c => c.x && c.z)}
