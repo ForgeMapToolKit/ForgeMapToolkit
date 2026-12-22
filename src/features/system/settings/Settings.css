@@ -1236,3 +1236,38 @@
   .st-inline-numbers { grid-template-columns: 1fr; }
   .stc-donate-grid { grid-template-columns: 1fr 1fr; }
 }
+
+/* ── MCP server ─────────────────────────────────────────────────────────── */
+.stc-mcp-state {
+  font-size: var(--text-sm);
+  color: var(--ink-50);
+}
+.stc-mcp-state.is-on { color: var(--status-ok); }
+.stc-mcp-state.is-error { color: var(--status-warn-text); }
+
+.stc-mcp-tools {
+  margin-top: var(--space-xs);
+  font-size: var(--text-xs);
+  color: var(--ink-50);
+}
+
+.stc-mcp-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.stc-mcp-code {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-80);
+  background: var(--surface-deep);
+  border: 1px solid var(--ink-22);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}

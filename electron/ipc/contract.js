@@ -93,6 +93,9 @@ module.exports = {
     // map-rotator
     'mrot-rotate-save-lua',
     'mrot-rotate-scmap',
+    // mcp
+    'mcp-new-token',
+    'mcp-status',
     // mesh
     'viewer3d-load-mesh',
     'viewer3d-resolve-blueprint',

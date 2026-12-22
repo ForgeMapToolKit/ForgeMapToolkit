@@ -54,6 +54,7 @@ require('./services/editor-bridge').register();
 require('./services/dds').register();
 require('./services/game-shaders').register();
 require('./services/texture-scanner');
+require('./services/mcp-server').register();
 registerSettingsIpc();
 
 // Settings → Performance → Hardware Acceleration. Chromium reads this once,

@@ -98,6 +98,9 @@ const SETTINGS_DEFAULTS = {
   atmosphereQuality:       'performant',
   footerQuickLinks:        false,
   colorTheme:              'dark',
+  mcpEnabled:              false,
+  mcpPort:                 39517,
+  mcpAllowWrites:          false,
 };
 
 function applyDefaultPaths(s) {
@@ -130,7 +133,8 @@ const SECTIONS = [
   { id: 'export',      index: '06', label: 'Export',       desc: 'Format, README generation, decimal precision and post-export actions.' },
   { id: 'performance', index: '07', label: 'Performance',  desc: 'Worker threads, DDS cache, library scan policy and hardware acceleration.' },
   { id: 'developer',   index: '08', label: 'Developer',    desc: 'Log level, verbose IPC, log viewer, DevTools and factory reset.' },
-  { id: 'donations',   index: '09', label: 'Donations',    desc: 'Support the development of ForgeMapToolkit — PayPal, GitHub, Patreon, Ko-fi.' },
+  { id: 'mcp',         index: '09', label: 'MCP Server',   desc: 'Let an AI assistant on this computer (Claude Code, Claude Desktop, any MCP client) read your maps and, if you allow it, change them.' },
+  { id: 'donations',   index: '10', label: 'Donations',    desc: 'Support the development of ForgeMapToolkit — PayPal, GitHub, Patreon, Ko-fi.' },
 ];
 
 // Keys that change without user intent — never counted as uncommitted changes.
@@ -174,6 +178,10 @@ function sectionStatus(id, s) {
       return { text: `${s.maxWorkers ?? 4} WORKERS · CACHE ${s.ddsCacheSize ?? 200}`, tone: 'dim' };
     case 'developer':
       return { text: `LOG ${(s.logLevel || 'all').toUpperCase()}${s.devTools ? ' · DEVTOOLS' : ''}`, tone: 'dim' };
+    case 'mcp':
+      return s.mcpEnabled
+        ? { text: `ON · PORT ${s.mcpPort || 39517}${s.mcpAllowWrites ? ' · CHANGES' : ' · READ ONLY'}`, tone: 'ok' }
+        : { text: 'OFF', tone: 'dim' };
     case 'donations': {
       const live = DONATION_CHANNELS.filter(c => c.url).length;
       return { text: live ? `${live} CHANNEL${live > 1 ? 'S' : ''}` : 'EXTERNAL LINKS', tone: 'dim' };
@@ -330,6 +338,84 @@ const NumericInput = ({ value, onChange, min, max, step, className }) => {
 };
 
 const openLogWindow = () => electronAPI().invoke('open-log-window');
+
+// ─── MCP server: state, token, how to connect ────────────────────────────────
+// The server follows the saved settings (electron/services/mcp-server.js);
+// this panel only shows where it stands and hands out the token.
+function McpPanel({ settings }) {
+  const [st, setSt] = useState(null);
+  const [copied, setCopied] = useState('');
+  const [reveal, setReveal] = useState(false);
+  const refresh = useCallback(() => {
+    electronAPI().invoke('mcp-status').then(setSt).catch(() => setSt(null));
+  }, []);
+  useEffect(() => {
+    refresh();
+    const t = setInterval(refresh, 1500);
+    return () => clearInterval(t);
+  }, [refresh]);
+  const copy = async (what, text) => {
+    try { await electronAPI().invoke('clipboard-write-text', text); setCopied(what); setTimeout(() => setCopied(''), 1600); } catch (_) { /* clipboard busy */ }
+  };
+  if (!st) return null;
+  const pending = st.enabled !== !!settings.mcpEnabled || st.port !== (Number(settings.mcpPort) || 39517) || st.allowWrites !== !!settings.mcpAllowWrites;
+  const state = pending ? 'Save to apply the changes'
+    : !st.enabled ? 'Off'
+    : st.running ? `Running at ${st.url}`
+    : `Not running${st.error ? `: ${st.error}` : ''}`;
+  const claudeCode = `claude mcp add --transport http forge-map-toolkit ${st.url} --header "Authorization: Bearer ${st.token}"`;
+  const json = JSON.stringify({ mcpServers: { 'forge-map-toolkit': { type: 'http', url: st.url, headers: { Authorization: `Bearer ${st.token}` } } } }, null, 2);
+  return (
+    <>
+      <div className="st-field">
+        <div className="st-field-header">
+          <label className="st-label">State</label>
+          <span className="st-sublabel">Only this computer can connect, never a web page, and only with the token.</span>
+        </div>
+        <div className={`stc-mcp-state${st.running && !pending ? ' is-on' : ''}${st.error && !pending ? ' is-error' : ''}`} role="status">{state}</div>
+        {st.enabled && !pending && <div className="stc-mcp-tools">Tools offered: {st.tools.join(', ')}</div>}
+      </div>
+      {st.enabled && st.token && (
+        <>
+          <Divider />
+          <div className="st-field">
+            <div className="st-field-header">
+              <label className="st-label">Token</label>
+              <span className="st-sublabel">Anyone with it can use the tools above. A new one locks out every client that has the old one.</span>
+            </div>
+            <div className="stc-mcp-row">
+              <code className="stc-mcp-code">{reveal ? st.token : '•'.repeat(24)}</code>
+              <button className="ctrl-btn-add" onClick={() => setReveal(r => !r)}>{reveal ? 'Hide' : 'Show'}</button>
+              <button className="ctrl-btn-add" onClick={() => copy('token', st.token)}>{copied === 'token' ? 'Copied' : 'Copy'}</button>
+              <button className="ctrl-btn-add" onClick={() => electronAPI().invoke('mcp-new-token').then(setSt)}>New Token</button>
+            </div>
+          </div>
+          <Divider />
+          <div className="st-field">
+            <div className="st-field-header">
+              <label className="st-label">Connect Claude Code</label>
+              <span className="st-sublabel">Run this once in a terminal</span>
+            </div>
+            <div className="stc-mcp-row">
+              <code className="stc-mcp-code">{claudeCode.replace(st.token, reveal ? st.token : '<token>')}</code>
+              <button className="ctrl-btn-add" onClick={() => copy('cc', claudeCode)}>{copied === 'cc' ? 'Copied' : 'Copy'}</button>
+            </div>
+          </div>
+          <div className="st-field">
+            <div className="st-field-header">
+              <label className="st-label">Other MCP clients</label>
+              <span className="st-sublabel">Streamable HTTP; for a client configured by JSON</span>
+            </div>
+            <div className="stc-mcp-row">
+              <pre className="stc-mcp-code">{json.replace(st.token, reveal ? st.token : '<token>')}</pre>
+              <button className="ctrl-btn-add" onClick={() => copy('json', json)}>{copied === 'json' ? 'Copied' : 'Copy'}</button>
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
 
 // ─── Factory Reset button (needs confirm) ────────────────────────────────────
 function FactoryResetButton() {
@@ -918,7 +1004,36 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
     </div>
   );
 
-  // ── 09 Donations ─────────────────────────────────────────────────────────────
+  // ── 09 MCP Server ────────────────────────────────────────────────────────────
+  if (id === 'mcp') return (
+    <div className="st-content-stack">
+      <Toggle
+        value={!!settings.mcpEnabled}
+        onChange={v => set('mcpEnabled', v)}
+        label="MCP Server"
+        sublabel="Serve the toolkit's map tools to an AI assistant on this computer, at http://127.0.0.1:<port>/mcp"
+      />
+      <Divider />
+      <div className="st-field">
+        <div className="st-field-header">
+          <label className="st-label">Port</label>
+          <span className="st-sublabel">Change it only if another program uses 39517</span>
+        </div>
+        <NumericInput value={settings.mcpPort ?? 39517} onChange={v => set('mcpPort', Math.round(v))} min={1024} max={65535} step={1} />
+      </div>
+      <Divider />
+      <Toggle
+        value={!!settings.mcpAllowWrites}
+        onChange={v => set('mcpAllowWrites', v)}
+        label="Allow Changes"
+        sublabel="Also offer the tools that write: a new map version, and the CLI's unpack, repack, resize and preview. Off: the assistant can only read."
+      />
+      <Divider />
+      <McpPanel settings={settings} />
+    </div>
+  );
+
+  // ── 10 Donations ─────────────────────────────────────────────────────────────
   if (id === 'donations') return (
     <div className="st-content-stack">
       <p className="stc-donate-lede">

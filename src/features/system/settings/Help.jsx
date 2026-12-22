@@ -19,12 +19,13 @@ const HELP_LINKS = [
   { id: 'export',      label: 'Export',      hint: 'README, export folder and decimal places.' },
   { id: 'performance', label: 'Performance', hint: 'Library scanning and graphics.' },
   { id: 'developer',   label: 'Developer',   hint: 'Logs, DevTools and the factory reset.' },
+  { id: 'mcp',         label: 'MCP Server',  hint: 'Your maps for an AI assistant on this computer.' },
 ];
 
 const HELP_CATEGORIES = [
   { id: 'setup',  label: 'First setup',     hint: 'What has to be set before anything works.', sectionIds: ['paths'] },
   { id: 'work',   label: 'Everyday',        hint: 'Safety nets and defaults.',                 sectionIds: ['safety', 'defaults', 'export'] },
-  { id: 'system', label: 'When it misbehaves', hint: 'Performance and diagnostics.',           sectionIds: ['performance', 'developer'] },
+  { id: 'system', label: 'When it misbehaves', hint: 'Performance and diagnostics.',           sectionIds: ['performance', 'developer', 'mcp'] },
 ];
 
 function Section({ children }) { return <div className="hc-section">{children}</div>; }
@@ -156,6 +157,26 @@ function SectionDeveloper() {
   );
 }
 
+function SectionMcp() {
+  return (
+    <Section>
+      <Block title="What it is">
+        <p>An AI assistant that speaks MCP (Claude Code, Claude Desktop and others) can use the toolkit while it runs: list your maps, read a map&apos;s size, start positions, mass points, props and terrain, and, if you allow it, make a new map version or run the CLI&apos;s unpack, repack, resize and preview.</p>
+      </Block>
+      <KV rows={[
+        ['MCP Server',     'Off by default. On, the toolkit listens at http://127.0.0.1:<port>/mcp while it is open.'],
+        ['Port',           '39517 unless another program needs it.'],
+        ['Allow Changes',  'Off: the assistant can only read. On: it also gets the tools that write files in your maps folder.'],
+        ['Token',          'The password of the server. Every client sends it; New Token locks out every client that has the old one.'],
+        ['Connect',        'Copy the Claude Code line into a terminal once, or the JSON into another client\'s MCP settings.'],
+      ]} />
+      <Block title="Who can reach it">
+        <p>Only programs on this computer that have the token. Web pages cannot, even ones open on this computer. The assistant reaches the same folders the toolkit itself may touch, and no others.</p>
+      </Block>
+    </Section>
+  );
+}
+
 function SectionTroubleshoot({ onNavigate, contextLabel, mapContext }) {
   return (
     <Section>
@@ -177,13 +198,14 @@ const SECTIONS = [
   { id: 'export',       index: '04', label: 'Export',            render: () => <SectionExport /> },
   { id: 'performance',  index: '05', label: 'Performance',       render: () => <SectionPerformance /> },
   { id: 'developer',    index: '06', label: 'Developer',         render: () => <SectionDeveloper /> },
-  { id: 'troubleshoot', index: '07', label: 'Troubleshooting',   render: (nav) => <SectionTroubleshoot {...nav} /> },
+  { id: 'mcp',          index: '07', label: 'MCP Server',        render: () => <SectionMcp /> },
+  { id: 'troubleshoot', index: '08', label: 'Troubleshooting',   render: (nav) => <SectionTroubleshoot {...nav} /> },
 ];
 
 /** Settings section id → help section id, so the help opens where you are. */
 const HELP_FOR_SECTION = {
   paths: 'paths', autosave: 'safety', backup: 'safety', defaults: 'defaults',
-  appearance: 'defaults', export: 'export', performance: 'performance', developer: 'developer',
+  appearance: 'defaults', export: 'export', performance: 'performance', developer: 'developer', mcp: 'mcp',
 };
 
 export function SettingsHelp({ open, onClose, section }) {

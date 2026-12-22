@@ -102,7 +102,15 @@ const DEFAULT_SETTINGS = {
   autosavePath:         '',
   autosaveVersioned:    false,
   autosaveLastRun:      null,
+  // MCP server (services/mcp-server.js): off until switched on
+  mcpEnabled:           false,
+  mcpPort:              39517,
+  mcpAllowWrites:       false,
 };
+
+// Called with the new settings after every save (the MCP server listens).
+const savedListeners = [];
+function onSettingsSaved(fn) { savedListeners.push(fn); }
 
 function readSettings() {
   try {
@@ -303,6 +311,7 @@ function register(deps) {
       }
 
       scheduleAutosave(newSettings);
+      for (const fn of savedListeners) { try { fn(newSettings, old); } catch (e) { log.warn('[settings] listener failed:', e.message); } }
       syncAutosaveTask(newSettings).catch(e => log.warn('[autosave-task] sync failed:', e.message));
 
       const pathKeys     = ['faInstallPath', 'fafPath', 'emitterBpFolder'];
@@ -381,6 +390,7 @@ module.exports = {
   USER_DATA,
   readSettings,
   writeSettings,
+  onSettingsSaved,
   scheduleAutosave,
   copyDirSync,
   getRunnerPath,

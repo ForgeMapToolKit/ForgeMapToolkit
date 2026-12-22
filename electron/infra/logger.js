@@ -147,6 +147,15 @@ function ipcText(value) {
 }
 const ipcLog = (...a) => (verboseIpc ? log.info : log.debug)(...a);
 
+// Every handle()d channel, so the main process can call a handler itself with
+// the same checks a window gets (the MCP server, services/mcp-server.js).
+const handlers = new Map();
+function callIpc(channel, args) {
+  const h = handlers.get(channel);
+  if (!h) return Promise.reject(new Error(`No IPC handler for ${channel}`));
+  return Promise.resolve(h({ sender: null, internal: true }, args));
+}
+
 function instrumentIpc(ipcMain) {
   // Save a reference to the real emitter methods BEFORE wrapping.
   // registerIpc() uses _rawOn to register log-plumbing channels so they
@@ -158,6 +167,7 @@ function instrumentIpc(ipcMain) {
   ipcMain._rawOn = _origOn;
 
   ipcMain.handle = (channel, handler) => {
+    handlers.set(channel, handler);
     return _origHandle(channel, async (event, ...args) => {
       const start  = Date.now();
       const argStr = args.length ? ipcText(args) : '(no args)';
@@ -308,6 +318,7 @@ module.exports = {
   logBuffer,
   yieldTick,
   instrumentIpc,
+  callIpc,
   setVerboseIpc,
   bridgeRendererConsole,
   registerIpc,
