@@ -12,6 +12,7 @@
 const path  = require('path');
 const fs    = require('fs');
 const { app, ipcMain } = require('electron');
+const { duplicateMapVersion } = require('./map-resizer');
 const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
 const scmapUtils = require('../infra/scmap-files');
@@ -47,110 +48,8 @@ function isConfiguredEditorPath(candidate) {
 
 ipcMain.handle('mr-duplicate-map-version', withPathGuard(
   ({ mapFolder }) => [mapFolder],
-  async (event, { mapFolder }) => {
-  try {
-    if (!fs.existsSync(mapFolder)) {
-      return { success: false, error: `Map folder not found: ${mapFolder}` };
-    }
-
-    const parent   = path.dirname(mapFolder);
-    const basename = path.basename(mapFolder); // e.g. "Tartaron.v0006"
-
-    // Extract base name and current version number
-    const vMatch = basename.match(/^(.+)\.v(\d{4})$/i);
-    if (!vMatch) {
-      return { success: false, error: `Cannot parse version from folder name: ${basename}` };
-    }
-
-    const baseName   = vMatch[1];           // "Tartaron"
-    let   nextVersion = parseInt(vMatch[2], 10) + 1; // 7
-
-    // Find the next version number that doesn't already exist
-    let newFolderName, newMapFolder;
-    for (let i = 0; i < 100; i++) {
-      newFolderName = `${baseName}.v${String(nextVersion + i).padStart(4, '0')}`;
-      newMapFolder  = path.join(parent, newFolderName);
-      if (!fs.existsSync(newMapFolder)) break;
-    }
-
-    log.info(`[mr-duplicate-map-version] Copying ${mapFolder} → ${newMapFolder}`);
-
-    // Recursive copy
-    function copyRecursive(src, dest) {
-      fs.mkdirSync(dest, { recursive: true });
-      for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-        const srcPath  = path.join(src,  entry.name);
-        const destPath = path.join(dest, entry.name);
-        if (entry.isDirectory()) {
-          copyRecursive(srcPath, destPath);
-        } else {
-          fs.copyFileSync(srcPath, destPath);
-        }
-      }
-    }
-
-    copyRecursive(mapFolder, newMapFolder);
-
-    // ── Patch versioned strings inside all Lua files ──────────────────────────
-    // The Lua files contain:
-    //   1. map_version = N          → increment to next version number
-    //   2. "/maps/BaseName.vOLDN/…" → replace with new version folder name
-    //      (both single- and double-quoted path strings)
-    //
-    // The editor ("File / Save as new version") does exactly this — it bumps
-    // map_version and rewrites every in-file path that contains the old version
-    // folder. We replicate that behaviour here.
-
-    const oldVersionTag = basename;         // e.g. "Tartaron.v0006"
-    const newVersionTag = newFolderName;    // e.g. "Tartaron.v0007"
-    const newVersionNum = nextVersion;      // integer, e.g. 7
-
-    // Case-insensitive, handles both / and \ path separators in strings
-    const oldTagEscaped = oldVersionTag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pathRe = new RegExp(oldTagEscaped, 'gi');
-
-    let luaPatched = 0;
-    function patchLuaFiles(dir) {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          patchLuaFiles(full);
-        } else if (entry.name.toLowerCase().endsWith('.lua')) {
-          let text = fs.readFileSync(full, 'utf8');
-          let changed = false;
-
-          // 1. Replace all occurrences of the old version folder name in paths
-          const patched = text.replace(pathRe, newVersionTag);
-          if (patched !== text) { text = patched; changed = true; }
-
-          // 2. Increment map_version = N  (only in _scenario.lua files)
-          if (entry.name.toLowerCase().endsWith('_scenario.lua')) {
-            const mapVerPatched = text.replace(
-              /(\bmap_version\s*=\s*)(\d+)/,
-              (m, pre) => `${pre}${newVersionNum}`
-            );
-            if (mapVerPatched !== text) { text = mapVerPatched; changed = true; }
-          }
-
-          if (changed) {
-            fs.writeFileSync(full, text, 'utf8');
-            luaPatched++;
-            log.info(`[mr-duplicate-map-version] Patched: ${full}`);
-          }
-        }
-      }
-    }
-    patchLuaFiles(newMapFolder);
-    log.info(`[mr-duplicate-map-version] Patched ${luaPatched} lua file(s): ${oldVersionTag} → ${newVersionTag}, map_version → ${newVersionNum}`);
-
-    log.info(`[mr-duplicate-map-version] Done → ${newMapFolder}`);
-    return { success: true, newMapFolder, newVersionName: newFolderName };
-
-  } catch (e) {
-    log.error('[mr-duplicate-map-version] failed:', e);
-    return { success: false, error: e.message };
-  }
-}));
+  async (event, { mapFolder }) => duplicateMapVersion(mapFolder),
+));
 
 // ── make-map-adaptive ─────────────────────────────────────────────────────────
 // Renames a map folder and all its files/Lua references to include the

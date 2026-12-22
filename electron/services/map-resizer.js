@@ -20,6 +20,7 @@ const path  = require('path');
 const fs    = require('fs');
 const { log } = require('../infra/logger');
 const { readSettings } = require('./settings');
+const { repointMapFolder } = require('../infra/map-repoint');
 const { backupMapLua } = require('./backup');
 const scmapUtils = require('../domain/scmap');
 
@@ -173,8 +174,11 @@ async function copyMapFolder(srcFolder, destFolder) {
       }
     };
     repoint(destFolder);
+    // Blueprints and the .scmap name the folder too.
+    const rest = repointMapFolder(destFolder, srcBase, destVfs);
+    patched += rest.text;
 
-    log.info(`[mr] Copied ${srcFolder} → ${destFolder} (repointed ${patched} lua file(s) at ${destVfs})`);
+    log.info(`[mr] Copied ${srcFolder} → ${destFolder} (repointed ${patched} text file(s) and ${rest.scmap} .scmap at ${destVfs})`);
     return { success: true, destFolder, vfsDir: destVfs, luaPatched: patched };
   } catch (err) {
     log.error('[mr] copyMapFolder failed:', err);
@@ -288,6 +292,7 @@ async function swapPlaceholderScmap(mapFolder) {
 async function duplicateMapVersion(mapFolder) {
   try {
     const parent  = path.dirname(mapFolder);
+    if (!fs.existsSync(mapFolder)) return { success: false, error: `Map folder not found: ${mapFolder}` };
     const base    = path.basename(mapFolder);
 
     // Versionsnummer aus Ordnername extrahieren: map.v0003 → 3
@@ -322,7 +327,27 @@ async function duplicateMapVersion(mapFolder) {
     };
     copyDir(mapFolder, newMapFolder);
 
-    log.info(`[mr] Duplicated ${base} → ${newFolderName}`);
+    // As the editor's "Save as new version": map_version goes up and the Lua
+    // names the new folder. repointMapFolder then does the same for the
+    // blueprints and the .scmap, which the editor leaves alone.
+    const tagRe = new RegExp(base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    const patchLua = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) { patchLua(full); continue; }
+        const lower = entry.name.toLowerCase();
+        if (!lower.endsWith('.lua')) continue;
+        let text = fs.readFileSync(full, 'utf8');
+        const before = text;
+        text = text.replace(tagRe, newFolderName);
+        if (lower.endsWith('_scenario.lua')) text = text.replace(/(\bmap_version\s*=\s*)(\d+)/, (m, pre) => `${pre}${nextVersion}`);
+        if (text !== before) fs.writeFileSync(full, text, 'utf8');
+      }
+    };
+    patchLua(newMapFolder);
+    const repointed = repointMapFolder(newMapFolder, base, `/maps/${newFolderName}/`);
+
+    log.info(`[mr] Duplicated ${base} → ${newFolderName}, map_version ${nextVersion}, repointed ${repointed.text} text file(s) and ${repointed.scmap} .scmap`);
     return { success: true, newMapFolder, newVersionName: newFolderName };
   } catch (err) {
     log.error('[mr] duplicateMapVersion failed:', err);
@@ -1022,10 +1047,8 @@ function register() {
     async (event, { mapFolder }) => findScmap(mapFolder)
   ));
 
-  // 'mr-duplicate-map-version' is NOT registered here — preview.js owns the
-  // live handler for this channel (it additionally patches version strings
-  // inside the duplicated map's .lua files, which this module's
-  // duplicateMapVersion() does not do). Registering it here too would throw
+  // 'mr-duplicate-map-version' is registered in preview.js, which calls
+  // duplicateMapVersion() above. Registering it here too would throw
   // "Attempted to register a second handler" once both modules are required.
 
   _ipcMain.handle('mr-copy-map-folder', withPathGuard(
