@@ -157,6 +157,25 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   );
   const assignedCount = slotToIdArray.filter(id => id > 0).length;
 
+  // What Apply would write: each terrain type's share of the cells, with the
+  // threshold already applied (cells below it get Default, id 1).
+  const written = useMemo(() => {
+    if (!dominance) return [];
+    const counts = new Map();
+    const { slot, coverage } = dominance;
+    for (let i = 0; i < slot.length; i++) {
+      const mapped = slotToIdArray[slot[i]];
+      const id = coverage[i] >= threshold && mapped > 0 ? mapped : 1;
+      counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, n]) => ({ id, share: n / slot.length }));
+  }, [dominance, slotToIdArray, threshold]);
+  const writtenText = written.slice(0, 6)
+    .map(w => `${typeById[w.id]?.name || `type ${w.id}`} ${(100 * w.share).toFixed(1)} %`)
+    .join(', ');
+
   // ── Preview: base map + coloured dominance overlay ────────────────────────
   useEffect(() => {
     const cv = canvasRef.current;
@@ -213,7 +232,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       return;
     }
     const ok = await luxuryConfirm(
-      `Overwrite terrainType.raw on "${mapName}"?`,
+      `Overwrite terrainType.raw on "${mapName}"? It will hold: ${writtenText}.`,
       'Apply Terrain Types', 'Apply', 'Cancel',
     );
     if (!ok) return;
@@ -221,7 +240,8 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     setApplying(true); setError(null); setApplyMsg('Unpacking…');
     try {
       // Not in History: a snapshot keeps text files only, and this run
-      // changes terrainType.raw alone, so there would be nothing to undo.
+      // changes terrainType.raw alone. scmap-pack backs the .scmap up first
+      // (Backups, when on in Settings); that copy is the way back.
       const { scmapPath } = await resolveScmapPath();
       const up = await api().invoke('scmap-unpack', { scmapPath });
       if (!up?.success) throw new Error(up?.error || 'unpack failed');
@@ -243,7 +263,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     } finally {
       setApplying(false); setApplyMsg('');
     }
-  }, [strata, dominance, slotToIdArray, threshold, mapName, assignedCount, resolveScmapPath]);
+  }, [strata, dominance, slotToIdArray, threshold, mapName, assignedCount, resolveScmapPath, writtenText]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -302,21 +322,26 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     <Dropdown options={OVERLAY_OPTIONS} value={overlayMode} onChange={setOverlayMode} ariaLabel="Overlay colouring" />
   );
 
-  const legendRows = dominance
-    ? STRATUM_SLOTS
+  // Type mode: the legend is what Apply writes. Segment mode: the layers.
+  const legendRows = !dominance ? []
+    : overlayMode === 'type'
+    ? written.map(w => {
+        const t = typeById[w.id];
+        return {
+          id: `t${w.id}`,
+          color: t ? `rgb(${t.color.join(',')})` : 'var(--ink-55)',
+          label: w.id === 1 ? `${t?.name || 'Default'} (unassigned or below threshold)` : (t?.name || `type ${w.id}`),
+          pts: `${(100 * w.share).toFixed(1)}%`,
+        };
+      })
+    : STRATUM_SLOTS
         .filter(sl => dominance.counts[sl.slot] > 0)
-        .map(sl => {
-          const id = slotToIdArray[sl.slot];
-          const chosen = overlayMode === 'type' && id > 0 ? typeById[id] : null;
-          const color = chosen ? `rgb(${chosen.color.join(',')})` : SLOT_PALETTE[sl.slot];
-          return {
+        .map(sl => ({
             id: sl.slot,
-            color,
-            label: chosen ? chosen.name : sl.label,
+            color: SLOT_PALETTE[sl.slot],
+            label: sl.label,
             pts: `${(100 * dominance.counts[sl.slot] / dominance.total).toFixed(1)}%`,
-          };
-        })
-    : [];
+        }));
 
   const previewSlot = (
     <MapPreview
@@ -330,7 +355,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
       containerRef={canvasContainerRef}
       showPlaceholder={!dominance}
       placeholder="Analyze a map to see the terrain-type segmentation"
-      legendTitle="Layer Legend"
+      legendTitle={overlayMode === 'type' ? 'Written Terrain Types' : 'Layer Legend'}
       legendRows={legendRows}
       legendCollapsible
       legendCollapsed={legendCollapsed}

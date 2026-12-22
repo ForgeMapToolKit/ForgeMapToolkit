@@ -138,8 +138,18 @@ function SectionApply() {
           Apply builds the full <Tag>terrainType.raw</Tag> grid — the assigned
           type wherever a layer dominates above the threshold, Default (1)
           everywhere else — then unpacks the <Tag>.scmap</Tag>, overwrites
-          {' '}<Tag>terrainType.raw</Tag>, and repacks it back in place. A snapshot
-          is recorded first so the change is undoable.
+          {' '}<Tag>terrainType.raw</Tag>, and repacks it back in place.
+        </p>
+        <p>
+          Before that, the preview&rsquo;s legend in <strong>Type Colors</strong>
+          {' '}mode is exactly what will be written: each type&rsquo;s share of the
+          map, threshold applied, and the rest as Default. The confirmation
+          names the same shares.
+        </p>
+        <p>
+          History cannot undo this: it keeps text files, and only the binary
+          grid changes. The way back is the copy of the <Tag>.scmap</Tag> that
+          packing saves first, under Backups, when backups are on in Settings.
         </p>
       </Block>
     </Section>
