@@ -182,6 +182,73 @@ export function topoSort(graph) {
 }
 
 /** The output node, if any (first node whose def.isOutput). */
+// ── Copy / paste ────────────────────────────────────────────────────────────
+// A clipboard is a small document of its own: the copied nodes under their old
+// ids and only the edges between them. The output node stays behind, a graph
+// has exactly one.
+
+function isOutputType(type) {
+  try { return !!getNodeDef(type).isOutput; } catch { return false; }
+}
+
+export function copyNodes(graph, ids) {
+  const keep = ids.filter(id => graph.nodes[id] && !isOutputType(graph.nodes[id].type));
+  const idSet = new Set(keep);
+  const nodes = {};
+  for (const id of keep) nodes[id] = structuredClone(graph.nodes[id]);
+  const edges = graph.edges
+    .filter(e => idSet.has(e.from[0]) && idSet.has(e.to[0]))
+    .map(e => ({ from: [...e.from], to: [...e.to] }));
+  return { kind: 'fmt-nodes', version: 1, nodes, edges };
+}
+
+/**
+ * Insert a clipboard under fresh ids. `at` places the copy's top-left corner
+ * there; without it the copy sits 40 px down and right of the original.
+ * Node types this build does not know are left out, with their edges.
+ */
+export function pasteNodes(graph, clip, at = null) {
+  const ids = Object.keys(clip?.nodes || {}).filter(id => {
+    try { getNodeDef(clip.nodes[id].type); return !isOutputType(clip.nodes[id].type); } catch { return false; }
+  });
+  if (!ids.length) return { graph, ids: [] };
+  const minX = Math.min(...ids.map(id => clip.nodes[id].pos[0]));
+  const minY = Math.min(...ids.map(id => clip.nodes[id].pos[1]));
+  const [dx, dy] = at ? [at[0] - minX, at[1] - minY] : [40, 40];
+  const nodes = { ...graph.nodes };
+  const map = {};
+  for (const id of ids) {
+    const nid = freshId({ nodes });
+    const node = structuredClone(clip.nodes[id]);
+    node.pos = [node.pos[0] + dx, node.pos[1] + dy];
+    nodes[nid] = node;
+    map[id] = nid;
+  }
+  const edges = [
+    ...graph.edges,
+    ...(clip.edges || [])
+      .filter(e => map[e.from[0]] && map[e.to[0]])
+      .map(e => ({ from: [map[e.from[0]], e.from[1]], to: [map[e.to[0]], e.to[1]] })),
+  ];
+  return { graph: { ...graph, nodes, edges }, ids: ids.map(id => map[id]) };
+}
+
+/** Ctrl+Shift+V: the clipboard's params onto every selected node of the same type. */
+export function pasteParams(graph, clip, ids) {
+  const byType = {};
+  for (const n of Object.values(clip?.nodes || {})) if (!byType[n.type]) byType[n.type] = n.params;
+  let changed = 0;
+  const nodes = { ...graph.nodes };
+  for (const id of ids) {
+    const node = nodes[id];
+    const params = node && byType[node.type];
+    if (!params) continue;
+    nodes[id] = { ...node, params: structuredClone(params) };
+    changed++;
+  }
+  return { graph: changed ? { ...graph, nodes } : graph, changed };
+}
+
 export function findOutput(graph) {
   return Object.keys(graph.nodes).find(id => {
     try { return getNodeDef(graph.nodes[id].type).isOutput; } catch { return false; }

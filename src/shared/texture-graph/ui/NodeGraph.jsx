@@ -75,10 +75,12 @@ export default function NodeGraph({
   onMoveNode, onMoveNodes, onRemoveNode, onRemoveNodes, onConnect, onDisconnect,
   onRenameNode, onCombineOutputs, onLinkDragEmpty,
   errorNodeId, errorMessage, compareA, compareB, onToggleCompare, onToggleBypass,
-  onExport,
+  onExport, controlRef = null,
 }) {
   const rootRef = useRef(null);
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
+  // Last pointer position over the graph, for pasting where the mouse is.
+  const pointerRef = useRef(null);
   const [conn, setConn] = useState(null); // { from:{id,socket,dir}, start:{x,y}, cursor:{x,y} }
   const [marquee, setMarquee] = useState(null); // screen-space {left,top,width,height} while box-selecting
   const [renamingId, setRenamingId] = useState(null);
@@ -120,6 +122,31 @@ export default function NodeGraph({
     const def = getNodeDef(node.type);
     return { x1: node.pos[0], y1: node.pos[1], x2: node.pos[0] + cardWidth(def), y2: node.pos[1] + cardHeight(def) };
   };
+
+  // The editor's keyboard shortcuts reach into the view through this:
+  // where the pointer is in graph space, and fitting nodes into view.
+  if (controlRef) {
+    controlRef.current = {
+      pointerPos() {
+        const el = rootRef.current, p = pointerRef.current;
+        if (!el || !p) return null;
+        const r = el.getBoundingClientRect();
+        if (p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom) return null;
+        return [(p.x - r.left - view.x) / view.zoom, (p.y - r.top - view.y) / view.zoom];
+      },
+      fit(ids = null) {
+        const el = rootRef.current;
+        const list = (ids && ids.length ? ids : Object.keys(graph.nodes)).filter(id => graph.nodes[id]);
+        if (!el || !list.length) return;
+        const rs = list.map(nodeRect);
+        const x1 = Math.min(...rs.map(q => q.x1)), y1 = Math.min(...rs.map(q => q.y1));
+        const x2 = Math.max(...rs.map(q => q.x2)), y2 = Math.max(...rs.map(q => q.y2));
+        const pad = 48, w = el.clientWidth || 1, h = el.clientHeight || 1;
+        const zoom = clamp(Math.min((w - 2 * pad) / Math.max(1, x2 - x1), (h - 2 * pad) / Math.max(1, y2 - y1)), ZOOM_MIN, 1.5);
+        setView({ zoom, x: (w - (x2 - x1) * zoom) / 2 - x1 * zoom, y: (h - (y2 - y1) * zoom) / 2 - y1 * zoom });
+      },
+    };
+  }
 
   // ── Left button on empty space: click-to-deselect, or drag-to-box-select ──
   // Middle-mouse drag pans (left is reserved for selection so it can deselect
@@ -296,6 +323,7 @@ export default function NodeGraph({
       ref={rootRef}
       className={`ne-graph${conn ? ' is-connecting' : ''}`}
       onPointerDown={onCanvasPointerDown}
+      onPointerMove={(e) => { pointerRef.current = { x: e.clientX, y: e.clientY }; }}
       onDoubleClick={resetView}
       onContextMenu={(e) => { e.preventDefault(); setConn(null); }}
     >

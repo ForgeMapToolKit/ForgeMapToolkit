@@ -129,12 +129,20 @@ function SectionKeys() {
         ['Delete / Backspace',     'Delete the selected nodes or link'],
         ['Ctrl+Z',                 'Undo'],
         ['Ctrl+Shift+Z / Ctrl+Y',  'Redo'],
+        ['Ctrl+C / Ctrl+X',        'Copy / cut the selected nodes, with the links between them'],
+        ['Ctrl+V',                 'Paste at the mouse pointer (or beside the original), also into another tab or project'],
+        ['Ctrl+D',                 'Duplicate the selected nodes'],
+        ['Ctrl+Shift+V',           'Paste the copied settings into the selected nodes of the same type'],
+        ['Ctrl+A / Esc',           'Select every node / clear the selection'],
+        ['Ctrl+S',                 'Save the open tab'],
+        ['Home / .',               'Fit the view to every node / to the selection'],
+        ['Arrow keys',             'Move the selected nodes (Shift: in larger steps)'],
         ['F',                      'Freeze the preview on the selected node'],
         ['C',                      'Mark the selected node for A | B compare'],
         ['B',                      'Bypass the selected node'],
         ['Enter / Esc',            'In the node search: add the first result / close'],
       ]} />
-      <p>Undo belongs to the open tab: switching tabs starts a fresh history, so an undo never changes a graph you are not looking at.</p>
+      <p>The output node is never copied: a graph has exactly one. Undo belongs to the open tab: switching tabs starts a fresh history, so an undo never changes a graph you are not looking at.</p>
     </Section>
   );
 }

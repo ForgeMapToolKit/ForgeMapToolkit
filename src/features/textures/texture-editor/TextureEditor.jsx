@@ -6,7 +6,7 @@ import { createGLContext } from '../../../shared/texture-graph/engine/glContext.
 import { createEvaluator } from '../../../shared/texture-graph/engine/evaluator.js';
 import { createTextureStore } from '../../../shared/texture-graph/engine/textureStore.js';
 import { allNodeDefs, getNodeDef, hasNodeDef, categoryColor, CATEGORY_ORDER } from '../../../shared/texture-graph/engine/registry.js';
-import { addNode, removeNode, removeNodes, setNodeParams, setNodePos, setNodePositions, setNodeLabel, setNodeBypass, connect, disconnect, findOutput } from '../../../shared/texture-graph/engine/graph.js';
+import { addNode, removeNode, removeNodes, setNodeParams, setNodePos, setNodePositions, setNodeLabel, setNodeBypass, connect, disconnect, findOutput, copyNodes, pasteNodes, pasteParams } from '../../../shared/texture-graph/engine/graph.js';
 import { MODES, MODE_LIST, DEFAULT_MODE } from '../../../shared/texture-graph/engine/modes.js';
 import { TextureEditorHelp, TextureEditorHelpButton } from './Help.jsx';
 import { exportGraphToDds } from '../../../shared/texture-graph/engine/exportDds.js';
@@ -43,6 +43,10 @@ import { electronAPI } from '../../../ipc';
 // A graph restored from disk/the shared store has to still make sense against
 // the *current* registry — a stale save referencing a since-removed node type
 // would otherwise crash the very first evaluate().
+// Ctrl+C / Ctrl+X fill this; it outlives tab and project switches, so nodes
+// can be carried from one document into another.
+let nodeClipboard = null;
+
 function isRestorableGraph(saved) {
   return !!(saved?.nodes && saved?.canvas && MODES[saved.mode] &&
     Object.values(saved.nodes).every(n => hasNodeDef(n.type)));
@@ -514,7 +518,19 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     }, `drag:${selectedId}`);
   }, [selectedId, setGraph]);
 
-  // ── Global keyboard: Tab search, Delete, Undo/Redo ────────────────────────
+  // ── Clipboard ──────────────────────────────────────────────────────────────
+  const graphCtl = useRef(null);
+  const pasteClip = useCallback((clip, at) => {
+    if (!clip || !Object.keys(clip.nodes || {}).length) return;
+    setGraph(g => {
+      const { graph: ng, ids } = pasteNodes(g, clip, at);
+      queueMicrotask(() => { setSelectedIds(new Set(ids)); setSelectedEdge(null); });
+      return ng;
+    });
+  }, [setGraph]);
+  const onSaveRef = useRef(null);
+
+  // ── Global keyboard: Tab search, Delete, Undo/Redo, clipboard, view ───────
   useEffect(() => {
     const onKey = (e) => {
       // While the help is open its keys are its own: Delete or B must not
@@ -544,6 +560,45 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       if (mod && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
 
+      const k = e.key.toLowerCase();
+      const ids = [...selectedIds];
+      if (mod && !e.altKey) {
+        if (k === 's') { e.preventDefault(); onSaveRef.current?.(); return; }
+        if (k === 'a') { e.preventDefault(); setSelectedIds(new Set(Object.keys(graph.nodes))); setSelectedEdge(null); return; }
+        if ((k === 'c' || k === 'x') && ids.length) {
+          e.preventDefault();
+          const clip = copyNodes(graph, ids);
+          const n = Object.keys(clip.nodes).length;
+          if (!n) { setStatus('The output node cannot be copied'); return; }
+          nodeClipboard = clip;
+          if (k === 'x') onRemoveNodes(Object.keys(clip.nodes));
+          setStatus(`${k === 'x' ? 'Cut' : 'Copied'} ${n} node${n === 1 ? '' : 's'}`);
+          return;
+        }
+        if (k === 'v' && e.shiftKey) {
+          e.preventDefault();
+          if (!nodeClipboard || !ids.length) return;
+          const clip = nodeClipboard;
+          const { changed } = pasteParams(graph, clip, ids);
+          if (changed) setGraph(g => pasteParams(g, clip, ids).graph);
+          setStatus(changed ? `Pasted settings into ${changed} node${changed === 1 ? '' : 's'}` : 'No selected node has the copied type');
+          return;
+        }
+        if (k === 'v') { e.preventDefault(); pasteClip(nodeClipboard, graphCtl.current?.pointerPos() || null); return; }
+        if (k === 'd' && ids.length) { e.preventDefault(); pasteClip(copyNodes(graph, ids), null); return; }
+      }
+      if (mod || e.altKey) return;
+      if (e.key === 'Escape') { setSelectedIds(new Set()); setSelectedEdge(null); return; }
+      if (e.key === 'Home') { e.preventDefault(); graphCtl.current?.fit(); return; }
+      if (e.key === '.') { e.preventDefault(); graphCtl.current?.fit(ids); return; }
+      if (e.key.startsWith('Arrow') && ids.length) {
+        e.preventDefault();
+        const step = e.shiftKey ? 50 : 10;
+        const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] || [0, 0];
+        onMoveNodes(ids.filter(id => graph.nodes[id]).map(id => ({ id, pos: [graph.nodes[id].pos[0] + dx, graph.nodes[id].pos[1] + dy] })));
+        return;
+      }
+
       // F freezes/unfreezes the Viewport on whichever single node is selected.
       if (!mod && !e.altKey && (e.key === 'f' || e.key === 'F') && selectedId) {
         e.preventDefault();
@@ -565,7 +620,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showHelp, selectedIds, selectedId, selectedEdge, searchOpen, onDisconnect, onRemoveNodes, undo, redo, toggleFreeze, toggleCompare, toggleBypass]);
+  }, [showHelp, selectedIds, selectedId, selectedEdge, searchOpen, onDisconnect, onRemoveNodes, undo, redo, toggleFreeze, toggleCompare, toggleBypass, graph, setGraph, pasteClip, onMoveNodes]);
 
   // ── Persistence ────────────────────────────────────────────────────────
   // In a project: Save/Save All write straight to disk (node-editor-save-graph).
@@ -593,6 +648,8 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       setStatus(`⚠ ${err.message}`);
     }
   };
+
+  onSaveRef.current = onSave;
 
   const onSaveAll = async () => {
     if (!projectName) return;
@@ -784,6 +841,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
               onToggleCompare={toggleCompare}
               onToggleBypass={toggleBypass}
               onExport={onExport}
+              controlRef={graphCtl}
             />
 
             {/* Toolbox — .station tiles (primitives §7, the system's grid-style
