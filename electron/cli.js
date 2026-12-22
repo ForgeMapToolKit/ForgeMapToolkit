@@ -79,14 +79,22 @@ function getSettings() {
 function resolveMap(mapName) {
   const s          = getSettings();
   const mapsFolder = s.mapsFolder;
-  if (!mapsFolder) throw new Error('mapsFolder not configured. Set it in FMT Settings → Game Paths.');
 
-  const versionedName = /\.v\d{4}$/.test(mapName) ? mapName : `${mapName}.v0001`;
-  const bareMapName   = versionedName.replace(/\.v\d+$/, '');
-  const mapFolder     = path.join(mapsFolder, versionedName);
-
+  // A path to a map folder or its .scmap works as well as a name.
+  let mapFolder;
+  if (path.isAbsolute(mapName) && fs.existsSync(mapName)) {
+    mapFolder = /\.scmap$/i.test(mapName) ? path.dirname(mapName) : mapName;
+  } else {
+    if (!mapsFolder) throw new Error('mapsFolder not configured. Set it in FMT Settings → Game Paths.');
+    // A folder of that exact name is used as it is: old vault maps have no
+    // version suffix ("10 Seton"). Otherwise a bare name means its .v0001.
+    const asIs = path.join(mapsFolder, mapName);
+    mapFolder = /\.v\d{4}$/.test(mapName) || fs.existsSync(asIs) ? asIs : path.join(mapsFolder, `${mapName}.v0001`);
+  }
   if (!fs.existsSync(mapFolder)) throw new Error(`Map folder not found: ${mapFolder}`);
 
+  const versionedName = path.basename(mapFolder);
+  const bareMapName   = versionedName.replace(/\.v\d+$/, '');
   const scmapPath    = path.join(mapFolder, `${bareMapName}.scmap`);
   const scenarioPath = path.join(mapFolder, `${bareMapName}_scenario.lua`);
 
