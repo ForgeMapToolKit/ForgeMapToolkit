@@ -117,7 +117,6 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const [rockMarkers, setRockMarkers]       = useState([]);
   // the rocks themselves stand on the 3D map, at the scale the export writes
   const rocks3d = useMemo(() => rockMarkers.map((m) => ({ ...m, scale: m.size })), [rockMarkers]);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, props: rocks3d });
   const [isGenerating, setIsGenerating]     = useState(false);
   const [generationProgress, setGenerationProgress] = useState({ current: 0, total: 0, file: '' });
   const [activeSection, setActiveSection]   = useState('config');
@@ -180,6 +179,8 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     channels, terrainSampler, size: parseFloat(mapSize) || 1024, offsetX: mapOffsetX, offsetY: mapOffsetY,
     angle: cliffAngle, color: overlayColor,
   }), [overlay, channels, terrainSampler, mapSize, mapOffsetX, mapOffsetY, cliffAngle, overlayColor]);
+  // the same layer on the 3D terrain
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, props: rocks3d, overlay: overlayCanvas, layerKey: 'rock-erosion' });
 
   // ─── CHANNEL UPLOADS ─────────────────────────────────────────────────────────
 

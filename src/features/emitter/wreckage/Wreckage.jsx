@@ -58,7 +58,7 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('wr_mapSize', v),
   });
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, layerKey: 'wreckage' });
 
   // -- Settings Sync -------------------------------------------------------------
 

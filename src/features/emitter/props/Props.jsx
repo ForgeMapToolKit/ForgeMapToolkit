@@ -48,7 +48,7 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('pt_mapSize', v),
   });
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, layerKey: 'props' });
 
   // ─── SETTINGS SYNC ───────────────────────────────────────────────────────
   useEffect(() => {

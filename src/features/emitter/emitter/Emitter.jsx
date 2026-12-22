@@ -170,7 +170,7 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('em_mapSize', v),
   });
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, layerKey: 'emitter' });
 
   // ── Settings Sync ─────────────────────────────────────────────────────────────
 

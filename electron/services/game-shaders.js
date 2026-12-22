@@ -29,6 +29,7 @@ const { decodeDDSToRGBA, decodeDDSCube } = require('../domain/dds-decode');
 const { SHADER_PORTS, compareShader } = require('../domain/game-shaders');
 const terrainPreview = require('../domain/terrain-preview');
 const scmapUtils = require('../infra/scmap-files');
+const { parseSaveLua, extractMarkers, extractPlayable } = require('./symmetry');
 
 const guard = (extract, handler) => guardBase(extract, handler, readSettings, log);
 
@@ -124,6 +125,27 @@ async function loadSlot(slot, settings, mapName, mapFolder, missing, maxSize = 0
 const blobImage = (blob) => (blob?.data?.length ? decodeDDSToRGBA(blob.data) : null);
 const img = (i) => i && { width: i.width, height: i.height, data: i.data };
 
+// The map layers the 3D views share (MapView3D.jsx): the resource markers and
+// start positions of _save.lua, and its playable area. A map without a
+// _save.lua, or one that does not parse, simply has none.
+function readSaveLayers(mapFolder) {
+  try {
+    const file = fs.readdirSync(mapFolder).find((f) => f.toLowerCase().endsWith('_save.lua'));
+    if (!file) return { markers: [], playable: null };
+    const parsed = parseSaveLua(fs.readFileSync(path.join(mapFolder, file), 'utf8'));
+    const scenario = parsed.Scenario || parsed;
+    const markers = [];
+    for (const m of extractMarkers(scenario)) {
+      const kind = m.type === 'Mass' ? 'mass' : m.type === 'Hydrocarbon' ? 'hydro' : /^ARMY_\d+$/i.test(m.name) ? 'spawn' : null;
+      if (kind) markers.push({ kind, name: m.name, x: m.position[0], z: m.position[2] });
+    }
+    return { markers, playable: extractPlayable(scenario) };
+  } catch (e) {
+    log.warn(`[game-shaders] map layers of ${mapFolder}: ${e.message}`);
+    return { markers: [], playable: null };
+  }
+}
+
 // The decals the 3D view draws (src/shared/terrain3d/decals.js): albedo (1),
 // normals (2) and normals with alpha (7); water and glow decals are not drawn.
 // Every texture once, in one array at a common size.
@@ -206,6 +228,7 @@ async function loadTerrain(mapFolder, mapName) {
   }
 
   const decals = await loadDecals(data.decals, settings, mapName, mapFolder, missing);
+  const save = readSaveLayers(mapFolder);
 
   const shaders = await checkShaders(['terrain.fx', 'frame.fx', 'water2.fx', 'sky.fx']);
   log.info(`[game-shaders] terrain preview for ${scmap}: ${w}x${h} ${data.shaderPath}, albedo ${albedoSize}, normal ${normalSize}, ` +
@@ -232,6 +255,8 @@ async function loadTerrain(mapFolder, mapName) {
     sky,
     props: mapProps(data.props),
     decals,
+    markers: save.markers,
+    playable: save.playable,
     missing,
     shaders,
   };

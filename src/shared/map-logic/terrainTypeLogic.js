@@ -106,15 +106,18 @@ export function computeDominantStratum(maskLow, maskHigh, size, { halfRange = tr
  * @param {{slot:Uint8Array, coverage:Float32Array}} dominance
  * @param {number[]} slotToId  slotToId[0..8] = terrain-type byte for that slot
  *                             (0 / null / undefined = "leave as default")
- * @param {{defaultId?:number, threshold?:number}} opts
+ * @param {{defaultId?:number, threshold?:number|((slot:number)=>number)}} opts  threshold: one
+ *                             for all layers, or each slot's own
  * @returns {Uint8Array} length size*size, one terrainType byte per cell
  */
 export function buildTerrainTypeBytes({ slot, coverage }, slotToId, { defaultId = 1, threshold = 0 } = {}) {
   const n = slot.length;
   const out = new Uint8Array(n);
+  // one threshold for all layers, or a function of the layer's slot
+  const thresholdOf = typeof threshold === 'function' ? threshold : () => threshold;
   for (let i = 0; i < n; i++) {
     let id = defaultId;
-    if (coverage[i] >= threshold) {
+    if (coverage[i] >= thresholdOf(slot[i])) {
       const mapped = slotToId[slot[i]];
       if (mapped != null && mapped > 0) id = mapped;
     }

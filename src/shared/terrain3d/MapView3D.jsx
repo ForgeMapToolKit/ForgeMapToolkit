@@ -11,6 +11,14 @@
  * says which part of the map that preview shows ({ size, offsetX, offsetY }
  * in map units); without it, the whole map.
  *
+ * `overlay` is a canvas the tab also lays over its flat preview (a mask, the
+ * cliffs a rule finds, the terrain types it would write): it lies on the
+ * terrain over the same part of the map, its alpha as its cover.
+ *
+ * The bar switches the layers every map view shares: the map's markers, its
+ * playable area, its water and its props. `layerDefaults` says which a tab
+ * starts with; what the user switches is kept per `layerKey`.
+ *
  * `props` are props the tab is about to write ([{ x, z, heading, blueprint }]
  * in map units): they stand on the map as the game draws them, loaded only
  * once the 3D view is open (usePropModels.js).
@@ -18,14 +26,42 @@
  *   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
  *   <MapPreview … render3d={render3d} />
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
 import './MapView3D.css';
 
 const NO_PROPS = [];
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, onPick, onHover, extras = null }) {
+// The layers every map view shares; each tab says which it starts with, and
+// what the user switches is kept per tab (layerKey) across sessions.
+const LAYERS_KEY = 'fmtk_map3d_layers';
+const LAYER_DEFAULTS = { markers: true, playable: true, water: true };
+const MARKER_COLORS = { mass: '#5fd35a', hydro: '#e8c547', spawn: '#4aa3ff' };
+
+function readLayers(key, defaults) {
+  try {
+    const all = JSON.parse(localStorage.getItem(LAYERS_KEY) || '{}');
+    return { ...LAYER_DEFAULTS, ...defaults, ...(all[key] || {}) };
+  } catch { return { ...LAYER_DEFAULTS, ...defaults }; }
+}
+
+function useLayers(key, defaults) {
+  const [layers, setLayers] = useState(() => readLayers(key, defaults));
+  const toggle = (name) => setLayers((prev) => {
+    const next = { ...prev, [name]: !prev[name] };
+    try {
+      const all = JSON.parse(localStorage.getItem(LAYERS_KEY) || '{}');
+      all[key] = next;
+      localStorage.setItem(LAYERS_KEY, JSON.stringify(all));
+    } catch { /* storage full or off: the choice lasts this session */ }
+    return next;
+  });
+  return [layers, toggle];
+}
+
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, onPick, onHover, extras = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName });
+  const [layers, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   const models = useTerrainProps(t, mapName, props);
   const { drawn, placed } = models;
   const down = useRef(null);
@@ -34,9 +70,23 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   const ox = Number(frame?.offsetX) || 0;
   const oz = Number(frame?.offsetY) || 0;
 
+  // the map's own markers (mass, hydrocarbon, start positions) under the tab's pins
+  const markers = t.status?.markers || NO_PROPS;
+  const markerPins = useMemo(() => (layers.markers
+    ? markers.map((m) => ({ x: m.x, z: m.z, color: MARKER_COLORS[m.kind], scale: m.kind === 'spawn' ? 1.3 : 0.75 }))
+    : NO_PROPS), [layers.markers, markers]);
   useEffect(() => {
-    t.sceneRef.current?.setPins(pins.map((p) => ({ x: ox + p.u * size, z: oz + p.v * size, color: p.color, selected: p.selected, focus: p.focus })));
-  }, [pins, t.status, t.sceneRef, size, ox, oz]);
+    const own = pins.map((p) => ({ x: ox + p.u * size, z: oz + p.v * size, color: p.color, selected: p.selected, focus: p.focus }));
+    t.sceneRef.current?.setPins(markerPins.length ? [...markerPins, ...own] : own);
+  }, [pins, markerPins, t.status, t.sceneRef, size, ox, oz]);
+  useEffect(() => { t.sceneRef.current?.setPlayable(layers.playable ? t.status?.playable : null); }, [layers.playable, t.status, t.sceneRef]);
+  const { setWater } = t;
+  useEffect(() => { setWater(layers.water); }, [layers.water, setWater]);
+
+  // the tab's layer (a canvas over the part of the map its preview shows)
+  useEffect(() => {
+    t.sceneRef.current?.setOverlay(overlay || null, { x: ox, z: oz, size });
+  }, [overlay, t.status, t.sceneRef, size, ox, oz]);
 
   const onPointerDown = (e) => { down.current = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; };
   const onPointerUp = (e) => {
@@ -86,6 +136,23 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
           <button type="button" className="mv3d-btn" aria-pressed={t.showProps} onClick={() => t.setShowProps(!t.showProps)}
             title={`The ${models.onMap.toLocaleString()} props already on the map`}>
             {t.showProps ? 'Hide map props' : 'Show map props'}
+          </button>
+        )}
+        {markers.length > 0 && (
+          <button type="button" className="mv3d-btn" aria-pressed={layers.markers} onClick={() => toggleLayer('markers')}
+            title={`The map's ${markers.length} markers: mass green, hydrocarbon yellow, start positions blue`}>
+            Markers
+          </button>
+        )}
+        {st?.playable && (
+          <button type="button" className="mv3d-btn" aria-pressed={layers.playable} onClick={() => toggleLayer('playable')}
+            title="Darken what lies outside the playable area of _save.lua">
+            Playable area
+          </button>
+        )}
+        {st?.hasWater && (
+          <button type="button" className="mv3d-btn" aria-pressed={layers.water} onClick={() => toggleLayer('water')} title="The map's water">
+            Water
           </button>
         )}
         <button type="button" className="mv3d-btn" onClick={() => t.frame()} title="Frame the whole map">Frame</button>

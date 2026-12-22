@@ -89,7 +89,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
   // ── Persistent state ────────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'sy_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'sy_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'symmetry' });
   const [mode,           setMode]           = usePersistentState(s, 'sy_mode', 'point', onSharedChange);
   const [autoMode,       setAutoMode]       = usePersistentState(s, 'sy_autoMode', true, onSharedChange);
   const [heightTolerance, setHeightTolerance] = usePersistentState(s, 'sy_heightTolerance', 0.05, onSharedChange);

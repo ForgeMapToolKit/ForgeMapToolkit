@@ -63,7 +63,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
   // ── Persistent state ────────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'ft_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'ft_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'floating-trees' });
   const [tolerance,      setTolerance]      = usePersistentState(s, 'ft_tolerance', 0.5, onSharedChange);
   const [includeSingles, setIncludeSingles] = usePersistentState(s, 'ft_includeSingles', true, onSharedChange);
   const [includeUnderwater, setIncludeUnderwater] = usePersistentState(s, 'ft_includeUnderwater', false, onSharedChange);

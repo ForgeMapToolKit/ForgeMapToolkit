@@ -24,6 +24,8 @@ import TerrainTypeExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
+// the 3D view's shared layers this tab starts with: no markers over the colours
+const TERRAIN_LAYERS = { markers: false };
 const api = () => electronAPI();
 
 // Fallback palette so the segmentation is legible before a (possibly near-black)
@@ -48,9 +50,19 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
 
   const [mapName,        setMapName]        = usePersistentState(s, 'tt_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'tt_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings });
   const [slotToId,       setSlotToId]       = usePersistentState(s, 'tt_slotToId', {}, onSharedChange);
   const [threshold,      setThreshold]      = usePersistentState(s, 'tt_threshold', 0.5, onSharedChange);
+  // A layer's own threshold, where one is set; the others follow the global one.
+  const [slotThreshold,  setSlotThreshold]  = usePersistentState(s, 'tt_slotThreshold', {}, onSharedChange);
+  const thresholdOf = useCallback((sl) => {
+    const v = Number(slotThreshold?.[sl]);
+    return slotThreshold?.[sl] != null && Number.isFinite(v) ? v : threshold;
+  }, [slotThreshold, threshold]);
+  const setLayerThreshold = (sl, v) => {
+    const next = { ...(slotThreshold || {}) };
+    if (v == null) delete next[sl]; else next[sl] = v;
+    setSlotThreshold(next);
+  };
   const [halfRange,      setHalfRange]      = usePersistentState(s, 'tt_halfRange', true, onSharedChange);
   // Strata (index 0..7) dropped from the blend. Stratum 7 is a map-wide normal
   // on most maps — not a ground texture, and its full mask would swamp everything.
@@ -167,33 +179,29 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     const { slot, coverage } = dominance;
     for (let i = 0; i < slot.length; i++) {
       const mapped = slotToIdArray[slot[i]];
-      const id = coverage[i] >= threshold && mapped > 0 ? mapped : 1;
+      const id = coverage[i] >= thresholdOf(slot[i]) && mapped > 0 ? mapped : 1;
       counts.set(id, (counts.get(id) || 0) + 1);
     }
     return [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([id, n]) => ({ id, share: n / slot.length }));
-  }, [dominance, slotToIdArray, threshold]);
+  }, [dominance, slotToIdArray, thresholdOf]);
   const writtenText = written.slice(0, 6)
     .map(w => `${typeById[w.id]?.name || `type ${w.id}`} ${(100 * w.share).toFixed(1)} %`)
     .join(', ');
 
-  // ── Preview: base map + coloured dominance overlay ────────────────────────
-  useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv) return;
-    const size = cv.width; // MapPreview fixes this at 1024
-    const ctx = cv.getContext('2d');
-    ctx.clearRect(0, 0, size, size);
-    if (previewImage) ctx.drawImage(previewImage, 0, 0, size, size);
-
-    if (!dominance) return;
+  // ── The coloured dominance layer: one canvas for the 2D and the 3D view ────
+  const layerCanvas = useMemo(() => {
+    if (!dominance) return null;
     const { w, h, slot, coverage } = dominance;
-    const img = ctx.createImageData(w, h);
+    const tmp = document.createElement('canvas');
+    tmp.width = w; tmp.height = h;
+    const tctx = tmp.getContext('2d');
+    const img = tctx.createImageData(w, h);
     for (let i = 0; i < slot.length; i++) {
       const sl = slot[i];
       const id = slotToIdArray[sl];
-      const applied = coverage[i] >= threshold;
+      const applied = coverage[i] >= thresholdOf(sl);
       let r, g, b, a;
       if (overlayMode === 'segment') {
         // Explore mode: every cell tinted by its dominant layer.
@@ -212,12 +220,25 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       const p = i * 4;
       img.data[p] = r; img.data[p + 1] = g; img.data[p + 2] = b; img.data[p + 3] = a;
     }
-    const tmp = document.createElement('canvas');
-    tmp.width = w; tmp.height = h;
-    tmp.getContext('2d').putImageData(img, 0, 0);
+    tctx.putImageData(img, 0, 0);
+    return tmp;
+  }, [dominance, slotToIdArray, thresholdOf, overlayMode, typeById]);
+
+  // the same layer on the 3D terrain, over the whole map
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, overlay: layerCanvas, layerKey: 'terrain-type', layerDefaults: TERRAIN_LAYERS });
+
+  // ── Preview: base map + the layer ─────────────────────────────────────────
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const size = cv.width; // MapPreview fixes this at 1024
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    if (previewImage) ctx.drawImage(previewImage, 0, 0, size, size);
+    if (!layerCanvas) return;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(tmp, 0, 0, size, size);
-  }, [dominance, slotToIdArray, threshold, overlayMode, previewImage, typeById]);
+    ctx.drawImage(layerCanvas, 0, 0, size, size);
+  }, [layerCanvas, previewImage]);
 
   const setSlot = (slot, value) => setSlotToId({ ...slotToId, [slot]: value });
   const toggleIgnore = (stratumIdx) => setIgnoredStrata(
@@ -248,7 +269,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       const up = await api().invoke('scmap-unpack', { scmapPath });
       if (!up?.success) throw new Error(up?.error || 'unpack failed');
 
-      const bytes = buildTerrainTypeBytes(dominance, slotToIdArray, { defaultId: 1, threshold });
+      const bytes = buildTerrainTypeBytes(dominance, slotToIdArray, { defaultId: 1, threshold: thresholdOf });
 
       setApplyMsg('Writing…');
       const wr = await api().invoke('scmap-write-terraintype', { folder: up.outputFolder, terrainTypeData: bytes, size: strata.size });
@@ -265,7 +286,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     } finally {
       setApplying(false); setApplyMsg('');
     }
-  }, [strata, dominance, slotToIdArray, threshold, mapName, assignedCount, resolveScmapPath, writtenText]);
+  }, [strata, dominance, slotToIdArray, thresholdOf, mapName, assignedCount, resolveScmapPath, writtenText]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -304,6 +325,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
         maskSize={strata?.size?.[0]} albedoThumbs={albedoThumbs}
         ignoredStrata={ignoredStrata} onToggleIgnore={toggleIgnore}
         threshold={threshold} onThreshold={setThreshold}
+        slotThreshold={slotThreshold} onSlotThreshold={setLayerThreshold}
         halfRange={halfRange} onHalfRange={setHalfRange}
       />
     ),

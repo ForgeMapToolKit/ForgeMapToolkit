@@ -54,3 +54,4 @@
 .mv3d-props { color: var(--ink-80); }
 
 .mv3d-tech { white-space: nowrap; }
+.mv3d-btn[aria-pressed="true"] { border-color: var(--tab-color); color: var(--ink-100); }

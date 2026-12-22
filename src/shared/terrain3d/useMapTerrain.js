@@ -46,6 +46,7 @@ export function useMapTerrain({ active, mapFolder, mapName }) {
           scmap: res.scmap, technique: res.technique, size: res.size,
           family: shown?.family, exact: shown?.exact, hasWater: shown?.hasWater, sky: shown?.sky || null,
           decals: shown?.decals || null,
+          markers: Array.isArray(res.markers) ? res.markers : [], playable: res.playable || null,
           shaders: res.shaders || [], missing: res.missing || [],
         });
       })

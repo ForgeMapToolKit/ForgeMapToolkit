@@ -58,6 +58,11 @@ uniform vec3  ShadowFillColor;
 uniform vec4  SpecularColor;
 uniform float WaterElevation;
 uniform bool  refractionPass;        // under-water parts get alpha 0 (see terrainScene.js)
+uniform bool  OverlayOn;             // a tab's layer over the map (setOverlay), not the game's
+uniform sampler2D OverlaySampler;
+uniform vec3  OverlayRect;           // x, z of its top left corner and its size, in map units
+uniform bool  PlayableOn;            // darken what lies outside the playable area
+uniform vec4  PlayableRect;          // x1, z1, x2, z2 of _save.lua's area
 
 varying vec3 vFa;                    // FA world position
 varying vec3 vGeoNormal;             // FA space, from the heightmap
@@ -745,6 +750,16 @@ void main() {
 #ifdef DECALS
   color.rgb = albedoDecals(color.rgb, normal);   // TDecals, over the terrain
 #endif
+  if (OverlayOn) {
+    vec2 ouv = (vFa.xz - OverlayRect.xy) / OverlayRect.z;
+    if (ouv.x >= 0.0 && ouv.y >= 0.0 && ouv.x <= 1.0 && ouv.y <= 1.0) {
+      vec4 o = texture(OverlaySampler, ouv);
+      color.rgb = mix(color.rgb, o.rgb, o.a);
+    }
+  }
+  if (PlayableOn && (vFa.x < PlayableRect.x || vFa.z < PlayableRect.y || vFa.x > PlayableRect.z || vFa.z > PlayableRect.w)) {
+    color.rgb *= 0.35;
+  }
   float alpha = refractionPass ? (vFa.y > WaterElevation ? 0.01 : 0.0) : 1.0;
   gl_FragColor = vec4(color.rgb, alpha);
 }

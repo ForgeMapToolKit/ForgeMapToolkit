@@ -153,6 +153,15 @@ export function createTerrainScene(mount) {
   let bloom = null;      // the game's bloom, once a sky with glow is shown
   let showDecals = true;
   let showShadows = true;
+  // a tab's layer over the terrain (setOverlay): kept across map loads
+  const overlayUniforms = {
+    OverlayOn: { value: false },
+    OverlaySampler: { value: null },
+    OverlayRect: { value: new THREE.Vector3(0, 0, 1) },
+    PlayableOn: { value: false },
+    PlayableRect: { value: new THREE.Vector4(0, 0, 0, 0) },
+  };
+  let overlayTex = null;
   let mapHeightSpan = 0;
   const sunShadow = createSunShadow();
   const shadowOffset = { value: 0.1 };
@@ -336,7 +345,7 @@ export function createTerrainScene(mount) {
     const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial(), pins.length);
     const m = new THREE.Matrix4(), c = new THREE.Color();
     pins.forEach((p, i) => {
-      const k = p.focus ? 2.6 : p.selected ? 1.5 : 1;
+      const k = p.focus ? 2.6 : p.selected ? 1.5 : (p.scale > 0 ? p.scale : 1);
       m.makeScale(k, k, k);
       m.setPosition(p.x, heightAt(Math.round(p.x), Math.round(p.z)) + r * k, -p.z);
       inst.setMatrixAt(i, m);
@@ -575,6 +584,11 @@ export function createTerrainScene(mount) {
           // without water, the engine's elevation is below everything
           WaterElevation: { value: hasWater ? elevation : -10000 },
           refractionPass: { value: false },
+          OverlayOn: overlayUniforms.OverlayOn,
+          OverlaySampler: overlayUniforms.OverlaySampler,
+          OverlayRect: overlayUniforms.OverlayRect,
+          PlayableOn: overlayUniforms.PlayableOn,
+          PlayableRect: overlayUniforms.PlayableRect,
         },
       });
       terrain = new THREE.Mesh(geometry, terrainMat);
@@ -685,6 +699,40 @@ export function createTerrainScene(mount) {
       return sky?.stats || null;
     },
     setWaterVisible(on) { touch(); showWater = !!on; },
+    /**
+     * A tab's layer over the terrain: a canvas (or { width, height, data }
+     * RGBA) whose top left lies at map x, z and that covers `size` map units
+     * square; its alpha says how much it covers. null takes it away.
+     */
+    setOverlay(image, rect = null) {
+      overlayTex?.dispose();
+      overlayTex = null;
+      if (image) {
+        if (typeof HTMLCanvasElement !== 'undefined' && image instanceof HTMLCanvasElement) {
+          overlayTex = new THREE.CanvasTexture(image);
+          overlayTex.colorSpace = THREE.NoColorSpace;
+          overlayTex.flipY = false;
+          overlayTex.generateMipmaps = false;
+          overlayTex.minFilter = THREE.LinearFilter;
+        } else if (image.data) {
+          overlayTex = dataTexture(new Uint8Array(image.data), image.width, image.height, { mips: false });
+        }
+        if (overlayTex) overlayTex.wrapS = overlayTex.wrapT = THREE.ClampToEdgeWrapping;
+      }
+      const [w] = mapSize;
+      overlayUniforms.OverlaySampler.value = overlayTex;
+      overlayUniforms.OverlayRect.value.set(rect?.x ?? 0, rect?.z ?? 0, rect?.size > 0 ? rect.size : w);
+      overlayUniforms.OverlayOn.value = !!overlayTex;
+      touch();
+    },
+    /** Darken the terrain outside { x1, y1, x2, y2 } (map units, _save.lua's
+     *  area); null shows the whole map evenly. */
+    setPlayable(rect) {
+      const ok = rect && [rect.x1, rect.y1, rect.x2, rect.y2].every(Number.isFinite) && rect.x2 > rect.x1 && rect.y2 > rect.y1;
+      overlayUniforms.PlayableOn.value = !!ok;
+      if (ok) overlayUniforms.PlayableRect.value.set(rect.x1, rect.y1, rect.x2, rect.y2);
+      touch();
+    },
     /** The props' sun shadows on or off. */
     setShadowsVisible(on) { showShadows = !!on; touch(); },
     /** The map's terrain decals on or off. */
@@ -710,6 +758,7 @@ export function createTerrainScene(mount) {
       refraction.dispose();
       bloom?.dispose();
       sunShadow.dispose();
+      overlayTex?.dispose();
       renderer.dispose();
       // Give the GL context back now: Chromium keeps ~16 and drops the
       // oldest (the navbar haze) when a new one would pass the limit.

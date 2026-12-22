@@ -55,7 +55,7 @@ export default function TerrainTypeLayers({
   slotPalette,
   maskLow, maskHigh, maskSize, albedoThumbs,
   ignoredStrata = [], onToggleIgnore,
-  threshold, onThreshold, halfRange, onHalfRange,
+  threshold, onThreshold, slotThreshold = {}, onSlotThreshold, halfRange, onHalfRange,
 }) {
   const pct = (n) => `${(100 * n).toFixed(1)}%`;
   // stratum index (0..7) for a slot; null for the Lower base.
@@ -150,6 +150,28 @@ export default function TerrainTypeLayers({
                     ariaLabel={`Terrain type for ${sl.label}`}
                   />
                 )}
+                {!ignored && id > 0 && onSlotThreshold && (() => {
+                  const own = slotThreshold?.[sl.slot] != null;
+                  const v = own ? Number(slotThreshold[sl.slot]) : threshold;
+                  return (
+                    <div className="ctrl-field tt-slot-threshold">
+                      <div className="ctrl-label">
+                        Threshold — {Math.round(v * 100)}%{own ? '' : ' (the blend\'s)'}
+                        {own && (
+                          <button type="button" className="ctrl-btn-meta" onClick={() => onSlotThreshold(sl.slot, null)}
+                            title="Follow the blend's dominance threshold again">reset</button>
+                        )}
+                      </div>
+                      <input
+                        type="range" min="0" max="1" step="0.01"
+                        className="ctrl-range"
+                        value={v}
+                        aria-label={`Threshold for ${sl.label}`}
+                        onChange={(e) => onSlotThreshold(sl.slot, parseFloat(e.target.value))}
+                      />
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}

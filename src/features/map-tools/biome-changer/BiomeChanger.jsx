@@ -33,6 +33,8 @@ import BiomeExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 
+// the 3D view's shared layers this tab starts with: the ground, not the markers
+const BIOME_LAYERS = { markers: false };
 const api = () => electronAPI();
 
 // Role colours — §7 Role 2 (data colour): each identifies a concrete object (a
@@ -50,7 +52,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   // ── Persistent state ──────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'bc_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'bc_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'biome', layerDefaults: BIOME_LAYERS });
   const [presetId,       setPresetId]       = usePersistentState(s, 'bc_presetId', BIOME_PRESETS[0]?.id ?? '', onSharedChange);
   const [channels,       setChannels]       = usePersistentState(s, 'bc_channels', DEFAULT_CHANNELS, onSharedChange);
   const [roleBySlot,     setRoleBySlot]     = usePersistentState(s, 'bc_roleBySlot', {}, onSharedChange);

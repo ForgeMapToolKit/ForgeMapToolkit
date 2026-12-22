@@ -152,7 +152,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const [selectedProp, setSelectedProp] = useState(0);
   const [propMarkers, setPropMarkers] = useState([]);
   // the trees themselves stand on the 3D map, as the game will draw them
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, props: propMarkers });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, props: propMarkers, layerKey: 'trees' });
 
   const [showBlueprintLibrary, setShowBlueprintLibrary] = useState(null);
   const [showColorPicker, setShowColorPicker] = useState(null);
