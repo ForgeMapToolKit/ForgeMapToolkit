@@ -338,7 +338,7 @@ ipcMain.handle('node-editor-browse-texture-file', async () => {
   const result = await dialog.showOpenDialog({
     title: 'Select texture file',
     filters: [
-      { name: 'Textures', extensions: ['dds', 'png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'tif', 'tiff'] },
+      { name: 'Textures', extensions: ['dds', 'png', 'jpg', 'jpeg', 'bmp', 'gif', 'tif', 'tiff'] },
       { name: 'All Files', extensions: ['*'] },
     ],
     properties: ['openFile'],
