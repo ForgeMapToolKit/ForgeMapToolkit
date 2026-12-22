@@ -10,6 +10,17 @@
  *   Clutter, UndulatingClutter    ClutterVS + ClutterPS, alpha test > 0x70
  *                                 (the undulation itself is not animated)
  *
+ * and the faction unit techniques at medium fidelity (the high one is FAF's
+ * PBR rewrite and needs the shadow and reflection passes this viewer has not):
+ *
+ *   Unit       NormalMappedPS(maskAlbedo, glow): team colour where SpecTeam.a
+ *   Aeon       AeonPS
+ *   Insect     NormalMappedInsectPS, the anisotropic lookup texture
+ *              approximated by a power of the reflection term
+ *   Seraphim   UnitFalloffPS, the falloff ramp's alpha taken as 1
+ *
+ * Unit alpha is glow for the bloom pass, not coverage, so units draw opaque.
+ *
  * Props are not team coloured (vertex colour white) and fully built
  * (material.g = 1); there is no shadow map (ComputeShadow = 1) and no
  * dissolve. Lighting comes from a map, or from Seton's Clutch without one.
@@ -32,7 +43,47 @@ export function meshTechniqueFor(shaderName) {
   if (/^NormalMappedGlow$/i.test(n)) return { mode: 'NORMAL_MAPPED', alphaRef: 0x80, blend: false, glow: true, exact: true };
   if (/^VertexNormal$/i.test(n)) return { mode: 'VERTEX_NORMAL', alphaRef: 0x23, blend: true, exact: true };
   if (/^(Clutter|UndulatingClutter|UnderwaterClutter|UnderwaterUndulatingClutter)$/i.test(n)) return { mode: 'CLUTTER', alphaRef: 0x70, blend: false, exact: /^Clutter$/i.test(n) };
+  if (/^Unit$/i.test(n)) return { mode: 'UNIT_UEF', alphaRef: -1, blend: false, exact: true, team: 'mask' };
+  if (/^(Aeon|AeonCZAR)$/i.test(n)) return { mode: 'UNIT_AEON', alphaRef: -1, blend: false, exact: /^Aeon$/i.test(n), team: 'mask' };
+  if (/^Insect$/i.test(n)) return { mode: 'UNIT_INSECT', alphaRef: -1, blend: false, exact: false, team: 'mask' };
+  if (/^Seraphim$/i.test(n)) return { mode: 'UNIT_SERAPHIM', alphaRef: -1, blend: false, exact: false, team: 'add' };
   return null;
+}
+
+/**
+ * FAF's first army colour: what the team-coloured parts of a unit are drawn
+ * in, here and in the studio look (see teamTintedAlbedo).
+ */
+export const TEAM_COLOR = [0x43 / 255, 0x6e / 255, 0xee / 255];
+
+/**
+ * A unit's albedo with the team colour put in, for the studio look, which has
+ * no shader of its own to do it: Unit/Aeon/Insect lerp to the colour by
+ * SpecTeam.a, Seraphim adds it by albedo.a. Returns null when nothing applies.
+ */
+export function teamTintedAlbedo(texture, spec, shaderName) {
+  const tech = meshTechniqueFor(shaderName);
+  if (!tech?.team || !texture) return null;
+  if (tech.team === 'mask' && !spec) return null;
+  const { data, width, height } = texture;
+  const out = new Uint8Array(data.length);
+  const tc = TEAM_COLOR.map(c => c * 255);
+  for (let y = 0; y < height; y++) {
+    const sy = spec ? Math.min(spec.height - 1, Math.floor(y * spec.height / height)) : 0;
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (tech.team === 'mask') {
+        const sx = Math.min(spec.width - 1, Math.floor(x * spec.width / width));
+        const t = spec.data[(sy * spec.width + sx) * 4 + 3] / 255;
+        for (let c = 0; c < 3; c++) out[i + c] = tc[c] * t + data[i + c] * (1 - t);
+      } else {
+        const a = data[i + 3] / 255;
+        for (let c = 0; c < 3; c++) out[i + c] = Math.min(255, data[i + c] + tc[c] * a);
+      }
+      out[i + 3] = 255;
+    }
+  }
+  return { data: out, width, height };
 }
 
 export const MESH_VERTEX = /* glsl */ `
@@ -89,6 +140,7 @@ uniform float lightMultiplier;
 uniform float surfaceElevation;
 uniform float abyssElevation;
 uniform float alphaRef;
+uniform vec3  teamColor;
 
 varying vec3 vNormal;
 varying vec3 vTangent;
@@ -98,6 +150,7 @@ varying vec3 vViewDirection;
 varying float vDepth;
 
 const vec3 NormalMappedPhongCoeff = vec3(0.6, 0.80, 0.90);
+const vec3 AeonPhongCoeff = vec3(0.8, 0.85, 1.10);
 const float glowMultiplier = 2.000;
 
 bool MapUsesAdvancedWater() { return lightMultiplier > 2.1; }
@@ -157,6 +210,44 @@ void main() {
   color = albedo.rgb * (emissive + light + phongMultiplicative) + phongAdditive;
   color = ApplyWaterColor(vDepth, vViewDirection, color, vec3(0.0));
   alpha = albedo.a;   // vertex.material.g * albedo.a
+#elif defined(UNIT_UEF) || defined(UNIT_AEON) || defined(UNIT_INSECT) || defined(UNIT_SERAPHIM)
+  vec3 normal = ComputeNormal(vTexcoord0.zw);
+  float dotLightNormal = dot(sunDirection, normal);
+  vec4 specular = texture2D(specularSampler, vTexcoord0.xy);
+  vec3 environment = textureCube(environmentSampler, reflect(-vViewDirection, normal)).rgb;
+  float emissive = glowMultiplier * specular.b;
+  float phongAmount = clamp(dot(reflect(sunDirection, normal), -vViewDirection), 0.0, 1.0);
+#if defined(UNIT_UEF)
+  albedo.rgb = mix(teamColor, albedo.rgb, 1.0 - specular.a);
+  vec3 phongAdditive = NormalMappedPhongCoeff * pow(phongAmount, 2.0) * specular.g;
+  vec3 phongMultiplicative = vec3(2.0 * environment * specular.r);
+  color = albedo.rgb * (emissive + ComputeLight(dotLightNormal, 1.0) + phongMultiplicative) + phongAdditive;
+#elif defined(UNIT_AEON)
+  albedo.rgb = mix(teamColor, albedo.rgb, 1.0 - specular.a);
+  vec3 phongAdditive = AeonPhongCoeff * pow(phongAmount, 3.0) * specular.g;
+  vec3 phongMultiplicative = specular.r * environment;
+  vec3 light = sunDiffuse * clamp(dotLightNormal, 0.0, 1.0) + sunAmbient;
+  light = 0.6 * lightMultiplier * light + (1.0 - light) * shadowFill;
+  color = albedo.rgb * (emissive + light + phongMultiplicative) + phongAdditive;
+#elif defined(UNIT_INSECT)
+  albedo.rgb = mix(teamColor, albedo.rgb, 1.0 - specular.a);
+  // insectSampler at (reflection . view, light . normal): a soft highlight
+  vec3 anisoAmount = vec3(pow(phongAmount, 4.0) * clamp(dotLightNormal, 0.0, 1.0));
+  vec3 phongAdditive = (anisoAmount * specular.g + 0.05 * specular.r * environment) * (1.0 - specular.a);
+  vec3 light = 2.0 * sunDiffuse * clamp(dotLightNormal, 0.0, 1.0) + sunAmbient;
+  light = lightMultiplier * light + (1.0 - light) * shadowFill;
+  color = albedo.rgb * (emissive + light) + phongAdditive;
+#else
+  float NdotV = pow(1.0 - clamp(dot(normalize(vViewDirection), normal), 0.0, 1.0), 0.6);
+  vec3 phongAdditive = vec3(0.5, 0.6, 0.7) * pow(phongAmount, 9.0) * specular.g;
+  environment *= specular.r;            // * fallOff.a
+  vec3 light = sunAmbient;              // UnitFalloffPS: shadow = 0
+  light = light + (1.0 - light) * shadowFill;
+  NdotV = 2.0 * pow(NdotV, 6.0) - 2.0 * NdotV + 1.5;
+  color = albedo.rgb * light + environment + phongAdditive + NdotV * teamColor * albedo.a;
+#endif
+  color = ApplyWaterColor(vDepth, vViewDirection, color, vec3(0.0));
+  alpha = 1.0;
 #elif defined(VERTEX_NORMAL)
   float dotLightNormal = dot(sunDirection, vNormal);
   vec3 light = ComputeLight(dotLightNormal, 1.0);

@@ -38,7 +38,7 @@
 import * as THREE from 'three';
 import { createOrbit } from './orbit.js';
 import { createGrid, AXIS_COLORS } from './grid.js';
-import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor } from './mesh.glsl.js';
+import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR, teamTintedAlbedo } from './mesh.glsl.js';
 
 /** Gap between objects laid out in a row, as a fraction of the widest one. */
 const ROW_GAP = 0.22;
@@ -153,6 +153,7 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
         surfaceElevation: { value: 0 },
         abyssElevation: { value: 0 },
         alphaRef: { value: tech.alphaRef },
+        teamColor: { value: new THREE.Vector3(...TEAM_COLOR) },
         cameraPos: { value: camera.position },
       },
     });
@@ -317,8 +318,11 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
       geo.computeBoundingBox();
       geo.computeBoundingSphere();
 
-      const map = data.texture ? makeTexture(data.texture) : null;
-      const cutout = !map ? false
+      // A unit's team-coloured parts are dark in the albedo itself; the
+      // studio look has no shader to fill them, so they are filled here.
+      const tinted = teamTintedAlbedo(data.texture, data.specTexture, data.shaderName);
+      const map = data.texture ? makeTexture(tinted || data.texture) : null;
+      const cutout = !map || tinted ? false
         : (data.alphaCutout ?? guessAlphaCutout(data.texture.data));
       const mesh = new THREE.Mesh(geo, materialFor(data, map, cutout));
       mesh.scale.setScalar(data.scale || 1);

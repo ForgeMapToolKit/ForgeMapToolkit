@@ -19,7 +19,7 @@ import { createOrbit } from '../scene3d/orbit.js';
 import { WATER_VERTEX, WATER_FRAGMENT } from '../water3d/water2.glsl.js';
 import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
 import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
-import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor } from '../scene3d/mesh.glsl.js';
+import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR } from '../scene3d/mesh.glsl.js';
 import { createSky } from './sky.js';
 
 /** Heightmap vertices per side at most; larger maps are sampled every n-th sample. */
@@ -238,6 +238,7 @@ export function createTerrainScene(mount) {
           surfaceElevation: { value: propEnv.surface },
           abyssElevation: { value: propEnv.abyss },
           alphaRef: { value: tech.alphaRef },
+          teamColor: { value: v3(TEAM_COLOR) },
           cameraPos: { value: propCam },
         },
       });

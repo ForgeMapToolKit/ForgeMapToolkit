@@ -8,8 +8,11 @@
  *   header   '4s11I'                    48 B   magic 'MODL' + 11 uint32
  *   bones    '16f3f4f4l'               108 B   inverse rest matrix, position,
  *                                              quaternion, 4 longs
- *   verts    '3f3f3f3f2f2f4B'           68 B   position, tangent, normal,
+ *   verts    '3f3f3f3f2f2f4B'           68 B   position, normal, tangent,
  *                                              binormal, uv0, uv1, boneIdx[4]
+ *            (io_scene_supcom scm_format.py ScmVertex; checked on the stock
+ *            meshes: the normal at 12 agrees with every triangle's winding,
+ *            the field at 24 follows dP/du of uv1, the one at 36 dP/dv)
  *   indices  uint16, three per triangle
  *   info     NUL-separated strings
  *
@@ -55,10 +58,10 @@ const BONE_SIZE   = 108;
 
 /** Offsets of the fields inside one 68-byte vertex record. */
 const V_POSITION = 0;
-const V_NORMAL   = 24;   // after position (12) and tangent (12)
+const V_NORMAL   = 12;   // after position
 const V_UV0      = 48;   // after binormal
-const V_TANGENT  = 12;   // after position
-const V_BINORMAL = 36;   // after normal
+const V_TANGENT  = 24;   // after normal
+const V_BINORMAL = 36;   // after tangent
 const V_UV1      = 56;   // after uv0
 const V_BONES    = 64;   // boneIdx[4], one byte each — after uv1
 
