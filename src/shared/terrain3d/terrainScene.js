@@ -152,6 +152,12 @@ export function createTerrainScene(mount) {
   let last = null;
   let frame = 0;
   let visible = true;
+  // Nothing moves on a map without water and clouds: draw only when the
+  // camera or what is shown changes. `dirty` is that change; the last
+  // camera matrices are the other.
+  let dirty = true;
+  const lastView = new THREE.Matrix4(), lastProj = new THREE.Matrix4();
+  const touch = () => { dirty = true; };
   // Points a tab has placed, drawn as pins on the ground (setPins), and the
   // height lookup they stand on.
   let heightAt = () => 0;
@@ -295,6 +301,7 @@ export function createTerrainScene(mount) {
   }
 
   function resize() {
+    dirty = true;
     const w = Math.max(1, mount.clientWidth), h = Math.max(1, mount.clientHeight);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -353,7 +360,17 @@ export function createTerrainScene(mount) {
     cancelAnimationFrame(frame);
     const tick = (now) => {
       if (!visible || document.hidden) { last = null; return; }
-      draw(now);
+      camera.updateMatrixWorld();
+      const animated = (showWater && water) || sky?.stats?.cirrus > 0;
+      const moved = !lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix);
+      if (animated || moved || dirty) {
+        dirty = false;
+        lastView.copy(camera.matrixWorld);
+        lastProj.copy(camera.projectionMatrix);
+        draw(now);
+      } else {
+        last = now;   // the water clock does not jump when it is shown again
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -367,6 +384,7 @@ export function createTerrainScene(mount) {
   return {
     /** The result of 'terrain-preview-load'. Returns what the view should say about it. */
     setMap(res) {
+      touch();
       clearMap();
       const [w, h] = res.size;
       mapSize = [w, h];
@@ -499,13 +517,13 @@ export function createTerrainScene(mount) {
     /** Props on the ground, one entry per blueprint: [{ mesh, texture,
      *  normalTexture, specTexture, shaderName, scale, instances: [{ x, z,
      *  heading, scale }] }], positions in map units (scene3d/load.js shapes). */
-    setProps(groups) { propGroups = Array.isArray(groups) ? groups : []; buildProps(); return propStats; },
+    setProps(groups) { touch(); propGroups = Array.isArray(groups) ? groups : []; buildProps(); return propStats; },
 
     /** What the last setProps drew, and the blueprints it could not. */
     propStats: () => propStats,
 
     /** Pins on the ground: [{ x, z, color, selected }] in map units. */
-    setPins(list) { pins = Array.isArray(list) ? list : []; buildPins(); },
+    setPins(list) { touch(); pins = Array.isArray(list) ? list : []; buildPins(); },
 
     /** The map point under a screen point, { x, z } in map units, or null. */
     pick(clientX, clientY) {
@@ -518,9 +536,9 @@ export function createTerrainScene(mount) {
       return hit ? { x: hit.point.x, z: -hit.point.z } : null;
     },
 
-    setWaterVisible(on) { showWater = !!on; },
+    setWaterVisible(on) { touch(); showWater = !!on; },
     setSpeed(s) { speed = s; },
-    frame: frameMap,
+    frame: (opts) => { touch(); frameMap(opts); },
 
     dispose() {
       cancelAnimationFrame(frame);
