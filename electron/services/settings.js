@@ -19,6 +19,7 @@ const path = require('path');
 const fs   = require('fs');
 const os   = require('os');
 const { broadcast } = require('../infra/events');
+const { grantPath } = require('../infra/security');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ELECTRON SHIM
@@ -334,7 +335,7 @@ function register(deps) {
     const opts = { title: title || 'Select Folder', properties: ['openDirectory'] };
     if (defaultPath) opts.defaultPath = defaultPath;
     const { filePaths } = await _dialog.showOpenDialog(opts);
-    if (filePaths?.length) return { success: true, path: filePaths[0] };
+    if (filePaths?.length) { grantPath(filePaths[0]); return { success: true, path: filePaths[0] }; }
     return { success: false };
   });
 
@@ -363,6 +364,7 @@ function register(deps) {
       properties: ['openFile'],
     });
     if (result.canceled || !result.filePaths.length) return { success: false };
+    grantPath(result.filePaths[0]);
     return { success: true, path: result.filePaths[0] };
   });
 }

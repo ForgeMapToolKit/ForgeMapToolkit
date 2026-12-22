@@ -38,9 +38,23 @@ const _STATIC_ALLOWED_ROOTS = _buildStaticRoots();
  * @param {() => object} readSettingsFn  — zero-arg function that returns the current settings object
  * @returns {boolean}
  */
+// Paths the user picked in a native open/folder dialog this session. The
+// dialog is the user's own choice of where the app may work, so a folder
+// picked there (and everything under it) or a file picked there is allowed
+// until the app quits. Only the main process adds to it, from a dialog's
+// result: the renderer cannot grant itself a path.
+const _granted = new Set();
+function grantPath(p) {
+  if (p && typeof p === 'string') _granted.add(path.resolve(p));
+}
+
 function isPathAllowed(targetPath, readSettingsFn) {
   if (!targetPath || typeof targetPath !== 'string') return false;
   const normalised = path.resolve(targetPath);
+
+  for (const root of _granted) {
+    if (normalised === root || normalised.startsWith(root + path.sep)) return true;
+  }
 
   // Static roots
   for (const root of _STATIC_ALLOWED_ROOTS) {
@@ -102,4 +116,4 @@ function withPathGuard(pathExtractor, handler, readSettingsFn, log) {
 }
 
 // ── Exports ───────────────────────────────────────────────────────────────────
-module.exports = { isPathAllowed, withPathGuard };
+module.exports = { isPathAllowed, withPathGuard, grantPath };
