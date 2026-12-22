@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { createSky } from './sky.js';
+import { createBloom } from './bloom.js';
 import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
 import { isAppActive, onAppActivity, createFrameScheduler } from '../appActivity.js';
 import { electronAPI } from '../../ipc';
@@ -81,7 +82,8 @@ export default function SkyView3D(props) {
 function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, onToggleExpand = null, controls }) {
   const albedoImage = useSkyTexture(sky?.albedo, mapName);
   const cirrusImage = useSkyTexture(sky?.cirrusTexture, mapName);
-  const full = useMemo(() => (sky ? { ...sky, albedoImage, cirrusImage } : null), [sky, albedoImage, cirrusImage]);
+  const glowImage = useSkyTexture(sky?.decalGlowMultiplier > 0 ? sky?.glow : null, mapName);
+  const full = useMemo(() => (sky ? { ...sky, albedoImage, cirrusImage, glowImage } : null), [sky, albedoImage, cirrusImage, glowImage]);
   const [info, setInfo] = useState(null);
   const { terrainOn, setTerrainOn, playing, setPlaying, rate, setRate, turning, setTurning } = controls;
   const withTerrain = terrainOn && !!mapFolder;
@@ -98,7 +100,7 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
   const nextRate = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
   const text = info?.error ? info.error
     : info?.loading ? 'Loading the terrain…'
-    : `${info?.decals ?? 0} decals · ${info?.cirrus ? (speed ? 'clouds moving' : 'clouds stopped') : 'no cirrus'}${withTerrain && info?.map ? ` · ${info.map}` : ''}`;
+    : `${info?.decals ?? 0} decals · ${info?.cirrus ? (speed ? 'clouds moving' : 'clouds stopped') : 'no cirrus'}${info?.glow ? ' · glow' : ''}${withTerrain && info?.map ? ` · ${info.map}` : ''}`;
 
   return (
     <div className={`sky3d${expanded ? ' sky3d--expanded' : ''}`} data-sky-mode={withTerrain ? 'terrain' : 'sky'}>
@@ -141,7 +143,7 @@ function TerrainSky({ sky, mapFolder, mapName, speed, turn, onInfo }) {
     if (t.failed) onInfo({ error: 'No WebGL context available.' });
     else if (t.status?.error) onInfo({ error: t.status.error });
     else if (!loaded) onInfo({ loading: true });
-    else onInfo({ decals: stats?.decals ?? 0, cirrus: stats?.cirrus ?? 0, map: t.status.scmap });
+    else onInfo({ decals: stats?.decals ?? 0, cirrus: stats?.cirrus ?? 0, glow: !!stats?.glow, map: t.status.scmap });
   }, [sky, t.status, t.failed, t.sceneRef, loaded, onInfo]);
 
   useEffect(() => {
@@ -187,7 +189,17 @@ function BareSky({ sky, speed, turn, onInfo }) {
       c.lastDraw = now;
       camera.rotation.set(c.pitch, c.yaw, 0);
       camera.updateMatrixWorld();
-      if (c.sky) c.sky.render(renderer, camera, c.time);
+      if (c.sky && c.sky.stats.glow) {
+        // the game's bloom over the sky (bloom.js): the frame, the decals'
+        // glow into the mask, then copy, blur and add
+        c.bloom ||= createBloom(renderer);
+        c.bloom.resize();
+        renderer.setRenderTarget(c.bloom.frame);
+        c.sky.render(renderer, camera, c.time);
+        renderer.setRenderTarget(c.bloom.mask);
+        c.sky.renderGlow(renderer, camera);
+        c.bloom.compose();
+      } else if (c.sky) c.sky.render(renderer, camera, c.time);
       else { renderer.setClearColor(0x0b0e12, 1); renderer.clear(); }
     };
     const tick = (now) => {
@@ -248,6 +260,7 @@ function BareSky({ sky, speed, turn, onInfo }) {
       mount.removeEventListener('pointercancel', up);
       mount.removeEventListener('wheel', wheel);
       c.sky?.dispose();
+      c.bloom?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
@@ -270,7 +283,7 @@ function BareSky({ sky, speed, turn, onInfo }) {
     if (!c) return;
     c.sky?.dispose();
     c.sky = sky ? createSky(sky) : null;
-    onInfo(c.sky ? { decals: c.sky.stats.decals, cirrus: c.sky.stats.cirrus } : { error: 'No skybox to draw.' });
+    onInfo(c.sky ? { decals: c.sky.stats.decals, cirrus: c.sky.stats.cirrus, glow: c.sky.stats.glow } : { error: 'No skybox to draw.' });
     c.kick();
   }, [sky, onInfo]);
 

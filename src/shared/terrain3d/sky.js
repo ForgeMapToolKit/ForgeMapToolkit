@@ -13,9 +13,10 @@
  * Two parts the engine supplies itself and no file holds: the dome mesh (the
  * editor's reconstruction is used) and horizonLookup, the ramp AtmospherePS
  * reads; it is replaced by the editor's smoothstep from horizon to zenith
- * height. Cumulus is not drawn: the .scmap carries no cumulus groups. The
- * glow pass (DecalGlowPS) only writes alpha for the bloom, which the 3D view
- * does not run.
+ * height. Cumulus is not drawn: the .scmap carries no cumulus groups (sky.fx
+ * has the technique, a map has nothing for it). The glow pass (DecalGlowPS)
+ * writes decalGlowMultiplier × glow.a for the bloom: renderGlow() draws it
+ * into the bloom's mask (bloom.js), which runs the game's frame.fx bloom.
  *
  * The sky is far away: it is drawn from the dome's centre with the view's
  * rotation, before the terrain and without depth, as the game draws it
@@ -105,6 +106,14 @@ const DECAL_FRAGMENT = /* glsl */ `
 uniform sampler2D decalAlbedoSampler;
 varying vec2 vUv;
 void main() { gl_FragColor = texture2D(decalAlbedoSampler, vUv); }
+`;
+
+// DecalGlowPS: float4(0, 0, 0, decalGlowMultiplier * texel.a), alpha only
+const GLOW_FRAGMENT = /* glsl */ `
+uniform sampler2D decalGlowSampler;
+uniform float decalGlowMultiplier;
+varying vec2 vUv;
+void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, decalGlowMultiplier * texture2D(decalGlowSampler, vUv).a); }
 `;
 
 function clampTexture(img, wrap) {
@@ -222,6 +231,7 @@ export function createSky(sky) {
   scene.add(domeMesh);
 
   let decals = 0;
+  let glowScene = null;
   if (sky.albedoImage && sky.planets?.length) {
     const tex = clampTexture(sky.albedoImage, THREE.ClampToEdgeWrapping);
     owned.push(tex);
@@ -237,6 +247,25 @@ export function createSky(sky) {
     m.frustumCulled = false;
     scene.add(m);
     decals = sky.planets.length;
+    // Pass P1 (AlphaBlend_Disable_Write_A): the same quads, the glow's alpha,
+    // each over the last, into the bloom's mask.
+    if (sky.glowImage && sky.decalGlowMultiplier > 0) {
+      const glowTex = clampTexture(sky.glowImage, THREE.ClampToEdgeWrapping);
+      owned.push(glowTex);
+      const glowMat = new THREE.ShaderMaterial({
+        vertexShader: DECAL_VERTEX, fragmentShader: GLOW_FRAGMENT, side, depthTest: false, depthWrite: false,
+        uniforms: {
+          decalGlowSampler: { value: glowTex },
+          decalGlowMultiplier: { value: sky.decalGlowMultiplier },
+          viewRight: mat.uniforms.viewRight, viewUp: mat.uniforms.viewUp,
+        },
+      });
+      owned.push(glowMat);
+      const g = new THREE.Mesh(geo, glowMat);
+      g.frustumCulled = false;
+      glowScene = new THREE.Scene();
+      glowScene.add(g);
+    }
   }
 
   let cirrus = false;
@@ -262,29 +291,40 @@ export function createSky(sky) {
 
   const right = new THREE.Vector3(), up = new THREE.Vector3();
   const horizon = new THREE.Color(...sky.horizonColor);
+  const aim = (camera, target, tick) => {
+    cam.fov = camera.fov;
+    cam.aspect = camera.aspect;
+    cam.updateProjectionMatrix();
+    cam.position.copy(at);
+    cam.quaternion.copy(camera.quaternion);
+    cam.updateMatrixWorld();
+    right.setFromMatrixColumn(cam.matrixWorld, 0);
+    up.setFromMatrixColumn(cam.matrixWorld, 1);
+    target.traverse((o) => {
+      const u = o.material?.uniforms;
+      if (!u) return;
+      if (u.tick && tick != null) u.tick.value = tick;
+      if (u.viewRight) { u.viewRight.value.copy(right); u.viewUp.value.copy(up); }
+    });
+  };
   return {
-    stats: { decals, cirrus },
+    stats: { decals, cirrus, glow: !!glowScene },
     /** Draws the sky into the current target with the view's rotation. */
     render(renderer, camera, tick) {
       // Below the dome's rim (past the map's edge) the game shows nothing but
       // the horizon; the orbit camera can look there, so it is horizon colour.
       renderer.setClearColor(horizon, 1);
       renderer.clear();
-      cam.fov = camera.fov;
-      cam.aspect = camera.aspect;
-      cam.updateProjectionMatrix();
-      cam.position.copy(at);
-      cam.quaternion.copy(camera.quaternion);
-      cam.updateMatrixWorld();
-      right.setFromMatrixColumn(cam.matrixWorld, 0);
-      up.setFromMatrixColumn(cam.matrixWorld, 1);
-      scene.traverse((o) => {
-        const u = o.material?.uniforms;
-        if (!u) return;
-        if (u.tick) u.tick.value = tick;
-        if (u.viewRight) { u.viewRight.value.copy(right); u.viewUp.value.copy(up); }
-      });
+      aim(camera, scene, tick);
       renderer.render(scene, cam);
+    },
+    /** The decals' glow alpha into the current target (cleared to 0), as render() aims. */
+    renderGlow(renderer, camera) {
+      if (!glowScene) return;
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      aim(camera, glowScene, null);
+      renderer.render(glowScene, cam);
     },
     dispose() { owned.forEach((o) => o.dispose()); },
   };

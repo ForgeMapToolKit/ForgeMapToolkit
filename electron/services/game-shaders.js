@@ -166,7 +166,9 @@ async function loadTerrain(mapFolder, mapName) {
     const sb = data.skyBox;
     const albedoImage = sb.albedo ? await loadSlot({ path: sb.albedo }, settings, mapName, mapFolder, missing) : null;
     const cirrusImage = sb.cirrusTexture ? await loadSlot({ path: sb.cirrusTexture }, settings, mapName, mapFolder, missing) : null;
-    sky = { ...sb, albedoImage: img(albedoImage), cirrusImage: img(cirrusImage) };
+    // the decals' glow, for the bloom; nothing to load when it adds nothing
+    const glowImage = sb.glow && sb.decalGlowMultiplier > 0 ? await loadSlot({ path: sb.glow }, settings, mapName, mapFolder, missing) : null;
+    sky = { ...sb, albedoImage: img(albedoImage), cirrusImage: img(cirrusImage), glowImage: img(glowImage) };
   }
 
   const shaders = await checkShaders(['terrain.fx', 'frame.fx', 'water2.fx', 'sky.fx']);

@@ -21,6 +21,7 @@ import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
 import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
 import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR } from '../scene3d/mesh.glsl.js';
 import { createSky } from './sky.js';
+import { createBloom, COVER_MATERIAL } from './bloom.js';
 import { isAppActive, onAppActivity, createFrameScheduler } from '../appActivity.js';
 
 // Water, clouds and an auto-turning camera are drawn at most this often; the
@@ -147,6 +148,7 @@ export function createTerrainScene(mount) {
   const owned = [];          // textures and geometry of the current map
   let terrain = null;
   let water = null;
+  let bloom = null;      // the game's bloom, once a sky with glow is shown
   let sky = null;
   let mapSky = null;        // the sky the .scmap names (setMap)
   let skyOverride = null;   // a sky the Skybox tab is editing (setSky)
@@ -373,6 +375,32 @@ export function createTerrainScene(mount) {
     // 2. the frame: terrain, then the water over it
     terrainMat.uniforms.refractionPass.value = false;
     if (water) water.visible = !!withWater;
+    if (sky && sky.stats.glow) {
+      // The game's bloom (bloom.js): the frame into a target, the decals'
+      // glow into the mask with the terrain over it in black (what covers
+      // the sky covers its glow), then copy, blur and add onto the canvas.
+      bloom ||= createBloom(renderer);
+      bloom.resize();
+      renderer.setRenderTarget(bloom.frame);
+      sky.render(renderer, camera, time);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(bloom.mask);
+      renderer.autoClear = true;
+      sky.renderGlow(renderer, camera);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      const shown = scene.children.map((o) => o.visible);
+      scene.children.forEach((o) => { o.visible = o === terrain; });
+      terrain.material = COVER_MATERIAL;
+      renderer.render(scene, camera);
+      terrain.material = terrainMat;
+      scene.children.forEach((o, i) => { o.visible = shown[i]; });
+      renderer.autoClear = true;
+      bloom.compose();
+      return;
+    }
     renderer.setRenderTarget(null);
     renderer.clear();
     if (sky) {
@@ -616,6 +644,7 @@ export function createTerrainScene(mount) {
       orbit.dispose();
       clearMap();
       refraction.dispose();
+      bloom?.dispose();
       renderer.dispose();
       // Give the GL context back now: Chromium keeps ~16 and drops the
       // oldest (the navbar haze) when a new one would pass the limit.
