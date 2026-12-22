@@ -24,6 +24,12 @@ export const MAP_NAME_SHARED_KEYS = [
   'mr_mapName',  // MapResizer
   'wn_mapName',  // WaveNormals
   'tt_mapName',  // TerrainType
+  'st_mapName',  // Stars (its own key; sb_mapName only seeds it)
+  'mrot_mapName', // MapRotator
+  'vc_mapName',  // VersionConverter
+  'bc_mapName',  // BiomeChanger
+  'sy_mapName',  // SymmetryChecker
+  'ft_mapName',  // FloatingTrees
 ];
 
 /** Read the persisted slice of the shared store from localStorage. */
