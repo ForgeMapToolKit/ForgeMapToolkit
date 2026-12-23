@@ -10,6 +10,7 @@ import { addNode, removeNode, removeNodes, setNodeParams, setNodePos, setNodePos
 import { MODES, MODE_LIST, DEFAULT_MODE } from '../../../shared/texture-graph/engine/modes.js';
 import { TextureEditorHelp, TextureEditorHelpButton } from './Help.jsx';
 import { exportGraphToDds } from '../../../shared/texture-graph/engine/exportDds.js';
+import { getUndoLimit } from '../../../shared/map-logic/useUndoHistory';
 
 import Viewport from '../../../shared/texture-graph/ui/Viewport.jsx';
 import NodeGraph, { NODE_DRAG_TYPE } from '../../../shared/texture-graph/ui/NodeGraph.jsx';
@@ -168,7 +169,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       const coalesce = !!tag && tag === tagRef.current && (now - timeRef.current) < 600;
       if (!coalesce) {
         pastRef.current.push(prev);
-        if (pastRef.current.length > 120) pastRef.current.shift();
+        if (pastRef.current.length > getUndoLimit()) pastRef.current.shift();
         futureRef.current = [];
       }
       tagRef.current = tag;

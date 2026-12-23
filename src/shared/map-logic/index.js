@@ -2,7 +2,7 @@ export * from './mapGeometry';
 export * from './scmapIO';
 export * from './mapCanvas';
 export { usePersistentState } from './usePersistentState';
-export { useUndoHistory } from './useUndoHistory';
+export { useUndoHistory, setUndoLimit, getUndoLimit } from './useUndoHistory';
 export { moveCoords, removeCoords, editMarkedCoords } from './coordEdit';
 export { KEEP_AWAY_DEFAULTS, normalizeKeepAway, keepAwayZones, isKeptAway, useKeepAwayZones } from './keepAway';
 export { useMapInfo } from './useMapInfo';

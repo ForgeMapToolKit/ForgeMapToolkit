@@ -106,6 +106,10 @@ const DEFAULT_SETTINGS = {
   mcpEnabled:           false,
   mcpPort:              39517,
   mcpAllowWrites:       false,
+  // Interface and editing (renderer only)
+  viewTexturePx:        1024,
+  undoSteps:            100,
+  mapPreviewView:       'last',
 };
 
 // Called with the new settings after every save (the MCP server listens).

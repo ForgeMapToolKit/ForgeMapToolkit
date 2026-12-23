@@ -16,7 +16,13 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export function useUndoHistory(value, setValue, { limit = 100, coalesceMs = 250 } = {}) {
+// Settings → Editing → Undo Steps; the app sets it when settings load.
+let undoLimit = 100;
+export const setUndoLimit = (n) => { undoLimit = Math.max(10, Math.min(1000, Math.round(Number(n)) || 100)); };
+export const getUndoLimit = () => undoLimit;
+
+export function useUndoHistory(value, setValue, { limit: fixedLimit, coalesceMs = 250 } = {}) {
+  const limit = fixedLimit ?? undoLimit;
   const past = useRef([]);
   const future = useRef([]);
   const last = useRef(value);

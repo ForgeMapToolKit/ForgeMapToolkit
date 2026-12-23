@@ -1,3 +1,4 @@
+import { getMapPreviewDefaultView } from './mapPreviewPrefs.js';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import '../../shared.css';
@@ -639,7 +640,12 @@ export const MapPreview = ({
   };
   /* View: 2D with zoom and pan, or 3D. Zoom is a transform on the stage, so
      the hosts' click maths (canvas.getBoundingClientRect) stays right. */
-  const [view, setView] = useState(() => (render3d && localStorage.getItem('fmt_mapPreviewView') === '3d' ? '3d' : '2d'));
+  const [view, setView] = useState(() => {
+    if (!render3d) return '2d';
+    const preferred = getMapPreviewDefaultView();
+    if (preferred !== 'last') return preferred;
+    return localStorage.getItem('fmt_mapPreviewView') === '3d' ? '3d' : '2d';
+  });
   // The 3D view draws its buttons and read-outs here, under the canvas.
   const [toolbarEl, setToolbarEl] = useState(null);
   const pickView = (v) => { setView(v); try { localStorage.setItem('fmt_mapPreviewView', v); } catch { /* storage full */ } };

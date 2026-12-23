@@ -88,6 +88,13 @@ async function loadMesh(args) {
  * what the game samples at that distance anyway.
  */
 export const VIEW_TEXTURE_PX = 1024;
+// Settings → Performance → 3D Texture Size; the app sets it when settings load.
+let viewTexturePx = VIEW_TEXTURE_PX;
+export const setViewTexturePx = (px) => {
+  const n = Number(px);
+  viewTexturePx = [512, 1024, 2048, 4096].includes(n) ? n : VIEW_TEXTURE_PX;
+};
+export const getViewTexturePx = () => viewTexturePx;
 
 // One decode per texture, however many blueprints name it: path → Promise.
 // Bounded, oldest first out, so a long session does not keep every map's.
@@ -124,7 +131,7 @@ async function loadTexture(args) {
  *   maxTexture: the largest texture side to decode (0 = the file's own)
  * @returns {Promise<{mesh, texture, scale, blueprint, lod}>}
  */
-export async function loadAsset(bpPath, { prefer = [], mapName = null, lod = 0, maxTexture = VIEW_TEXTURE_PX } = {}) {
+export async function loadAsset(bpPath, { prefer = [], mapName = null, lod = 0, maxTexture = viewTexturePx } = {}) {
   const bp = await ipc().invoke('viewer3d-resolve-blueprint', { bpPath, mapName, prefer });
   if (!bp?.success) throw new Error(bp?.error || 'blueprint not found');
 

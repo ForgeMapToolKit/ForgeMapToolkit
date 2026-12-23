@@ -15,6 +15,9 @@ const START_TAB_ALIASES = { scmap: 'scmaptool' };
 import { loadPersistedShared, persistShared, projectMapName } from './sharedState.js';
 import { primeMapFolders } from '../shared/map-logic/mapFolders.js';
 import { setDdsCacheSize } from '../shared/dds/useDdsPreview';
+import { setViewTexturePx } from '../shared/scene3d/load';
+import { setUndoLimit } from '../shared/map-logic/useUndoHistory';
+import { setMapPreviewDefaultView } from '../design-system/components/entity-panel/mapPreviewPrefs.js';
 import Footer from './footer/Footer.jsx';
 import './ForgeMapToolkit.css';
 import { electronAPI } from '../ipc';
@@ -226,6 +229,9 @@ electronAPI().invoke('check-update').then(res => {
   // folder changes in Settings.
   useEffect(() => { primeMapFolders(settings?.mapsFolder); }, [settings?.mapsFolder]);
   useEffect(() => { setDdsCacheSize(settings?.ddsCacheSize ?? 200); }, [settings?.ddsCacheSize]);
+  useEffect(() => { setViewTexturePx(settings?.viewTexturePx ?? 1024); }, [settings?.viewTexturePx]);
+  useEffect(() => { setUndoLimit(settings?.undoSteps ?? 100); }, [settings?.undoSteps]);
+  useEffect(() => { setMapPreviewDefaultView(settings?.mapPreviewView ?? 'last'); }, [settings?.mapPreviewView]);
 
   // Project a saved settings.mapName into every tab's map field (authoritative
   // when non-empty; empty leaves tabs untouched).

@@ -89,6 +89,9 @@ const SETTINGS_DEFAULTS = {
   defaultPackTogether:   true,
   autoOpenExportFolder:  false,
   ddsCacheSize:          200,
+  viewTexturePx:         1024,
+  undoSteps:             100,
+  mapPreviewView:        'last',
   scanOnStartup:         false,
   loadSkyboxPreviewsOnStart: true,
   cacheMaxAgeDays:       0,
@@ -760,6 +763,33 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
         />
       </div>
       <Divider />
+      <div className="st-field">
+        <div className="st-field-header">
+          <label className="st-label">Map Preview Opens In</label>
+          <span className="st-sublabel">The view a map preview starts in when a tab opens</span>
+        </div>
+        <Dropdown
+          ariaLabel="Map preview opens in"
+          options={[
+            { value: 'last', label: 'The view used last' },
+            { value: '2d', label: '2D' },
+            { value: '3d', label: '3D' },
+          ]}
+          value={settings.mapPreviewView ?? 'last'}
+          onChange={v => set('mapPreviewView', v)}
+        />
+      </div>
+      <Divider />
+      <div className="st-field">
+        <div className="st-field-header">
+          <label className="st-label">Undo Steps</label>
+          <span className="st-sublabel">How many Ctrl+Z steps each editor keeps — Emitter, Props, Wreckage, Texture Editor</span>
+        </div>
+        <NumericInput min={10} max={1000} step={10}
+          value={settings.undoSteps ?? 100}
+          onChange={v => set('undoSteps', v)} />
+      </div>
+      <Divider />
       <Toggle
         value={settings.defaultPackTogether !== false}
         onChange={v => set('defaultPackTogether', v)}
@@ -897,6 +927,19 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
         <NumericInput min={10} max={2000} step={10}
           value={settings.ddsCacheSize ?? 200}
           onChange={v => set('ddsCacheSize', v)} />
+      </div>
+      <Divider />
+      <div className="st-field">
+        <div className="st-field-header">
+          <label className="st-label">3D Texture Size</label>
+          <span className="st-sublabel">Largest texture a 3D map view decodes, from the DDS's own mip of that size — higher is sharper up close and costs memory; the 3D Viewer uses twice this</span>
+        </div>
+        <Dropdown
+          ariaLabel="3D texture size"
+          options={[512, 1024, 2048, 4096].map(v => ({ value: String(v), label: `${v} px` }))}
+          value={String(settings.viewTexturePx ?? 1024)}
+          onChange={v => set('viewTexturePx', Number(v))}
+        />
       </div>
       <Divider />
       <Toggle

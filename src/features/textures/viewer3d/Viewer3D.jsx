@@ -43,12 +43,13 @@ import { MapTerrainStage, MapTerrainPanel } from './MapTerrain.jsx';
 import { useMapTerrain, useTerrainProps } from '../../../shared/terrain3d/useMapTerrain.js';
 import { Viewer3DHelp, Viewer3DHelpButton } from './Help.jsx';
 
-import { loadAsset, loadLooseMesh } from '../../../shared/scene3d/load.js';
+import { loadAsset, loadLooseMesh, getViewTexturePx } from '../../../shared/scene3d/load.js';
 import { useGameShading } from './useGameShading.js';
 import { REFERENCE_UNITS, unitBlueprintPath, UNIT_PREFER, PROP_PREFER } from './referenceUnits.js';
 
 /** The viewer looks at one object up close: twice the map views' texture size. */
-const VIEWER_TEXTURE_PX = 2048;
+// The viewer shows one model up close: twice the map views' texture size.
+const viewerTexturePx = () => Math.min(4096, getViewTexturePx() * 2);
 
 /** The engine takes flat geometry plus its scale and material hints. */
 const toSlot = (asset) => ({
@@ -136,8 +137,8 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   const loadSpec = useCallback((spec) => {
     setAssets(a => ({ ...a, [spec.id]: { loading: true, asset: null, error: null } }));
     const p = spec.kind === 'reference'
-      ? loadAsset(unitBlueprintPath(spec.unitId), { prefer: UNIT_PREFER, maxTexture: VIEWER_TEXTURE_PX })
-      : loadAsset(spec.bpPath, { prefer: PROP_PREFER, maxTexture: VIEWER_TEXTURE_PX });
+      ? loadAsset(unitBlueprintPath(spec.unitId), { prefer: UNIT_PREFER, maxTexture: viewerTexturePx() })
+      : loadAsset(spec.bpPath, { prefer: PROP_PREFER, maxTexture: viewerTexturePx() });
     p.then(asset => setAssets(a => ({ ...a, [spec.id]: { loading: false, asset, error: null } })))
      .catch(err => setAssets(a => ({ ...a, [spec.id]: { loading: false, asset: null, error: err.message } })));
   }, []);
@@ -163,7 +164,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
     const spec = { id: newId(), kind: 'reference', unitId, visible: true };
     setSpecs(list => [...list, spec]);
     setAssets(a => ({ ...a, [spec.id]: { loading: true, asset: null, error: null } }));
-    loadAsset(unitBlueprintPath(unitId), { prefer: UNIT_PREFER, maxTexture: VIEWER_TEXTURE_PX })
+    loadAsset(unitBlueprintPath(unitId), { prefer: UNIT_PREFER, maxTexture: viewerTexturePx() })
       .then(asset => setAssets(a => ({ ...a, [spec.id]: { loading: false, asset, error: null } })))
       .catch(err => {
         setAssets(a => ({ ...a, [spec.id]: { loading: false, asset: null, error: err.message } }));
