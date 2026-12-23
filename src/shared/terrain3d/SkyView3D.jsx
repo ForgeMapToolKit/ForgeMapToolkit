@@ -217,12 +217,19 @@ function BareSky({ sky, speed, turn, onInfo, planetMoveRef, planetCountRef }) {
     const frames = createFrameScheduler(tick);
     c.kick = () => { c.dirty = true; frames.now(); };
 
+    // A hidden tab lays the mount out at 0 x 0; resizing the canvas to that
+    // and back cleared it, and the dome flashed when the tab came back. A
+    // zero size is skipped, a real one redraws at once instead of a frame later.
+    let sized = '';
     const resize = () => {
-      const w = Math.max(1, mount.clientWidth), h = Math.max(1, mount.clientHeight);
+      const w = mount.clientWidth, h = mount.clientHeight;
+      if (w < 1 || h < 1 || `${w}x${h}` === sized) return;
+      sized = `${w}x${h}`;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      c.kick();
+      c.dirty = false;
+      draw(performance.now());
     };
     const ro = new ResizeObserver(resize);
     ro.observe(mount);

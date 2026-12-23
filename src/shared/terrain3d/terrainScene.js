@@ -436,14 +436,29 @@ export function createTerrainScene(mount) {
     sky = null;
   }
 
+  // A hidden tab lays its mount out at 0 x 0: resizing the canvas to that
+  // and back clears it, and the tab came back black for a frame. A size of
+  // zero is no size; a real change resizes and draws at once, before the
+  // browser shows the cleared canvas.
+  let sized = '';
+  let disposed = false;
   function resize() {
-    touch();
-    const w = Math.max(1, mount.clientWidth), h = Math.max(1, mount.clientHeight);
+    const w = mount.clientWidth, h = mount.clientHeight;
+    if (w < 1 || h < 1 || `${w}x${h}` === sized) return;
+    sized = `${w}x${h}`;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const pr = renderer.getPixelRatio();
     refraction.setSize(Math.round(w * pr), Math.round(h * pr));
+    touch();
+    // a microtask still runs before the browser paints, and after the
+    // scene's own setup when this is the first call from inside it
+    queueMicrotask(() => {
+      if (disposed) return;
+      dirty = false;
+      try { draw(performance.now()); } catch { dirty = true; kick(); }
+    });
   }
   const ro = new ResizeObserver(resize);
   ro.observe(mount);
@@ -828,6 +843,7 @@ export function createTerrainScene(mount) {
     frame: (opts) => { touch(); frameMap(opts); },
 
     dispose() {
+      disposed = true;
       frames.cancel();
       clearTimeout(settleTimer);
       visible = false;
