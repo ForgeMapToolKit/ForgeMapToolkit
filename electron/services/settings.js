@@ -6,7 +6,6 @@
  *   SETTINGS_FILE, LIBRARIES_FILE, CIVILIANS_FILE, SCMAP_DIR, GITHUB_REPO
  *   readSettings(), writeSettings(s)
  *   scheduleAutosave(settings)
- *   copyDirSync(src, dest)
  *   getRunnerPath(), getNodeExe(), getGamedataPaths(settings)
  *   register(deps) — registers all settings + autosave IPC handlers
  *
@@ -20,6 +19,7 @@ const fs   = require('fs');
 const os   = require('os');
 const { broadcast } = require('../infra/events');
 const { grantPath } = require('../infra/security');
+const { copyMapFolder } = require('../infra/map-copy');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ELECTRON SHIM
@@ -144,22 +144,6 @@ function writeSettings(s) {
 
 let _autosaveTimer = null;
 
-function copyDirSync(src, dest) {
-  const base   = path.basename(src);
-  const target = path.join(dest, base);
-  fs.mkdirSync(target, { recursive: true });
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    const srcPath  = path.join(src, entry.name);
-    const destPath = path.join(target, entry.name);
-    if (entry.isDirectory()) {
-      copyDirSync(srcPath, path.dirname(destPath));
-    } else {
-      fs.copyFileSync(srcPath, destPath);
-    }
-  }
-  return target;
-}
-
 async function runAutosave() {
   const s = readSettings();
   if (!s.autosaveEnabled || !s.mapsFolder || !s.autosaveMapName || !s.autosavePath) {
@@ -174,25 +158,13 @@ async function runAutosave() {
   }
 
   try {
-    let dest = s.autosavePath;
-    if (s.autosaveVersioned) {
-      const ts    = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
-      const vName = `${s.autosaveMapName}_${ts}`;
-      dest        = path.join(s.autosavePath, vName);
-      fs.mkdirSync(dest, { recursive: true });
-      for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-        const sp = path.join(src, entry.name);
-        const dp = path.join(dest, entry.name);
-        if (entry.isDirectory()) copyDirSync(sp, dest);
-        else fs.copyFileSync(sp, dp);
-      }
-      log.info(`[autosave] versioned copy → ${dest}`);
-    } else {
-      const fixed = path.join(s.autosavePath, s.autosaveMapName);
-      if (fs.existsSync(fixed)) fs.rmSync(fixed, { recursive: true, force: true });
-      copyDirSync(src, s.autosavePath);
-      log.info(`[autosave] copy → ${fixed}`);
-    }
+    const dest = copyMapFolder({
+      mapsFolder: s.mapsFolder,
+      mapName:    s.autosaveMapName,
+      destFolder: s.autosavePath,
+      versioned:  s.autosaveVersioned,
+    });
+    log.info(`[autosave] ${s.autosaveVersioned ? 'versioned copy' : 'copy'} → ${dest}`);
 
     const updated = { ...s, autosaveLastRun: new Date().toISOString() };
     writeSettings(updated);
@@ -396,7 +368,6 @@ module.exports = {
   writeSettings,
   onSettingsSaved,
   scheduleAutosave,
-  copyDirSync,
   getRunnerPath,
   getNodeExe,
   getGamedataPaths,

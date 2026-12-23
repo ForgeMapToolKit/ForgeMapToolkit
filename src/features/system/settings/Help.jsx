@@ -78,7 +78,8 @@ function SectionSafety() {
         <p>
           Copies the whole map folder to the Destination at the chosen interval. It runs as a
           Windows scheduled task, so it keeps going while the toolkit is closed. With Versioned
-          copies on, every copy gets a timestamp; off, each copy replaces the last.
+          copies on, every copy gets a timestamp; off, each copy replaces the last. The Destination
+          cannot be the Maps Folder then, as the copy would replace the map itself.
         </p>
       </Block>
       <Block title="Backup Before Overwrite">

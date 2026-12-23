@@ -15,6 +15,7 @@
 
 const fs   = require('fs');
 const path = require('path');
+const { copyMapFolder } = require('../infra/map-copy');
 
 // ── Resolve userData path ──────────────────────────────────────────────────────
 // Passed as first CLI argument by the Task Scheduler action.
@@ -61,42 +62,12 @@ if (!fs.existsSync(src)) {
   process.exit(1);
 }
 
-// ── Copy helpers ──────────────────────────────────────────────────────────────
-function copyDirSync(srcDir, destParent) {
-  const base   = path.basename(srcDir);
-  const target = path.join(destParent, base);
-  fs.mkdirSync(target, { recursive: true });
-  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    const sp = path.join(srcDir, entry.name);
-    const dp = path.join(target, entry.name);
-    if (entry.isDirectory()) copyDirSync(sp, target);
-    else fs.copyFileSync(sp, dp);
-  }
-  return target;
-}
-
 // ── Run ───────────────────────────────────────────────────────────────────────
 try {
-  let dest;
-  if (autosaveVersioned) {
-    const ts    = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
-    const vName = `${autosaveMapName}_${ts}`;
-    dest        = path.join(autosavePath, vName);
-    fs.mkdirSync(dest, { recursive: true });
-    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-      const sp = path.join(src, entry.name);
-      const dp = path.join(dest, entry.name);
-      if (entry.isDirectory()) copyDirSync(sp, dest);
-      else fs.copyFileSync(sp, dp);
-    }
-    log(`Versioned copy → ${dest}`);
-  } else {
-    const fixed = path.join(autosavePath, autosaveMapName);
-    if (fs.existsSync(fixed)) fs.rmSync(fixed, { recursive: true, force: true });
-    copyDirSync(src, autosavePath);
-    dest = fixed;
-    log(`Overwrite copy → ${dest}`);
-  }
+  const dest = copyMapFolder({
+    mapsFolder, mapName: autosaveMapName, destFolder: autosavePath, versioned: autosaveVersioned,
+  });
+  log(`${autosaveVersioned ? 'Versioned' : 'Overwrite'} copy → ${dest}`);
 
   // Write lastRun back to settings.json so the UI shows the correct time
   settings.autosaveLastRun = new Date().toISOString();
