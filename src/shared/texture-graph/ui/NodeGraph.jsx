@@ -70,12 +70,16 @@ function edgePath(a, b) {
   return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
 }
 
+/** The drag-data type a Toolbox entry carries: its node type. */
+export const NODE_DRAG_TYPE = 'application/x-fmt-node-type';
+
 export default function NodeGraph({
   graph, selectedIds, selectedEdge, frozenId, onToggleFreeze, onSelectNodes, onSelectEdge,
   onMoveNode, onMoveNodes, onRemoveNode, onConnect,
   onRenameNode, onCombineOutputs, onLinkDragEmpty,
   errorNodeId, errorMessage, compareA, compareB, onToggleCompare, onToggleBypass,
   onExport, controlRef = null, onNormalizeOutput = null, onPeekNode = null,
+  onDropNode = null, onShowInViewport = null,
 }) {
   // hovering a cable a moment shows its source node in the viewport
   const peekTimer = useRef(0);
@@ -261,11 +265,26 @@ export default function NodeGraph({
         onMoveNode(id, [origins.get(id)[0] + dx, origins.get(id)[1] + dy]);
       }
     };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
+    const viewportAt = (ev) => (onShowInViewport && !group
+      ? document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.ne-viewport') : null);
+    const move2 = (ev) => {
+      move(ev);
+      // dragging a card over the viewport: it will show there on release
+      document.querySelector('.ne-viewport')?.classList.toggle('is-drop-target', !!viewportAt(ev));
     };
-    window.addEventListener('pointermove', move);
+    const up = (ev) => {
+      window.removeEventListener('pointermove', move2);
+      window.removeEventListener('pointerup', up);
+      document.querySelector('.ne-viewport')?.classList.remove('is-drop-target');
+      // Released over the viewport: the node goes back where it was and the
+      // viewport shows it (as F does), the way a node is dragged into a 2D
+      // view in Substance Designer.
+      if (viewportAt(ev)) {
+        onMoveNode(id, origins.get(id));
+        onShowInViewport(id);
+      }
+    };
+    window.addEventListener('pointermove', move2);
     window.addEventListener('pointerup', up);
   };
 
@@ -345,6 +364,17 @@ export default function NodeGraph({
       onDoubleClick={resetView}
       onContextMenu={(e) => { e.preventDefault(); setConn(null); setMenu(null); }}
       onPointerDownCapture={(e) => { if (menu && !e.target.closest?.('.ne-ctx')) setMenu(null); }}
+      // a Toolbox entry dragged in: the node lands where it is dropped
+      onDragOver={onDropNode ? (e) => {
+        if (e.dataTransfer?.types?.includes(NODE_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+      } : undefined}
+      onDrop={onDropNode ? (e) => {
+        const type = e.dataTransfer?.getData(NODE_DRAG_TYPE);
+        if (!type) return;
+        e.preventDefault();
+        const r = rootRef.current.getBoundingClientRect();
+        onDropNode(type, [(e.clientX - r.left - view.x) / view.zoom, (e.clientY - r.top - view.y) / view.zoom]);
+      } : undefined}
     >
       <div
         className="ne-graph-inner"

@@ -126,11 +126,13 @@ function SectionKeys() {
     <Section>
       <KV rows={[
         ['Tab',                    'Add a node (search)'],
+        ['Drag from the Toolbox',  'Add that node where it is dropped on the graph'],
+        ['Drag a node to the viewport', 'Show it there, as F does; the node stays where it was'],
         ['Delete / Backspace',     'Delete the selected nodes or link'],
         ['Ctrl+Z',                 'Undo'],
         ['Ctrl+Shift+Z / Ctrl+Y',  'Redo'],
         ['Ctrl+C / Ctrl+X',        'Copy / cut the selected nodes, with the links between them'],
-        ['Ctrl+V',                 'Paste at the mouse pointer (or beside the original), also into another tab or project'],
+        ['Ctrl+V',                 'Paste at the mouse pointer (or beside the original), also into another tab or project; the pasted block is selected and drags as one'],
         ['Ctrl+D',                 'Duplicate the selected nodes'],
         ['Ctrl+Shift+V',           'Paste the copied settings into the selected nodes of the same type'],
         ['Ctrl+A / Esc',           'Select every node / clear the selection'],

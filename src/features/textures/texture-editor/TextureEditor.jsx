@@ -12,7 +12,7 @@ import { TextureEditorHelp, TextureEditorHelpButton } from './Help.jsx';
 import { exportGraphToDds } from '../../../shared/texture-graph/engine/exportDds.js';
 
 import Viewport from '../../../shared/texture-graph/ui/Viewport.jsx';
-import NodeGraph from '../../../shared/texture-graph/ui/NodeGraph.jsx';
+import NodeGraph, { NODE_DRAG_TYPE } from '../../../shared/texture-graph/ui/NodeGraph.jsx';
 import Inspector from '../../../shared/texture-graph/ui/Inspector.jsx';
 import NumberField from '../../../shared/texture-graph/ui/NumberField.jsx';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
@@ -430,11 +430,12 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     setCompare(({ a, b }) => ({ a: ids.includes(a) ? null : a, b: ids.includes(b) ? null : b }));
   }, [setGraph]);
 
-  const onAddNode = useCallback((type) => {
-    // In view and clear of the palette, with a little scatter so several
-    // added in a row do not stack exactly.
+  const onAddNode = useCallback((type, at = null) => {
+    // Dropped: where it was dropped, its head under the pointer. Clicked: in
+    // view and clear of the palette, with a little scatter so several added
+    // in a row do not stack exactly.
     const spot = graphCtl.current?.freeSpot?.() ?? [40, 210];
-    const pos = [spot[0] + Math.random() * 60, spot[1] + Math.random() * 60];
+    const pos = at ? [at[0] - 40, at[1] - 12] : [spot[0] + Math.random() * 60, spot[1] + Math.random() * 60];
     setGraph(g => {
       const { graph: ng, id } = addNode(g, type, pos);
       queueMicrotask(() => { setSelectedIds(new Set([id])); setSelectedEdge(null); });
@@ -845,6 +846,8 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
           <div className="ne-graph-zone">
             <NodeGraph
               graph={graph}
+              onDropNode={onAddNode}
+              onShowInViewport={(id) => setFrozenId(id)}
               selectedIds={selectedIds}
               selectedEdge={selectedEdge}
               frozenId={frozenId}
@@ -889,6 +892,9 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
                         key={d.type} className="station ne-palette-item"
                         style={{ color: categoryColor(d.category) }}
                         onClick={() => onAddNode(d.type)}
+                        draggable
+                        onDragStart={(e) => { e.dataTransfer.setData(NODE_DRAG_TYPE, d.type); e.dataTransfer.effectAllowed = 'copy'; }}
+                        title="Click to add, or drag onto the graph"
                       >
                         {d.label}
                       </button>
