@@ -1,6 +1,6 @@
 import RotationDial from './RotationDial.jsx';
 import { QUARTER_TURNS, normalizeAngle, isQuarterTurn, coverage } from './angles.js';
-import { kmLabel } from '../../../shared/map-logic/mapGeometry';
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 /**
  * Section 01 — pick the map and the angle.
@@ -11,7 +11,7 @@ const Configuration = ({
   mapName, setMapName,
   angle, setAngle,
   angleDraft, setAngleDraft,
-  mapInfo, mapSize, scmapError, running,
+  mapInfo, scmapError, running,
   canPrepare, preparing, onPrepare,
   workspaceTarget, setWorkspaceTarget,
   previewImage = null,
@@ -35,24 +35,8 @@ const Configuration = ({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Map</div>
         <div className="ctrl-content">
-          <div className="ctrl-field">
-            <div className="ctrl-label">Map Name</div>
-            <input
-              className="ctrl-input"
-              value={mapName}
-              onChange={e => setMapName(e.target.value)}
-              placeholder="Hades_Dust.v0002"
-              disabled={running}
-            />
-          </div>
-          {mapInfo?.ok && !scmapError && (
-            <div className="mrot-mapline">
-              <span className="mrot-mapline-key">Grid</span>
-              <span className="mrot-mapline-val">{mapSize} × {mapSize}</span>
-              <span className="mrot-mapline-key">Size</span>
-              <span className="mrot-mapline-val">{kmLabel(mapSize)} km</span>
-            </div>
-          )}
+          <MapNameField value={mapName} onChange={setMapName} disabled={running}
+            mapInfo={mapInfo} />
 
           {/* The save.lua read can succeed on a map whose .scmap holds no terrain —
               FAF's co-op placeholders are the usual case. Say so here rather than

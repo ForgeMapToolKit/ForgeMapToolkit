@@ -1,4 +1,5 @@
 import { shortName } from './severity.js';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 /**
  * Floating Trees · Section 04 — Move to Ground.
@@ -57,23 +58,7 @@ export default function FloatingTreesRelocate({
           </div>
 
           {buriedOnly > 0 && (
-            <button
-              type="button"
-              className={`ctrl-toggle-row ft-toggle${moveBuried ? ' on' : ''}`}
-              role="switch"
-              aria-checked={moveBuried}
-              onClick={() => setMoveBuried(!moveBuried)}
-            >
-              <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-              <span className="ctrl-toggle-text">
-                <span className="ctrl-toggle-label">
-                  Also move {buriedOnly.toLocaleString()} buried prop(s)
-                </span>
-                <span className="ctrl-toggle-sub">
-                  Sunk into the ground but not floating, often on purpose, like a rock set into a cliff
-                </span>
-              </span>
-            </button>
+            <Switch value={moveBuried} onChange={setMoveBuried} className="ft-toggle" label={<>Also move {buriedOnly.toLocaleString()} buried prop(s)</>} sublabel="Sunk into the ground but not floating, often on purpose, like a rock set into a cliff" />
           )}
 
           <div className="ctrl-action-row">

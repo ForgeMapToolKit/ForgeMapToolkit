@@ -58,15 +58,6 @@
   font-style: italic;
 }
 
-/* Mirror toggle — the real §5c toggle mechanism (pole-on-a-track IS the
-   control, not decoration), just sized to sit inline in the 44px toolbar
-   band instead of a full-width block-list row. */
-.amh-inline-toggle {
-  width:   auto;
-  padding: 0;
-  gap:     var(--space-xs);
-}
-
 /* Quick-assign army row — the ACU icon already carries the army's colour
    (Role 2 data colour lives in the artwork itself), so the button needs no
    box at all: no background, no border, at rest OR on hover/active. The
@@ -421,8 +412,4 @@
 /* The 3D view's layer switches, portalled into the toolbar's right end
    (MapView3D toolbar): laid out by the toolbar itself. */
 .amh-layers-slot { display: contents; }
-.amh-tab .mv3d-bar--toolbar .ctrl-toggle-row {
-  width: auto;
-  padding: 0;
-  gap: var(--space-xs);
-}
+

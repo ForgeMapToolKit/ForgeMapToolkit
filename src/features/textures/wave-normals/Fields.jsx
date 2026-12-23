@@ -1,4 +1,5 @@
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 /**
  * Small presentational field set shared by this tab's three sections.
@@ -51,17 +52,7 @@ export const Select = ({ label, value, onChange, options }) => (
 
 export const Toggle = ({ label, value, onChange }) => (
   <div className="ctrl-field">
-    <div
-      className={`ctrl-toggle-row${value ? ' on' : ''}`}
-      onClick={() => onChange(!value)}
-      role="switch"
-      aria-checked={value}
-      tabIndex={0}
-      onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChange(!value); } }}
-    >
-      <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-      <span>{label}</span>
-    </div>
+    <Switch value={value} onChange={onChange} label={label} />
   </div>
 );
 

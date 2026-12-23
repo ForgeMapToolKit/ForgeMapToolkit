@@ -225,20 +225,7 @@ export const OutputChecklist = ({
       <div className="ctrl-subtitle">{optionsLabel}</div>
       <div className="ctrl-content">
         {items.map((it, i) => (
-          <button
-            key={i}
-            type="button"
-            className={`ctrl-toggle-row${it.checked ? ' on' : ''}`}
-            role="switch"
-            aria-checked={it.checked}
-            onClick={it.onToggle}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">{it.label}</span>
-              {it.sub && <span className="ctrl-toggle-sub">{it.sub}</span>}
-            </span>
-          </button>
+          <Switch key={i} value={it.checked} onChange={it.onToggle} label={it.label} sublabel={it.sub} />
         ))}
       </div>
     </div>
@@ -438,15 +425,7 @@ export function EmitterToggleBlock({
             {/* Source row: label + toggle pill + optional dropdown, all inline */}
             <div className="emitter-source-row">
               <span className="emitter-source-head">Use as source</span>
-              <button
-                type="button"
-                className={`ctrl-toggle-row emitter-source-toggle${isSource ? ' on' : ''}`}
-                role="switch"
-                aria-checked={isSource}
-                onClick={e => { e.stopPropagation(); onSetIsSource(entityIdx, !isSource); }}
-              >
-                <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-              </button>
+              <Switch value={isSource} onChange={(on) => onSetIsSource(entityIdx, on)} className="emitter-source-toggle" aria-label="Source of its own emitters" />
               {!isSource && sources.length > 0 && (
                 <div className="emitter-source-select-wrap" onClick={e => e.stopPropagation()}>
                   <Dropdown
@@ -467,25 +446,7 @@ export function EmitterToggleBlock({
               {validPaths.map((path, pi) => {
                 const active = effectiveEmitters.includes(path);
                 return (
-                  <button
-                    key={pi}
-                    type="button"
-                    className={`ctrl-toggle-row${active ? ' on' : ''}`}
-                    role="switch"
-                    aria-checked={active}
-                    disabled={readOnly}
-                    onClick={e => {
-                      e.stopPropagation();
-                      if (!readOnly) onToggleEmitter(entityIdx, path);
-                    }}
-                    title={path}
-                    style={{ opacity: readOnly ? 0.55 : 1 }}
-                  >
-                    <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-                    <span className="ctrl-toggle-text">
-                      <span className="ctrl-toggle-label">{getEmitterName(path)}</span>
-                    </span>
-                  </button>
+                  <Switch key={pi} value={active} onChange={() => onToggleEmitter(entityIdx, path)} disabled={readOnly} title={path} label={getEmitterName(path)} />
                 );
               })}
             </div>
@@ -789,7 +750,7 @@ export const MapPreview = ({
         <div className="mp-action-tools">
           {controls}
           {render3d && (
-            <Switch value={view === '3d'} onChange={(on) => pickView(on ? '3d' : '2d')} label="3D"
+            <Switch inline value={view === '3d'} onChange={(on) => pickView(on ? '3d' : '2d')} label="3D"
               title="The map in 3D, with the game's shaders" />
           )}
         </div>
@@ -804,7 +765,7 @@ export const MapPreview = ({
           </div>
         )}
         {view === '2d' && canMove && units && (
-          <Switch value={snapOn} onChange={toggleSnap} label="Snap"
+          <Switch inline value={snapOn} onChange={toggleSnap} label="Snap"
             title="Snap to the o-grid: clicks land on cell centres, drags move whole units. Arrow keys move picked markers 1 unit, Shift 10; Shift+drag picks a box" />
         )}
         {view === '3d' && render3d && <div className="mp-toolbar-slot" ref={setToolbarEl} />}

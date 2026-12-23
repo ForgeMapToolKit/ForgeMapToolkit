@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { Dropdown, DropSlot } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { UV_COLORS, Y_MODES, clamp01, parseUvOptions, hexToRgbArr } from './utils.js';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 // ── RangeSlider ───────────────────────────────────────────────────
 const RangeSlider = ({ min, max, step, value, onChange }) => {
@@ -440,19 +441,7 @@ export const StarsAside = ({
         <div className="mp-subtitle">Exclusion Zones</div>
         <div className="sb-st-card-header">
           <div className="sb-st-ex-header-actions">
-            <button
-              type="button"
-              className={`ctrl-toggle-row${exEnabled ? ' on' : ''}`}
-              role="switch"
-              aria-checked={exEnabled}
-              onClick={() => setExEnabled(v => !v)}
-              style={{ width: 'auto', padding: 0 }}
-            >
-              <span className="ctrl-toggle"><span className="ctrl-toggle-pole"/></span>
-              <span className="ctrl-toggle-text">
-                <span className="ctrl-toggle-label">{exEnabled ? 'Enabled' : 'Disabled'}</span>
-              </span>
-            </button>
+            <Switch value={exEnabled} onChange={setExEnabled} inline label={exEnabled ? 'Enabled' : 'Disabled'} />
             {exclusionZones.length > 0 && (
               <button className="ctrl-btn-danger" onClick={()=>{setExclusionZones([]);setDraftZone(null);setSelectedZoneIdx(null);}}>Clear All</button>
             )}

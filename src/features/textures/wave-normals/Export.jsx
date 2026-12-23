@@ -3,6 +3,7 @@ import { Field, Slider, Select, Readout, Toggle } from './Fields.jsx';
 import { nearestEngineTexture } from '../../../shared/ocean/faWater.js';
 import { electronAPI } from '../../../ipc';
 import EditorBridgeBadge from '../../../shared/editor-bridge/EditorBridgeBadge';
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 const FORMATS = [
   { value: 'RGBA', label: 'A8R8G8B8 — lossless (recommended)' },
@@ -107,29 +108,8 @@ export default function WaveExport({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Destination</div>
         <div className="ctrl-content">
-          <Field label="Map name" hint="Textures go to <map>/env/layers/water/; with the toggle below, the .scmap water settings are patched to point at them.">
-            <input
-              ref={mapNameRef}
-              type="text"
-              className="ctrl-input ctrl-input--text"
-              value={mapName}
-              onChange={e => setMapName(e.target.value)}
-              placeholder="Map name — e.g. Hades_Dust.v0002"
-            />
-          </Field>
-
-          {mapName && mapInfo && (
-            <div className="ctrl-mapinfo">
-              {mapInfo.ok ? (
-                <>
-                  <span className="ctrl-badge ctrl-badge--ok">Map</span>
-                  <span>{mapInfo.mapSize} × {mapInfo.mapSize}</span>
-                  <span className="ctrl-mapinfo-sep">·</span>
-                  <span>{mapInfo.km} km</span>
-                </>
-              ) : <span className="ctrl-mapinfo-err">{mapInfo.error}</span>}
-            </div>
-          )}
+          <MapNameField value={mapName} onChange={setMapName} mapInfo={mapInfo} inputRef={mapNameRef}
+            pathHint={mapName ? `/maps/${mapName.trim()}/env/layers/water/` : null} />
 
           <Field label="File base name">
             <input

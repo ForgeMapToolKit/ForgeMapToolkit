@@ -1,4 +1,5 @@
 import { BIOME_CHANNELS } from '../../../shared/map-logic';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 /**
  * BiomeChanger · Section 02 — Biome.
@@ -73,64 +74,15 @@ export default function BiomeSelection({
             const blocked = ch.id === 'skybox' && skyboxUnavailable;
             const unfilled = !cov?.filled;
             return (
-              <button
-                key={ch.id}
-                type="button"
-                className={`ctrl-toggle-row bc-channel${channels[ch.id] && !blocked ? ' on' : ''}${(unfilled || blocked) ? ' bc-channel--void' : ''}`}
-                role="switch"
-                aria-checked={!!channels[ch.id] && !blocked}
-                disabled={blocked}
-                onClick={() => onChannel(ch.id, !channels[ch.id])}
-              >
-                <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-                <span className="ctrl-toggle-text">
-                  <span className="ctrl-toggle-label">
-                    {ch.label}
-                    <i className="bc-channel-cov">
-                      {blocked ? 'map has no skybox · left out' : (cov?.detail ?? '—')}
-                    </i>
-                  </span>
-                  <span className="ctrl-toggle-sub">{ch.hint}</span>
-                </span>
-              </button>
+              <Switch key={ch.id} value={!!channels[ch.id] && !blocked} onChange={() => onChannel(ch.id, !channels[ch.id])} disabled={blocked} className={`bc-channel${(unfilled || blocked) ? ' bc-channel--void' : ''}`} label={<>{ch.label} <i className="bc-channel-cov"> {blocked ? 'map has no skybox · left out' : (cov?.detail ?? '—')} </i></>} sublabel={ch.hint} />
             );
           })}
 
           {/* Leise: tiling is authored per map, so adopting the preset's scales
               is opt-in rather than part of the textures channel. */}
-          <button
-            type="button"
-            className={`ctrl-toggle-row bc-channel${adoptScales ? ' on' : ''}`}
-            role="switch"
-            aria-checked={!!adoptScales}
-            onClick={() => onAdoptScales(!adoptScales)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Adopt preset tile scales</span>
-              <span className="ctrl-toggle-sub">
-                Off keeps this map&apos;s own tiling — safer, because scale is authored for the
-                map&apos;s size. On takes the preset&apos;s scale values with the textures.
-              </span>
-            </span>
-          </button>
+          <Switch value={!!adoptScales} onChange={onAdoptScales} className="bc-channel" label="Adopt preset tile scales" sublabel={<>Off keeps this map&apos;s own tiling — safer, because scale is authored for the map&apos;s size. On takes the preset&apos;s scale values with the textures.</>} />
 
-          <button
-            type="button"
-            className={`ctrl-toggle-row bc-channel${fillMissing ? ' on' : ''}`}
-            role="switch"
-            aria-checked={!!fillMissing}
-            onClick={() => onFillMissing(!fillMissing)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Fill missing roles</span>
-              <span className="ctrl-toggle-sub">
-                A layer whose role the preset lacks takes the closest one it has — grass
-                becomes dirt or sand on a desert. Off leaves such layers as they are.
-              </span>
-            </span>
-          </button>
+          <Switch value={!!fillMissing} onChange={onFillMissing} className="bc-channel" label="Fill missing roles" sublabel="A layer whose role the preset lacks takes the closest one it has — grass becomes dirt or sand on a desert. Off leaves such layers as they are." />
         </div>
       </div>
     </div>

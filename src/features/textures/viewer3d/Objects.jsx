@@ -48,8 +48,8 @@ const Objects = ({
     <section className="v3-panel">
       <div className="ctrl-subtitle ctrl-subtitle--flush">Objects</div>
 
-      <div className="ctrl-field">
-        <button className="ctrl-btn-add v3-full" onClick={onOpenLibrary}>Browse Props Library</button>
+      <div className="ctrl-action-row">
+        <button className="ctrl-btn-library" onClick={onOpenLibrary} title="Browse the Props Library">Library</button>
       </div>
 
       {hasInstall && (

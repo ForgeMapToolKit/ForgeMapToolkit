@@ -3,6 +3,7 @@ import { luxuryConfirm } from '../../../design-system/components/notifications/n
 import {
   EntityCard, EntityCardGrid, AddTile, CoordinateList, DropSlot, Dropdown,
 } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 const MASK_SCAN_OPTIONS = [
   { value: 'right',  label: 'Slide Right' },
@@ -27,20 +28,7 @@ function EmitterToggleBlock({ card, cardIdx, emitterPaths, toggleCardEmitter, ge
           ) : validPaths.map((path, pi) => {
             const active = (card.cardEmitters || []).includes(path);
             return (
-              <button
-                key={pi}
-                type="button"
-                className={`ctrl-toggle-row${active ? ' on' : ''}`}
-                role="switch"
-                aria-checked={active}
-                onClick={e => { e.stopPropagation(); toggleCardEmitter(cardIdx, path); }}
-                title={path}
-              >
-                <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-                <span className="ctrl-toggle-text">
-                  <span className="ctrl-toggle-label">{getEmitterNameFromPath(path)}</span>
-                </span>
-              </button>
+              <Switch key={pi} value={active} onChange={() => toggleCardEmitter(cardIdx, path)} title={path} label={getEmitterNameFromPath(path)} />
             );
           })}
         </div>

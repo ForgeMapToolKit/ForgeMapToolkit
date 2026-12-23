@@ -19,14 +19,20 @@
  *   LITERAL   §8 / the CSS header rule: raw hex or rgba() where a token exists.
  *             Reported per file as a count, since semantic data colors are a
  *             legitimate exception and need a human call.
+ *   SHARED    a hand-built copy of a control the design system has one component
+ *             or class for. Every copy drifts on its own (spacing, label, what
+ *             the metadata shows), and a change to the component never reaches
+ *             it. Checked: a map-name <input> outside MapNameField, a "Metadata"
+ *             disclosure outside it, role="switch" outside Switch, a library
+ *             opener that is not the §5 .ctrl-btn-library.
  *
  * Usage:
  *   node scripts/design-lint.mjs               # whole app, summary + findings
  *   node scripts/design-lint.mjs WaveNormals   # one tab (path substring filter)
  *   node scripts/design-lint.mjs --json        # machine-readable
  *
- * Exit code is 1 if any ORPHAN or FOREIGN finding exists — those are unambiguous
- * defects. BOXED and LITERAL are reported but do not fail the run, because both
+ * Exit code is 1 if any ORPHAN, FOREIGN or SHARED finding exists — those are
+ * unambiguous defects. BOXED and LITERAL are reported but do not fail the run, because both
  * have sanctioned exceptions (§5 functional boxes, §7 data color).
  */
 
@@ -223,6 +229,49 @@ for (const [cls, sites] of used) {
   }
 }
 
+// ── Shared controls built by hand ────────────────────────────────────────────
+
+/** The text of the JSX tag that opens at `i` ("<input ..."), up to its closing
+ *  `>` outside any {expression} (an arrow's `=>` sits inside braces). */
+function tagAt(text, i) {
+  let depth = 0;
+  for (let j = i; j < text.length; j++) {
+    const c = text[j];
+    if (c === '{') depth++;
+    else if (c === '}') depth--;
+    else if (c === '>' && depth === 0) return text.slice(i, j + 1);
+  }
+  return text.slice(i);
+}
+
+const SHARED_RULES = [
+  { id: 'map-name input', home: 'map-name-field/MapNameField.jsx',
+    use: 'MapNameField (design-system/components/map-name-field)',
+    find: (t) => [...t.matchAll(/<input\b/g)].map((m) => tagAt(t, m.index)).filter((tag) => /value=\{\s*mapName\s*\}/.test(tag)) },
+  { id: 'metadata disclosure', home: 'map-name-field/MapNameField.jsx',
+    use: 'MapNameField: it carries the + Metadata disclosure (§6)',
+    find: (t) => [...t.matchAll(/['"`][+\u2212−] Metadata['"`]/g)].map((m) => m[0]) },
+  { id: 'hand-built switch', home: 'switch/Switch.jsx',
+    use: 'Switch (design-system/components/switch), the one on/off control (§5c)',
+    find: (t) => [...t.matchAll(/role=["']switch["']/g)].map((m) => m[0]) },
+  { id: 'library opener', home: null,
+    use: 'className="ctrl-btn-library", labelled Library (§5)',
+    find: (t) => [...t.matchAll(/<button\b/g)].map((m) => tagAt(t, m.index))
+      .filter((tag) => /onClick=\{[^]*Library/.test(tag) && !/ctrl-btn-library/.test(tag)) },
+];
+const shared = [];
+for (const f of files) {
+  if (!f.endsWith('.jsx')) continue;
+  const file = rel(f);
+  // Settings edits the app's settings, not a tab's map: its own field style.
+  if (file.includes('features/system/settings/')) continue;
+  const text = readFileSync(f, 'utf8');
+  for (const r of SHARED_RULES) {
+    if (r.home && file.endsWith(r.home)) continue;
+    for (const hit of r.find(text)) shared.push({ rule: r.id, use: r.use, file, hit: hit.replace(/\s+/g, ' ').slice(0, 90) });
+  }
+}
+
 // The filter may name a tab the old way (WaveNormals) or by its folder (wave-normals).
 const kebabFilter = filter && filter.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
 const pass = f => !filter || f.includes(filter) || f.includes(kebabFilter);
@@ -231,6 +280,7 @@ const F = {
   foreign: foreign.filter(x => pass(x.site.file)),
   boxed:   boxed.filter(b => pass(b.file)),
   literals: [...literals].filter(([f]) => pass(f)).sort((a, b) => b[1] - a[1]),
+  shared:  shared.filter(x => pass(x.file)),
 };
 
 if (asJson) {
@@ -261,11 +311,19 @@ if (asJson) {
   }
   if (!F.boxed.length) console.log('  none');
 
+  head(`SHARED — a control built by hand where the design system has one (${F.shared.length})`);
+  for (const x of F.shared) {
+    console.log(`  ${x.rule}: ${x.hit}`);
+    console.log(`      use ${x.use}`);
+    console.log(`      ${x.file}`);
+  }
+  if (!F.shared.length) console.log('  none');
+
   head(`LITERAL — hex / rgba() counts per stylesheet (top 15)`);
   for (const [f, n] of F.literals.slice(0, 15)) console.log(`  ${String(n).padStart(4)}  ${f}`);
   if (!F.literals.length) console.log('  none');
 
-  console.log(`\n\x1b[1mSummary\x1b[0m  orphan ${F.orphans.length} · foreign ${F.foreign.length} · boxed ${F.boxed.length} · files with literals ${F.literals.length}`);
+  console.log(`\n\x1b[1mSummary\x1b[0m  orphan ${F.orphans.length} · foreign ${F.foreign.length} · boxed ${F.boxed.length} · shared ${F.shared.length} · files with literals ${F.literals.length}`);
 }
 
-process.exit(F.orphans.length || F.foreign.length ? 1 : 0);
+process.exit(F.orphans.length || F.foreign.length || F.shared.length ? 1 : 0);

@@ -149,19 +149,19 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
         const controls = (
           <>
             {models.onMap > 0 && (
-              <Switch value={t.showProps} onChange={t.setShowProps} label="Map props"
+              <Switch inline value={t.showProps} onChange={t.setShowProps} label="Map props"
                 title={`The ${models.onMap.toLocaleString()} props already on the map`} />
             )}
             {markers.length > 0 && (
-              <Switch value={layers.markers} onChange={() => toggleLayer('markers')} label="Markers"
+              <Switch inline value={layers.markers} onChange={() => toggleLayer('markers')} label="Markers"
                 title={`The map's ${markers.length} markers: mass, hydrocarbon and start positions`} />
             )}
             {st?.playable && (
-              <Switch value={layers.playable} onChange={() => toggleLayer('playable')} label="Playable area"
+              <Switch inline value={layers.playable} onChange={() => toggleLayer('playable')} label="Playable area"
                 title="Darken what lies outside the playable area of _save.lua" />
             )}
             {st?.hasWater && (
-              <Switch value={layers.water} onChange={() => toggleLayer('water')} label="Water" title="The map's water" />
+              <Switch inline value={layers.water} onChange={() => toggleLayer('water')} label="Water" title="The map's water" />
             )}
             <button type="button" className="ctrl-btn-meta" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
             {extras}

@@ -251,7 +251,6 @@
 
 /* ── Objects panel (Layout workspace) ────────────────────────────────────── */
 
-.v3-full { width: 100%; }
 
 /* design-lint-allow: §5 functional box — a drop target's dashed outline IS
    the affordance (where to drop), and it has nowhere else to live. It turns

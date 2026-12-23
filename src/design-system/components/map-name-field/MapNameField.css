@@ -1,9 +1,9 @@
 /* MapNameField — the map name and its folded metadata (TAB_UI_CONTRACT §6).
-   Block form: the button sits under the input at the field's own --space-2xs
-   step (.ctrl-field). Inline form (Layout W top bar): the band is one line of
-   52 px by law and the input alone is 40, so the button follows the name on
-   the same line instead, the input as wide as the name so nothing stands
-   between them, and the metadata line opens beside the button. */
+   The button sits under the input at the field's own --space-2xs step
+   (.ctrl-field), in every form. Inline form (Layout W top bar, one band of
+   52 px by law): the input takes --space-3xs padding instead of --space-xs so
+   input, step and button fit the band, and the metadata line opens beside
+   the button instead of under it, so the band keeps its height. */
 
 .mnf-meta {
   display: flex;
@@ -11,19 +11,19 @@
   gap: var(--space-2xs);
 }
 
-.mnf--inline {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-}
 /* Between 160 and 320 px, the width the Adaptive Map Helper's input always
    had. There is no width token for an input; see docs/TOKEN_GAPS.md. */
-.mnf--inline .ctrl-input {
-  field-sizing: content;
-  width: auto;
+.mnf--inline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2xs);
+  flex: 0 1 320px;
   min-width: 160px;
-  max-width: 320px;
+}
+.mnf--inline .ctrl-input {
+  width: 100%;
+  padding-block: var(--space-3xs);
 }
 .mnf--inline .mnf-meta {
   flex-direction: row;

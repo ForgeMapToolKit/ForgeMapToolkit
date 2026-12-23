@@ -121,9 +121,9 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
           title={playing ? 'Stop the clouds' : 'Let the clouds move again'}>{playing ? 'Pause' : 'Play'}</button>
         <button type="button" className="ctrl-btn-meta" onClick={() => setRate(nextRate)}
           title={`The clouds at ${rate}× the game's speed; click for ${nextRate}×`}>{rate}×</button>
-        <Switch value={turning} onChange={setTurning} label="Turn" title="Turn the view slowly on its own" />
+        <Switch inline value={turning} onChange={setTurning} label="Turn" title="Turn the view slowly on its own" />
         {mapFolder && (
-          <Switch value={withTerrain} onChange={() => setTerrainOn(!terrainOn)} label="Terrain"
+          <Switch inline value={withTerrain} onChange={() => setTerrainOn(!terrainOn)} label="Terrain"
             title="The map's terrain under the sky" />
         )}
         {onToggleExpand && (

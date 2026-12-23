@@ -11,6 +11,7 @@ import RotatorConfiguration from './Configuration.jsx';
 import RotatorOutput from './Output.jsx';
 import { normalizeAngle, isQuarterTurn } from './angles.js';
 import { electronAPI } from '../../../ipc';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 // ── Layer toggle groups ───────────────────────────────────────────────────────
 // Built from the current state inside the component so the aside stays a pure
@@ -400,20 +401,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         <div className="ctrl-block" key={group}>
           <div className="mp-subtitle">{group}</div>
           {items.map(({ key, val, set, label, hint }) => (
-            <button
-              key={key}
-              type="button"
-              className={`ctrl-toggle-row${val ? ' on' : ''}`}
-              role="switch"
-              aria-checked={val}
-              onClick={() => !running && set(!val)}
-            >
-              <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-              <span className="ctrl-toggle-text">
-                <span className="ctrl-toggle-label">{label}</span>
-                <span className="ctrl-toggle-sub">{hint}</span>
-              </span>
-            </button>
+            <Switch key={key} value={val} onChange={set} disabled={running} label={label} sublabel={hint} />
           ))}
         </div>
       ))}
@@ -441,7 +429,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         mapName={mapName} setMapName={setMapName}
         angle={normAngle} setAngle={setAngle}
         angleDraft={angleDraft} setAngleDraft={setAngleDraft}
-        mapInfo={mapInfo} mapSize={mapSize} scmapError={scmapError} running={running}
+        mapInfo={mapInfo} scmapError={scmapError} running={running}
         canPrepare={canPrepare} preparing={preparing} onPrepare={handlePrepare}
         workspaceTarget={workspaceTarget} setWorkspaceTarget={setWorkspaceTarget}
         previewImage={previewImageData}

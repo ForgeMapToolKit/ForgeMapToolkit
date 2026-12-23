@@ -12,6 +12,7 @@
 
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 const SPEEDS = [0, 0.5, 1, 2];
 
@@ -54,22 +55,13 @@ export function MapTerrainStage({ terrain, props, hidden }) {
   );
 }
 
-export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists }) {
+export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapInfo }) {
   const { status } = terrain;
   return (
     <section className="v3-panel">
       <div className="ctrl-subtitle ctrl-subtitle--flush">Map</div>
-      <div className="ctrl-field">
-        <input
-          type="text"
-          className="ctrl-input ctrl-input--text"
-          value={mapName}
-          onChange={(e) => onMapName(e.target.value)}
-          placeholder="Map name — e.g. Hades_Dust.v0002"
-          aria-label="Map name"
-        />
-      </div>
-      {mapName && !mapExists && <div className="v3-panel-error">No such map in the maps folder.</div>}
+      <MapNameField value={mapName} onChange={onMapName} mapInfo={mapInfo} />
+      {mapName && mapInfo && !mapInfo.ok && <div className="v3-panel-error">No such map in the maps folder.</div>}
 
       {status?.scmap && (
         <>

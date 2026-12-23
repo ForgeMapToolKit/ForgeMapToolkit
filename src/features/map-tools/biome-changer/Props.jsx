@@ -1,5 +1,6 @@
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { PROP_POLICIES } from '../../../shared/map-logic';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 /**
  * BiomeChanger · Section 04 — Props.
@@ -58,22 +59,7 @@ export default function BiomeProps({
             <Dropdown options={policyOptions} value={policy} onChange={onPolicy} ariaLabel="Unmatched prop policy" />
           </div>
 
-          <button
-            type="button"
-            className={`ctrl-toggle-row${matchReclaim ? ' on' : ''}`}
-            role="switch"
-            aria-checked={!!matchReclaim}
-            onClick={() => onMatchReclaim(!matchReclaim)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Prefer similar reclaim</span>
-              <span className="ctrl-toggle-sub">
-                Lets reclaim mass break ties between candidates, so the map&apos;s economy moves
-                as little as possible. Off picks the closest-looking prop instead.
-              </span>
-            </span>
-          </button>
+          <Switch value={!!matchReclaim} onChange={onMatchReclaim} label="Prefer similar reclaim" sublabel={<>Lets reclaim mass break ties between candidates, so the map&apos;s economy moves as little as possible. Off picks the closest-looking prop instead.</>} />
         </div>
       </div>
 

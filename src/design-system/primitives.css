@@ -672,6 +672,18 @@
   width: auto;
   padding: 0;
 }
+/* A switch in a toolbar row (Switch inline): its own width, closer to its
+   label than to the next control. */
+.ctrl-toggle-row--inline {
+  width: auto;
+  padding: 0;
+  gap: var(--space-xs);
+}
+/* An option that cannot change right now; the same dimming as .ctrl-range. */
+.ctrl-toggle-row:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 
 
 /* ── §5d COMMIT-BUTTON — the signature primary action ────────────────

@@ -380,7 +380,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
             props={terrainProps}
             mapName={mapName}
             onMapName={setMapName}
-            mapExists={!!mapInfo?.ok}
+            mapInfo={mapInfo}
           />
         </aside>
         <div className="v3-shading-pane" hidden={workspace !== 'shading'}>

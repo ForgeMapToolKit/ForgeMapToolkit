@@ -16,6 +16,7 @@ import PropsExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 const DEFAULT_PROP = {
   id: Date.now(),
@@ -1068,22 +1069,7 @@ TypeClass = ${instanceName}`;
             </p>
             <div className="props-import-list">
               {propsImportChunks.map((chunk, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className={`ctrl-toggle-row${chunk.active ? ' on' : ''}`}
-                  role="switch"
-                  aria-checked={chunk.active}
-                  onClick={() => setPropsImportChunks(prev => prev.map((c, j) => j === i ? { ...c, active: !c.active } : c))}
-                >
-                  <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-                  <span className="ctrl-toggle-text">
-                    <span className="ctrl-toggle-label props-import-chunk">{chunk.name}</span>
-                    <span className="ctrl-toggle-sub">
-                      {(chunk.content.match(/path\s*=/g) || []).length} entries
-                    </span>
-                  </span>
-                </button>
+                <Switch key={i} value={chunk.active} onChange={(on) => setPropsImportChunks(prev => prev.map((c, j) => j === i ? { ...c, active: on } : c))} label={<span className="props-import-chunk">{chunk.name}</span>} sublabel={<>{(chunk.content.match(/path\s*=/g) || []).length} entries</>} />
               ))}
             </div>
             <div className="ctrl-action-row props-import-actions">

@@ -51,7 +51,7 @@ export default function PropsConfiguration({
             })}
           </div>
           <div className="ctrl-action-row">
-            <button className="ftr-preview-readmore" onClick={onOpenLibrary}>Library</button>
+            <button className="ctrl-btn-library" onClick={onOpenLibrary}>Library</button>
             <button className="ctrl-btn-add" onClick={onAddEmitter}>Add Emitter</button>
           </div>
         </div>

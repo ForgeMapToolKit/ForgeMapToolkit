@@ -9,6 +9,8 @@ import { luxuryAlert, luxuryConfirm } from '../../../design-system/components/no
 import { MapResizerHelp, MapResizerHelpButton } from './Help.jsx';
 import { usePersistentState, useMapInfo, finalizeMapName } from '../../../shared/map-logic';
 import { electronAPI } from '../../../ipc';
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 // ── Size Options ───────────────────────────────────────────────────────────────
 
@@ -237,20 +239,7 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         <div className="ctrl-block" key={group}>
           <div className="mp-subtitle">{group}</div>
           {items.map(({ key, val, set, label, hint }) => (
-            <button
-              key={key}
-              type="button"
-              className={`ctrl-toggle-row${val ? ' on' : ''}`}
-              role="switch"
-              aria-checked={val}
-              onClick={() => !running && set(!val)}
-            >
-              <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-              <span className="ctrl-toggle-text">
-                <span className="ctrl-toggle-label">{label}</span>
-                <span className="ctrl-toggle-sub">{hint}</span>
-              </span>
-            </button>
+            <Switch key={key} value={val} onChange={set} disabled={running} label={label} sublabel={hint} />
           ))}
         </div>
       ))}
@@ -284,16 +273,8 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         <div className="ctrl-block">
           <div className="ctrl-subtitle">Map</div>
           <div className="ctrl-content">
-            <div className="ctrl-field">
-              <div className="ctrl-label">Map Name</div>
-              <input
-                className="ctrl-input"
-                value={mapName}
-                onChange={e => setMapName(e.target.value)}
-                placeholder="Hades_Dust.v0002"
-                disabled={running}
-              />
-            </div>
+            <MapNameField value={mapName} onChange={setMapName} mapInfo={mapInfo} disabled={running}
+              pathHint={mapName ? `/maps/${finalizeMapName(mapName)}/` : null} />
           </div>
         </div>
 

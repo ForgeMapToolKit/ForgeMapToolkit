@@ -280,7 +280,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
       {adaptiveStatus === 'error' && (
         <span className="ctrl-badge ctrl-badge--err">{adaptiveMsg}</span>
       )}
-      <Switch value={mirrorMode} onChange={setMirrorMode} label="Mirror" className="amh-inline-toggle"
+      <Switch inline value={mirrorMode} onChange={setMirrorMode} label="Mirror"
         title="Mirror Mode: assign clicked marker + its map-centre mirror" />
       <div className="amh-qa-wrap">
         <span className="amh-qa-label">Quick</span>
@@ -301,7 +301,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
       </div>
       <div className="amh-topbar-spacer" />
       {view3d && <div className="amh-layers-slot" ref={setLayersEl} />}
-      <Switch value={view3d} onChange={setView3d} label="3D" className="amh-inline-toggle"
+      <Switch inline value={view3d} onChange={setView3d} label="3D"
         title="The map in 3D, with the game's shaders. Assigning works in 2D." />
     </>
   );

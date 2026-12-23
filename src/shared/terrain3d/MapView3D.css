@@ -47,13 +47,7 @@
 .mv3d-bar--toolbar {
   display: contents;
 }
-/* The layer switches (§5c Switch) take their own width in the bar, and sit
-   closer to their own label than to the next control. */
-.mv3d-bar .ctrl-toggle-row {
-  width: auto;
-  padding: 0;
-  gap: var(--space-xs);
-}
+
 /* Frame sits on the switches' centre line, not at the top (.ctrl-btn-meta's
    align-self is meant for a button under an input). */
 .mv3d-bar .ctrl-btn-meta { align-self: center; }

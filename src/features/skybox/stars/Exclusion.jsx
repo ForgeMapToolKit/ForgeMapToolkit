@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { clamp01, exclusionZoneInfo } from './generation';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 const EX_RES = 800;
 
@@ -22,19 +23,7 @@ export default function Exclusion({
         <div className="ctrl-subtitle">Exclusion Zones</div>
         <div className="ctrl-content">
           <div className="st-ex-header-actions">
-            <button
-              type="button"
-              className={`ctrl-toggle-row${exEnabled ? ' on' : ''}`}
-              role="switch"
-              aria-checked={exEnabled}
-              onClick={() => onExEnabledChange(v => !v)}
-              style={{ width: 'auto' }}
-            >
-              <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-              <span className="ctrl-toggle-text">
-                <span className="ctrl-toggle-label">{exEnabled ? 'Enabled' : 'Disabled'}</span>
-              </span>
-            </button>
+            <Switch value={exEnabled} onChange={onExEnabledChange} inline label={exEnabled ? 'Enabled' : 'Disabled'} />
             {exclusionZones.length > 0 && (
               <button className="ctrl-btn-danger" onClick={() => {
                 onExclusionZonesChange([]);

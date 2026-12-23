@@ -82,7 +82,7 @@ export default function PropsPropList({
                       ))}
                     </div>
                     <div className="ctrl-action-row trace-subsection-body">
-                      <button className="ftr-preview-readmore" onClick={(e) => { e.stopPropagation(); onOpenBlueprintLibrary(propIdx); }}>Library</button>
+                      <button className="ctrl-btn-library" onClick={(e) => { e.stopPropagation(); onOpenBlueprintLibrary(propIdx); }}>Library</button>
                     </div>
                   </div>
 

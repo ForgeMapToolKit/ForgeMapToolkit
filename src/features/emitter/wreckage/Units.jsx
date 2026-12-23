@@ -72,7 +72,7 @@ export default function WreckageUnits({
                           style={{ textTransform: 'uppercase' }}
                         />
                         <button
-                          className="ftr-preview-readmore"
+                          className="ctrl-btn-library"
                           onClick={(e) => { e.stopPropagation(); onOpenUnitLibrary(unitIdx); }}
                         >
                           Library

@@ -7,6 +7,8 @@ import './PreviewImage.css';
 import { PreviewImageHelp, PreviewImageHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import { useMapInfo } from '../../../shared/map-logic';
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 const RESOLUTIONS = [
   { label: '512 × 512',   w: 512,  h: 512  },
@@ -35,6 +37,7 @@ const PreviewImageTab = ({ settings }) => {
   const [showHelp,      setShowHelp]      = useState(false);
 
   const mapsFolder = settings?.mapsFolder ?? '';
+  const { mapInfo } = useMapInfo({ mapName, mapsFolderPath: mapsFolder, settings });
   const editorPath = settings?.editorPath ?? '';
 
   const setStep = (id, state) =>
@@ -118,18 +121,8 @@ const PreviewImageTab = ({ settings }) => {
         <div className="ctrl-block">
           <div className="ctrl-subtitle">Map</div>
           <div className="ctrl-content">
-            <div className="ctrl-field">
-              <div className="ctrl-label">Map Name</div>
-              <input
-                className="ctrl-input"
-                placeholder="e.g. Hades_Dust.v0002"
-                value={mapName}
-                onChange={e => setMapName(e.target.value)}
-                disabled={isRunning}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </div>
+            <MapNameField value={mapName} onChange={setMapName} mapInfo={mapInfo} disabled={isRunning}
+              pathHint={mapName ? `/maps/${finalizeMapName(mapName)}/` : null} />
           </div>
         </div>
 

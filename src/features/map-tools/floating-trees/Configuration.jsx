@@ -1,6 +1,7 @@
 import { CommitBlock } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
 import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 /**
  * Floating Trees · Section 01 — Configuration.
  * Presentational: the map, how much air counts as floating, and what is in scope.
@@ -66,33 +67,9 @@ export default function FloatingTreesConfiguration({
             camera height.
           </div>
 
-          <button
-            type="button"
-            className={`ctrl-toggle-row ft-toggle${includeSingles ? ' on' : ''}`}
-            role="switch"
-            aria-checked={includeSingles}
-            onClick={() => setIncludeSingles(!includeSingles)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Include single meshes</span>
-              <span className="ctrl-toggle-sub">Lone rocks and trees on a slope — same measurement, one object</span>
-            </span>
-          </button>
+          <Switch value={includeSingles} onChange={setIncludeSingles} className="ft-toggle" label="Include single meshes" sublabel="Lone rocks and trees on a slope — same measurement, one object" />
 
-          <button
-            type="button"
-            className={`ctrl-toggle-row ft-toggle${includeUnderwater ? ' on' : ''}`}
-            role="switch"
-            aria-checked={includeUnderwater}
-            onClick={() => setIncludeUnderwater(!includeUnderwater)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Include objects under water</span>
-              <span className="ctrl-toggle-sub">A gap below the water plane is not visible in game</span>
-            </span>
-          </button>
+          <Switch value={includeUnderwater} onChange={setIncludeUnderwater} className="ft-toggle" label="Include objects under water" sublabel="A gap below the water plane is not visible in game" />
         </div>
       </div>
 

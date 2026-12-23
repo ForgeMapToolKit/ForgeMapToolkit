@@ -74,10 +74,5 @@
 
 /* Over the viewport the controls are labels (§12): on/off options are the
    shared Switch, actions Leise buttons; neither carries a surface. */
-.sky3d-tools .ctrl-toggle-row {
-  pointer-events: auto;
-  width: auto;
-  padding: 0;
-  gap: var(--space-xs);
-}
+.sky3d-tools .ctrl-toggle-row { pointer-events: auto; }
 .sky3d-tools .ctrl-btn-meta { pointer-events: auto; align-self: center; }

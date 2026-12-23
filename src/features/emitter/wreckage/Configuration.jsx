@@ -77,7 +77,7 @@ export default function WreckageConfiguration({
           </div>
 
           <div className="ctrl-action-row">
-            <button className="ftr-preview-readmore" onClick={onOpenLibrary}>
+            <button className="ctrl-btn-library" onClick={onOpenLibrary}>
               Library
             </button>
             <button className="ctrl-btn-add" onClick={onAddEmitter}>

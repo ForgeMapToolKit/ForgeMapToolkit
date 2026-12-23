@@ -175,7 +175,7 @@ export default function RockErosionRules({
                       ))}
                     </div>
                     <div className="ctrl-action-row trace-subsection-body">
-                      <button className="ftr-preview-readmore" onClick={(e) => { e.stopPropagation(); onOpenBlueprintLibrary(idx); }}>Library</button>
+                      <button className="ctrl-btn-library" onClick={(e) => { e.stopPropagation(); onOpenBlueprintLibrary(idx); }}>Library</button>
                     </div>
                   </div>
 

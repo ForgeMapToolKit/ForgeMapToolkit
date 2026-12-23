@@ -1,5 +1,5 @@
-import { kmLabel } from '../../../shared/map-logic/mapGeometry';
 import { VERSIONS, versionMeta, isUpgrade } from './versions.js';
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 /**
  * Section 01 — pick the map and the format version to write.
@@ -25,33 +25,15 @@ const Configuration = ({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Map</div>
         <div className="ctrl-content">
-          <div className="ctrl-field">
-            <div className="ctrl-label">Map Name</div>
-            <input
-              className="ctrl-input"
-              value={mapName}
-              onChange={e => setMapName(e.target.value)}
-              placeholder="Hades_Dust.v0002"
-              disabled={running}
-            />
-          </div>
-
-          {mapInfo?.ok && !scmapError && sourceVersion !== null && (
-            <div className="vc-mapline">
-              <span className="vc-mapline-key">Version</span>
-              <span className="vc-mapline-val">v{sourceVersion}</span>
-              <span className="vc-mapline-key">Grid</span>
-              <span className="vc-mapline-val">{mapWidth} × {mapHeight}</span>
-              {/* kmLabel takes one side and squares it, which is right for all but
-                  the handful of rectangular maps in the wild (Balmy is 512×256).
-                  Rather than print a wrong figure for those, the grid above is
-                  always shown and the km reading only when it applies. */}
-              {square && <>
-                <span className="vc-mapline-key">Size</span>
-                <span className="vc-mapline-val">{kmLabel(mapWidth)} km</span>
-              </>}
-            </div>
-          )}
+          <MapNameField value={mapName} onChange={setMapName} disabled={running}
+            mapInfo={mapInfo?.ok && !scmapError && mapWidth
+              ? { ...mapInfo, width: mapWidth, height: mapHeight, square }
+              : mapInfo}>
+            {mapInfo?.ok && !scmapError && sourceVersion !== null && (<>
+              <span className="ctrl-mapinfo-sep">·</span>
+              <span>Version {sourceVersion}</span>
+            </>)}
+          </MapNameField>
 
           {/* useMapInfo reads _save.lua, which says nothing about the binary the
               terrain lives in — so a map can pass that read and still have no

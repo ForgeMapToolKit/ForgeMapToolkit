@@ -150,7 +150,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   }, [showAfter, patch]);
   const canAfter = !!((patch?.textures?.length || 0) + (patch?.normals?.length || 0));
   const afterButton = useMemo(() => (canAfter ? (
-    <Switch value={showAfter} onChange={setShowAfter} label="After"
+    <Switch inline value={showAfter} onChange={setShowAfter} label="After"
       title="On: the preset's terrain textures on the map, nothing written. Off: the map as it is." />
   ) : null), [canAfter, showAfter]);
   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'biome', layerDefaults: BIOME_LAYERS, terrainOverride: afterOverride, extras: afterButton });

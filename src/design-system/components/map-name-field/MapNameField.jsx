@@ -9,10 +9,11 @@
  *
  *   <MapNameField value={mapName} onChange={setMapName} mapInfo={mapInfo}
  *     pathHint={`/maps/${finalizeMapName(mapName)}/`} />
- *   <MapNameField inline … />   // Layout W top bar: one line, so the
- *                               // metadata opens beside the button
+ *   <MapNameField inline … />   // Layout W top bar: the button still under
+ *                               // the name, the metadata opens beside it
  *
- * `children` adds tab-specific read-outs to the metadata line.
+ * `children` adds tab-specific read-outs to the metadata line; `inputRef`
+ * reaches the input (a tab that scrolls to the field when the name is missing).
  */
 import { useState } from 'react';
 import './MapNameField.css';
@@ -20,7 +21,7 @@ import './MapNameField.css';
 export default function MapNameField({
   value, onChange, mapInfo = null,
   placeholder = 'e.g. Hades_Dust.v0002', disabled = false,
-  pathHint = null, children = null, inline = false,
+  pathHint = null, children = null, inline = false, inputRef = null,
 }) {
   const [open, setOpen] = useState(false);
   const name = value || '';
@@ -31,9 +32,17 @@ export default function MapNameField({
       {mapInfo && (mapInfo.ok ? (
         <>
           <span className="ctrl-badge ctrl-badge--ok">Map</span>
-          <span>{mapInfo.mapSize} × {mapInfo.mapSize}</span>
-          <span className="ctrl-mapinfo-sep">·</span>
-          <span>{mapInfo.km} km</span>
+          {mapInfo.square === false ? (
+            // a rectangular map (Balmy is 512 × 256): its grid, no km, which
+            // would square one side
+            <span>{mapInfo.width} × {mapInfo.height}</span>
+          ) : (
+            <>
+              <span>{mapInfo.mapSize} × {mapInfo.mapSize}</span>
+              <span className="ctrl-mapinfo-sep">·</span>
+              <span>{mapInfo.km} km</span>
+            </>
+          )}
           {mapInfo.playableSize && mapInfo.playableSize !== mapInfo.mapSize && (
             <>
               <span className="ctrl-mapinfo-sep">·</span>
@@ -51,12 +60,15 @@ export default function MapNameField({
   return (
     <div className={inline ? 'mnf--inline' : 'ctrl-field'}>
       <input
+        ref={inputRef}
         type="text"
         className="ctrl-input ctrl-input--text"
         value={name}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         disabled={disabled}
+        autoComplete="off"
+        spellCheck={false}
       />
       {name && (
         <div className="mnf-meta">

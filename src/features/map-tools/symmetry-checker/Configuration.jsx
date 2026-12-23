@@ -2,6 +2,7 @@ import { Dropdown, CommitBlock } from '../../../design-system/components/entity-
 import { SYMMETRY_MODE_OPTIONS, symmetryModeById } from '../../../shared/map-logic';
 
 import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 /**
  * Symmetry Checker · Section 01 — Configuration.
  * Presentational: map name, mirror mode (auto or forced), match tolerances.
@@ -46,19 +47,7 @@ export default function SymmetryConfiguration({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Mirror</div>
         <div className="ctrl-content">
-          <button
-            type="button"
-            className={`ctrl-toggle-row sy-toggle${autoMode ? ' on' : ''}`}
-            role="switch"
-            aria-checked={autoMode}
-            onClick={() => setAutoMode(!autoMode)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Detect the mirror</span>
-              <span className="ctrl-toggle-sub">Score all six and check against the best fit</span>
-            </span>
-          </button>
+          <Switch value={autoMode} onChange={setAutoMode} className="sy-toggle" label="Detect the mirror" sublabel="Score all six and check against the best fit" />
 
           {!autoMode && (
             <Dropdown
@@ -134,47 +123,11 @@ export default function SymmetryConfiguration({
             />
           </div>
 
-          <button
-            type="button"
-            className={`ctrl-toggle-row sy-toggle${usePlayable ? ' on' : ''}`}
-            role="switch"
-            aria-checked={usePlayable}
-            onClick={() => setUsePlayable(!usePlayable)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Fold on the playable area</span>
-              <span className="ctrl-toggle-sub">Instead of the full map centre</span>
-            </span>
-          </button>
+          <Switch value={usePlayable} onChange={setUsePlayable} className="sy-toggle" label="Fold on the playable area" sublabel="Instead of the full map centre" />
 
-          <button
-            type="button"
-            className={`ctrl-toggle-row sy-toggle${checkY ? ' on' : ''}`}
-            role="switch"
-            aria-checked={checkY}
-            onClick={() => setCheckY(!checkY)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Match height too</span>
-              <span className="ctrl-toggle-sub">Partners must agree on Y, not only X/Z</span>
-            </span>
-          </button>
+          <Switch value={checkY} onChange={setCheckY} className="sy-toggle" label="Match height too" sublabel="Partners must agree on Y, not only X/Z" />
 
-          <button
-            type="button"
-            className={`ctrl-toggle-row sy-toggle${includePathNodes ? ' on' : ''}`}
-            role="switch"
-            aria-checked={includePathNodes}
-            onClick={() => setIncludePathNodes(!includePathNodes)}
-          >
-            <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-            <span className="ctrl-toggle-text">
-              <span className="ctrl-toggle-label">Include path-node markers</span>
-              <span className="ctrl-toggle-sub">Editor-generated navigation grid — rarely mirrored</span>
-            </span>
-          </button>
+          <Switch value={includePathNodes} onChange={setIncludePathNodes} className="sy-toggle" label="Include path-node markers" sublabel="Editor-generated navigation grid — rarely mirrored" />
         </div>
       </div>
 

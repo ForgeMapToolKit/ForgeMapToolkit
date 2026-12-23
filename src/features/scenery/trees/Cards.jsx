@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { EntityCard, EntityCardGrid, AddTile, DropSlot } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 /* Collapsible per-card subsection — same idiom as RockErosion's RulePrefsBlock:
    local open state, trace-subsection header toggles, stopPropagation so
@@ -79,7 +80,7 @@ export default function TreesCards({
                       ))}
                     </div>
                     <div className="ctrl-action-row">
-                      <button className="ftr-preview-readmore" onClick={() => onOpenBlueprintLibrary(idx)}>Library</button>
+                      <button className="ctrl-btn-library" onClick={() => onOpenBlueprintLibrary(idx)}>Library</button>
                     </div>
 
                     {/* Density & Diffusion — open state IS card.customValuesOpen: opening
@@ -119,18 +120,7 @@ export default function TreesCards({
                     </div>
 
                     <CardSubsection title="Terrain Rules" initialOpen={card.allowWaterSpawn || card.slopeMin !== '0' || card.slopeMax !== '90'}>
-                      <button
-                        type="button"
-                        className={`ctrl-toggle-row${card.allowWaterSpawn ? ' on' : ''}`}
-                        role="switch"
-                        aria-checked={!!card.allowWaterSpawn}
-                        onClick={() => updatePropCard(idx, 'allowWaterSpawn', !card.allowWaterSpawn)}
-                      >
-                        <span className="ctrl-toggle"><span className="ctrl-toggle-pole" /></span>
-                        <span className="ctrl-toggle-text">
-                          <span className="ctrl-toggle-label">Allow Spawn In Water</span>
-                        </span>
-                      </button>
+                      <Switch value={!!card.allowWaterSpawn} onChange={(on) => updatePropCard(idx, 'allowWaterSpawn', on)} label="Allow Spawn In Water" />
                       <div className="tm-density-grid trace-subsection-body">
                         <div className="ctrl-field">
                           <div className="ctrl-label">Min Slope (°)</div>
