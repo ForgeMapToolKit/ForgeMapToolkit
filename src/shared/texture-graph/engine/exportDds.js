@@ -1,4 +1,5 @@
 import { electronAPI } from '../../../ipc';
+import { stripToFaces, equirectToFaces } from './cubeFaces.js';
 /**
  * exportDds.js — read the output node's texture back and write a DDS.
  *
@@ -59,6 +60,28 @@ export async function exportGraphToDds({ ctx, evaluator, graph, outputId, dir })
   if (!target) return { success: false, error: 'output produced no texture' };
 
   const rgba = ctx.readPixels(target, { flipY: true });
+  const format0 = node.params.format === 'DXT5' ? 'DXT5' : 'RGBA';
+  const filename0 = (node.params.filename || 'texture').replace(/[^\w.-]/g, '_');
+  if (node.type === 'output-envcube') {
+    // A cube map, as FA reads every EnvCube.
+    let faces;
+    try {
+      faces = node.params.projection === 'faces strip'
+        ? stripToFaces(rgba, target.w, target.h)
+        // Face size: a power of two near a quarter of the equirect's width.
+        : equirectToFaces(rgba, target.w, target.h, 2 ** Math.max(4, Math.round(Math.log2(target.w / 4))));
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+    const n = Math.round(Math.sqrt(faces[0].length / 4));
+    const res = await electronAPI().invoke('write-dds', {
+      filePath: `${dir.replace(/[\\/]+$/, '')}\\${filename0}.dds`,
+      faces: faces.map((f) => (node.params.mipmaps === false ? [{ width: n, height: n, data: f }] : buildMipChain(f, n, n))
+        .map((v) => ({ width: v.width, height: v.height, data: v.data }))),
+      format: format0,
+    });
+    return res?.success ? { success: true, path: res.path, bytes: res.bytes } : { success: false, error: res?.error || 'write-dds failed' };
+  }
   const levels = node.params.mipmaps === false
     ? [{ width: target.w, height: target.h, data: rgba }]
     : buildMipChain(rgba, target.w, target.h);

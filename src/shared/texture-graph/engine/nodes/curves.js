@@ -1,61 +1,36 @@
 /**
- * curves.js — tonal curve. One input, one output.
+ * curves.js — tone curves, as a photo editor has them. One input, one output.
  *
- * A piecewise-linear input→output map applied to each RGB channel (alpha
- * passes through). Its sub-editor (CurveEditor) drags control points; the
- * document only ever holds `params.points` (the parametric rule), and the
- * shader evaluates the same curve the editor draws.
+ * Four smooth curves (curveMath.js: monotone cubic through the points): one
+ * per colour channel, then the master curve over all three, the order a photo
+ * editor applies them in. Alpha passes through. Each curve gets its own
+ * CurveEditor; the document only ever holds the points (the parametric rule)
+ * and the shader evaluates the same curve the editor draws.
+ *
+ * `points` keeps its old key as the master curve, so saved graphs still load;
+ * a graph saved before the colour curves gets straight ones for them.
  */
 
 import { registerNode } from '../registry.js';
 import CurveEditor from '../../ui/CurveEditor.jsx';
+import { CURVE_GLSL, curveUniforms, MAX_CURVE_POINTS } from '../curveMath.js';
 
-const MAX_PTS = 8;
+const CURVES = [['points', 'u_m'], ['pointsR', 'u_r'], ['pointsG', 'u_g'], ['pointsB', 'u_b']];
 
 const FRAG = `#version 300 es
 precision highp float;
 in vec2 v_uv;
 out vec4 fragColor;
 uniform sampler2D u_in0;
-uniform int   u_count;
-uniform float u_px[${MAX_PTS}];
-uniform float u_py[${MAX_PTS}];
-
-float curve(float v) {
-  int n = max(u_count, 1);
-  if (v <= u_px[0]) return u_py[0];
-  if (v >= u_px[n - 1]) return u_py[n - 1];
-  for (int i = 0; i < ${MAX_PTS} - 1; i++) {
-    if (i + 1 >= n) break;
-    float lo = u_px[i], hi = u_px[i + 1];
-    if (v >= lo && v <= hi) {
-      float f = hi > lo ? (v - lo) / (hi - lo) : 0.0;
-      return mix(u_py[i], u_py[i + 1], f);
-    }
-  }
-  return v;
-}
-
+${CURVES.map(([, p]) => `uniform int ${p}N; uniform float ${p}X[${MAX_CURVE_POINTS}]; uniform float ${p}Y[${MAX_CURVE_POINTS}]; uniform float ${p}M[${MAX_CURVE_POINTS}];`).join('\n')}
+${CURVES.map(([, p]) => CURVE_GLSL(p)).join('\n')}
 void main() {
   vec4 c = texture(u_in0, v_uv);
-  fragColor = vec4(curve(c.r), curve(c.g), curve(c.b), c.a);
+  vec3 ch = vec3(u_rEval(c.r), u_gEval(c.g), u_bEval(c.b));
+  fragColor = vec4(clamp(vec3(u_mEval(ch.r), u_mEval(ch.g), u_mEval(ch.b)), 0.0, 1.0), c.a);
 }`;
 
-function buildUniforms(params) {
-  const pts = [...(params.points || [])].slice(0, MAX_PTS).sort((a, b) => a.x - b.x);
-  const count = Math.max(1, pts.length);
-  const px = new Float32Array(MAX_PTS);
-  const py = new Float32Array(MAX_PTS);
-  for (let i = 0; i < count; i++) {
-    const p = pts[i] || pts[pts.length - 1];
-    px[i] = p.x; py[i] = p.y;
-  }
-  return {
-    u_count: { type: 'i', value: count },
-    u_px:    { type: 'fv', value: px },
-    u_py:    { type: 'fv', value: py },
-  };
-}
+const STRAIGHT = [{ x: 0, y: 0 }, { x: 1, y: 1 }];
 
 registerNode({
   type: 'curves',
@@ -63,16 +38,17 @@ registerNode({
   label: 'Curves',
   accent: '#b98cff',
   params: {
-    points: {
-      type: 'points',
-      label: 'Tone curve',
-      default: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
-    },
+    points:  { type: 'points', label: 'Master curve (RGB)', default: STRAIGHT },
+    pointsR: { type: 'points', label: 'Red curve', default: STRAIGHT, curveColor: '#ff5c5c' },
+    pointsG: { type: 'points', label: 'Green curve', default: STRAIGHT, curveColor: '#5cdc6c' },
+    pointsB: { type: 'points', label: 'Blue curve', default: STRAIGHT, curveColor: '#5c9cff' },
   },
   inputs: [{ name: 'in' }],
   editor: CurveEditor,
   render(ctx, { params, inputs, target }) {
     if (!inputs[0]) return;
-    ctx.pass(ctx.program(FRAG), { target, inputs: [inputs[0]], uniforms: buildUniforms(params) });
+    const uniforms = {};
+    for (const [key, p] of CURVES) Object.assign(uniforms, curveUniforms(p, params[key] || STRAIGHT));
+    ctx.pass(ctx.program(FRAG), { target, inputs: [inputs[0]], uniforms });
   },
 });

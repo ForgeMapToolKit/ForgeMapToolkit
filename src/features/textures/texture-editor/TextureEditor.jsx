@@ -83,6 +83,10 @@ function uniqueLabel(base, existing) {
   return `${base} ${n}`;
 }
 
+// Largest canvas side: 8192 holds a 1024 px EnvCube as six faces side by side
+// (6144 × 1024); desktop GPUs take 16384, WebGL2 itself promises 2048.
+const MAX_CANVAS = 8192;
+
 const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => {
   const [{ projectName, tabs, activeTabIdx }, setWorkspace] = useState(() => initialWorkspace(shared));
   const graph = tabs[activeTabIdx].graph;
@@ -473,7 +477,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   };
 
   const setCanvasSize = (dim, value) => {
-    const v = Math.max(1, Math.min(4096, Math.round(Number(value) || 1)));
+    const v = Math.max(1, Math.min(MAX_CANVAS, Math.round(Number(value) || 1)));
     setGraph(g => ({ ...g, canvas: { ...g.canvas, [dim]: v } }), `canvas:${dim}`);
   };
 
@@ -775,9 +779,9 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         </div>
         <div className="ne-tool-group">
           <span className="ne-tool-label">Canvas</span>
-          <NumberField className="ne-num" min={1} max={4096} value={graph.canvas.w} onChange={v => setCanvasSize('w', v)} />
+          <NumberField className="ne-num" min={1} max={MAX_CANVAS} value={graph.canvas.w} onChange={v => setCanvasSize('w', v)} />
           <span className="ne-tool-x">×</span>
-          <NumberField className="ne-num" min={1} max={4096} value={graph.canvas.h} onChange={v => setCanvasSize('h', v)} />
+          <NumberField className="ne-num" min={1} max={MAX_CANVAS} value={graph.canvas.h} onChange={v => setCanvasSize('h', v)} />
         </div>
         <div className="ne-tool-group">
           <button className="ctrl-btn-meta ne-glyph-btn" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">↶</button>
@@ -943,7 +947,8 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
         </div>
 
         <div className="ne-inspector-col">
-          <Inspector graph={graph} selectedId={selectedId} selectedCount={selectedIds.size} onParams={onParams} />
+          <Inspector graph={graph} selectedId={selectedId} selectedCount={selectedIds.size} onParams={onParams}
+            onCanvas={(w, h) => setGraph(g => ({ ...g, canvas: { w: Math.min(MAX_CANVAS, w), h: Math.min(MAX_CANVAS, h) } }), 'canvas:fit')} />
         </div>
       </div>
 

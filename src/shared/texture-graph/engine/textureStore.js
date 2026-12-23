@@ -13,7 +13,7 @@ import { electronAPI } from '../../../ipc';
  * share one upload.
  */
 
-const keyOf = (texturePath, mapName) => `${mapName || ''}|${texturePath || ''}`;
+const keyOf = (texturePath, mapName, cubeAsStrip = false) => `${mapName || ''}|${texturePath || ''}${cubeAsStrip ? '|strip' : ''}`;
 
 function base64ToBytes(b64) {
   const bin = atob(b64);
@@ -30,9 +30,10 @@ export function createTextureStore(ctx, onChange) {
   }
 
   /** Synchronous: returns the entry now, kicking off a load on first sight. */
-  function request(texturePath, mapName) {
+  // cubeAsStrip: a cube map DDS arrives as its six faces side by side.
+  function request(texturePath, mapName, { cubeAsStrip = false } = {}) {
     if (!texturePath) return null;
-    const key = keyOf(texturePath, mapName);
+    const key = keyOf(texturePath, mapName, cubeAsStrip);
     const hit = cache.get(key);
     if (hit) return hit;
 
@@ -43,7 +44,7 @@ export function createTextureStore(ctx, onChange) {
       try {
         const api = electronAPI();
         if (!api?.invoke) throw new Error('texture loading needs the desktop app');
-        const res = await api.invoke('node-editor-load-texture', { texturePath, mapName });
+        const res = await api.invoke('node-editor-load-texture', { texturePath, mapName, cubeAsStrip });
         if (!res?.success) throw new Error(res?.error || 'load failed');
 
         const bytes = base64ToBytes(res.rgba);
@@ -54,7 +55,7 @@ export function createTextureStore(ctx, onChange) {
         const t = ctx.uploadImageTexture(bitmap);
         bitmap.close?.();
 
-        entry.tex = t.tex; entry.target = t; entry.w = res.width; entry.h = res.height;
+        entry.tex = t.tex; entry.target = t; entry.w = res.width; entry.h = res.height; entry.cube = !!res.cube;
         entry.state = 'ready';
       } catch (err) {
         entry.state = 'error';

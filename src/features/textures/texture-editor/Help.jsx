@@ -62,7 +62,8 @@ function SectionOverview() {
         <p>A template starts a graph with the right size and Output node. After that the graph is yours — any node fits any template.</p>
         <KV rows={[
           ['WaterRamp',           <>256 × 16. The water&apos;s depth colour: colour from a Gradient, opacity from an Alpha Ramp, from shore (left) to deep water (right).</>],
-          ['EnvCube (Reflection)', '1024 × 1024. The sky reflection on water and shiny surfaces, as an equirectangular image.'],
+          ['EnvCube (Reflection)', '1024 × 1024. The sky reflection on water and shiny surfaces, drawn as an equirectangular sky; the export projects it onto the six faces of a cube map, the form FA reads.'],
+            ['EnvCube (edit an existing one)', '3072 × 512. An EnvCube loaded as its six faces side by side (+X −X +Y −Y +Z −Z), through Curves, Levels and Hue / Sat / Val to an EnvCube Output on "faces strip": edit it like a photo, export a cube map. Import Texture → "Canvas to this size" fits other cube sizes.'],
           ['Texture (DDS)',       '1024 × 1024. Any other texture: decals, terrain stratum, props.'],
           ['Asset Shading',       '512 × 512. The template behind the 3D Viewer\u2019s Shading workspace, which shades the selected mesh; here it works as a plain 512 texture.'],
         ]} />

@@ -27,7 +27,7 @@ const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR, USER_DATA, getGamedataPaths } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 const { parseLuaDataFile } = require('../domain/scmap');
-const { decodeDDSToRGBA } = require('../domain/dds-decode');
+const { decodeDDSToRGBA, decodeDDSCube } = require('../domain/dds-decode');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -279,8 +279,31 @@ async function resolveTexture(texturePath, settings, mapName) {
 const PLAIN_IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif|tiff?)$/i;
 const { decodeImageBuffer } = require('../infra/images');
 
-async function decodeTextureBuffer(buf, texturePath, maxSize = 0) {
+// A cube map's six faces side by side, in the file's order (+X -X +Y -Y +Z
+// -Z): one 6N x N image that per-pixel nodes (Curves, Levels, Hue/Sat) edit
+// as a whole and the EnvCube output splits back into faces.
+function cubeStrip(cube) {
+  const n = cube.size, w = n * 6;
+  const data = new Uint8Array(w * n * 4);
+  for (let f = 0; f < 6; f++) {
+    const face = cube.faces[f];
+    for (let y = 0; y < n; y++) {
+      data.set(face.subarray(y * n * 4, (y + 1) * n * 4), (y * w + f * n) * 4);
+    }
+  }
+  return { width: w, height: n, data };
+}
+
+const isCubeDds = (buf) => buf.length >= 128 && buf.toString('ascii', 0, 4) === 'DDS '
+  && (buf.readUInt32LE(112) & 0xfe00) === 0xfe00;
+
+async function decodeTextureBuffer(buf, texturePath, maxSize = 0, { cubeAsStrip = false } = {}) {
   if (/\.dds$/i.test(String(texturePath))) {
+    if (cubeAsStrip && isCubeDds(buf)) {
+      const cube = decodeDDSCube(buf);
+      if (!cube) throw new Error('unsupported cube map DDS');
+      return cubeStrip(cube);
+    }
     const img = decodeDDSToRGBA(buf, { maxSize });
     if (!img?.data) throw new Error('unsupported DDS format (decode returned null)');
     return { width: img.width, height: img.height, data: img.data };
@@ -301,7 +324,7 @@ async function decodeTextureBuffer(buf, texturePath, maxSize = 0) {
 ipcMain.handle('node-editor-load-texture', withPathGuard(
   ({ texturePath, textureBytes }) =>
     (!textureBytes && isAbsolute(String(texturePath || '').replace(/\\/g, '/')) ? [texturePath] : []),
-  async (event, { texturePath, textureBytes = null, mapName, maxSize = 0 } = {}) => {
+  async (event, { texturePath, textureBytes = null, mapName, maxSize = 0, cubeAsStrip = false } = {}) => {
     try {
       // maxSize: the 3D views ask for at most a size they can show; a DDS
       // then starts at its own mip level of that size instead of decoding a
@@ -315,16 +338,18 @@ ipcMain.handle('node-editor-load-texture', withPathGuard(
         buf = await resolveTexture(texturePath, settings, mapName);
         if (!buf) return { success: false, error: `texture not found: ${texturePath}` };
       }
-      const img = await decodeTextureBuffer(buf, texturePath, cap);
+      const img = await decodeTextureBuffer(buf, texturePath, cap, { cubeAsStrip });
       // The file's own size, when a smaller mip level was sent: what an
       // editor seeded from this texture should still export at.
       const dds = buf.length >= 128 && buf.toString('ascii', 0, 4) === 'DDS ';
+      const cube = cubeAsStrip && isCubeDds(buf);
       return {
         success: true,
         width: img.width,
         height: img.height,
-        sourceWidth: dds ? buf.readUInt32LE(16) : img.width,
-        sourceHeight: dds ? buf.readUInt32LE(12) : img.height,
+        sourceWidth: cube ? img.width : dds ? buf.readUInt32LE(16) : img.width,
+        sourceHeight: cube ? img.height : dds ? buf.readUInt32LE(12) : img.height,
+        cube,
         // base64 keeps the IPC payload compact and structured-clone friendly.
         rgba: Buffer.from(img.data).toString('base64'),
       };

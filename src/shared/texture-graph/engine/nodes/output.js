@@ -75,10 +75,12 @@ registerNode({
   render: (ctx, args) => passthrough(ctx, args),
 });
 
-// EnvCube reflection — a single equirectangular image (NODE_EDITOR_PLAN §8.1),
-// so the whole flow stays 2D composition. `projection` is a forward-looking
-// label only (equirect is what the render produces); a 6-face cube output is a
-// later, optional mode. Render resolution is the graph canvas size.
+// EnvCube reflection. FA reads it as a cube map (EnvCube_*.dds carry all six
+// faces), so the export always writes one. The graph draws either an
+// equirectangular sky, which the export projects onto six faces, or a strip of
+// the six faces side by side (6N x N, +X -X +Y -Y +Z -Z), as an Import
+// Texture node delivers an existing EnvCube: then the export only cuts it up.
+// The param keeps its old key, `projection`, so saved graphs still load.
 registerNode({
   type: 'output-envcube',
   category: 'output',
@@ -87,7 +89,7 @@ registerNode({
   params: {
     filename:   { type: 'text', label: 'File name', default: 'reflection' },
     format:     { type: 'select', label: 'Format', default: 'DXT5', options: ['RGBA', 'DXT5'] },
-    projection: { type: 'select', label: 'Projection', default: 'equirect', options: ['equirect'] },
+    projection: { type: 'select', label: 'Layout', default: 'equirect', options: ['equirect', 'faces strip'] },
     mipmaps:    { type: 'b', label: 'Generate mipmaps', default: true },
   },
   inputs: [{ name: 'in' }],

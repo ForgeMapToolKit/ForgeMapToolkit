@@ -16,6 +16,8 @@
  * freshId() picks up from the highest existing id afterwards.
  */
 
+import { defaultParams } from './registry.js';
+
 export const MODES = {
   waterramp: {
     key: 'waterramp',
@@ -87,6 +89,38 @@ export const MODES = {
           n2: { type: 'output-envcube', params: { filename: 'reflection', format: 'DXT5', projection: 'equirect', mipmaps: true }, pos: [460, 60] },
         },
         edges: [{ from: ['n1', 'out'], to: ['n2', 'in'] }],
+      };
+    },
+  },
+
+  // Edit an existing EnvCube like a photo: the Import node brings the cube
+  // map in as its six faces side by side, the tone nodes change all six at
+  // once, and the output cuts the strip back into a cube map. The canvas
+  // fits a 512 px cube (the stock size); the Import node's "Canvas to this
+  // size" matches any other.
+  envcubeEdit: {
+    key: 'envcubeEdit',
+    label: 'EnvCube (edit an existing one)',
+    canvas: { w: 3072, h: 512 },
+    palette: null,
+    makeGraph() {
+      return {
+        version: 1,
+        mode: 'envcubeEdit',
+        canvas: { w: 3072, h: 512 },
+        nodes: {
+          n1: { type: 'texture-import', params: { path: '/textures/environment/DefaultEnvCube.dds', mapName: '', alphaOnly: false, cubeAsStrip: true }, pos: [40, 60] },
+          n2: { type: 'curves', params: defaultParams('curves'), pos: [300, 60] },
+          n3: { type: 'levels', params: defaultParams('levels'), pos: [540, 60] },
+          n4: { type: 'hsv', params: defaultParams('hsv'), pos: [780, 60] },
+          n5: { type: 'output-envcube', params: { filename: 'EnvCube_edited', format: 'DXT5', projection: 'faces strip', mipmaps: true }, pos: [1020, 60] },
+        },
+        edges: [
+          { from: ['n1', 'out'], to: ['n2', 'in'] },
+          { from: ['n2', 'out'], to: ['n3', 'in'] },
+          { from: ['n3', 'out'], to: ['n4', 'in'] },
+          { from: ['n4', 'out'], to: ['n5', 'in'] },
+        ],
       };
     },
   },

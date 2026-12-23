@@ -12,7 +12,7 @@ import { Dropdown } from '../../../design-system/components/entity-panel/EntityP
  * renders for its param instead. Every control writes back through
  * `onParams(id, patch)` — never any local editing state (parametric rule).
  */
-export default function Inspector({ graph, selectedId, selectedCount = 0, onParams }) {
+export default function Inspector({ graph, selectedId, selectedCount = 0, onParams, onCanvas }) {
   if (!selectedId || !graph.nodes[selectedId]) {
     const msg = selectedCount > 1
       ? `${selectedCount} nodes selected — select just one to edit its parameters.`
@@ -34,7 +34,8 @@ export default function Inspector({ graph, selectedId, selectedCount = 0, onPara
       </div>
 
       {Object.entries(def.params).map(([key, spec]) => {
-        const val = node.params[key];
+        // A param the graph was saved without (added to the node since) shows its default.
+        const val = node.params[key] ?? spec.default;
 
         // Custom sub-editor claims its param (matched by param type or an explicit flag).
         // It also gets the whole param bag + a patch setter, so an editor that
@@ -49,6 +50,9 @@ export default function Inspector({ graph, selectedId, selectedCount = 0, onPara
                 onChange={v => set(key, v)}
                 params={node.params}
                 setParams={patch => onParams(selectedId, patch)}
+                canvas={graph.canvas}
+                onCanvas={onCanvas}
+                spec={spec}
               />
             </div>
           );

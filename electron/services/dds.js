@@ -508,10 +508,27 @@ function encodeDDS(levels, format = 'RGBA') {
   return Buffer.concat(parts);
 }
 
-function writeDDS(filePath, levels, format = 'RGBA') {
-  const buf = encodeDDS(levels, format);
+// A cube map: six faces of N x N, each with the same mip chain, written face
+// after face (+X -X +Y -Y +Z -Z) behind one header whose caps2 names all six
+// faces. FA's environment maps (EnvCube_*.dds, DefaultEnvCube.dds) are this.
+const DDSCAPS2_CUBEMAP_ALLFACES = 0xfe00;
+function encodeCubeDDS(faces, format = 'RGBA') {
+  if (!Array.isArray(faces) || faces.length !== 6) throw new Error('encodeCubeDDS: six faces needed');
+  const n = faces[0]?.[0]?.width;
+  if (!n || faces.some(f => f?.[0]?.width !== n || f[0].height !== n || f.length !== faces[0].length)) {
+    throw new Error('encodeCubeDDS: every face must be square, the same size, with the same mip count');
+  }
+  const bodies = faces.map(levels => encodeDDS(levels, format).subarray(128));
+  const header = buildHeader({ width: n, height: n, mipCount: faces[0].length, format });
+  header.writeUInt32LE(header.readUInt32LE(108) | DDSCAPS_COMPLEX, 108);
+  header.writeUInt32LE(DDSCAPS2_CUBEMAP_ALLFACES, 112);
+  return Buffer.concat([header, ...bodies]);
+}
+
+function writeDDS(filePath, levels, format = 'RGBA', { faces = null } = {}) {
+  const buf = faces ? encodeCubeDDS(faces, format) : encodeDDS(levels, format);
   fs.writeFileSync(filePath, buf);
-  return { bytes: buf.length, mipCount: levels.length, format };
+  return { bytes: buf.length, mipCount: faces ? faces[0].length : levels.length, format, cube: !!faces };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -530,12 +547,12 @@ function register() {
   ipcMain.handle('write-dds', guard(
     // The extractor must return an array — withPathGuard calls .filter() on it.
     ({ filePath }) => [filePath],
-    async (event, { filePath, levels, format = 'RGBA' }) => {
+    async (event, { filePath, levels, faces = null, format = 'RGBA' }) => {
       try {
         fs.mkdirSync(path.dirname(filePath), { recursive: true });
         require('./backup').backupBeforeOverwrite(filePath);
-        const info = writeDDS(filePath, levels, format);
-        log.info(`[dds] wrote ${filePath} — ${info.mipCount} mips, ${info.format}, ${info.bytes} bytes`);
+        const info = writeDDS(filePath, levels, format, { faces });
+        log.info(`[dds] wrote ${filePath} — ${info.cube ? 'cube map, ' : ''}${info.mipCount} mips, ${info.format}, ${info.bytes} bytes`);
         return { success: true, ...info, path: filePath };
       } catch (e) {
         log.error('write-dds failed:', e);
@@ -545,4 +562,4 @@ function register() {
   ));
 }
 
-module.exports = { buildHeader, encodeBC3, encodeDDS, writeDDS, register };
+module.exports = { buildHeader, encodeBC3, encodeDDS, encodeCubeDDS, writeDDS, register };

@@ -49,12 +49,16 @@ registerNode({
     path:      { type: 'text', label: 'Texture path', default: '', editorParam: true },
     mapName:   { type: 'text', label: 'Map (for /maps/… paths)', default: '' },
     alphaOnly: { type: 'b', label: 'Use only alpha channel', default: false },
+    // A cube map (an EnvCube) comes in as its six faces side by side, +X -X
+    // +Y -Y +Z -Z: per-pixel nodes edit all of them, and an EnvCube Output
+    // set to "faces strip" writes them back as a cube map. Off: the first face.
+    cubeAsStrip: { type: 'b', label: 'Cube map: all six faces side by side', default: true },
   },
   inputs: [],
   editor: TextureImportEditor,
   render(ctx, { params, target }) {
     const store = ctx.textureStore;
-    const entry = store ? store.request(params.path, params.mapName) : null;
+    const entry = store ? store.request(params.path, params.mapName, { cubeAsStrip: params.cubeAsStrip !== false }) : null;
     if (entry?.state === 'ready' && entry.tex) {
       ctx.pass(ctx.program(COPY_FRAG), {
         target,

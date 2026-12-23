@@ -13,7 +13,25 @@ import { electronAPI } from '../../../ipc';
  * one grabbed off the internet); that copies it into userData/imported-textures
  * so it loads like any other local file.
  */
-export default function TextureImportEditor({ value, onChange, params, setParams }) {
+export default function TextureImportEditor({ value, onChange, params, setParams, canvas, onCanvas }) {
+  // The texture's own size (a cube map: its six faces side by side), so the
+  // canvas can match it and an edit exports at the file's resolution.
+  const [texSize, setTexSize] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setTexSize(null);
+    if (!value) return undefined;
+    (async () => {
+      try {
+        const res = await electronAPI()?.invoke?.('node-editor-load-texture', {
+          texturePath: value, mapName: params?.mapName || undefined, maxSize: 16,
+          cubeAsStrip: params?.cubeAsStrip !== false,
+        });
+        if (live && res?.success) setTexSize({ w: res.sourceWidth, h: res.sourceHeight, cube: !!res.cube });
+      } catch { /* the node shows the load error itself */ }
+    })();
+    return () => { live = false; };
+  }, [value, params?.mapName, params?.cubeAsStrip]);
   const [maps, setMaps] = useState([]);
   const [pickMap, setPickMap] = useState(params?.mapName || '');
   const [found, setFound] = useState(null);
@@ -130,6 +148,16 @@ export default function TextureImportEditor({ value, onChange, params, setParams
       <button className="ctrl-btn-add ne-scmap-browse" onClick={browseTextureFile} disabled={browsingFile}>
         {browsingFile ? 'Importing…' : 'Browse texture file…'}
       </button>
+      {texSize && (
+        <div className="ne-scmap-row">
+          <span className="ne-hint">
+            {texSize.cube ? `Cube map, six faces of ${texSize.h} px: ${texSize.w} × ${texSize.h}` : `${texSize.w} × ${texSize.h} px`}
+          </span>
+          {onCanvas && (canvas?.w !== texSize.w || canvas?.h !== texSize.h) && (
+            <button className="ctrl-btn-add" onClick={() => onCanvas(texSize.w, texSize.h)}>Canvas to this size</button>
+          )}
+        </div>
+      )}
 
       <div className="ne-scmap-row">
         <Dropdown

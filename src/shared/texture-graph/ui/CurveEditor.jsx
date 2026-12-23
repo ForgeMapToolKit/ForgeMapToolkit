@@ -12,13 +12,20 @@ import NumberField from './NumberField.jsx';
  *   props: { value: Point[], onChange: (Point[]) => void }
  *   Point = { x: 0..1, y: 0..1 }
  */
-export default function CurveEditor({ value = [], onChange }) {
+import { curveTangents, evalCurve, MAX_CURVE_POINTS } from '../engine/curveMath.js';
+
+export default function CurveEditor({ value = [], onChange, spec }) {
   const padRef = useRef(null);
   const [sel, setSel] = useState(0);
   const points = value;
 
-  const sorted = [...points].map((p, i) => ({ ...p, _i: i })).sort((a, b) => a.x - b.x);
-  const poly = sorted.map(p => `${(p.x * 100).toFixed(2)},${((1 - p.y) * 100).toFixed(2)}`).join(' ');
+  // The curve the shader applies (curveMath.js), sampled for drawing.
+  const shape = curveTangents(points);
+  const poly = Array.from({ length: 65 }, (_, k) => {
+    const x = k / 64;
+    const y = Math.max(0, Math.min(1, evalCurve(shape, x)));
+    return `${(x * 100).toFixed(2)},${((1 - y) * 100).toFixed(2)}`;
+  }).join(' ');
 
   const commit = (next) => onChange(next);
 
@@ -27,14 +34,13 @@ export default function CurveEditor({ value = [], onChange }) {
     y: Math.max(0, Math.min(1, 1 - (ev.clientY - rect.top) / rect.height)),
   });
 
-  const startDrag = useCallback((i) => (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+  // Drag point i of `base` (the points as they are when the drag starts).
+  const dragPoint = (base, i) => {
     setSel(i);
     const pad = padRef.current;
     const move = (ev) => {
       const r = pad.getBoundingClientRect();
-      commit(points.map((p, idx) => (idx === i ? { ...p, ...fromEvent(ev, r) } : p)));
+      commit(base.map((p, idx) => (idx === i ? { ...p, ...fromEvent(ev, r) } : p)));
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
@@ -42,15 +48,23 @@ export default function CurveEditor({ value = [], onChange }) {
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+  };
+  const startDrag = useCallback((i) => (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragPoint(points, i);
   }, [points]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A click on the pad adds a point there and keeps dragging it, as a photo
+  // editor's curve does (the middle button still works). Full: 8 points.
   const onPadPointerDown = (e) => {
-    if (e.button !== 1) return; // middle-click adds a point
+    if (e.button !== 0 && e.button !== 1) return;
+    if (points.length >= MAX_CURVE_POINTS) return;
     e.preventDefault();
     const r = padRef.current.getBoundingClientRect();
-    const p = fromEvent(e, r);
-    onChange([...points, p]);
-    setSel(points.length);
+    const next = [...points, fromEvent(e, r)];
+    commit(next);
+    dragPoint(next, next.length - 1);
   };
 
   const removePoint = (i) => {
@@ -66,7 +80,7 @@ export default function CurveEditor({ value = [], onChange }) {
       <div ref={padRef} className="ne-curve-pad" onPointerDown={onPadPointerDown} title="Middle-click to add a point">
         <svg className="ne-curve-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
           <line className="ne-curve-diag" x1="0" y1="100" x2="100" y2="0" />
-          {sorted.length > 1 && <polyline className="ne-curve-line" points={poly} />}
+          <polyline className="ne-curve-line" points={poly} style={spec?.curveColor ? { stroke: spec.curveColor } : undefined} />
         </svg>
         {points.map((p, i) => (
           <div
@@ -96,7 +110,7 @@ export default function CurveEditor({ value = [], onChange }) {
           <button className="ctrl-btn-add" onClick={() => removePoint(sel)} disabled={points.length <= 2}>Remove</button>
         </div>
       )}
-      <p className="ne-hint">Drag points (X = in, Y = out) · middle-click pad to add</p>
+      <p className="ne-hint">Drag points (X = in, Y = out) · click the pad to add one (up to {MAX_CURVE_POINTS})</p>
     </div>
   );
 }
