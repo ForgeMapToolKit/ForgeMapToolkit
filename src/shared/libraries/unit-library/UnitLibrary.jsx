@@ -390,7 +390,7 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
         factionName: currentFactionData.label,
       }));
     return groupUnitsBySubcat(enriched, effectiveFilters, sortOverrides);
-  }, [currentFactionData, activeFilters, sortOverrides, blacklist]);
+  }, [currentFactionData, effectiveFilters, sortOverrides, blacklist]);
 
   const cfg = FACTION_CONFIG[selectedFaction] || {};
   const isAll = selectedFaction === '__all__';

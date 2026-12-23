@@ -25,6 +25,16 @@ function withPathGuard(pathExtractor, handler) {
 }
 
 // Lokale Kopie — vermeidet circular dependency mit scanner.js
+// The folder a map name means: as it is when it has a .vNNNN suffix or when
+// that folder exists (old vault maps have none: "10 Seton"), otherwise its
+// first version. The same rule as finalizeMapName in the renderer.
+function mapFolderName(mapsFolder, mapName) {
+  const n = String(mapName || '').trim();
+  if (/\.v\d{4}$/.test(n)) return n;
+  if (mapsFolder && n && fs.existsSync(path.join(mapsFolder, n))) return n;
+  return `${n}.v0001`;
+}
+
 function tagEmitter(name) {
   const n = name.toLowerCase();
   const tags = [];
@@ -301,7 +311,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
 
     // ── 1. Map-specific custom props ─────────────────────────────────────────
     if (mapsFolder && mapName) {
-      const finalName    = /\.v\d{4}$/.test(mapName) ? mapName : mapName + '.v0001';
+      const finalName    = mapFolderName(mapsFolder, mapName);
       const envPropsRoot = path.join(mapsFolder, finalName, 'env', 'props');
 
       if (fs.existsSync(envPropsRoot)) {
@@ -512,7 +522,7 @@ ipcMain.handle('scan-map-emitters', withPathGuard(
 
     // ── 1. Map-specific custom emitters ──────────────────────────────────────
     if (mapsFolder && mapName) {
-      const finalName = /\.v\d{4}$/.test(mapName) ? mapName : mapName + '.v0001';
+      const finalName = mapFolderName(mapsFolder, mapName);
       const mapRoot   = path.join(mapsFolder, finalName);
 
       if (fs.existsSync(mapRoot)) {
@@ -949,8 +959,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
   async (event, { textureOps, mapsFolder, mapName }) => {
 
   try {
-    const mapFolderName = /\.v\d{4}$/.test(mapName) ? mapName : `${mapName}.v0001`;
-    const mapFolderPath = path.join(mapsFolder, mapFolderName);
+    const mapFolderPath = path.join(mapsFolder, mapFolderName(mapsFolder, mapName));
 
     const settings      = readSettings();
     const gamedataPaths = getGamedataPaths(settings);
@@ -1019,7 +1028,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
 
       // ── For map-custom props: read bp/scm directly from disk (no SCD search) ──
       if (originalProp.source === 'map-custom') {
-        const mapFolderVersioned = /\.v\d{4}$/.test(mapName) ? mapName : `${mapName}.v0001`;
+        const mapFolderVersioned = mapFolderName(mapsFolder, mapName);
         const origBpOnDisk = originalProp.gamePath
           ? path.join(mapsFolder, mapFolderVersioned,
               originalProp.gamePath.replace(/^\//, '').replace(/\//g, path.sep))

@@ -287,6 +287,15 @@ async function swapPlaceholderScmap(mapFolder) {
   }
 }
 
+// The map_version a folder's _scenario.lua states, 1 when it states none.
+function scenarioMapVersion(mapFolder) {
+  try {
+    const file = fs.readdirSync(mapFolder).find((f) => /_scenario\.lua$/i.test(f));
+    const m = file && /\bmap_version\s*=\s*(\d+)/.exec(fs.readFileSync(path.join(mapFolder, file), 'utf8'));
+    return m ? Math.max(1, parseInt(m[1], 10)) : 1;
+  } catch { return 1; }
+}
+
 // ── duplicateMapVersion ───────────────────────────────────────────────────────
 // Findet die nächste freie vNNNN-Version und kopiert den Ordner.
 async function duplicateMapVersion(mapFolder) {
@@ -295,17 +304,21 @@ async function duplicateMapVersion(mapFolder) {
     if (!fs.existsSync(mapFolder)) return { success: false, error: `Map folder not found: ${mapFolder}` };
     const base    = path.basename(mapFolder);
 
-    // Versionsnummer aus Ordnername extrahieren: map.v0003 → 3
+    // Versionsnummer aus Ordnername extrahieren: map.v0003 → 3. An old vault
+    // map has none in its folder name ("10 Seton"): its next version gets
+    // one, counted on from the scenario's map_version (1 when it has none).
+    // Its files keep their names; only the folder part of the paths changes.
     const vMatch  = base.match(/\.v(\d{4})$/);
-    if (!vMatch) return { success: false, error: `Map folder has no version suffix: ${base}` };
-
-    const currentVersion = parseInt(vMatch[1], 10);
+    const currentVersion = vMatch ? parseInt(vMatch[1], 10) : scenarioMapVersion(mapFolder);
+    const named = (v) => (vMatch
+      ? base.replace(/\.v\d{4}$/, `.v${String(v).padStart(4, '0')}`)
+      : `${base}.v${String(v).padStart(4, '0')}`);
 
     // Nächste freie Version finden
     let nextVersion = currentVersion + 1;
     let newFolderName, newMapFolder;
     for (let attempts = 0; attempts < 100; attempts++) {
-      newFolderName = base.replace(/\.v\d{4}$/, `.v${String(nextVersion).padStart(4, '0')}`);
+      newFolderName = named(nextVersion);
       newMapFolder  = path.join(parent, newFolderName);
       if (!fs.existsSync(newMapFolder)) break;
       nextVersion++;
@@ -339,7 +352,10 @@ async function duplicateMapVersion(mapFolder) {
         if (!lower.endsWith('.lua')) continue;
         let text = fs.readFileSync(full, 'utf8');
         const before = text;
-        text = text.replace(tagRe, newFolderName);
+        // An unversioned folder's name is also its files' prefix
+        // ("/maps/10 Seton/10 Seton_save.lua"): there only repointMapFolder
+        // below changes the paths, folder part only.
+        if (vMatch) text = text.replace(tagRe, newFolderName);
         if (lower.endsWith('_scenario.lua')) text = text.replace(/(\bmap_version\s*=\s*)(\d+)/, (m, pre) => `${pre}${nextVersion}`);
         if (text !== before) fs.writeFileSync(full, text, 'utf8');
       }
