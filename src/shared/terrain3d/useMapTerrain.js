@@ -23,6 +23,7 @@ export function useMapTerrain({ active, mapFolder, mapName, override = null }) {
   const [showProps, setShowProps] = useState(true);
   const [decals, setDecals] = useState(true);
   const [shadows, setShadows] = useState(true);
+  const [fog, setFog] = useState(true);
 
   useEffect(() => { if (active) setStarted(true); }, [active]);
 
@@ -60,10 +61,11 @@ export function useMapTerrain({ active, mapFolder, mapName, override = null }) {
   useEffect(() => { sceneRef.current?.setSpeed(speed); }, [speed, status]);
   useEffect(() => { sceneRef.current?.setDecalsVisible(decals); }, [decals, status]);
   useEffect(() => { sceneRef.current?.setShadowsVisible(shadows); }, [shadows, status]);
+  useEffect(() => { sceneRef.current?.setFogVisible(fog); }, [fog, status]);
 
   const frame = useCallback(() => sceneRef.current?.frame({ reset: true }), []);
 
-  return { mountRef, sceneRef, started, failed, status, water, setWater, speed, setSpeed, frame, mapProps, showProps, setShowProps, decals, setDecals, shadows, setShadows };
+  return { mountRef, sceneRef, started, failed, status, water, setWater, speed, setSpeed, frame, mapProps, showProps, setShowProps, decals, setDecals, shadows, setShadows, fog, setFog };
 }
 
 /**

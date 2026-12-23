@@ -80,6 +80,14 @@ export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists 
               : <>{status.technique || 'No technique'} is not one of the ported shaders; drawn with TTerrainXP.</>}
           </div>
 
+          <div className="ctrl-card-section">Fog</div>
+          <Switch value={terrain.fog} onChange={terrain.setFog} label="Distance fog" />
+          <div className="v3-note">
+            The map&apos;s fog colour, start and end, as the engine fogs terrain, water and props:
+            linear on depth, both distances moved out by the camera&apos;s distance, so the fog
+            closes in behind the point you look at. The sky stays clear.
+          </div>
+
           <div className="ctrl-card-section">Water</div>
           {status.hasWater ? (
             <>

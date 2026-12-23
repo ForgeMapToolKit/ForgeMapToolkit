@@ -7,15 +7,22 @@
  * `shadow = ComputeShadow(...)`, before the terrain info texture's baked
  * shadow multiplies in. Props whose shader is a NoShadow one cast nothing.
  *
- * Here the props are drawn from the sun into a depth target around the point
- * the camera orbits, wide enough for what is in view near it, and the
- * terrain, its decals and the props look it up with a small filter. The game
- * blurs its shadow buffer; the 3×3 filter stands in for that. Beyond the
- * covered area the shadows fade out, as the game's do with distance.
+ * The engine (faf-re, Shadow::RenderShadowMap @0x007FEEA0 and terrain.fx):
+ * a 1024² map (ren_ShadowSize) over the view out to ren_ShadowCoeff (3) ×
+ * zoom, the terrain's depth drawn into it first so a mesh behind a hill casts
+ * nothing past it, then separable 5×5 Gaussian blurs ([1 4 6 4 1] / 16) of
+ * "is a mesh nearest the sun here" that the ground reads as its sun share.
+ *
+ * Here the props are drawn from the sun into a 1024² depth target around the
+ * point the camera orbits, about as wide as the game's volume (the caller
+ * picks the radius), and the terrain, its decals and the props weigh a 5×5
+ * neighbourhood of depth tests with the same Gaussian, so a shadow is as
+ * soft, in world units, as the game's. Beyond the covered area the shadows
+ * fade out, as the game's do with distance.
  */
 import * as THREE from 'three';
 
-const SIZE = 2048;
+const SIZE = 1024;   // ren_ShadowSize
 
 /** The lookup, for shaders that work in scene space (z negated FA). */
 export const SUN_SHADOW_GLSL = /* glsl */ `
@@ -30,15 +37,17 @@ float sunShadowAt(vec3 scenePos) {
   vec4 p = ShadowMatrix * vec4(scenePos, 1.0);
   vec3 s = p.xyz / p.w;
   if (s.x <= 0.0 || s.y <= 0.0 || s.x >= 1.0 || s.y >= 1.0 || s.z >= 1.0) return 1.0;
+  // terrain.fx's blur kernel, [1 4 6 4 1] / 16 each way
+  float k[5] = float[5](1.0, 4.0, 6.0, 4.0, 1.0);
   float lit = 0.0;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
+  for (int y = -2; y <= 2; y++) {
+    for (int x = -2; x <= 2; x++) {
       float d = textureLod(ShadowDepth, s.xy + vec2(float(x), float(y)) * ShadowTexel, 0.0).r;   // no mips: no gradients in the loop
-      lit += s.z - ShadowBias > d ? 0.0 : 1.0;
+      lit += (s.z - ShadowBias > d ? 0.0 : 1.0) * k[x + 2] * k[y + 2];
     }
   }
   float edge = smoothstep(0.0, 0.1, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)));
-  return mix(1.0, lit / 9.0, edge);
+  return mix(1.0, lit / 256.0, edge);
 }
 #else
 float sunShadowAt(vec3 scenePos) { return 1.0; }

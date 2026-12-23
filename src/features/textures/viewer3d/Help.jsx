@@ -125,7 +125,8 @@ const SectionMap = () => (
       <KV rows={[
         ['Techniques', 'TTerrain, TTerrainXP, Terrain200–252, the triplanar 200T–252T, Terrain400–402 and 400T–402T, and Terrain301. Any other name is drawn with TTerrainXP, and the panel says so.'],
         ['Shader sources', 'terrain.fx (including the open Terrain4xx pull request), frame.fx for the normal composition, water2.fx for the water. The panel compares each with the file FAF ships: when FAF changes one, it tells you the game may look different.'],
-        ['Not drawn', 'Shadows, decals, props, units and the sky behind the map. The terrain is the heightmap at up to 1024 samples per side.'],
+        ['Also drawn', 'The map\u2019s sky, its decals, its props with the game\u2019s prop shaders, their sun shadows (a 1024 map out to about three times the camera distance, softened with terrain.fx\u2019s 5\u00d75 Gaussian) and the map\u2019s distance fog (linear on depth, start and end moved out by 1.01 \u00d7 the camera distance, as WRenViewport::FogOn does).'],
+        ['Not drawn', 'Units. The terrain is the heightmap at up to 1024 samples per side.'],
         ['Textures', 'Every stratum is resampled to one size per slot type (at most 1024) because WebGL offers fewer texture slots than the shaders use; the sampling itself is the game’s.'],
         ['Missing textures', 'A stratum the game files and the map folder do not have is listed under the shader states and drawn empty.'],
       ]} />

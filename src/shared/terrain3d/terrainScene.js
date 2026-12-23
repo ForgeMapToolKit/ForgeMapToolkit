@@ -24,6 +24,7 @@ import { createSky } from './sky.js';
 import { createBloom, COVER_MATERIAL } from './bloom.js';
 import { buildDecals } from './decals.js';
 import { createSunShadow, SHADOW_CASTER_FRAGMENT } from '../scene3d/sunShadow.js';
+import { createMapFog, withMapFog } from './mapFog.js';
 import { isAppActive, onAppActivity, createFrameScheduler } from '../appActivity.js';
 
 // Water, clouds and an auto-turning camera are drawn at most this often; the
@@ -166,6 +167,8 @@ export function createTerrainScene(mount) {
   let overlayTex = null;
   let mapHeightSpan = 0;
   const sunShadow = createSunShadow();
+  // The scmap's distance fog, as the engine applies it (mapFog.js).
+  const mapFog = createMapFog();
   const shadowOffset = { value: 0.1 };
   let decalCounts = { normal: 0, albedo: 0 };
   let sky = null;
@@ -267,12 +270,13 @@ export function createTerrainScene(mount) {
       geo.setIndex(new THREE.BufferAttribute(d.indices, 1));
       const mat = new THREE.ShaderMaterial({
         vertexShader: MESH_VERTEX,
-        fragmentShader: MESH_FRAGMENT,
+        fragmentShader: withMapFog(MESH_FRAGMENT),
         defines: { [tech.mode]: 1, GAME_SPACE: 1, SUN_SHADOW: 1 },
         transparent: !!tech.blend,
         side: THREE.DoubleSide,
         uniforms: {
           ...sunShadow.uniforms,
+          ...mapFog.uniforms,
           ShadowOffset: shadowOffset,
           albedoSampler: { value: tex(g.texture) || white },
           normalsSampler: { value: tex(g.normalTexture) || flatNormal },
@@ -481,10 +485,13 @@ export function createTerrainScene(mount) {
     const fa = new THREE.Vector3(p.x, p.y, -p.z);
     terrainMat.uniforms.CameraPosition.value.copy(fa);
     propCam.copy(fa);
+    mapFog.update(camera, orbit.distance);
     // the props' shadow map, around the point the camera turns about
     if (showShadows && casters.length) {
       const [w, h] = mapSize;
-      const radius = Math.min(Math.max(orbit.distance * 0.9, 24), Math.max(w, h) * 0.75);
+      // The game's shadow volume reaches 3 × zoom into the view (ren_ShadowCoeff);
+      // a box of 1.5 × the distance each side around the focus covers about that.
+      const radius = Math.min(Math.max(orbit.distance * 1.5, 24), Math.max(w, h) * 0.75);
       sunShadow.update(renderer, scene, casters, {
         center: orbit.target,
         radius,
@@ -627,6 +634,7 @@ export function createTerrainScene(mount) {
       owned.push(albedo, normal, blank, maskA, maskB, waterMap, ramp);
 
       const l = res.lighting || {};
+      mapFog.setLighting(l);
       const ws = { ...SHADER_DEFAULTS, ...(res.water || {}) };
       const elevation = ws.elevation;
       const hasWater = !!res.water?.waterPresent;
@@ -638,11 +646,12 @@ export function createTerrainScene(mount) {
 
       terrainMat = new THREE.ShaderMaterial({
         vertexShader: TERRAIN_VERTEX,
-        fragmentShader: terrainFragment(tech.family),
+        fragmentShader: withMapFog(terrainFragment(tech.family)),
         defines: { MACRO: 0, ...tech.defines, ...decalDefines, SUN_SHADOW: 1 },
         uniforms: {
           ...(decals ? decals.uniforms : {}),
           ...sunShadow.uniforms,
+          ...mapFog.uniforms,
           AlbedoArray: { value: albedo },
           NormalArray: { value: normal },
           UtilitySamplerA: { value: maskA },
@@ -698,10 +707,11 @@ export function createTerrainScene(mount) {
         const rr = ws.waveNormalRepeats ? [...ws.waveNormalRepeats] : [];
         waterMat = new THREE.ShaderMaterial({
           vertexShader: WATER_VERTEX,
-          fragmentShader: WATER_FRAGMENT,
+          fragmentShader: withMapFog(WATER_FRAGMENT),
           defines: { UTILITY_TEXTURE: 1 },
           transparent: false,
           uniforms: {
+            ...mapFog.uniforms,
             WaterElevation: { value: elevation },
             Time: { value: 0 },
             ViewPosition: { value: new THREE.Vector3() },
@@ -831,6 +841,8 @@ export function createTerrainScene(mount) {
     },
     /** The props' sun shadows on or off. */
     setShadowsVisible(on) { showShadows = !!on; touch(); },
+    /** The map's distance fog on or off. */
+    setFogVisible(on) { mapFog.setOn(on); touch(); },
     /** The map's terrain decals on or off. */
     setDecalsVisible(on) {
       showDecals = !!on;
