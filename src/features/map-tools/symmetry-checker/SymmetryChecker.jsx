@@ -97,7 +97,10 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'symmetry', focusPoint });
   const [mode,           setMode]           = usePersistentState(s, 'sy_mode', 'point', onSharedChange);
   const [autoMode,       setAutoMode]       = usePersistentState(s, 'sy_autoMode', true, onSharedChange);
-  const [heightTolerance, setHeightTolerance] = usePersistentState(s, 'sy_heightTolerance', 0.05, onSharedChange);
+  // 0.25 units, measured on a cleanly point-mirrored map (Cracked Basin):
+  // its worst deviation is 0.13 units, so 0.05 called it near-symmetric. New
+  // key, so the old 0.05 a session kept does not hold the new default back.
+  const [heightTolerance, setHeightTolerance] = usePersistentState(s, 'sy_heightTol', 0.25, onSharedChange);
   const [maskTolerance,  setMaskTolerance]  = usePersistentState(s, 'sy_maskTolerance', 4, onSharedChange);
   const [worldTolerance, setWorldTolerance] = usePersistentState(s, 'sy_worldTolerance', 0.5, onSharedChange);
   const [usePlayable,    setUsePlayable]    = usePersistentState(s, 'sy_usePlayable', false, onSharedChange);

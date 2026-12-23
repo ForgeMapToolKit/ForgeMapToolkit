@@ -166,8 +166,9 @@ function SectionTolerance() {
           moves thousands of samples by a fraction of a unit. On real maps that
           have been polished post-mirror, the heightmap can report most samples
           "off" at tolerance 0 while every deviation is under a tenth of a unit —
-          invisible in game and irrelevant to fairness. The default of 0.05 units
-          filters exactly that. Drag it to 0 when you want to know whether the
+          invisible in game and irrelevant to fairness. The default of 0.25 units
+          filters exactly that: a cleanly point-mirrored map, polished after the
+          mirror, peaks at about 0.13. Drag it to 0 when you want to know whether the
           mirror is <em>bit-exact</em>, which is a different and stricter question.
         </p>
       </Block>
