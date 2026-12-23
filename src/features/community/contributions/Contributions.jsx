@@ -435,7 +435,7 @@ function PropUploadForm({ name, setName }) {
       <div className="ct-col">
         <div className="ct-section">
           <label className="ct-section-label accent">PROP NAME</label>
-          <input className="ct-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. PineTree_01" autoFocus />
+          <input className="ctrl-input ctrl-input--text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. PineTree_01" autoFocus />
           {propName && <div className="ct-path-preview">/env/props/{propName}/{propName}_prop.bp</div>}
         </div>
         <div className="ct-section">
@@ -471,7 +471,7 @@ function PropUploadForm({ name, setName }) {
     <div className="ct-col">
       <div className="ct-section">
         <label className="ct-section-label accent">FOLDER NAME (Group)</label>
-        <input className="ct-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. DeadTrees" />
+        <input className="ctrl-input ctrl-input--text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. DeadTrees" />
         {name.trim() && <div className="ct-path-preview">/env/props/{name.trim().replace(/\s+/g,'_')}/</div>}
       </div>
       <div className="ct-section">
@@ -619,7 +619,7 @@ function SkyboxUploadForm({ name, setName }) {
       <div className="ct-col">
         <div className="ct-section">
           <label className="ct-section-label accent">SKYBOX NAME</label>
-          <input className="ct-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. DesertDusk" autoFocus />
+          <input className="ctrl-input ctrl-input--text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. DesertDusk" autoFocus />
           {skyboxName && <div className="ct-path-preview">/env/skyboxes/{skyboxName}/{skyboxName}.scmskybox</div>}
         </div>
         <div className="ct-section">
@@ -759,7 +759,7 @@ function EmitterUploadForm({ name, setName }) {
   const extraHeaderNode = (
     <div className="ct-section ct-section--inline">
       <label className="ct-section-label accent">CATEGORY <span className="ct-req-tag">required</span></label>
-      <input className="ct-input ct-input--narrow" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Fire, Water, Explosion, Ambient…" />
+      <input className="ctrl-input ctrl-input--text ct-input--narrow" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Fire, Water, Explosion, Ambient…" />
       <div className="ct-note">Subfolder in <code>public/emitter/</code>. Determines group in the Emitter Library. Applies to both single and folder uploads.</div>
     </div>
   );
@@ -769,7 +769,7 @@ function EmitterUploadForm({ name, setName }) {
       <div className="ct-col">
         <div className="ct-section">
           <label className="ct-section-label accent">EMITTER NAME</label>
-          <input className="ct-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. FireColumn_Large" autoFocus />
+          <input className="ctrl-input ctrl-input--text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. FireColumn_Large" autoFocus />
           {emitterName && category.trim() && <div className="ct-path-preview">/env/emitter/{category.trim().replace(/\s+/g,'_')}/{emitterName}.bp</div>}
         </div>
       </div>
@@ -909,7 +909,7 @@ function TextureUploadForm({ name, setName }) {
       <div className="ct-col">
         <div className="ct-section">
           <label className="ct-section-label accent">TEXTURE SET NAME</label>
-          <input className="ct-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. RockyGround_01" autoFocus />
+          <input className="ctrl-input ctrl-input--text" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. RockyGround_01" autoFocus />
           {texName && <div className="ct-path-preview">/env/textures/{texName}/{texName}_albedo.dds</div>}
         </div>
         <div className="ct-note">Power-of-two, min 512×512, recommended 2048×2048.</div>
@@ -1311,7 +1311,7 @@ function useDownloadAssets({ onNavigateTab }) {
           </button>
         ))}
       </div>
-      <input className="ct-input ct-dl-search" placeholder="Search by name or contributor…"
+      <input className="ctrl-input ctrl-input--text ct-dl-search" placeholder="Search by name or contributor…"
         value={search} onChange={e => setSearch(e.target.value)} />
     </>
   );
@@ -1444,7 +1444,7 @@ function useUploadSection({ authState, onConnectGitHub, onDisconnectGitHub }) {
       {!isConnected && (
         <div className="ct-section ct-section--inline">
           <label className="ct-section-label">DISPLAY NAME <span className="ct-opt-tag">(alias, no account needed)</span></label>
-          <input className="ct-input ct-input--narrow" value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="your name or alias" />
+          <input className="ctrl-input ctrl-input--text ct-input--narrow" value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="your name or alias" />
         </div>
       )}
       {current.extraHeaderNode}

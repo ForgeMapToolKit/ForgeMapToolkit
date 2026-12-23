@@ -61,21 +61,8 @@
 .ct-req-tag { color: var(--status-err); font-size: var(--text-3xs); margin-left: var(--space-2xs); text-transform: none; letter-spacing: 0; }
 .ct-opt-tag { color: var(--ink-22); font-weight: var(--weight-regular); text-transform: none; letter-spacing: 0; margin-left: var(--space-2xs); }
 
-.ct-input {
-  width: 100%;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--line-ghost-border);
-  padding: var(--space-xs) 0;
-  color: var(--ink-72);
-  font-family: var(--font-mono);
-  font-size: var(--text-input);
-  outline: none;
-  box-sizing: border-box;
-  transition: border-bottom-color var(--dur-base) linear;
-}
-.ct-input:focus { border-bottom-color: color-mix(in srgb, var(--tab-color) 70%, var(--ink-35)); }
-.ct-input::placeholder { color: var(--ink-16); }
+/* Fields are the standard .ctrl-input --text (names, not paths): one input
+   style across the app, its size and its placeholder included. */
 .ct-input--narrow { max-width: 340px; }
 
 .ct-textarea {

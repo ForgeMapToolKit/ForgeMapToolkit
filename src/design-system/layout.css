@@ -818,6 +818,14 @@ html[data-still] .stc-grain {
   clip-path: none !important;
   animation: none !important;
 }
+/* In the one-line bar the eyebrow follows the title on its baseline: its
+   stacked-header spacing (padding above, margin below) set it a line lower
+   and to the left of the title, the two overlapping. */
+.layout-w-eyebrow {
+  padding-top: 0;
+  margin: 0;
+  line-height: 1;
+}
 
 .layout-w-toolbar {
   flex-shrink: 0;

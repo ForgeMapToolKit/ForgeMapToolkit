@@ -295,8 +295,8 @@ const LayoutW = ({
     <div className="layout-w-top-bar">
       {topBar ?? (
         <>
-          <div className="section-eyebrow">{renderEyebrow(section)}</div>
           <h2 className="section-title layout-w-title">{section.label}</h2>
+          <div className="section-eyebrow layout-w-eyebrow">{renderEyebrow(section)}</div>
         </>
       )}
     </div>
