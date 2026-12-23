@@ -447,7 +447,8 @@
 }
 
 /* ── Inspector (Properties) ──────────────────────────────────────────────── */
-.ne-inspector { padding: 0 var(--space-md) var(--space-lg); }
+/* right: clear of the HELP tab fixed over the window's right edge */
+.ne-inspector { padding: 0 calc(var(--size-help-tab) + var(--space-sm)) var(--space-lg) var(--space-md); }
 .ne-inspector-empty { color: var(--ink-40); font-size: var(--text-sm); padding: var(--space-lg) var(--space-md); }
 .ne-inspector-head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) 0 var(--space-xs); }
 .ne-inspector-title { font-weight: var(--weight-bold); font-size: var(--text-lg); color: var(--ink-100); }
