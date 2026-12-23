@@ -29,19 +29,87 @@ export const STRATUM_SLOTS = [
   { slot: 8, key: 'stratum7', label: 'Stratum 7',    texIndex: 8, mask: 'high', ch: 3 },
 ];
 
-// Which shader names interpret the masks through the sharpening remap
-// saturate(2m - 1) (the "halfRange" techniques) vs. using them directly.
-// Keyed on the scmap shaderPath / editor TerrainShader (ScmapEditor.cs:1082).
-// Unknown shaders default to halfRange (the TTerrainXP convention).
-const DIRECT_MASK_SHADERS = new Set([
-  // none of the stock techniques feed masks straight through in the albedo path;
-  // kept as an explicit hook so a map that clearly reads too sharp can be flipped.
-]);
+/**
+ * How a terrain technique blends its strata, read from FAF's terrain.fx:
+ * - halfRange: the masks go through saturate(2m - 1) first. FAF's TerrainNMM
+ *   techniques pass it as a uniform: true where the middle digit is 5
+ *   (Terrain050, 150, 250, ...), false where it is 0 (Terrain000, 100, 200).
+ *   TTerrainXP remaps, the original TTerrain does not.
+ * - splat: Terrain2xx and later blend with splatLerp(), a height-aware lerp
+ *   whose edge width is SpecularColor.r (the "blurriness"); the older ones
+ *   with a plain lerp.
+ * - strata: how many strata are albedo layers. FAF's TerrainNMM techniques
+ *   lerp strata 0-6 only; mask1.w (Stratum 7) is roughness or a map-wide
+ *   layer there, never ground the player sees.
+ * - sum: Terrain4xx (FAF #7344) blends by weight instead of in order:
+ *   terrain400Weights() gives each stratum mask / max(sum, 1) and the lower
+ *   layer saturate(1 - sum), then a height blend sharpens towards the
+ *   heaviest; at equal heights the heaviest weight is the one seen.
+ * Unknown names keep the TTerrainXP convention: halfRange, lerp, 8 strata.
+ */
+export function terrainBlendModel(shaderPath) {
+  const name = String(shaderPath || '').trim();
+  const m = /^Terrain(\d)(\d)\d/i.exec(name);
+  if (m && m[1] === '4') return { halfRange: false, splat: false, sum: true, strata: 7, known: true };
+  if (m) return { halfRange: m[2] === '5', splat: Number(m[1]) >= 2, sum: false, strata: 7, known: true };
+  if (/^TTerrainXP/i.test(name)) return { halfRange: true, splat: false, sum: false, strata: 8, known: true };
+  if (/^TTerrain/i.test(name)) return { halfRange: false, splat: false, sum: false, strata: 8, known: true };
+  return { halfRange: true, splat: false, sum: false, strata: 8, known: false };
+}
 
 export function shaderUsesHalfRange(shaderPath) {
-  const name = String(shaderPath || '').trim();
-  if (DIRECT_MASK_SHADERS.has(name)) return false;
-  return true;
+  return terrainBlendModel(shaderPath).halfRange;
+}
+
+/**
+ * splatLerp()'s blend factor for one stratum (terrain.fx), at the stratum's
+ * mean height 0.5: the terrainType grid is coarser than the height texture's
+ * detail, so the expected value is what decides a cell. At height 0.5 the
+ * contrast term (SpecularColor.g) cancels, and the factor is
+ *   saturate((opacity - 0.5 + 0.5 * blurriness) / blurriness)
+ * with 0 for opacity 0 and 1 for opacity 1, as in the shader.
+ */
+export function splatFactor(opacity, blurriness) {
+  if (opacity <= 0) return 0;
+  if (opacity >= 1) return 1;
+  const b = Math.max(1e-4, blurriness);
+  const f = (opacity - 0.5 + 0.5 * b) / b;
+  return f < 0 ? 0 : f > 1 ? 1 : f;
+}
+
+/**
+ * A terrain type for a stratum texture, guessed from its path: the file name
+ * says what the ground is (evergreen dirt, desert sand, tundra snow), the
+ * env folder breaks the ties (desert dirt is beige, geothermal rock green).
+ * 0 when the name says nothing, or names a layer that is not ground (a
+ * normal map, a macro texture).
+ */
+export function guessTerrainType(texturePath) {
+  const path = String(texturePath || '').toLowerCase().replace(/\\/g, '/');
+  const file = path.split('/').pop() || '';
+  if (!file || /normal|macro|mapwide|_n\.dds$/.test(file)) return 0;
+  const biome = (/\/env\/([^/]+)\//.exec(path) || [])[1] || '';
+  const has = (re) => re.test(file);
+  if (has(/lava|magma|volcan/)) return 157;          // Dark Lava Rock
+  if (has(/ice|frozen/)) return 200;                 // Snowy, hard ice
+  if (has(/snow|frost/)) return 201;                 // Snowy, snow pack
+  if (has(/crystal/)) return 164;                    // Blue Crystal
+  if (has(/concrete|tarmac|asphalt|paved|road|metal|plate/)) return 151;   // Concrete
+  if (has(/sand|dune|beach/)) return has(/grass/) ? 41 : 40;              // Sand Grassy / White sand
+  if (has(/grass|veg|moss|fern|forest|leaf|leaves|meadow|jungle/)) return has(/rock|stone/) ? 81 : 80;
+  if (has(/rock|cliff|stone|boulder|gravel|pebble|crag|scree/)) {
+    if (biome === 'geothermal') return 161;
+    if (biome === 'lava') return 157;
+    if (biome === 'desert') return 155;              // Beige dusty rock
+    if (biome === 'redrocks' || biome === 'red barrens') return 154;      // Red rock
+    return 150;                                      // Default Rocky
+  }
+  if (has(/dirt|mud|soil|earth|ground|dust|clay|grime|bleak|ash/)) {
+    if (biome === 'desert') return 7;                // White/Beige Desert
+    if (biome === 'redrocks' || biome === 'red barrens') return 5;        // Red earth
+    return 2;                                        // Default Dirt
+  }
+  return 0;
 }
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -52,7 +120,9 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  * @param {Uint8Array} maskLow  RGBA, length size*size*4, at terrainType resolution
  * @param {Uint8Array} maskHigh RGBA, length size*size*4, at terrainType resolution
  * @param {number} size         terrainType grid edge (cells per side)
- * @param {{halfRange?:boolean, ignoreStrata?:number[]}} opts
+ * @param {{halfRange?:boolean, ignoreStrata?:number[], splat?:boolean, blurriness?:number, strata?:number}} opts
+ *   splat/blurriness: blend through splatLerp() with that edge width
+ *   (Terrain2xx and later); strata: how many strata are albedo layers.
  *   ignoreStrata: stratum indices 0..7 to drop from the blend entirely (mask
  *   forced to 0). Use for a stratum repurposed as a global normal/overlay whose
  *   mask covers the whole map (commonly Stratum 7) — otherwise it wins every
@@ -61,7 +131,9 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  * @returns {{ slot: Uint8Array, coverage: Float32Array }}
  *   slot[i] ∈ 0..8 (0 = lower), coverage[i] = the winning weight ∈ [0,1]
  */
-export function computeDominantStratum(maskLow, maskHigh, size, { halfRange = true, ignoreStrata = [] } = {}) {
+export function computeDominantStratum(maskLow, maskHigh, size, {
+  halfRange = true, ignoreStrata = [], splat = false, blurriness = 0.06, strata = 8, sum = false,
+} = {}) {
   const n = size * size;
   const slot = new Uint8Array(n);
   const coverage = new Float32Array(n);
@@ -76,6 +148,8 @@ export function computeDominantStratum(maskLow, maskHigh, size, { halfRange = tr
     m[6] = maskHigh[b + 2] / 255; m[7] = maskHigh[b + 3] / 255;
 
     if (halfRange) for (let k = 0; k < 8; k++) m[k] = clamp01(2 * m[k] - 1);
+    if (splat) for (let k = 0; k < 8; k++) m[k] = splatFactor(m[k], blurriness);
+    for (let k = strata; k < 8; k++) m[k] = 0;
     if (ignore.size) for (let k = 0; k < 8; k++) if (ignore.has(k)) m[k] = 0;
 
     // suffix product: after visiting stratum k downward, `suffix` holds
@@ -84,11 +158,20 @@ export function computeDominantStratum(maskLow, maskHigh, size, { halfRange = tr
     let bestW = 0;         // filled in after we know w_lower
     let suffix = 1;
     const w = new Float64Array(8);
-    for (let k = 7; k >= 0; k--) {
-      w[k] = m[k] * suffix;
-      suffix *= (1 - m[k]);
+    let wLower;
+    if (sum) {
+      let total = 0;
+      for (let k = 0; k < 8; k++) total += m[k];
+      const scale = 1 / Math.max(total, 1);
+      for (let k = 0; k < 8; k++) w[k] = m[k] * scale;
+      wLower = clamp01(1 - total);
+    } else {
+      for (let k = 7; k >= 0; k--) {
+        w[k] = m[k] * suffix;
+        suffix *= (1 - m[k]);
+      }
+      wLower = suffix;
     }
-    const wLower = suffix;
     bestW = wLower; bestSlot = 0;
     for (let k = 0; k < 8; k++) {
       if (w[k] > bestW) { bestW = w[k]; bestSlot = k + 1; }

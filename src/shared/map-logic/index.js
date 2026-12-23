@@ -9,7 +9,7 @@ export { useMapInfo } from './useMapInfo';
 export { useScmapPreview } from './useScmapPreview';
 export { loadImageChannel, sampleChannel } from './imageChannels';
 export { useTerrainData, createTerrainSampler } from './terrainSampler';
-export { STRATUM_SLOTS, shaderUsesHalfRange, computeDominantStratum, buildTerrainTypeBytes } from './terrainTypeLogic';
+export { STRATUM_SLOTS, shaderUsesHalfRange, terrainBlendModel, guessTerrainType, splatFactor, computeDominantStratum, buildTerrainTypeBytes } from './terrainTypeLogic';
 export {
   SYMMETRY_MODES, SYMMETRY_MODE_OPTIONS, symmetryModeById, symmetryBasis,
   mirrorPoint, mirrorBox, compareGrid, heightmapView, pairEntities,

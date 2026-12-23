@@ -56,7 +56,9 @@ export default function TerrainTypeLayers({
   maskLow, maskHigh, maskSize, albedoThumbs,
   ignoredStrata = [], onToggleIgnore,
   threshold, onThreshold, slotThreshold = {}, onSlotThreshold, halfRange, onHalfRange,
+  onAutoAssign, blendModel, shaderPath, blurriness,
 }) {
+  const blur = Number.isFinite(blurriness) && blurriness > 0 ? blurriness : 0.06;
   const pct = (n) => `${(100 * n).toFixed(1)}%`;
   // stratum index (0..7) for a slot; null for the Lower base.
   const stratumOf = (sl) => (sl.mask === 'low' ? sl.ch : sl.mask === 'high' ? sl.ch + 4 : null);
@@ -67,6 +69,17 @@ export default function TerrainTypeLayers({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Blend</div>
         <div className="ctrl-content">
+          {blendModel && (
+            <div className="tt-model">
+              {shaderPath || 'Unknown shader'}: {blendModel.sum
+                ? 'weighted blend, each layer by its share of the masks'
+                : blendModel.splat
+                ? `splat blend, edge width ${blur.toFixed(2)} (the map's blurriness, SpecularColor.r)`
+                : 'plain lerp blend'}
+              {' · '}{blendModel.strata === 7 ? 'Strata 0–6 are ground; Stratum 7 is not drawn as ground' : 'all 8 strata are ground'}
+              {blendModel.known ? '' : ' · shader not recognised, TTerrainXP assumed'}
+            </div>
+          )}
           {/* .ctrl-toggle-row is the system's on/off control (primitives §5c) —
               a pole on a track, not a native checkbox square. */}
           <button
@@ -94,6 +107,14 @@ export default function TerrainTypeLayers({
       {/* ── Layers ── */}
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Layers → Terrain Type</div>
+        {onAutoAssign && (
+          <div className="tt-autoassign">
+            <button type="button" className="ctrl-btn-meta" onClick={onAutoAssign}
+              title="Give every layer without a terrain type one from its texture's name (dirt → Dirt, sand → Sand, snow → Snowy, …); assigned and excluded layers keep theirs">
+              Auto-assign from texture names
+            </button>
+          </div>
+        )}
         <div className="ctrl-content tt-slots">
           {slots.map((sl) => {
             const tex  = textures[sl.texIndex];

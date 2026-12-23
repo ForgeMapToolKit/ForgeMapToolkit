@@ -116,14 +116,18 @@ function SectionBlend() {
           The engine blends strata as an ordered chain — a later stratum with a
           high mask overdraws earlier ones. The tool computes the true visible
           share of each layer from that chain and picks the largest. This is
-          exact for the common TTerrain / TTerrainXP shaders.
+          the model of TTerrain, TTerrainXP and Terrain0xx/1xx; the later shaders differ as below.
         </p>
       </Block>
-      <Block title="halfRange & Height-Splat">
+      <Block title="The map's shader">
         <KV rows={[
-          ['Sharp remap', 'Most shaders read the masks through a sharpening remap. The toggle is auto-set from the map\'s shader; flip it only if the segmentation clearly reads too soft or too hard.'],
+          ['Sharp remap', 'saturate(2m − 1) on the masks. Set from the map\'s shader as terrain.fx does: on for TTerrainXP and the x5x techniques (Terrain050, 150, 250, …), off for TTerrain, the x0x techniques and Terrain4xx. Flip it only if the result clearly reads too soft or too hard.'],
+          ['Blurriness',  'Terrain2xx and Terrain301 blend with splatLerp(): a layer takes over where its mask passes one half, over an edge as wide as the map\'s blurriness (SpecularColor.r, set under Lighting). A cell is judged at the layer\'s mean height, since terrainType is coarser than the texture detail.'],
+          ['Terrain4xx',  'Blends by weight, not in order: each layer counts by its share of all masks, the base by what is left. The heaviest layer wins the cell.'],
+          ['Stratum 7',   'FAF\'s TerrainNMM shaders draw Strata 0–6 as ground; Stratum 7\'s mask is roughness or a map-wide layer there, so it is left out. The original TTerrain shaders draw all eight.'],
+          ['Upper',       'The upper (macro) texture is drawn over everything by its own alpha. It colours the ground but is no ground of its own, so it never decides a cell.'],
           ['Threshold',   'Below the threshold a cell is left as Default — this keeps blurry transition bands from being typed.'],
-          ['Height-splat', 'Terrain1xx/2xx shaders add a texture-height term. Because terrainType is coarser than the tiling, the mask-based result is still the correct expected label; only the exact boundary shifts.'],
+          ['Auto-assign', 'Gives every layer without a type one from its texture\'s name: dirt → Dirt, sand → Sand, grass → Vegetation, rock → Rocky, snow → Snowy, lava → Lava rock; the env folder picks the variant (desert dirt is beige). Assigned and excluded layers keep theirs.'],
         ]} />
       </Block>
     </Section>

@@ -14,7 +14,7 @@ import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { MapPreview, Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import {
   finalizeMapName, usePersistentState, useMapInfo, useScmapPreview,
-  STRATUM_SLOTS, shaderUsesHalfRange, computeDominantStratum, buildTerrainTypeBytes,
+  STRATUM_SLOTS, shaderUsesHalfRange, terrainBlendModel, guessTerrainType, computeDominantStratum, buildTerrainTypeBytes,
 } from '../../../shared/map-logic';
 import { TerrainTypeHelp, TerrainTypeHelpButton } from './Help.jsx';
 import TERRAIN_TYPES from './terrainTypes.json';
@@ -159,7 +159,11 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   const dominance = useMemo(() => {
     if (!strata) return null;
     const [w, h] = strata.size;
-    const d = computeDominantStratum(strata.maskLow, strata.maskHigh, w, { halfRange, ignoreStrata: ignoredStrata });
+    const model = terrainBlendModel(strata.shaderPath);
+    const blur = Number.isFinite(strata.blurriness) && strata.blurriness > 0 ? strata.blurriness : 0.06;
+    const d = computeDominantStratum(strata.maskLow, strata.maskHigh, w, {
+      halfRange, ignoreStrata: ignoredStrata, splat: model.splat, blurriness: blur, strata: model.strata, sum: model.sum,
+    });
     const counts = new Array(9).fill(0);
     for (let i = 0; i < d.slot.length; i++) counts[d.slot[i]]++;
     return { ...d, counts, total: d.slot.length, w, h };
@@ -241,6 +245,20 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   }, [layerCanvas, previewImage]);
 
   const setSlot = (slot, value) => setSlotToId({ ...slotToId, [slot]: value });
+  // Fill every layer that has no terrain type yet from its texture's name;
+  // a layer already assigned, or excluded from the blend, keeps its choice.
+  const autoAssign = () => {
+    const tex = strata?.textures || [];
+    const next = { ...slotToId };
+    for (const sl of STRATUM_SLOTS) {
+      const stratumIdx = sl.mask === 'low' ? sl.ch : sl.mask === 'high' ? sl.ch + 4 : null;
+      if (stratumIdx != null && ignoredStrata.includes(stratumIdx)) continue;
+      if (Number(next[sl.slot]) > 0) continue;
+      const id = guessTerrainType(tex[sl.texIndex]?.path);
+      if (id > 0) next[sl.slot] = id;
+    }
+    setSlotToId(next);
+  };
   const toggleIgnore = (stratumIdx) => setIgnoredStrata(
     ignoredStrata.includes(stratumIdx)
       ? ignoredStrata.filter(k => k !== stratumIdx)
@@ -327,6 +345,9 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
         threshold={threshold} onThreshold={setThreshold}
         slotThreshold={slotThreshold} onSlotThreshold={setLayerThreshold}
         halfRange={halfRange} onHalfRange={setHalfRange}
+        onAutoAssign={autoAssign}
+        blendModel={strata ? terrainBlendModel(strata.shaderPath) : null}
+        shaderPath={strata?.shaderPath || ''} blurriness={strata?.blurriness}
       />
     ),
     output: (
