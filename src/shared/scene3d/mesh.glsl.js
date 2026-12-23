@@ -103,16 +103,24 @@ export function teamTintedAlbedo(texture, spec, shaderName) {
       } else {
         const sx = Math.min(spec.width - 1, Math.floor(x * spec.width / width));
         const j = (sy * spec.width + sx) * 4;
-        const r = spec.data[j] / 255, sa = spec.data[j + 3] / 255;
+        const r = spec.data[j] / 255, g = spec.data[j + 1] / 255, sa = spec.data[j + 3] / 255;
         if (tech.mode === 'UNIT_UEF') {
           const team = Math.min(Math.pow(sa * 1.1, 0.6), 1);
           const metal = Math.max(1 - team * 2.2, 0);
           c = a.map((v, k) => mix(mix(v, v * 1.9, metal), tc[k], team));
         } else if (tech.mode === 'UNIT_INSECT') {
-          c = a.map((v, k) => mix(v + r * 0.1, tc[k], sa));
+          // PBR_Cybran: metal parts are brightened 2.3 times, capped at 0.9
+          const metal = clamp01(r + clamp01(g - 0.1) * 0.87 - sa * 2.2);
+          const boost = Math.pow(metal, 2.5);
+          c = a.map((v, k) => mix(Math.min(mix(v + r * 0.1, (v + r * 0.1) * 2.3, boost), 0.9), tc[k], sa));
         } else {
+          // PBR_Aeon: the dark albedo turns silver through pow(albedo, 1 - metallic * 0.95)
           const team = clamp01(sa * 2.5);
-          c = a.map((v, k) => mix(v * (r + 0.3) * 1.25, tc[k], team));
+          let metal = r < 0.4
+            ? clamp01((r - 0.2267) / (0.3643 - 0.2267))
+            : Math.min(Math.max(1 - (r - 0.4129) / (0.5384 - 0.4129), 0.3), 1);
+          metal = clamp01(metal - team);
+          c = a.map((v, k) => mix(Math.pow(v * (r + 0.3) * 1.25, 1 - metal * 0.95), tc[k], team));
         }
       }
       for (let k = 0; k < 3; k++) out[i + k] = Math.round(clamp01(c[k]) * 255);

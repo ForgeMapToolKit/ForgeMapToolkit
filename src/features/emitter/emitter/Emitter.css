@@ -32,9 +32,7 @@
 .emitter-tab .section-content,
 .emitter-tab .ec-legend-cards,
 .emitter-tab .preview-panel-body { scrollbar-width: none; }
-.emitter-tab .section-content::-webkit-scrollbar,
-.emitter-tab .ec-legend-cards::-webkit-scrollbar,
-.emitter-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 
 /* ── 2. Area-mask preview ─────────────────────────────────────────────
    Upload affordance itself is the shared DropSlot (EntityPanel.css);

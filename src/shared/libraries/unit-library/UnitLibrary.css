@@ -20,7 +20,7 @@
   z-index: 2000;
   display: flex;
   overflow: hidden;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-display);
   animation: ul-fadein 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -71,9 +71,9 @@
 }
 
 .ul-sidebar-title {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--ink-45);
@@ -87,9 +87,6 @@
   padding: 8px 0 12px;
 }
 
-.ul-faction-list::-webkit-scrollbar { width: 2px; }
-.ul-faction-list::-webkit-scrollbar-track { background: transparent; }
-.ul-faction-list::-webkit-scrollbar-thumb { background: var(--line-medium); border-radius: 2px; }
 
 .ul-faction-sep {
   height: 1px;
@@ -151,6 +148,7 @@
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
+.ul-faction-logo-none { display: block; }
 
 .ul-faction-info {
   display: flex; align-items: baseline; justify-content: space-between;
@@ -158,8 +156,8 @@
 }
 
 .ul-faction-name {
-  font-size: 0.83rem;
-  font-weight: 500;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -168,7 +166,7 @@
 }
 
 .ul-faction-count {
-  font-size: 0.6rem;
+  font-size: var(--text-xs);
   color: var(--ink-15);
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
@@ -179,7 +177,7 @@
 .ul-faction-item.active .ul-faction-name {
   color: var(--fc, var(--ink-100));
   text-shadow: 0 0 18px var(--fg, var(--ink-25));
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 .ul-faction-item.active .ul-faction-count {
@@ -238,9 +236,9 @@
 }
 
 .ul-header-name {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.45rem;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--fc, var(--ink-100));
@@ -257,9 +255,9 @@
   border: 1px solid var(--ink-09);
   color: var(--ink-38);
   padding: 6px 14px;
-  font-family: 'Poppins', sans-serif;
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semi);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
@@ -310,10 +308,6 @@
   overflow-y: auto;
 }
 
-.ul-content::-webkit-scrollbar { width: 3px; }
-.ul-content::-webkit-scrollbar-track { background: transparent; }
-.ul-content::-webkit-scrollbar-thumb { background: var(--line-faint); border-radius: 3px; }
-.ul-content::-webkit-scrollbar-thumb:hover { background: var(--ink-12); }
 
 /* ── Faction View wrapper ─────────────────────────────────────────────────── */
 .ul-faction-view {
@@ -339,9 +333,9 @@
 }
 
 .ul-subcat-label {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--ac, var(--ink-45));
@@ -364,10 +358,10 @@
 }
 
 .ul-subcat-count {
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   color: var(--ink-18);
   font-variant-numeric: tabular-nums;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 
 /* ── Unit Grid — 6 columns ────────────────────────────────────────────────── */
@@ -447,11 +441,11 @@
 }
 
 .ul-unit-preview-fallback span {
-  font-size: 0.52rem;
-  font-weight: 700;
+  font-size: var(--text-3xs);
+  font-weight: var(--weight-bold);
   color: var(--ink-14);
   letter-spacing: 0.04em;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
 }
 
 .ul-unit-info {
@@ -460,8 +454,8 @@
 }
 
 .ul-unit-name {
-  font-size: 0.77rem;
-  font-weight: 500;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
   color: var(--ink-72);
   white-space: nowrap;
   overflow: hidden;
@@ -471,18 +465,18 @@
 }
 
 .ul-unit-id {
-  font-size: 0.6rem;
-  font-family: 'Courier New', monospace;
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
   color: var(--ink-18);
   letter-spacing: 0.04em;
 }
 
 .ul-unit-faction-tag {
-  font-size: 0.58rem;
+  font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-top: 1px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   color: var(--ink-22);
 }
 
@@ -507,7 +501,7 @@
 }
 
 .ul-empty p {
-  font-size: 0.88rem;
+  font-size: var(--text-lg);
   line-height: 1.7;
   max-width: 360px;
   color: var(--ink-25);

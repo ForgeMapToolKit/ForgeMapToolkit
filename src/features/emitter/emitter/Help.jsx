@@ -204,8 +204,7 @@ function SectionCanvas() {
       <Block title="Map Preview">
         <p>
           The preview is read from the <Tag>.scmap</Tag> as soon as a valid Map
-          Name is set. <Tag>Upload Preview</Tag> / <Tag>Replace Preview</Tag> loads
-          any image instead — reference only, it never affects coordinates or output.
+          Name is set. It is reference only and never affects coordinates or output.
         </p>
       </Block>
 

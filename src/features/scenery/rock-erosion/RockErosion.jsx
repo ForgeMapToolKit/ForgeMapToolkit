@@ -89,7 +89,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('re_mapSize', v),
   });
-  const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
+  const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
   // Real terrain elevation — same source as TreeMap. Markers get placed at
@@ -143,8 +143,6 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const canvasRef = useRef(null);
   const canvasContainerRef = useRef(null);
   const mirrorModeRef = useRef(null);
-  const fileInputRef = useRef(null);
-
   // Starts, mass points and the map's own props, kept clear of rocks.
   const [keepAway, setKeepAway] = usePersistentState(s, 're_keepAway', KEEP_AWAY_DEFAULTS, onSharedChange);
   const exclusions = useKeepAwayZones({ mapName, mapsFolderPath, settings, options: keepAway });
@@ -297,20 +295,6 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   };
 
   // ─── IMAGE UPLOAD (map preview) ──────────────────────────────────────────────
-
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const imageData = event.target?.result;
-      if (typeof imageData === 'string') {
-        localStorage.setItem('shared_preview_image', imageData);
-        setPreviewImageData(imageData);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
 
   // ─── CANVAS DRAW ─────────────────────────────────────────────────────────────
   // Background/grid/mirror-lines reuse the shared renderer; the rock markers
@@ -556,10 +540,6 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     <MapPreview
       render3d={render3d}
       previewLoading={previewLoading}
-      previewImageData={previewImageData}
-      onUploadClick={() => fileInputRef.current?.click()}
-      fileInputRef={fileInputRef}
-      onImageUpload={handleImageUpload}
       controls={<>
         <Dropdown options={overlayOptions} value={overlay} onChange={setOverlay} ariaLabel="Map overlay" />
         <MirrorDropdown value={mirrorMode} onChange={setMirrorMode} triggerRef={mirrorModeRef} />

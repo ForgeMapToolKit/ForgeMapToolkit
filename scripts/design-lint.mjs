@@ -25,13 +25,16 @@
  *             it. Checked: a map-name <input> outside MapNameField, a "Metadata"
  *             disclosure outside it, role="switch" outside Switch, a library
  *             opener that is not the §5 .ctrl-btn-library.
+ *   FONT      a font named by hand (Poppins, a monospace stack, ...) instead of
+ *             var(--font-display) or var(--font-mono). A literal family keeps
+ *             the old typeface alive in one corner after the tokens moved on.
  *
  * Usage:
  *   node scripts/design-lint.mjs               # whole app, summary + findings
  *   node scripts/design-lint.mjs WaveNormals   # one tab (path substring filter)
  *   node scripts/design-lint.mjs --json        # machine-readable
  *
- * Exit code is 1 if any ORPHAN, FOREIGN or SHARED finding exists — those are
+ * Exit code is 1 if any ORPHAN, FOREIGN, SHARED or FONT finding exists — those are
  * unambiguous defects. BOXED and LITERAL are reported but do not fail the run, because both
  * have sanctioned exceptions (§5 functional boxes, §7 data color).
  */
@@ -272,6 +275,25 @@ for (const f of files) {
   }
 }
 
+// FONT: every font-family / fontFamily goes through the two font tokens.
+// tokens*.css defines them; `inherit` and a tab's own alias of a token
+// (--gs-font: var(--font-display)) are fine.
+const fonts = [];
+for (const f of files) {
+  const file = rel(f);
+  if (/tokens(-light)?\.css$/.test(file)) continue;
+  const text = readFileSync(f, 'utf8');
+  const re = f.endsWith('.css')
+    ? /font-family\s*:\s*([^;}{]+)/g
+    : /fontFamily\s*[:=]\s*\{?\s*(['"`][^'"`]*['"`])/g;
+  for (const m of text.matchAll(re)) {
+    const v = m[1].trim().replace(/^['"`]|['"`]$/g, '');
+    if (/^var\(--(font-display|font-mono|gs-font|gs-mono)\)/.test(v) || v === 'inherit') continue;
+    const line = text.slice(0, m.index).split('\n').length;
+    fonts.push({ file, line, hit: m[0].replace(/\s+/g, ' ').slice(0, 90) });
+  }
+}
+
 // The filter may name a tab the old way (WaveNormals) or by its folder (wave-normals).
 const kebabFilter = filter && filter.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
 const pass = f => !filter || f.includes(filter) || f.includes(kebabFilter);
@@ -281,6 +303,7 @@ const F = {
   boxed:   boxed.filter(b => pass(b.file)),
   literals: [...literals].filter(([f]) => pass(f)).sort((a, b) => b[1] - a[1]),
   shared:  shared.filter(x => pass(x.file)),
+  fonts:   fonts.filter(x => pass(x.file)),
 };
 
 if (asJson) {
@@ -319,11 +342,15 @@ if (asJson) {
   }
   if (!F.shared.length) console.log('  none');
 
+  head(`FONT — a typeface named by hand instead of --font-display / --font-mono (${F.fonts.length})`);
+  for (const x of F.fonts) console.log(`  ${x.file}:${x.line}  ${x.hit}`);
+  if (!F.fonts.length) console.log('  none');
+
   head(`LITERAL — hex / rgba() counts per stylesheet (top 15)`);
   for (const [f, n] of F.literals.slice(0, 15)) console.log(`  ${String(n).padStart(4)}  ${f}`);
   if (!F.literals.length) console.log('  none');
 
-  console.log(`\n\x1b[1mSummary\x1b[0m  orphan ${F.orphans.length} · foreign ${F.foreign.length} · boxed ${F.boxed.length} · shared ${F.shared.length} · files with literals ${F.literals.length}`);
+  console.log(`\n\x1b[1mSummary\x1b[0m  orphan ${F.orphans.length} · foreign ${F.foreign.length} · boxed ${F.boxed.length} · shared ${F.shared.length} · font ${F.fonts.length} · files with literals ${F.literals.length}`);
 }
 
-process.exit(F.orphans.length || F.foreign.length || F.shared.length ? 1 : 0);
+process.exit(F.orphans.length || F.foreign.length || F.shared.length || F.fonts.length ? 1 : 0);

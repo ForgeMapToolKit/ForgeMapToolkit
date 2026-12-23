@@ -89,10 +89,8 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
 
   const canvasRef    = useRef(null);
   const containerRef = useRef(null);
-  const fileInputRef = useRef(null);
-
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath, settings, onMapSize: v => onSharedChange('bc_mapSize', v) });
-  const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
+  const { previewImage, previewImageData, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
   // MapPreview supplies the canvas well but never draws — the host owns the
@@ -319,13 +317,32 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     });
     saveUserPresets([...userPresets, captured]);
     await api().invoke('clipboard-write-text', { text: presetToSource(captured) }).catch(() => {});
-    await luxuryAlert({
-      title:   'Preset Saved',
-      message: `"${captured.label}" is now one of your own presets in the list. `
-             + 'It is also on the clipboard as JSON, to share it or add it to biomePresets.js.',
-      type: 'success',
-    });
-  }, [biome, roleBySlot, mapName, userPresets, saveUserPresets]);
+    setPresetId(captured.id);
+    await luxuryAlert({ title: 'Preset Saved', message: `"${captured.label}" is in the preset list. Its JSON is on the clipboard.`, type: 'success' });
+  }, [biome, roleBySlot, mapName, userPresets, saveUserPresets, setPresetId]);
+  // ── Save what is set up now as an own preset ─────────────────────────────
+  // The selected preset, with every texture picked by hand in the layer browser
+  // written under its layer's role (one variant per layer of that role, in slot
+  // order, like Capture writes them).
+  const saveOwnPreset = useCallback((name) => {
+    if (!preset) return;
+    const label = String(name || '').trim() || `${preset.label} (own)`;
+    const textures = { ...(preset.textures || {}) };
+    const roles = new Set(textureRows.filter((r) => r.custom && r.role && r.role !== 'none').map((r) => r.role));
+    for (const role of roles) {
+      const variants = textureRows
+        .filter((r) => r.role === role && r.toAlbedo)
+        .map((r) => (r.toNormal ? { albedo: r.toAlbedo, normal: r.toNormal } : { albedo: r.toAlbedo }));
+      if (variants.length) textures[role] = variants.length === 1 ? variants[0] : variants;
+    }
+    const { own: _own, cov: _cov, ...rest } = preset;
+    const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'preset';
+    const made = { ...JSON.parse(JSON.stringify(rest)), id: `own-${slug}-${Date.now().toString(36)}`, label, blurb: `Made from ${preset.label}.`, textures };
+    saveUserPresets([...userPresets, made]);
+    setPresetId(made.id);
+    setTextureBySlot({});
+  }, [preset, textureRows, userPresets, saveUserPresets, setPresetId, setTextureBySlot]);
+
   const deleteUserPreset = useCallback(async (id) => {
     const p = userPresets.find((x) => x.id === id);
     if (!p) return;
@@ -343,6 +360,9 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     setTextureBySlot(next);
   };
   const resetRoles = () => setRoleBySlot(guessRoles(biome));
+
+  const mapsRoot = (mapsFolderPath || settings?.mapsFolder || '').trim();
+  const mapFolder = mapsRoot && mapName ? `${mapsRoot}\\${finalizeMapName(mapName)}` : '';
 
   // ── Sections ──────────────────────────────────────────────────────────────
   const changedLayers = textureRows.filter(r => r.changed).length;
@@ -366,6 +386,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     biome: (
       <BiomeSelection
         presets={presetCards} presetId={presetId} onSelect={setPresetId} onDeletePreset={deleteUserPreset}
+        onSaveOwn={saveOwnPreset} ownPicks={textureRows.filter((r) => r.custom).length}
         coverage={coverage} problems={problems}
         channels={channels} onChannel={setChannel}
         skyboxUnavailable={skyboxUnavailable}
@@ -378,6 +399,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
         rows={textureRows} onSetRole={setRole} onResetRoles={resetRoles}
         layerTextures={layerTextures} onSetTexture={setTexture}
         thumbs={thumbs} toThumbs={toThumbs}
+        mapFolderPath={mapFolder}
         hasBiome={!!biome} presetLabel={preset?.label}
       />
     ),
@@ -400,16 +422,6 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     ),
   };
 
-  // ── Aside: the map itself, so identity stays visible (UI contract §6) ──────
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => { if (typeof ev.target?.result === 'string') setPreviewImageData(ev.target.result); };
-    reader.readAsDataURL(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
   // Legend = the queued layer changes, coloured by role (data colour, §7 Role 2).
   const legendRows = textureRows
     .filter(r => r.changed)
@@ -425,9 +437,6 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     <MapPreview
       render3d={render3d}
       previewLoading={previewLoading}
-      previewImageData={previewImageData}
-      fileInputRef={fileInputRef}
-      onImageUpload={handleImageUpload}
       subtitle="Current Map"
       canvasRef={canvasRef}
       containerRef={containerRef}

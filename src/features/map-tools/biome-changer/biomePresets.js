@@ -106,9 +106,10 @@ export const BIOME_PRESETS = [
         { albedo: '/env/evergreen2/layers/evgrass010a_albedo.dds', scale: 15, normal: '/env/evergreen2/layers/eg_snow_normal.dds', normalScale: 10 },
       ],
       macro:  { albedo: '/env/evergreen/layers/macrotexture000_albedo.dds', scale: 128 },
-      // cliff and snow deliberately absent — the source map has neither, so those
-      // layers stay as they are on any map that does. Fill them when you find a
-      // tropical cliff/snow pair you like.
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      cliff: { albedo: '/env/tropical/layers/trrock006_albedo.dds', scale: 10, normal: '/env/tropical/layers/trrock006_normal.dds', normalScale: 10 },
+      snow:  { albedo: '/env/tropical/layers/drysand001_albedo.dds', scale: 6, normal: '/env/tropical/layers/drysand001_normals.dds', normalScale: 6 },
     },
 
     water: {
@@ -204,6 +205,11 @@ export const BIOME_PRESETS = [
       rock: { albedo: '/env/evergreen2/layers/evrock006c_albedo.dds', scale: 10, normal: '/env/evergreen2/layers/eg_rock_normal.dds', normalScale: 8 },
       sand: { albedo: '/env/desert/layers/des_rock03_albedo.dds', scale: 6, normal: '/env/paradise/layers/sand000_normals.dds', normalScale: 6 },
       macro: { albedo: '/env/evergreen/layers/macrotexture001_albedo.dds', scale: 8.75 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      cliff:  { albedo: '/env/evergreen2/layers/evrock007_albedo.dds', scale: 12, normal: '/env/evergreen2/layers/evrock007_normal.dds', normalScale: 12 },
+      snow:   { albedo: '/env/evergreen/layers/snow001_albedo.dds', scale: 6, normal: '/env/evergreen/layers/snow001_normals.dds', normalScale: 6 },
+      accent: { albedo: '/env/evergreen2/layers/evhostas001_albedo.dds', scale: 6, normal: '/env/evergreen2/layers/eg_grass002_normal.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [0.2, 0.55, 0.8],
@@ -282,6 +288,14 @@ export const BIOME_PRESETS = [
       ],
       macro: { albedo: '/env/evergreen/layers/macrotexture000_albedo.dds', scale: 128 },
       base: { albedo: '/env/desert/layers/des_sandmed02_albedo.dds', scale: 10, normal: '/env/desert/layers/des_sandlight_normal.dds', normalScale: 4 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      grass:  { albedo: '/env/desert/layers/des_sandlight_albedo.dds', scale: 6, normal: '/env/desert/layers/des_sandlight_normal.dds', normalScale: 6 },
+      dirt:   { albedo: '/env/desert/layers/des_sanddark_albedo.dds', scale: 6, normal: '/env/desert/layers/des_sanddark_normal.dds', normalScale: 6 },
+      gravel: { albedo: '/env/desert/layers/des_gravel_albedo.dds', scale: 6, normal: '/env/desert/layers/des_gravel_normal.dds', normalScale: 6 },
+      cliff:  { albedo: '/env/desert/layers/des_rock03_albedo.dds', scale: 8, normal: '/env/desert/layers/des_rock03a_normal.dds', normalScale: 8 },
+      snow:   { albedo: '/env/desert/layers/des_sandlight_albedo.dds', scale: 4, normal: '/env/desert/layers/des_sandlight_normal.dds', normalScale: 4 },
+      accent: { albedo: '/env/desert/layers/des_sandwet_albedo.dds', scale: 6, normal: '/env/desert/layers/des_sandwet_normal.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [0, 0.7, 1.5],
@@ -364,6 +378,12 @@ export const BIOME_PRESETS = [
       ],
       macro: { albedo: '/env/evergreen/layers/macrotexture000_albedo.dds', scale: 128 },
       base: { albedo: '/env/paradise/layers/sandmed_albedo.dds', scale: 4, normal: '/env/paradise/layers/sandmed_normals.dds', normalScale: 4 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      gravel: { albedo: '/env/evergreen2/layers/eg_gravel002_albedo.dds', scale: 6, normal: '/env/evergreen2/layers/eg_gravel_normal.dds', normalScale: 6 },
+      cliff:  { albedo: '/env/paradise/layers/rock001_albedo.dds', scale: 10, normal: '/env/paradise/layers/rock001_normals.dds', normalScale: 10 },
+      snow:   { albedo: '/env/paradise/layers/snow001_albedo.dds', scale: 6, normal: '/env/paradise/layers/snow001_normals.dds', normalScale: 6 },
+      accent: { albedo: '/env/paradise/layers/grassjung_albedo.dds', scale: 6, normal: '/env/paradise/layers/grass000_normals.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [1.33, 1.16, 1.89],
@@ -442,6 +462,11 @@ export const BIOME_PRESETS = [
       grass: { albedo: '/env/evergreen2/layers/evgrass007_albedo.dds', scale: 6, normal: '/env/evergreen2/layers/eg_rock_normal.dds', normalScale: 6 },
       macro: { albedo: '/env/common/layers/none_albedo.dds', scale: 73 },
       base: { albedo: '/env/tundra/layers/tund_sandlight2_albedo.dds', scale: 11, normal: '/env/tundra/layers/tund_sandlight2_normal.dds', normalScale: 8 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      gravel: { albedo: '/env/tundra/layers/tund_gravil_albedo.dds', scale: 6, normal: '/env/tundra/layers/tund_rock02_normal.dds', normalScale: 6 },
+      cliff:  { albedo: '/env/tundra/layers/tund_rock02_albedo.dds', scale: 10, normal: '/env/tundra/layers/tund_rock02_normal.dds', normalScale: 10 },
+      accent: { albedo: '/env/tundra/layers/tund_icerock_albedo.dds', scale: 8, normal: '/env/tundra/layers/tund_ice003_normal.dds', normalScale: 8 },
     },
     water: {
       surfaceColor: [0.51, 0.51, 0.77],
@@ -514,6 +539,15 @@ export const BIOME_PRESETS = [
       ],
       macro: { albedo: '/env/tundra/layers/macroice_albedo.dds', scale: 48.5 },
       base: { albedo: '/env/tundra/layers/tund_snow_albedo.dds', scale: 4, normal: '/env/tundra/layers/tund_snow03_normal.dds', normalScale: 8 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      grass:  { albedo: '/env/tundra/layers/tund_snow_albedo.dds', scale: 4, normal: '/env/tundra/layers/tund_snow02_normal.dds', normalScale: 4 },
+      dirt:   { albedo: '/env/tundra/layers/tund_melt001_albedo.dds', scale: 6, normal: '/env/tundra/layers/tund_sandmed_normal.dds', normalScale: 6 },
+      sand:   { albedo: '/env/tundra/layers/tund_sandlight2_albedo.dds', scale: 6, normal: '/env/tundra/layers/tund_sandlight2_normal.dds', normalScale: 6 },
+      gravel: { albedo: '/env/tundra/layers/tund_gravil_albedo.dds', scale: 6, normal: '/env/tundra/layers/tund_rock02_normal.dds', normalScale: 6 },
+      rock:   { albedo: '/env/tundra/layers/tund_icerock_albedo.dds', scale: 8, normal: '/env/tundra/layers/tund_rock_normal.dds', normalScale: 8 },
+      cliff:  { albedo: '/env/tundra/layers/tund_rock02_albedo.dds', scale: 10, normal: '/env/tundra/layers/tund_rock02_normal.dds', normalScale: 10 },
+      accent: { albedo: '/env/tundra/layers/tund_ice002_albedo.dds', scale: 6, normal: '/env/tundra/layers/tund_ice003_normal.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [0, 0.7, 1.5],
@@ -595,6 +629,12 @@ export const BIOME_PRESETS = [
       ],
       macro: { albedo: '/env/evergreen/layers/macrotexture001_albedo.dds', scale: 8.75 },
       base: { albedo: '/env/evergreen2/layers/eg_gravel005_albedo.dds', scale: 10, normal: '/env/evergreen2/layers/eg_rock_normal.dds', normalScale: 4 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      sand:   { albedo: '/env/evergreen/layers/sandlight_albedo.dds', scale: 6, normal: '/env/evergreen/layers/sandlight_normals.dds', normalScale: 6 },
+      cliff:  { albedo: '/env/evergreen2/layers/evrock006c_albedo.dds', scale: 10, normal: '/env/evergreen2/layers/evrock006_normal.dds', normalScale: 10 },
+      snow:   { albedo: '/env/evergreen2/layers/eg_snow_albedo.dds', scale: 6, normal: '/env/evergreen2/layers/eg_snow_normal.dds', normalScale: 6 },
+      accent: { albedo: '/env/evergreen2/layers/evhostas001_albedo.dds', scale: 6, normal: '/env/evergreen2/layers/eg_grass001_normal.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [0, 0.7, 1.5],
@@ -671,6 +711,12 @@ export const BIOME_PRESETS = [
       accent: { albedo: '/env/lava/layers/lav_lava02_albedo.dds', scale: 9, normal: '/env/tropical/layers/trop_none_normal.dds', normalScale: 7 },
       macro: { albedo: '/env/evergreen/layers/macrotexture000_albedo.dds', scale: 128 },
       base: { albedo: '/env/lava/layers/lav_macrotexture000b_albedo.dds', scale: 4, normal: '/env/tropical/layers/trop_sand_normal.dds', normalScale: 4 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      grass:  { albedo: '/env/lava/layers/lav_cracked_albedo.dds', scale: 6, normal: '/env/lava/layers/lav_cracked02_normals.dds', normalScale: 6 },
+      gravel: { albedo: '/env/lava/layers/lav_gravel_albedo.dds', scale: 6, normal: '/env/lava/layers/lav_gravel_normals.dds', normalScale: 6 },
+      cliff:  { albedo: '/env/lava/layers/lav_rock04_albedo.dds', scale: 8, normal: '/env/lava/layers/lav_rock04_normals.dds', normalScale: 8 },
+      snow:   { albedo: '/env/lava/layers/lav_ribbon01_albedo.dds', scale: 6, normal: '/env/lava/layers/lav_ribbon_normals.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [0.72, 0.97, 1.16],
@@ -749,6 +795,12 @@ export const BIOME_PRESETS = [
       gravel: { albedo: '/env/Evergreen2/Layers/EG_Gravel002_albedo.DDS', scale: 8, normal: '/env/Tundra/Layers/Tund_sandLight_normal.dds', normalScale: 8 },
       macro: { albedo: '/env/Evergreen/layers/macrotexture000_albedo.dds', scale: 128 },
       base: { albedo: '/env/Swamp/layers/Sw_Mudder_01_albedo.dds', scale: 8, normal: '/env/Swamp/layers/Nun_normal.dds', normalScale: 0 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      sand:   { albedo: '/env/swamp/layers/sw_mudder_02_albedo.dds', scale: 6, normal: '/env/swamp/layers/sw_mudder_03_normals.dds', normalScale: 6 },
+      cliff:  { albedo: '/env/swamp/layers/sw_rocky_01_albedo.dds', scale: 8, normal: '/env/swamp/layers/sw_rocky_01_normals.dds', normalScale: 8 },
+      snow:   { albedo: '/env/swamp/layers/sw_sphagnum_01_albedo.dds', scale: 6, normal: '/env/swamp/layers/sw_sphagnum_02_normals.dds', normalScale: 6 },
+      accent: { albedo: '/env/swamp/layers/sw_ferns_01_albedo.dds', scale: 6, normal: '/env/swamp/layers/sw_grass_03_normals.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [0.5123, 0.6806, 0],
@@ -821,6 +873,13 @@ export const BIOME_PRESETS = [
       dirt: { albedo: '/env/red barrens/layers/rb_cracked02_albedo.dds', scale: 2, normal: '/env/red barrens/layers/rb_cracked02_normal.dds', normalScale: 2 },
       macro: { albedo: '/env/red barrens/layers/macrotexture001_albedo.dds', scale: 128 },
       base: { albedo: '/env/red barrens/layers/rb_sand_albedo.dds', scale: 4, normal: '/env/red barrens/layers/rb_sandwet_normal.dds', normalScale: 6.75 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      grass:  { albedo: '/env/red barrens/layers/rb_cracked_albedo.dds', scale: 4, normal: '/env/red barrens/layers/rb_cracked_normal.dds', normalScale: 4 },
+      gravel: { albedo: '/env/red barrens/layers/rb_gravel01_albedo.dds', scale: 4, normal: '/env/red barrens/layers/rb_rock_normal.dds', normalScale: 4 },
+      cliff:  { albedo: '/env/red barrens/layers/rb_rock09_albedo.dds', scale: 8, normal: '/env/red barrens/layers/rb_rock09_normal.dds', normalScale: 8 },
+      snow:   { albedo: '/env/red barrens/layers/rb_sandwet01_albedo.dds', scale: 4, normal: '/env/red barrens/layers/rb_sandwet_normal.dds', normalScale: 4 },
+      accent: { albedo: '/env/red barrens/layers/rb_rock03_albedo.dds', scale: 6, normal: '/env/red barrens/layers/rb_rock06_normal.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [0.44, 0.13, 0.04],
@@ -910,6 +969,13 @@ export const BIOME_PRESETS = [
       ],
       macro: { albedo: '/env/evergreen/layers/macrotexture000_albedo.dds', scale: 128 },
       base: { albedo: '/env/geothermal/layers/geo_dirt_01_albedo.dds', scale: 6, normal: '/env/desert/layers/des_rock_normal.dds', normalScale: 15.75 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      grass:  { albedo: '/env/geothermal/layers/geo_ashley_01_albedo.dds', scale: 6, normal: '/env/geothermal/layers/geo_lavadk_01_normals.dds', normalScale: 6 },
+      sand:   { albedo: '/env/geothermal/layers/geo_ashley_01_albedo.dds', scale: 4, normal: '/env/geothermal/layers/geo_lavadk_01_normals.dds', normalScale: 4 },
+      gravel: { albedo: '/env/geothermal/layers/geo_rock002_albedo.dds', scale: 6, normal: '/env/geothermal/layers/geo_lavadk_01_normals.dds', normalScale: 6 },
+      cliff:  { albedo: '/env/geothermal/layers/geo_rock002_albedo.dds', scale: 9, normal: '/env/geothermal/layers/geo_lavadk_01_normals.dds', normalScale: 9 },
+      snow:   { albedo: '/env/geothermal/layers/geo_lavalt_01_albedo.dds', scale: 6, normal: '/env/geothermal/layers/geo_lavadk_01_normals.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [1.03, 1.03, 0],
@@ -987,6 +1053,13 @@ export const BIOME_PRESETS = [
       ],
       macro: { albedo: '/env/evergreen/layers/macrotexture000_albedo.dds', scale: 128 },
       base: { albedo: '/env/crystalline/layers/crystalwerk01_albedo.dds', scale: 6, normal: '/env/crystalline/layers/cr_04_01_normal.dds', normalScale: 15 },
+      // Roles the source map did not have, from the same family, so every
+      // layer gets a texture of its own instead of a neighbour role's.
+      grass:  { albedo: '/env/crystalline/layers/cr_02_01_albedo.dds', scale: 6, normal: '/env/crystalline/layers/cr_02_01_normal.dds', normalScale: 6 },
+      dirt:   { albedo: '/env/crystalline/layers/cr_03_01_albedo.dds', scale: 6, normal: '/env/crystalline/layers/cr_03_01_normal.dds', normalScale: 6 },
+      gravel: { albedo: '/env/crystalline/layers/cr_05_01_albedo.dds', scale: 6, normal: '/env/crystalline/layers/cr_05_01_normal.dds', normalScale: 6 },
+      cliff:  { albedo: '/env/crystalline/layers/cr_rock004_albedo.dds', scale: 10, normal: '/env/crystalline/layers/cr_rock002b_normal.dds', normalScale: 10 },
+      snow:   { albedo: '/env/crystalline/layers/cr_08_01_albedo.dds', scale: 6, normal: '/env/crystalline/layers/cr_08_01_normal.dds', normalScale: 6 },
     },
     water: {
       surfaceColor: [0.29, 0.28, 0.81],

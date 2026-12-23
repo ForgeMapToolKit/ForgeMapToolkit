@@ -19,6 +19,20 @@ const CHANNEL_ROWS = [
   { key: 'deposition', label: 'Deposition / Sediment' },
 ];
 
+/* ── Fold — an in-card subsection that starts closed, its values in the head ── */
+
+function Fold({ title, summary, children, startOpen = false }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
+      <div className="trace-subsection" onClick={() => setOpen(o => !o)}>
+        {open ? '−' : '+'} {title}{summary ? <span className="re-fold-summary">{summary}</span> : null}
+      </div>
+      {open && <div className="trace-subsection-body">{children}</div>}
+    </div>
+  );
+}
+
 /* ── NumberField — one labelled number input inside a rule card ── */
 
 function NumberField({ label, value, placeholder, min = 0, max, title, onChange }) {
@@ -70,7 +84,7 @@ function ChannelPrefRow({ label, pref, hasChannel, onChange }) {
    starts open. */
 
 function RulePrefsBlock({ rule, hasChannel, onUpdatePref }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   // Only the channels in use are listed; "+ Channel" brings in the next one.
   const [added, setAdded] = useState([]);
   const inUse = (key) => rule.channelPrefs[key]?.mode !== 'ignore' || added.includes(key);
@@ -79,11 +93,11 @@ function RulePrefsBlock({ rule, hasChannel, onUpdatePref }) {
   return (
     <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
       <div className="trace-subsection" onClick={() => setOpen(o => !o)}>
-        {rule.style === 'rockfall' ? 'Landing Filter (Gaea masks)' : 'Channel Preferences'}
+        {open ? '−' : '+'} {rule.style === 'rockfall' ? 'Landing Filter' : 'Channel Preferences'}
+        <span className="re-fold-summary">{shown.length ? shown.map((r) => r.label).join(' · ') : 'no mask'}</span>
       </div>
       {open && (
         <div className="trace-subsection-body">
-          {shown.length === 0 && <div className="field-hint">No mask steers this rule yet.</div>}
           {shown.map(row => (
             <ChannelPrefRow
               key={row.key}
@@ -179,10 +193,16 @@ export default function RockErosionRules({
                     </div>
                   </div>
 
-                  {/* Template */}
+                  {/* Style: a template fills the rule, the style picks the placer */}
                   <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
-                    <div className="trace-subsection">Template</div>
-                    <div className="trace-subsection-body">
+                    <div className="trace-subsection">Style</div>
+                    <div className="re-density-grid trace-subsection-body">
+                      <Dropdown
+                        options={STYLE_OPTIONS}
+                        value={rule.style}
+                        onChange={(style) => updateRule(idx, 'style', style)}
+                        ariaLabel="Placement style"
+                      />
                       <Dropdown
                         options={TEMPLATE_OPTIONS}
                         value=""
@@ -192,10 +212,6 @@ export default function RockErosionRules({
                         }}
                         ariaLabel="Rule template"
                       />
-                    </div>
-                    <div className="field-hint" style={{ marginTop: 'var(--space-xs)' }}>
-                      Sets style, amounts and masks for a typical look; name, blueprints and everything below stay editable.
-                      {' '}{RULE_TEMPLATES.map((t) => `${t.label}: ${t.hint}`).join(' ')}
                     </div>
                   </div>
 
@@ -216,28 +232,9 @@ export default function RockErosionRules({
                     </div>
                   </div>
 
-                  {/* Style */}
-                  <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
-                    <div className="trace-subsection">Placement Style</div>
-                    <div className="trace-subsection-body">
-                      <Dropdown
-                        options={STYLE_OPTIONS}
-                        value={rule.style}
-                        onChange={(style) => updateRule(idx, 'style', style)}
-                        ariaLabel="Placement style"
-                      />
-                    </div>
-                    <div className="field-hint" style={{ marginTop: 'var(--space-xs)' }}>
-                      {rule.style === 'rockfall'
-                        ? 'Rocks break off the cliffs of the loaded map and roll out below them; big ones farther. Needs the .scmap.'
-                        : 'Rocks wherever the masks below allow, one per kept grid cell.'}
-                    </div>
-                  </div>
-
                   {rule.style === 'rockfall' && (
-                    <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
-                      <div className="trace-subsection">Rockfall</div>
-                      <div className="re-density-grid trace-subsection-body">
+                    <Fold title="Rockfall" summary={`${rule.count || 150} per side · cliff ${rule.cliffAngle ?? 35}° · runout ${rule.runout ?? 50}`}>
+                      <div className="re-density-grid">
                         <NumberField label="Rocks (per side)" value={rule.count} placeholder="150"
                           title="Rocks on one side of the map; the mirror adds the same number on the other"
                           onChange={(v) => updateRule(idx, 'count', v)} />
@@ -259,7 +256,7 @@ export default function RockErosionRules({
                           onChange={(v) => updateRule(idx, 'spacing', v)} />
                       </div>
                       </Advanced>
-                    </div>
+                    </Fold>
                   )}
 
                   {/* Channel Preferences */}
@@ -271,9 +268,8 @@ export default function RockErosionRules({
 
                   {/* Density / Diffusion */}
                   {rule.style === 'scatter' && (
-                  <div className="trace-subsection-block" onClick={e => e.stopPropagation()}>
-                    <div className="trace-subsection">Density &amp; Diffusion</div>
-                    <div className="re-density-grid trace-subsection-body">
+                  <Fold title="Density & Diffusion" summary={`density ${rule.density || 100} · diffusion ${rule.diffusion || 0}`}>
+                    <div className="re-density-grid">
                       <div className="ctrl-field">
                         <div className="ctrl-label">Density</div>
                         <input
@@ -304,7 +300,7 @@ export default function RockErosionRules({
                         onChange={(v) => updateRule(idx, 'spacing', v)} />
                     </div>
                     </Advanced>
-                  </div>
+                  </Fold>
                   )}
 
                 </>)}

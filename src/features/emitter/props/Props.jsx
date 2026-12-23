@@ -74,7 +74,7 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   const [selectedProp, setSelectedProp] = useState(0);
   // The point whose coordinates are being typed in: { entity, coord } or null.
   const [focusPoint, setFocusPoint] = useState(null);
-  const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
+  const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
   const [showColorPicker, setShowColorPicker] = useState(null);
   const [showBlueprintLibrary, setShowBlueprintLibrary] = useState(null);
@@ -83,7 +83,6 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   const [coordsOpen, setCoordsOpen] = useState({});
 
   const canvasRef = useRef(null);
-  const fileInputRef = useRef(null);
   const mirrorModeRef = useRef(null);
   const canvasContainerRef = useRef(null);
 
@@ -489,21 +488,6 @@ setProps([{
       setProps(newProps);
     }
   };
-const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const imageData = event.target?.result;
-        if (typeof imageData === 'string') {
-          localStorage.setItem('shared_preview_image', imageData);
-          setPreviewImageData(imageData);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   // ─── CANVAS DRAW ─────────────────────────────────────────────────────────
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1069,7 +1053,7 @@ TypeClass = ${instanceName}`;
             </p>
             <div className="props-import-list">
               {propsImportChunks.map((chunk, i) => (
-                <Switch key={i} value={chunk.active} onChange={(on) => setPropsImportChunks(prev => prev.map((c, j) => j === i ? { ...c, active: on } : c))} label={<span className="props-import-chunk">{chunk.name}</span>} sublabel={<>{(chunk.content.match(/path\s*=/g) || []).length} entries</>} />
+                <Switch key={i} value={chunk.active} onChange={(on) => setPropsImportChunks(prev => prev.map((c, j) => j === i ? { ...c, active: on } : c))} label={<span className="props-import-chunk">{chunk.name} · {(chunk.content.match(/path\s*=/g) || []).length} entries</span>} />
               ))}
             </div>
             <div className="ctrl-action-row props-import-actions">
@@ -1116,10 +1100,6 @@ TypeClass = ${instanceName}`;
             focusId={focusPoint ? markers.find((m) => m.propIdx === focusPoint.entity && m.coordIdx === focusPoint.coord)?.id : null}
             render3d={render3d}
             previewLoading={previewLoading}
-            previewImageData={previewImageData}
-            onUploadClick={() => fileInputRef.current?.click()}
-            fileInputRef={fileInputRef}
-            onImageUpload={handleImageUpload}
             controls={
               <MirrorDropdown value={mirrorMode} onChange={setMirrorMode} triggerRef={mirrorModeRef} />
             }

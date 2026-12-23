@@ -202,16 +202,11 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: var(--surface-scrollbar) transparent;
+
 }
 
-.nbp-left::-webkit-scrollbar {
-  width: 4px;
-}
-.nbp-left::-webkit-scrollbar-thumb {
-  background: var(--surface-scrollbar);
-  border-radius: 2px;
-}
+
+
 
 .nbp-slat-list {
   list-style: none;

@@ -64,7 +64,6 @@ export default function Assign3D({ render3d, toolbar, parsed, mapSize, assignmen
           onClose={() => setPopup(null)}
         />
       )}
-      <div className="amh-controls-hint">Click a marker → assign &nbsp;·&nbsp; Right-click → clear &nbsp;·&nbsp; Drag → orbit &nbsp;·&nbsp; Shift-drag → pan &nbsp;·&nbsp; Scroll → zoom</div>
     </div>
   );
 }

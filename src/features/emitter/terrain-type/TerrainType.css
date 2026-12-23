@@ -17,9 +17,6 @@
 .terraintype-tab .section-content,
 .terraintype-tab .ec-legend-cards,
 .terraintype-tab .preview-panel-body { scrollbar-width: none; }
-.terraintype-tab .section-content::-webkit-scrollbar,
-.terraintype-tab .ec-legend-cards::-webkit-scrollbar,
-.terraintype-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* ── meta / notes ── */
 .tt-meta {
@@ -51,122 +48,8 @@
 
 /* ── blend controls ── */
 /* Spacing only — .ctrl-toggle-row supplies the track/pole/label mechanic. */
-.tt-toggle { margin-bottom: var(--space-xs); }
-/* ── layer slots ── */
-.tt-slots { display: flex; flex-direction: column; gap: var(--space-sm); }
-
-/* §5 content container: a surface OR an edge, never a neutral pair. The slot
-   keeps its surface; the neutral frame is gone. */
-.tt-slot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-sm);
-  background: var(--ink-09);
-}
-/* Ignored layers drop the surface entirely — absence reads as "excluded"
-   without needing a dashed frame to say it. */
-.tt-slot--ignored {
-  opacity: 0.5;
-  background: transparent;
-}
-.tt-slot-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2xs);
-}
-.tt-swatch {
-  width: var(--size-icon-sm); height: var(--size-icon-sm);
-  border-radius: var(--radius-xs);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shade-pure) 40%, transparent);
-  flex: none;
-}
-.tt-slot-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-85);
-}
-/* Sizing only — .ctrl-btn-meta supplies the Leise text-button treatment.
-   `.is-on` is the state: the word itself lights up in --tab-color. */
-.tt-exclude { font-size: var(--text-3xs); letter-spacing: 0.04em; }
-.tt-exclude.is-on { color: var(--tab-color); }
-.tt-cov {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--tab-color);
-}
-.tt-slot-tex {
-  font-size: var(--text-2xs);
-  color: var(--ink-38);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-  flex: 1;
-  align-self: center;
-}
-
-/* ── mask + albedo thumbnails ── */
-.tt-thumbs {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2xs);
-}
-.tt-thumb-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3xs);
-  flex: none;
-}
-/* The thumbnail image IS its own surface — the backing tone only shows while
-   it loads or when empty, so a frame around it is pure chrome (§5). */
-.tt-thumb {
-  width: 72px;
-  height: 72px;
-  background: var(--ink-11);
-  image-rendering: pixelated;
-  display: block;
-}
-.tt-thumb--base,
-.tt-thumb--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: var(--text-3xs);
-  color: var(--ink-30);
-  letter-spacing: 0.05em;
-}
-.tt-thumb-label {
-  font-size: var(--text-3xs);
-  color: var(--ink-35);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.tt-badge-block {
-  font-size: var(--text-3xs);
-  padding: 1px var(--space-3xs);
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--tab-glow-strong);
-  color: var(--tab-color);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-
 /* a layer's own threshold, under its terrain type */
-.tt-slot-threshold { margin-top: var(--space-xs); }
-.tt-slot-threshold .ctrl-label { display: flex; align-items: baseline; gap: var(--space-xs); }
-
-/* The blend model read from the map's terrain shader. */
-.tt-model {
-  font-size: var(--text-xs);
-  color: var(--ink-50);
-  line-height: 1.5;
-  margin-bottom: var(--space-sm);
-}
+.tt-slot-threshold { display: flex; align-items: baseline; gap: var(--space-xs); }
 
 /* Auto-assign, right-aligned above the layer cards. */
 .tt-autoassign {
@@ -204,4 +87,22 @@
 .tt-written-empty {
   font-size: var(--text-xs);
   color: var(--ink-45);
+}
+
+/* Output rows: a terrain type's own colour (the one the Type Colors preview
+   paints) and its share of the map. */
+.tt-swatch {
+  width: var(--size-icon-sm); height: var(--size-icon-sm);
+  border-radius: var(--radius-xs);
+  flex: none;
+}
+.tt-cov {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--tab-color);
+}
+.tt-model {
+  font-size: var(--text-xs);
+  color: var(--ink-50);
+  margin-bottom: var(--space-sm);
 }

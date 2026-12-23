@@ -44,8 +44,6 @@ export function Water3DControls({ depth, setDepth, speed, setSpeed }) {
 }
 
 const STATE_TEXT = {
-  match: 'matches FAF',
-  compatible: 'matches FAF',
   differs: 'FAF ships a different version — the game may look different',
   missing: 'not found in the game files',
 };
@@ -114,23 +112,14 @@ export default function Water3D({ layers, editorRows, writeSlots, threshold, map
         {failed && <div className="wn-preview-empty">No WebGL here — the 3D water needs it.</div>}
       </div>
 
-      <div className="wn-preview-foot">
-        <span>{env?.error ? `Not loaded: ${env.error}` : env?.scmap ? `${env.scmap}: its water, sun and sky` : 'No map: water2.fx defaults, stock sky'}</span>
-        {water && (
-          <>
-            <span className="wn-preview-sep">·</span>
-            <span title={`ported from ${water.ported}\ninstalled ${water.installed ?? '—'}${water.archive ? ` (${water.archive})` : ''}`}>
-              water2.fx {STATE_TEXT[water.state] ?? water.state}
-            </span>
-          </>
-        )}
-        {env?.missing?.length ? (
-          <>
-            <span className="wn-preview-sep">·</span>
-            <span>missing {env.missing.join(', ')}</span>
-          </>
-        ) : null}
-      </div>
+      {/* the view is the picture: a line under it only when something is wrong */}
+      {(env?.error || (water && STATE_TEXT[water.state]) || env?.missing?.length) ? (
+        <div className="wn-preview-foot">
+          {env?.error && <span>Not loaded: {env.error}</span>}
+          {water && STATE_TEXT[water.state] && <span>water2.fx {STATE_TEXT[water.state]}</span>}
+          {env?.missing?.length ? <span>missing {env.missing.join(', ')}</span> : null}
+        </div>
+      ) : null}
     </>
   );
 }

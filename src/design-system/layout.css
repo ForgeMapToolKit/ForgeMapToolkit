@@ -146,7 +146,6 @@ html[data-grain="3"] .surface-grain { transform: translate(-0.8%, -0.5%); }
   overflow-x: hidden;
   scrollbar-width: none;
 }
-.console-rail-track::-webkit-scrollbar { display: none; }
 
 /* Individual rail item */
 .rail-item {
@@ -257,7 +256,11 @@ html[data-grain="3"] .surface-grain { transform: translate(-0.8%, -0.5%); }
   overflow: hidden;
   /* Clear the collapsed rail; expansion overlays this gutter, no reflow. */
   margin-left: 52px;
+  transition: margin-left var(--dur-base) var(--ease-out);
 }
+/* Pinned open, the rail takes its full width: it pushes the content
+   instead of covering it (a second rail would sit under it otherwise). */
+.workspace-body--pinned .workspace-main { margin-left: 224px; }
 .workspace-main-inner {
   position: relative;
   display: flex;
@@ -379,7 +382,6 @@ html[data-grain="3"] .surface-grain { transform: translate(-0.8%, -0.5%); }
   overflow-x: hidden;
   scrollbar-width: none;
 }
-.section-content::-webkit-scrollbar { display: none; }
 
 /* ══════════════════════════════════════════════════════════════════
    PREVIEW PANEL — fixed right column, accent edge
@@ -422,10 +424,7 @@ html[data-grain="3"] .surface-grain { transform: translate(-0.8%, -0.5%); }
   /* clear of the HELP tab fixed over the window's right edge */
   padding-right: calc(var(--size-help-tab) + var(--space-sm));
   scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
 }
-.preview-panel-body::-webkit-scrollbar { width: 3px; }
-.preview-panel-body::-webkit-scrollbar-thumb { background: var(--line-strong); }
 
 /* ══════════════════════════════════════════════════════════════════
    LIGHT-MODE DEPTH OVERRIDES
@@ -710,6 +709,9 @@ html[data-still] .stc-grain {
   flex-shrink: 0;
   padding-right: var(--space-3xl);
 }
+/* Next to a second rail the header gets its own gutter: the centring margin
+   that otherwise keeps it off the rail is gone once the rail is pinned. */
+.layout-z-outer--railed .layout-z-header { padding-left: var(--space-xl); }
 
 /* Full-width content above/below the two-column grid — belongs to neither
    group alone (an auth panel, a shared field, a notes+submit row). */

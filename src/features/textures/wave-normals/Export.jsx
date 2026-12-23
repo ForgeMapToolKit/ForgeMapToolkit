@@ -227,9 +227,9 @@ export default function WaveExport({
               ? (bridgeSent?.error
                 ? `Not sent: ${bridgeSent.error}`
                 : bridgeSent
-                  ? `On the Editor's water: ${bridgeSent.layers} layer${bridgeSent.layers === 1 ? '' : 's'} with this tab's motion. A preview — Write Set puts it in the map.`
-                  : (layers?.length ? 'Sending…' : 'Bake the layers to see them in the Editor.'))
-              : 'Needs an Editor build with the ForgeMapToolkit bridge and this map open there. Nothing is written to the map.'}
+                  ? `On the Editor's water: ${bridgeSent.layers} layer${bridgeSent.layers === 1 ? '' : 's'}`
+                  : (layers?.length ? 'Sending…' : 'Bake the layers first'))
+              : 'Editor not connected'}
           </span>
         </div>
       </div>

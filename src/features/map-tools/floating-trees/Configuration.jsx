@@ -61,12 +61,6 @@ export default function FloatingTreesConfiguration({
             />
           </div>
 
-          <div className="ft-hint">
-            One world unit is one ogrid — about a trunk width. Below roughly 0.3 a
-            gap is only visible from the ground; a full unit reads from the normal
-            camera height.
-          </div>
-
           <Switch value={includeSingles} onChange={setIncludeSingles} className="ft-toggle" label="Include single meshes" sublabel="Lone rocks and trees on a slope — same measurement, one object" />
 
           <Switch value={includeUnderwater} onChange={setIncludeUnderwater} className="ft-toggle" label="Include objects under water" sublabel="A gap below the water plane is not visible in game" />

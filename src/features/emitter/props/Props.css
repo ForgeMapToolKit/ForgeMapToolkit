@@ -17,9 +17,7 @@
 .props-tab .section-content,
 .props-tab .ec-legend-cards,
 .props-tab .preview-panel-body { scrollbar-width: none; }
-.props-tab .section-content::-webkit-scrollbar,
-.props-tab .ec-legend-cards::-webkit-scrollbar,
-.props-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 
 
 /* ── 3. ACCESSIBILITY ────────────────────────────────────────────────────── */

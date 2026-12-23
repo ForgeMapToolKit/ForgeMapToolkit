@@ -37,17 +37,9 @@ export default function BiomeExport({
             <div className="bc-error">Preset has {problems.length} structural problem(s) — see Biome ▸ Preset.</div>
           )}
           {skyboxLeftOut && (
-            <div className="bc-hint">
-              This map has no skybox (scmap v56), so its sky is left out. Convert it to v60 in
-              Map Tools → Version Converter to change the sky too.
-            </div>
+            <div className="bc-hint">No skybox on this v56 map: the sky is left out.</div>
           )}
           {error && <div className="bc-error">{error}</div>}
-
-          <div className="bc-hint">
-            Heightmap, stratum masks, markers, water level and terrain type are never touched —
-            a biome changes how the map looks, not what it is.
-          </div>
         </div>
       </div>
 

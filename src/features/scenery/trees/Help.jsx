@@ -235,7 +235,7 @@ function SectionPreview() {
     <Section>
       <Block title="The Preview">
         <KV rows={[
-          ['Background',  'Loaded from the .scmap automatically. Upload / Replace Preview swaps in your own image.'],
+          ['Background',  'Loaded from the .scmap automatically.'],
           ['Dots',        'One per prop, in its card’s colour — exactly what will be written.'],
           ['Prop Legend', 'Count per card, plus total reclaim mass and energy when known. Click a row to select that card; the rail collapses.'],
           ['Hint line',   'Prop count and mirror state, or the generation progress while writing.'],

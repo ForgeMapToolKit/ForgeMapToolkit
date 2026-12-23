@@ -64,7 +64,7 @@
   color: var(--ink-35);
 }
 .wn-readout-val {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--ink-72);
 }
@@ -83,7 +83,7 @@
 }
 
 .wn-slider-value {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--tab-color);
 }
@@ -118,7 +118,7 @@
 .wn-slot-row + .wn-slot-row { border-top: 1px solid var(--line-faint); }
 
 .wn-slot-idx {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--tab-color);
 }
@@ -126,7 +126,7 @@
 .wn-slot-input { min-width: 0; }
 
 .wn-slot-cell {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--ink-50);
   white-space: nowrap;
@@ -142,7 +142,7 @@
 .wn-write-row + .wn-write-row { border-top: 1px solid var(--line-faint); }
 .wn-write-name {
   justify-self: end;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--ink-50);
 }
@@ -288,7 +288,7 @@
   color: var(--ink-28);
 }
 .wn-preview-sep { color: var(--ink-20); }
-.wn-preview-ms  { margin-left: auto; font-family: var(--font-mono, monospace); }
+.wn-preview-ms  { margin-left: auto; font-family: var(--font-mono); }
 
 /* ── 6. Export output ────────────────────────────────────────────── */
 
@@ -314,7 +314,7 @@
   padding: var(--space-3xs) var(--space-sm);
   font-size: var(--text-xs);
 }
-.wn-written-name { color: var(--tab-color); font-family: var(--font-mono, monospace); }
+.wn-written-name { color: var(--tab-color); font-family: var(--font-mono); }
 .wn-written-meta { color: var(--ink-35); }
 
 /* §5: one surface, no border. Deliberately not .cp-code — that primitive is a
@@ -327,7 +327,7 @@
   overflow: auto;
   border-radius: var(--radius-sm);
   background: var(--surface-rail);
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: 1.7;
   color: var(--ink-72);

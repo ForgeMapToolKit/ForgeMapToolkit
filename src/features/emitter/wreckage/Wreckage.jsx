@@ -92,7 +92,7 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
   // The point whose coordinates are being typed in: { entity, coord } or null.
   const [focusPoint, setFocusPoint] = useState(null);
   const [coordsOpen, setCoordsOpen] = useState({});
-  const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
+  const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
   const [showColorPicker, setShowColorPicker] = useState(null);
@@ -104,8 +104,6 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
   const [showHelp, setShowHelp] = useState(false);
   const [activeSection, setActiveSection] = useState('config');
   const canvasRef = useRef(null);
-  const fileInputRef = useRef(null);
-
   const emittersRef = useRef(null);
   const canvasContainerRef = useRef(null);
   const coordReadoutRef = useRef(null);
@@ -904,29 +902,6 @@ const deleteUnit = (index) => {
 
   // -- Image Upload --------------------------------------------------------------
 
-const handleImageUpload = async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-
-  try {
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const imageData = event.target?.result;
-      if (typeof imageData === 'string') {
-        localStorage.setItem('shared_preview_image', imageData);
-        setPreviewImageData(imageData);
-      }
-    };
-    reader.readAsDataURL(file);
-    
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  } catch (error) {
-    await luxuryAlert(`Error loading image: ${error.message}`, 'Error', 'error');
-  }
-};
-
   // -- IPC File Helpers ----------------------------------------------------------
 
   const copyFile    = async (src, dest)          => { const r = await electronAPI().invoke('copy-file',   { src, dest });         if (!r?.success) throw new Error(r?.error || 'copy-file failed'); };
@@ -1457,10 +1432,6 @@ TypeClass = ${instanceName}`;
       focusId={focusPoint ? markers.find((m) => m.unitIdx === focusPoint.entity && m.coordIdx === focusPoint.coord)?.id : null}
       render3d={render3d}
       previewLoading={previewLoading}
-      previewImageData={previewImageData}
-      onUploadClick={() => fileInputRef.current?.click()}
-      fileInputRef={fileInputRef}
-      onImageUpload={handleImageUpload}
       controls={mirrorControls}
       subtitle="Map Preview"
       canvasRef={canvasRef}

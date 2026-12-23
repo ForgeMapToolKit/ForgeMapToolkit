@@ -181,8 +181,6 @@
   overflow-y: auto;
   margin: 0;
 }
-.acpo-bp-preview-code::-webkit-scrollbar { width: 3px; height: 3px; }
-.acpo-bp-preview-code::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--tab-color) 18%, transparent); }
 
 .acpo-bp-raw-details {
   margin-top: var(--space-xs);

@@ -465,10 +465,6 @@ export function EmitterToggleBlock({
 
 export const MapPreview = ({
   previewLoading,
-  previewImageData,
-  onUploadClick,
-  fileInputRef,
-  onImageUpload,
   canvasRef,
   canvasSize = 1024,
   onCanvasClick,
@@ -729,31 +725,17 @@ export const MapPreview = ({
     <div className="ctrl-block">
       <div className="mp-subtitle">{subtitle}</div>
 
-      {/* Above the field, two rows. Row 1: Replace Preview on the left; the
-          tab's controls and the view switch (3D) on the right. Row 2, right-
-          aligned over the field's top-right corner: the tools of the view in
-          use, zoom and snap in 2D, the layers in 3D. The 3D switch keeps its
-          place and the field does not move when the view changes. */}
-      <div className="mp-action-row">
-        {previewLoading ? (
-          <span style={{ font: 'var(--font-display)', fontSize: 'var(--text-xs)', color: 'var(--ink-22)', letterSpacing: '0.08em' }}>
-            Loading…
-          </span>
-        ) : (
-          <label className="ctrl-btn-add ctrl-btn-add--prev" style={{ cursor: 'pointer' }}>
-            {previewImageData ? 'Replace Preview' : 'Upload Preview'}
-            <input ref={fileInputRef} type="file" className="ec-file-input" accept="image/*" onChange={onImageUpload} />
-          </label>
+      {/* One row directly above the field, the same in every tab: on the
+          left the view, the 3D switch and the tools of the view in use (zoom
+          and snap in 2D, water in 3D); on the right the tab's own menus. The
+          row keeps its height, so the field does not move when the view
+          changes. */}
+      <div className="mp-view-row">
+        <div className="mp-view-tools">
+        {render3d && (
+          <Switch inline value={view === '3d'} onChange={(on) => pickView(on ? '3d' : '2d')} label="3D"
+            title="The map in 3D, with the game's shaders" />
         )}
-        <div className="mp-action-tools">
-          {controls}
-          {render3d && (
-            <Switch inline value={view === '3d'} onChange={(on) => pickView(on ? '3d' : '2d')} label="3D"
-              title="The map in 3D, with the game's shaders" />
-          )}
-        </div>
-      </div>
-      <div className="mp-view-tools">
         {view === '2d' && (
           <div className="mp-zoom" role="group" aria-label="Zoom">
             <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(0.8)} disabled={zoom.k <= 1} title="Zoom out (mouse wheel)">−</button>
@@ -767,6 +749,9 @@ export const MapPreview = ({
             title="Snap to the o-grid: clicks land on cell centres, drags move whole units. Arrow keys move picked markers 1 unit, Shift 10; Shift+drag picks a box" />
         )}
         {view === '3d' && render3d && <div className="mp-toolbar-slot" ref={setToolbarEl} />}
+        {previewLoading && <span className="mp-loading">Loading…</span>}
+        </div>
+        {controls && <div className="mp-action-tools">{controls}</div>}
       </div>
 
       {/* Canvas — full width, no indent */}

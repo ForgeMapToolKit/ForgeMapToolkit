@@ -128,7 +128,6 @@ module.exports = {
     'get-asset-base-url',
     'history-load',
     'history-save',
-    'load-faction-icon',
     'png-to-preview-dds',
     'read-data-file', // was missing from the allowlist: the call failed silently
     'scmap-list',

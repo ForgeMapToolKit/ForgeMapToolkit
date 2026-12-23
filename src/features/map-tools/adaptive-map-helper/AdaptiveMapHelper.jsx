@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './AdaptiveMapHelper.css';
@@ -35,13 +35,10 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   const [assignments,   setAssignments]   = useState({});
   const [activeSection, setActiveSection] = useState('canvas');
   const [generatedCode, setGeneratedCode] = useState('');
-  const previewInputRef = useRef();
 
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath: settings?.mapsFolder, settings });
   const {
     previewImageData: previewDataUrl,
-    setPreviewImageData: setPreviewDataUrl,
-    previewLoading,
   } = useScmapPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings });
   const mapSize = mapInfo?.playableSize || 1024;
   const [mirrorMode,    setMirrorMode]    = useState(false);
@@ -50,7 +47,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   const [view3d, setView3d] = usePersistentState(shared, 'amh_view3d', false, onSharedChange);
   // Where the 3D view's layer switches go: the toolbar's right end.
   const [layersEl, setLayersEl] = useState(null);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings, mapSize, layerKey: 'amh' });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings, mapSize, layerKey: 'amh', armyColors: true });
   const [quickArmy,     setQuickArmy]     = useState(null); // army key or null
   const [adaptiveStatus, setAdaptiveStatus] = useState(null); // null | 'running' | 'done' | 'error' | 'already'
   const [adaptiveMsg,    setAdaptiveMsg]    = useState('');
@@ -66,15 +63,6 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     return base.startsWith('adaptive_');
   })();
 
-
-  const handleCustomPreviewUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => setPreviewDataUrl(ev.target.result);
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
 
   // Parse _save.lua for army/mass/hydrocarbon markers — tab-specific parsing,
   // no shared MapLogic hook covers this.
@@ -247,9 +235,9 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   // Row 1 (topBar): identity only — map name + the mass/hydro/army/assigned
   // legend; the name's + Metadata sits beside it, as under the name in every
   // other tab (MapNameField). Row 2 (toolbar): status feedback, mirror and
-  // quick-assign on the left; on the right, over the field's top-right corner
-  // as in every map preview, the view tools: the 3D layers, the 3D switch
-  // last. Replace Preview sits on the preview itself (MapCanvas previewAction).
+  // as in every map preview: on the left the view, the 3D switch and its
+  // layers; on the right the tab's own controls, status, mirror and
+  // quick-assign.
   const canvasTopBar = (
     <>
       <MapNameField inline value={mapName} onChange={setMapName} mapInfo={mapInfo}
@@ -274,7 +262,10 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
 
   const canvasToolbar = (
     <>
-      <input ref={previewInputRef} type="file" accept="image/*,.dds" style={{display:'none'}} onChange={handleCustomPreviewUpload}/>
+      <Switch inline value={view3d} onChange={setView3d} label="3D"
+        title="The map in 3D, with the game's shaders. Assigning works there too." />
+      {view3d && <div className="amh-layers-slot" ref={setLayersEl} />}
+      <div className="amh-topbar-spacer" />
       {mapName&&!settings?.mapsFolder&&<span className="ctrl-badge ctrl-badge--err">Maps folder not set</span>}
       {mapInfo&&!mapInfo.ok&&(
         <span className="ctrl-badge ctrl-badge--err">Map not found — check name or Maps Folder in Settings</span>
@@ -304,10 +295,6 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
           );
         })}
       </div>
-      <div className="amh-topbar-spacer" />
-      {view3d && <div className="amh-layers-slot" ref={setLayersEl} />}
-      <Switch inline value={view3d} onChange={setView3d} label="3D"
-        title="The map in 3D, with the game's shaders. Assigning works there too." />
     </>
   );
 
@@ -373,9 +360,6 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
               previewDataUrl={previewDataUrl}
               mirrorMode={mirrorMode}
               quickArmy={quickArmy}
-              previewAction={previewLoading
-                ? <span className="amh-toolbar-note">loading preview…</span>
-                : <button className="ctrl-btn-add" title="Load custom preview image (PNG/JPG/DDS)" onClick={()=>previewInputRef.current?.click()}>Replace Preview</button>}
             />
           )
         )}

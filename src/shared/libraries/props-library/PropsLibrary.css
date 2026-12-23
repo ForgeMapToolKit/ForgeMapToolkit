@@ -15,7 +15,7 @@
   position: fixed; inset: 0;
   z-index: 2000;
   display: flex; overflow: hidden;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-display);
   animation: pl-fadein 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -62,7 +62,7 @@
 .pl-sidebar-mark { display: none; }
 
 .pl-sidebar-title {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.78rem; font-weight: 700;
   letter-spacing: 0.18em; text-transform: uppercase;
   color: var(--ink-45);
@@ -72,8 +72,6 @@
 .pl-biome-list {
   flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 0 12px;
 }
-.pl-biome-list::-webkit-scrollbar { width: 2px; }
-.pl-biome-list::-webkit-scrollbar-thumb { background: var(--line-faint); border-radius: 2px; }
 
 .pl-sep {
   height: 1px; margin: 6px 16px 8px;
@@ -253,7 +251,7 @@
 .pl-header-biome-icon { font-size: 1.8rem; line-height: 1; }
 
 .pl-header-name {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.45rem; font-weight: 700;
   letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--bc, var(--ink-100));
@@ -267,7 +265,7 @@
   border: 1px solid var(--ink-09);
   color: var(--ink-38);
   padding: 6px 14px;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.72rem; font-weight: 600;
   letter-spacing: 0.1em; text-transform: uppercase;
   cursor: pointer; transition: all 0.2s ease; border-radius: 2px;
@@ -307,7 +305,7 @@
   padding: 3px 9px;
   background: transparent; border: 1px solid var(--line-medium);
   color: var(--ink-25);
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.65rem; font-weight: 600;
   letter-spacing: 0.08em; text-transform: uppercase;
   cursor: pointer; transition: all 0.18s ease; border-radius: 2px;
@@ -327,9 +325,6 @@
 
 /* ── Content ──────────────────────────────────────────────────────────────── */
 .pl-content { flex: 1; overflow-y: auto; }
-.pl-content::-webkit-scrollbar { width: 3px; }
-.pl-content::-webkit-scrollbar-thumb { background: var(--line-faint); border-radius: 3px; }
-.pl-content::-webkit-scrollbar-thumb:hover { background: var(--ink-12); }
 
 .pl-view { padding-bottom: 48px; }
 
@@ -350,7 +345,7 @@
 .pl-type-icon { font-size: 0.95rem; line-height: 1; }
 
 .pl-type-label {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.7rem; font-weight: 700;
   letter-spacing: 0.22em; text-transform: uppercase;
   color: var(--ac, var(--ink-50));
@@ -472,7 +467,7 @@
 .pl-prop-card.selected .pl-prop-name { color: var(--tab-color, var(--ink-100)); }
 
 .pl-prop-path {
-  font-size: 0.57rem; font-family: 'Courier New', monospace;
+  font-size: 0.57rem; font-family: var(--font-mono);
   color: var(--ink-20); letter-spacing: 0.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   margin-bottom: 4px;
@@ -507,7 +502,7 @@
 .pl-prop-biome-tag {
   font-size: 0.58rem; text-transform: uppercase;
   letter-spacing: 0.08em; margin-top: 2px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   opacity: 0.6;
 }
 
@@ -541,7 +536,7 @@
   background: transparent; border: 1px solid var(--ink-16);
   color: var(--ink-45);
   padding: 6px 13px; border-radius: 2px; cursor: pointer;
-  font-family: 'Poppins', sans-serif; font-size: 0.72rem; font-weight: 600;
+  font-family: var(--font-display); font-size: 0.72rem; font-weight: 600;
   letter-spacing: 0.07em; text-transform: uppercase;
   transition: all 0.18s ease;
 }
@@ -559,7 +554,7 @@
 .pl-footer-cancel {
   background: transparent; border: 1px solid var(--ink-09);
   color: var(--ink-35); padding: 7px 18px; border-radius: 2px;
-  cursor: pointer; font-family: 'Poppins', sans-serif;
+  cursor: pointer; font-family: var(--font-display);
   font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em;
   text-transform: uppercase; transition: all 0.18s ease;
 }
@@ -573,7 +568,7 @@
 .pl-footer-confirm {
   background: none; border: 1px solid color-mix(in srgb, var(--tab-color, var(--ink-45)) 55%, transparent);
   color: var(--tab-color, var(--ink-92)); padding: 7px 22px; border-radius: 2px; cursor: pointer;
-  font-family: 'Poppins', sans-serif; font-size: 0.78rem; font-weight: 700;
+  font-family: var(--font-display); font-size: 0.78rem; font-weight: 700;
   letter-spacing: 0.09em; text-transform: uppercase;
   transition: all 0.18s ease;
 }
@@ -666,16 +661,16 @@
 .pl-fp-check-box { width: 15px; height: 15px; border: 1px solid var(--ink-20); border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 0.6rem; color: var(--ink-100); flex-shrink: 0; background: transparent; transition: all 0.15s; }
 .pl-fp-check-box.checked { background: var(--ink-72); border-color: var(--ink-72); }
 .pl-fp-collapse-btns { display: flex; gap: 6px; }
-.pl-fp-sm-btn { padding: 4px 10px; background: transparent; border: 1px solid var(--line-ghost-border); color: var(--ink-30); font-family: 'Poppins',sans-serif; font-size: 0.65rem; font-weight: 600; cursor: pointer; border-radius: 2px; transition: all 0.15s; }
+.pl-fp-sm-btn { padding: 4px 10px; background: transparent; border: 1px solid var(--line-ghost-border); color: var(--ink-30); font-family: var(--font-display); font-size: 0.65rem; font-weight: 600; cursor: pointer; border-radius: 2px; transition: all 0.15s; }
 .pl-fp-sm-btn:hover { background: var(--line-soft); color: var(--ink-70); border-color: var(--ink-20); }
 .pl-fp-type-row { display: flex; flex-wrap: wrap; gap: 5px; }
-.pl-fp-type-btn { padding: 4px 10px; font-family: 'Poppins',sans-serif; font-size: 0.68rem; font-weight: 600; cursor: pointer; border-radius: 2px; transition: all 0.15s; border: 1px solid transparent; }
+.pl-fp-type-btn { padding: 4px 10px; font-family: var(--font-display); font-size: 0.68rem; font-weight: 600; cursor: pointer; border-radius: 2px; transition: all 0.15s; border: 1px solid transparent; }
 .pl-fp-type-btn.on { background: var(--sheen-055); border-color: var(--ink-20); color: var(--ink-80); }
 .pl-fp-type-btn.off { background: transparent; border-color: var(--line-soft); color: var(--ink-20); }
 .pl-fp-type-btn.solo { background: color-mix(in srgb, var(--tab-color, var(--ink-100)) 12%, transparent); border-color: color-mix(in srgb, var(--tab-color, var(--ink-100)) 45%, transparent); color: var(--tab-color, var(--ink-95)); }
 .pl-fp-type-btn:hover { border-color: var(--ink-25); color: var(--ink-80); }
 .pl-fp-result-count { font-size: 0.68rem; color: var(--ink-28); font-variant-numeric: tabular-nums; }
-.pl-fp-reset-btn { padding: 4px 12px; background: transparent; border: 1px solid color-mix(in srgb, var(--status-err) 25%, transparent); color: color-mix(in srgb, var(--status-err-bright) 60%, transparent); font-family: 'Poppins',sans-serif; font-size: 0.65rem; font-weight: 600; cursor: pointer; border-radius: 2px; transition: all 0.15s; }
+.pl-fp-reset-btn { padding: 4px 12px; background: transparent; border: 1px solid color-mix(in srgb, var(--status-err) 25%, transparent); color: color-mix(in srgb, var(--status-err-bright) 60%, transparent); font-family: var(--font-display); font-size: 0.65rem; font-weight: 600; cursor: pointer; border-radius: 2px; transition: all 0.15s; }
 .pl-fp-reset-btn:hover { background: color-mix(in srgb, var(--status-err) 10%, transparent); border-color: color-mix(in srgb, var(--status-err) 50%, transparent); color: color-mix(in srgb, var(--status-err-bright) 90%, transparent); }
 
 /* ── Toolbar ──────────────────────────────────────────────────────────────── */

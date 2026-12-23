@@ -35,9 +35,6 @@
 .treemap-tab .section-content,
 .treemap-tab .ec-legend-cards,
 .treemap-tab .preview-panel-body { scrollbar-width: none; }
-.treemap-tab .section-content::-webkit-scrollbar,
-.treemap-tab .ec-legend-cards::-webkit-scrollbar,
-.treemap-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 
 /* ── 4. Grid layouts (Density/Diffusion, Treeline cutoffs) ───────────────── */

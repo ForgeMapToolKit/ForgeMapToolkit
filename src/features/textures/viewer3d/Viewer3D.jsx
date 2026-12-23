@@ -34,6 +34,7 @@ import './Viewer3D.css';
 import { usePersistentState, useMapInfo } from '../../../shared/map-logic';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 import { Scene3D } from '../../../shared/scene3d';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 import PropsLibraryOverlay from '../../../shared/libraries/props-library/PropsLibrary.jsx';
 import { luxuryAlert } from '../../../design-system/components/notifications/notifications.js';
 
@@ -62,25 +63,6 @@ const toSlot = (asset) => ({
   alphaCutout: asset.alphaCutout,
 });
 
-/** One floor square, as the readout says it: ¼ ogrid, 1 ogrid, 16 ogrids. */
-function formatGridStep(step) {
-  const frac = { 0.25: '¼', 0.0625: '1/16', 0.015625: '1/64' }[step];
-  if (frac) return `${frac} ogrid`;
-  return `${step} ogrid${step === 1 ? '' : 's'}`;
-}
-
-/** The viewport's footnote: which lighting the objects are drawn with. */
-function shadingText(shading, studio = false) {
-  if (shading.status === 'off') return 'Studio look — not the in-game shader';
-  if (shading.status === 'loading') return 'Game shaders · loading the lighting…';
-  if (shading.status === 'failed') return `Game shaders failed: ${shading.error}`;
-  const light = studio ? 'studio light (follows the view)' : shading.source ? `${shading.source}'s lighting` : "Seton's Clutch lighting";
-  const st = shading.shader?.state;
-  const state = st === 'match' || st === 'compatible' ? 'mesh.fx matches FAF'
-    : st === 'missing' ? 'mesh.fx not found in the game files' : 'FAF ships a different mesh.fx';
-  return `Game shaders (FAF high fidelity) · ${light} · ${state} · no shadows`;
-}
-
 const WORKSPACES = [
   { id: 'layout', label: 'Layout' },
   { id: 'shading', label: 'Shading' },
@@ -97,7 +79,6 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   const [activeId, setActiveId]     = usePersistentState(s, 'v3_activeId', null, onSharedChange);
   const [shadingGraphs, setShadingGraphs] = usePersistentState(s, 'v3_shadingGraphs', {}, onSharedChange);
   const [wireframe, setWireframe]   = usePersistentState(s, 'v3_wireframe', false, onSharedChange);
-  const [gridStep, setGridStep]     = useState(1);
   const [mapName, setMapName]       = usePersistentState(s, 'v3_mapName', '', onSharedChange);
   const [gameShaders, setGameShaders] = usePersistentState(s, 'v3_gameShaders', false, onSharedChange);
   // the game shader lit by a light that follows the view instead of the map's sun
@@ -289,6 +270,20 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
 
         <div className="v3-tool-spacer" />
 
+        {/* The view's switches, above it on the right as over every map
+            preview; nothing is written on the view itself. */}
+        {workspace === 'layout' && (
+          <div className="v3-tool-group">
+            <Switch inline value={wireframe} onChange={setWireframe} label="Wireframe" title="Draw the meshes' triangles" />
+            <Switch inline value={gameShaders} onChange={setGameShaders} label="Game shaders"
+              title="Light props with Forged Alliance's own prop shaders (mesh.fx) under the Map workspace's map, or Seton's Clutch" />
+            {gameShaders && (
+              <Switch inline value={studioLight} onChange={setStudioLight} label="Studio light"
+                title="Light the game shader from over your shoulder with neutral colours, so no side of a unit sits in the dark" />
+            )}
+          </div>
+        )}
+
         <div className="v3-tool-group">
           <Viewer3DHelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
         </div>
@@ -296,58 +291,18 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
 
       <div className={`v3-body v3-body--${workspace === 'map' ? 'layout' : workspace}`}>
         <div className="v3-viewport">
-          <Scene3D onEngine={onEngine} onGridStep={setGridStep} className="v3-canvas" />
+          <Scene3D onEngine={onEngine} className="v3-canvas" />
 
-          {workspace === 'layout' ? (
-            <>
-              <div className="v3-readout">
-                {visibleCount === 0
-                  ? <div className="v3-readout-empty">Pick a prop, or drop a .scm</div>
-                  : <div className="v3-readout-name">{visibleCount} object{visibleCount === 1 ? '' : 's'} on the floor</div>}
-                <div className="v3-readout-grid" title="The floor's small squares; zooming in brings in quarter squares, zooming out squares four times larger">
-                  Grid {formatGridStep(gridStep)}
-                </div>
+          {/* The view says something only when it has nothing to show or
+              failed; what is drawn how is in the Help modal. */}
+          {workspace === 'layout' && (visibleCount === 0 || shading.status === 'failed') && (
+            <div className="v3-readout">
+              <div className="v3-readout-empty">
+                {shading.status === 'failed' ? `Game shaders failed: ${shading.error}` : 'Pick a prop, or drop a .scm'}
               </div>
-              <div className="v3-viewport-actions">
-                <button className="ctrl-btn-meta" onClick={() => engineRef.current?.frame(null, { reset: true })} title="Fit the view to everything on the floor">
-                  Frame
-                </button>
-                <button
-                  className={`ctrl-btn-meta${wireframe ? ' is-on' : ''}`}
-                  onClick={() => setWireframe(w => !w)}
-                  aria-pressed={wireframe}
-                >
-                  Wireframe
-                </button>
-                <button
-                  className={`ctrl-btn-meta${gameShaders ? ' is-on' : ''}`}
-                  onClick={() => setGameShaders(g => !g)}
-                  aria-pressed={gameShaders}
-                  title="Light props with Forged Alliance's own prop shaders (mesh.fx) under the Map workspace's map, or Seton's Clutch"
-                >
-                  Game shaders
-                </button>
-                {gameShaders && (
-                  <button
-                    className={`ctrl-btn-meta${studioLight ? ' is-on' : ''}`}
-                    onClick={() => setStudioLight(v => !v)}
-                    aria-pressed={studioLight}
-                    title="Light the game shader from over your shoulder with neutral colours, so no side of a unit sits in the dark"
-                  >
-                    Studio light
-                  </button>
-                )}
-              </div>
-            </>
-          ) : workspace === 'shading' ? (
-            <div className="v3-viewport-actions">
-              <button className="ctrl-btn-meta" onClick={() => engineRef.current?.frame(activeId, { reset: true })} title="Fit the view to the shaded object">
-                Frame
-              </button>
             </div>
-          ) : null}
+          )}
 
-          <div className="v3-disclaimer">{shadingText(shading, studioLight)}</div>
 
           <MapTerrainStage terrain={terrain} props={terrainProps} hidden={workspace !== 'map'} />
         </div>

@@ -4,8 +4,7 @@
  *
  * Covers: scmap-unpack, scmap-pack, scmap-pack-folder, scmap-list,
  *         scmap-select-file, png-to-preview-dds, scmap-snapshot-folder,
- *         history-load/save, read-data-file, get-asset-base-url,
- *         load-faction-icon.
+ *         history-load/save, read-data-file, get-asset-base-url.
  *
  * Exports:
  *   register(deps) — registers all IPC handlers in this module
@@ -577,26 +576,6 @@ ipcMain.handle('get-asset-base-url', async () => {
   return { baseUrl: 'file:///' + distPath.split('\\').join('/') };
 });
 
-// ─── IPC handler: load-faction-icon ──────────────────────────────────────────
-// Reads an SVG from public/assets/factions/<name>.svg and returns it as a
-// base64 data URL so the renderer can display it in file:// context.
-ipcMain.handle('load-faction-icon', async (_event, { name }) => {
-  try {
-    const safeName = (name || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    const filePath = path.join(app.getAppPath(), 'public', 'assets', 'factions', `${safeName}.svg`);
-    if (!fs.existsSync(filePath)) {
-      log.debug(`load-faction-icon: not found: ${filePath}`);
-      return { success: false };
-    }
-    const raw  = fs.readFileSync(filePath);
-    const b64  = raw.toString('base64');
-    const dataUrl = `data:image/svg+xml;base64,${b64}`;
-    return { success: true, dataUrl };
-  } catch (e) {
-    log.warn(`load-faction-icon failed (${name}): ${e.message}`);
-    return { success: false, error: e.message };
-  }
-});
 
 
 

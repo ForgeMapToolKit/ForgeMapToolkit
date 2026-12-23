@@ -19,7 +19,7 @@ const ROW_LIMIT = 20;
 const fmtPos = (p) => `${p[0].toFixed(1)}, ${p[2].toFixed(1)}`;
 
 export default function FloatingTreesRelocate({
-  hasScan, flagged, buriedOnly, moveBuried, setMoveBuried, tolerance,
+  hasScan, flagged, buriedOnly, moveBuried, setMoveBuried,
   plan, busy, error,
   onPlan, onApply,
   lastFix, onUndo,
@@ -49,13 +49,6 @@ export default function FloatingTreesRelocate({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Find Spots</div>
         <div className="ctrl-content">
-          <div className="ft-hint">
-            Every flagged prop is moved to the nearest spot where the same test passes
-            {' '}at {tolerance.toFixed(2)} units, then dropped onto the terrain there.
-            {' '}Rotation and scale stay. Spots another prop already stands on, spots outside
-            {' '}the playable area, under water, or on a mass, hydro or spawn marker are skipped.
-            {' '}Nothing is written yet.
-          </div>
 
           {buriedOnly > 0 && (
             <Switch value={moveBuried} onChange={setMoveBuried} className="ft-toggle" label={<>Also move {buriedOnly.toLocaleString()} buried prop(s)</>} sublabel="Sunk into the ground but not floating, often on purpose, like a rock set into a cliff" />
@@ -157,10 +150,6 @@ export default function FloatingTreesRelocate({
             <span className="commit-button-bloom" aria-hidden="true" />
             <span className="commit-button-line" aria-hidden="true" />
           </button>
-          <div className="ft-hint">
-            Close the FAF Map Editor first: it keeps the map in memory, and its next save would
-            {' '}put every prop back. The write is refused while it is running.
-          </div>
           {error?.at === 'write' && <div className="ft-error">{error.message}</div>}
 
           {lastFix && (

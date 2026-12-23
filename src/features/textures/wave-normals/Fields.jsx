@@ -65,9 +65,9 @@ export const Options = ({ value, onChange, options }) => (
         className={`ctrl-option${value === o.id ? ' active' : ''}`}
         onClick={() => onChange(o.id)}
         type="button"
+        title={o.hint}
       >
         <span className="ctrl-option-label">{o.label}</span>
-        {o.hint && <span className="ctrl-option-desc">{o.hint}</span>}
       </button>
     ))}
   </div>

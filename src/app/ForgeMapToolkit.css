@@ -53,7 +53,7 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-display);
   background: var(--surface-canvas);
   color: var(--ink-92);
   min-height: 100vh;
@@ -113,21 +113,12 @@ body {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Scrollbars — thin, accent thumb ────────────────────────────────── */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track {
-  background: var(--surface-canvas);
-  border-left: 1px solid var(--line-soft);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--current-accent);
-  border-left: 2px solid var(--ink-09);
-  transition: box-shadow var(--dur-base) var(--ease-out);
-}
-::-webkit-scrollbar-thumb:hover {
-  box-shadow: 0 0 20px var(--current-glow-strong);
-}
-* { scrollbar-width: thin; scrollbar-color: var(--current-accent) var(--surface-canvas); }
+/* ── Scrollbars — one for the whole app ─────────────────────────────────
+   Thin, the thumb in the colour of the tab it scrolls (--tab-color, set on
+   every tab root and library window; the category accent outside a tab).
+   This is the only scrollbar rule: no component styles its own. Chromium
+   draws scrollbar-color and ignores ::-webkit-scrollbar where it is set. */
+* { scrollbar-width: thin; scrollbar-color: var(--tab-color, var(--current-accent)) transparent; }
 
 /* ── Selection + focus ──────────────────────────────────────────────── */
 ::selection { background: var(--current-accent); color: var(--text-on-accent); }

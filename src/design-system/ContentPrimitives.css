@@ -67,11 +67,11 @@
 .cp-code__scroll {
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-12) transparent;
+
 }
-.cp-code__scroll::-webkit-scrollbar { height: var(--size-scrollbar); }
-.cp-code__scroll::-webkit-scrollbar-thumb { background: var(--surface-scrollbar); }
-.cp-code__scroll::-webkit-scrollbar-thumb:hover { background: var(--tab-color); }
+
+
+
 
 .cp-code__pre {
   margin: 0;

@@ -79,7 +79,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('ft_mapSize', v),
   });
-  const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
+  const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
   // ── Local UI state ──────────────────────────────────────────────────────────
@@ -98,8 +98,6 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
 
   const canvasRef = useRef(null);
   const canvasContainerRef = useRef(null);
-  const fileInputRef = useRef(null);
-
   useEffect(() => {
     if (settings?.mapsFolder) setMapsFolderPath(settings.mapsFolder);
   }, [settings]);
@@ -350,15 +348,6 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
     }
   }, [reportText, mapFolderPath, mapName]);
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => { if (typeof ev.target?.result === 'string') setPreviewImageData(ev.target.result); };
-    reader.readAsDataURL(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
   const onSelectHotspot = useCallback((i) => {
     setSelectedHotspot(prev => (prev === i ? null : i));
     setOverlayMode('hotspots');
@@ -437,9 +426,6 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
       viewRequest={viewRequest}
       render3d={render3d}
       previewLoading={previewLoading}
-      previewImageData={previewImageData}
-      fileInputRef={fileInputRef}
-      onImageUpload={handleImageUpload}
       controls={<Dropdown options={OVERLAY_OPTIONS} value={overlayMode} onChange={setOverlayMode} ariaLabel="Finding overlay" />}
       subtitle="Ground Contact"
       canvasRef={canvasRef}

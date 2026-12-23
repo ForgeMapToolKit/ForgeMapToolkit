@@ -86,13 +86,9 @@
   padding-bottom: var(--space-2xl);
 }
 
-.fcv-body::-webkit-scrollbar { width: var(--size-scrollbar); }
-.fcv-body::-webkit-scrollbar-thumb {
-  background: var(--surface-scrollbar);
-}
-.fcv-body::-webkit-scrollbar-thumb:hover {
-  background: var(--tab-color);
-}
+
+
+
 
 /* ── Loading / error states ──────────────────────────────────────────────── */
 

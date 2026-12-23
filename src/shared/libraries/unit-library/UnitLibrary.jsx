@@ -136,7 +136,7 @@ function getUnitTypeGroup(unit, overrides) {
 // Returns a cleaned map: { "UAL0201": { tier: 1, idx: 1 }, ... }
 async function fetchSortOverrides() {
   try {
-    const ipc = getIpcRenderer();
+    const ipc = electronAPI();
     if (!ipc) return {};
     const res = await ipc.invoke('read-data-file', { name: 'unit_overrides.json' });
     if (!res?.success || !res.data) return {};
@@ -154,7 +154,7 @@ async function fetchSortOverrides() {
 
 async function fetchBlacklist() {
   try {
-    const ipc = getIpcRenderer();
+    const ipc = electronAPI();
     if (!ipc) { console.warn('[Blacklist] no IPC'); return new Set(); }
     const res = await ipc.invoke('read-data-file', { name: 'unit_blacklist.json' });
     console.log('[Blacklist] res:', JSON.stringify(res));
@@ -233,65 +233,23 @@ function resolveFactionId(catName) {
   ) || catName.toLowerCase();
 }
 
-// ─── Icon cache — loaded via IPC to work in file:// (production) ─────────────
-const iconCache = {};
-
-function getIpcRenderer() {
-  return electronAPI();
-}
-
-async function loadFactionIcon(factionId) {
-  if (!factionId) return null;
-  const key = factionId.toLowerCase();
-  if (iconCache[key] !== undefined) return iconCache[key];
-  iconCache[key] = null; // prevent parallel fetches
-  try {
-    const ipc = getIpcRenderer();
-    if (!ipc) return null;
-    const res = await ipc.invoke('load-faction-icon', { name: key });
-    if (res?.success) iconCache[key] = res.dataUrl;
-  } catch {
-    // silently ignore — fallback icon will show
-  }
-  return iconCache[key];
-}
-
 // ─── FactionLogo ──────────────────────────────────────────────────────────────
-// SVGs are black — we use CSS filter to invert+colorize them with the faction color.
-// selected=true applies a stronger glow for the active faction button.
-function FactionLogo({ faction, size = 26, selected = false }) {
-  const cfg = FACTION_CONFIG[faction?.toLowerCase()] || FACTION_CONFIG.dev;
-  const [src, setSrc] = useState(null);
+// The faction's emblem from the app's own assets (public/assets/factions),
+// loaded like every other bundled icon by its relative URL: that resolves in
+// the dev server and in the packaged app's file:// page alike. A faction
+// without an emblem (Operations, Civilian, Dev) shows none.
+const FACTION_ICONS = new Set(['aeon', 'cybran', 'uef', 'seraphim', 'nomads']);
 
-  useEffect(() => {
-    let cancelled = false;
-    loadFactionIcon(faction).then(url => {
-      if (!cancelled && url) setSrc(url);
-    });
-    return () => { cancelled = true; };
-  }, [faction]);
-
-  if (src) {
-    // Glow via drop-shadow only — logo itself stays unchanged
-    const glowSize  = selected ? Math.round(size * 1.0) : Math.round(size * 0.5);
-    const glowSize2 = selected ? Math.round(size * 2.2) : Math.round(size * 1.2);
-    const glowColor = selected ? cfg.color : cfg.glow;
-    const imgFilter = `drop-shadow(0 0 ${glowSize}px ${glowColor})
-      drop-shadow(0 0 ${glowSize2}px ${glowColor})`;
-    return (
-      <img
-        src={src} alt={cfg.label} width={size} height={size}
-        style={{ objectFit: 'contain', filter: imgFilter }}
-      />
-    );
-  }
-  // Fallback: colored symbol (used for Nomads and unknown factions)
-  const glowStr = selected
-    ? `brightness(2.5) drop-shadow(0 0 6px ${cfg.color}) drop-shadow(0 0 14px ${cfg.color})`
-    : `drop-shadow(0 0 4px ${cfg.glow}) drop-shadow(0 0 10px ${cfg.glow})`;
+function FactionLogo({ faction, size = 26 }) {
+  const id = (faction || '').toLowerCase();
+  const [failed, setFailed] = useState(false);
+  if (!FACTION_ICONS.has(id) || failed) return <span className="ul-faction-logo-none" style={{ width: size, height: size }} />;
   return (
-    <span style={{ fontSize: size * 0.65 + 'px', color: cfg.color,
-      filter: glowStr, lineHeight: 1 }}>◆</span>
+    <img
+      src={`assets/factions/${id}.svg`} alt={FACTION_CONFIG[id]?.label || id}
+      width={size} height={size} style={{ objectFit: 'contain' }}
+      onError={() => setFailed(true)}
+    />
   );
 }
 
@@ -412,7 +370,7 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
               onClick={() => setSelectedFaction('__all__')}
               style={{ '--fc': 'var(--ink-100)', '--fg': 'var(--ink-45)', '--fs': 'var(--sheen-055)' }}
             >
-              
+              <div className="ul-faction-logo"><FactionLogo faction={null} size={32} /></div>
               <div className="ul-faction-info">
                 <span className="ul-faction-name">All Factions</span>
                 <span className="ul-faction-count">{allUnits.length} units</span>
@@ -432,7 +390,7 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
                   onClick={() => setSelectedFaction(f.id)}
                   style={{ '--fc': fc.color, '--fg': fc.glow, '--fs': fc.glowStrong }}
                 >
-                  <div className="ul-faction-logo"><FactionLogo faction={f.id} size={32} selected={active} /></div>
+                  <div className="ul-faction-logo"><FactionLogo faction={f.id} size={32} /></div>
                   <div className="ul-faction-info">
                     <span className="ul-faction-name">{f.label}</span>
                     <span className="ul-faction-count">{f.count} units</span>
@@ -459,7 +417,7 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
                 </div>
               ) : (
                 <div className="ul-header-badge">
-                  <FactionLogo faction={selectedFaction} size={40} selected={true} />
+                  <FactionLogo faction={selectedFaction} size={40} />
                   <span className="ul-header-name">{cfg.label || selectedFaction}</span>
                 </div>
               )}

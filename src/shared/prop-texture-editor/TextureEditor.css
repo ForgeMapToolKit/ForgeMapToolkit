@@ -19,7 +19,7 @@
   position: fixed; inset: 0;
   z-index: 2100;
   display: flex; flex-direction: column;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-display);
   animation: pte-fadein 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   background: var(--surface-rail);
   overflow: hidden;
@@ -95,7 +95,6 @@
   overflow-x: auto; padding: 10px 0 0;
   scrollbar-width: none;
 }
-.pte-tabs-scroll::-webkit-scrollbar { display: none; }
 
 .pte-tab {
   display: flex; align-items: center; gap: var(--space-xs);
@@ -104,7 +103,7 @@
   border-bottom: 2px solid transparent;
   cursor: pointer; white-space: nowrap;
   color: var(--ink-38);
-  font-family: 'Poppins', sans-serif; font-size: 0.75rem;
+  font-family: var(--font-display); font-size: 0.75rem;
   transition: all 0.2s; position: relative;
   border-radius: 6px 6px 0 0;
 }
@@ -165,10 +164,6 @@
   height: 100%;
 }
 
-.pte-preview-panel::-webkit-scrollbar { width: 4px; }
-.pte-preview-panel::-webkit-scrollbar-track { background: transparent; }
-.pte-preview-panel::-webkit-scrollbar-thumb { background: var(--ink-16); border-radius: 4px; }
-.pte-preview-panel::-webkit-scrollbar-thumb:hover { background: var(--ink-20); }
 
 .pte-preview-label {
   font-family: var(--font-display);
@@ -195,7 +190,7 @@
 }
 .pte-prop-meta-path {
   font-size: 0.67rem; color: var(--ink-25);
-  font-family: 'Fira Code', monospace;
+  font-family: var(--font-mono);
   word-break: break-all; line-height: 1.5;
   margin-bottom: var(--space-xs);
 }
@@ -220,8 +215,6 @@
   padding: 32px 40px;
   display: flex; flex-direction: column; gap: 26px;
 }
-.pte-controls-panel::-webkit-scrollbar { width: 3px; }
-.pte-controls-panel::-webkit-scrollbar-thumb { background: var(--line-medium); border-radius: 3px; }
 
 .pte-controls-header {
   display: flex; align-items: center; justify-content: space-between;
@@ -241,7 +234,7 @@
   background: none; border: none;
   color: var(--ink-35); padding: 4px 0;
   font-size: 0.7rem; cursor: pointer;
-  font-family: 'Poppins', sans-serif; transition: color 0.2s;
+  font-family: var(--font-display); transition: color 0.2s;
 }
 .pte-reset-btn:hover:not(:disabled) {
   color: var(--ink-70);
@@ -328,7 +321,7 @@
   line-height: 1.5;
 }
 .pte-output-row code {
-  font-family: 'Fira Code', monospace; font-size: var(--text-sm);
+  font-family: var(--font-mono); font-size: var(--text-sm);
   background: var(--line-ghost-border); padding: 1px 5px; border-radius: var(--radius-md);
   color: var(--ink-65);
 }
@@ -341,7 +334,7 @@
   border: none;
   color: var(--status-err-muted);
   padding: var(--space-xs) 0;
-  font-family: 'Poppins', sans-serif; font-size: var(--text-md); font-weight: var(--weight-medium);
+  font-family: var(--font-display); font-size: var(--text-md); font-weight: var(--weight-medium);
   cursor: pointer; transition: color 0.2s; align-self: flex-start;
   margin-top: var(--space-sm);
 }
@@ -648,7 +641,7 @@
 .pte-footer-cancel {
   background: none; border: none;
   padding: 9px var(--space-md);
-  font-family: 'Poppins', sans-serif; font-size: 0.78rem;
+  font-family: var(--font-display); font-size: 0.78rem;
   cursor: pointer; transition: color 0.2s;
 }
 .pte-footer-back { color: var(--ink-40); }
@@ -661,7 +654,7 @@
   background: var(--tab-color);
   border: none;
   color: var(--text-on-accent); padding: 10px 24px;
-  border-radius: 0; font-family: 'Poppins', sans-serif;
+  border-radius: 0; font-family: var(--font-display);
   font-size: 0.82rem; font-weight: var(--weight-bold); cursor: pointer;
   letter-spacing: 0.08em; text-transform: uppercase;
   transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
@@ -722,7 +715,7 @@
 /* Confirm — the dialog's one filled primary action. */
 .pte-pass-confirm {
   position: relative; overflow: hidden;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.78rem; font-weight: var(--weight-semi);
   letter-spacing: 0.14em; text-transform: uppercase;
   padding: 14px 32px;

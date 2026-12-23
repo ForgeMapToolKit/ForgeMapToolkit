@@ -181,6 +181,15 @@ export function createTerrainScene(mount) {
   let mapSize = [512, 512];
   let center = new THREE.Vector3(256, 0, -256);
   let showWater = true;
+  // The terrain's own water: the game tints the ground under the water line
+  // (depth map, ramp, elevation). With the water switched off the ground is
+  // drawn as on a map without water, so what lies under it can be seen.
+  let terrainWater = null;   // { map, blank, elevation } of a map with water
+  function applyTerrainWater() {
+    if (!terrainMat || !terrainWater) return;
+    terrainMat.uniforms.UtilitySamplerC.value = showWater ? terrainWater.map : terrainWater.blank;
+    terrainMat.uniforms.WaterElevation.value = showWater ? terrainWater.elevation : -10000;
+  }
   let speed = 1;
   let time = 0;
   let last = null;
@@ -382,13 +391,15 @@ export function createTerrainScene(mount) {
 
   /** The icon a marker kind is drawn with: the files and the on-screen size
    *  the 2D previews use. Mass and hydro are --size-icon-sm, a spawn is the
-   *  2D preview's 24 px army icon (MapCanvas armR; no token, docs/TOKEN_GAPS.md). */
+   *  2D preview's 24 px army icon (MapCanvas armR; no token, docs/TOKEN_GAPS.md).
+   *  A spawn is the grey ACU unless the marker asks for its army's colour
+   *  (m.tinted: only where armies are assigned, the Adaptive Map Helper). */
   function markerIcon(m) {
     const iconPx = parseFloat(getComputedStyle(mount).getPropertyValue('--size-icon-sm')) || 14;
     if (m.kind === 'mass') return { url: 'assets/icons/Library/mass.png', px: iconPx, pixel: false };
     if (m.kind === 'hydro') return { url: 'assets/icons/Library/energy.png', px: iconPx, pixel: false };
     const n = /^ARMY_(\d+)$/i.exec(m.name || '')?.[1];
-    const url = n && Number(n) <= 16 ? `assets/ACU/ARMY_${n}.png` : 'assets/ACU/ACU_Spawn.png';
+    const url = m.tinted && n && Number(n) <= 16 ? `assets/ACU/ARMY_${n}.png` : 'assets/ACU/ACU_Spawn.png';
     return { url, px: 24, pixel: true };
   }
 
@@ -751,6 +762,8 @@ export function createTerrainScene(mount) {
         surface: hasWater ? elevation : 0,
         abyss: hasWater ? (ws.elevationAbyss ?? 0) : 0,
       };
+      terrainWater = hasWater ? { map: waterMap, blank, elevation } : null;
+      applyTerrainWater();
 
       if (hasWater) {
         const cube = res.cube ? cubeTexture(res.cube) : new THREE.CubeTexture();
@@ -869,7 +882,7 @@ export function createTerrainScene(mount) {
       settle();
       return sky?.stats || null;
     },
-    setWaterVisible(on) { touch(); showWater = !!on; },
+    setWaterVisible(on) { touch(); showWater = !!on; applyTerrainWater(); },
     /**
      * A tab's layer over the terrain: a canvas (or { width, height, data }
      * RGBA) whose top left lies at map x, z and that covers `size` map units

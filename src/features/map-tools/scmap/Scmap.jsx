@@ -157,7 +157,7 @@ export default function ScmapTool({ settings }) {
       </div>
       <div className="ctrl-block">
         <div className="mp-subtitle">Repack</div>
-        <div className="mp-action-row">
+        <div className="mp-view-row">
           <button className="ctrl-btn-add" onClick={loadMaps}>Refresh List</button>
           <button className="ctrl-btn-add" onClick={popOut} title="Open in separate window">Pop Out</button>
         </div>

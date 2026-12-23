@@ -126,6 +126,7 @@ function SectionBlend() {
           ['Terrain4xx',  'Blends by weight, not in order: each layer counts by its share of all masks, the base by what is left. The heaviest layer wins the cell.'],
           ['Stratum 7',   'FAF\'s TerrainNMM shaders draw Strata 0–6 as ground; Stratum 7\'s mask is roughness or a map-wide layer there, so it is left out. The original TTerrain shaders draw all eight.'],
           ['Upper',       'The upper (macro) texture is drawn over everything by its own alpha. It colours the ground but is no ground of its own, so it never decides a cell.'],
+          ['Exclude',     'A layer that is no ground of its own (a map-wide normal, roughness, a shadow bake) can be left out of the blend with its Exclude switch; its cells go to the layers under it.'],
           ['Threshold',   'Below the threshold a cell is left as Default — this keeps blurry transition bands from being typed.'],
           ['Auto-assign', 'Gives every layer without a type one from its texture\'s name: dirt → Dirt, sand → Sand, grass → Vegetation, rock → Rocky, snow → Snowy, lava → Lava rock; the env folder picks the variant (desert dirt is beige). Assigned and excluded layers keep theirs.'],
         ]} />

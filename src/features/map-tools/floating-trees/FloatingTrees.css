@@ -25,9 +25,7 @@
 .floatingtrees-tab .section-content,
 .floatingtrees-tab .ec-legend-cards,
 .floatingtrees-tab .preview-panel-body { scrollbar-width: none; }
-.floatingtrees-tab .section-content::-webkit-scrollbar,
-.floatingtrees-tab .ec-legend-cards::-webkit-scrollbar,
-.floatingtrees-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 
 /* ── meta / notes ── */
 .ft-meta {

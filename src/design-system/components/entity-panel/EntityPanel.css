@@ -117,7 +117,7 @@
 
 /* Title — dim at rest, white when engaged */
 .ec-card-title {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--font-display);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.10em;
@@ -182,7 +182,7 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 8px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.72rem;
   font-weight: 500;
   color: var(--ink-45);
@@ -195,7 +195,7 @@
 }
 .ec-coord-field { display: flex; flex-direction: column; gap: 4px; }
 .ec-coord-field > label {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.58rem;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -259,7 +259,7 @@
   transition: color 0.2s linear;
 }
 .ec-add-tile-label {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.62rem;
   font-weight: 600;
   letter-spacing: 0.22em;
@@ -359,7 +359,7 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: 0.26em;
@@ -434,7 +434,7 @@
   align-items: center;
   gap: 10px;
   padding: 3px 0;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.72rem;
   color: var(--ink-45);
   animation: trace-reveal 0.4s var(--trace-out) backwards;
@@ -548,10 +548,7 @@
   flex-direction: column;
   gap: var(--space-sm);
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-14) transparent;
 }
-.ec-legend-cards::-webkit-scrollbar { width: 3px; }
-.ec-legend-cards::-webkit-scrollbar-thumb { background: var(--ink-14); }
 
 /* Legend card — the collapsed EntityCard: square hue swatch + name + count.
    Quiet at rest; the entity hue is the only accent (data-colour role). */
@@ -721,7 +718,7 @@
 .ec-drop-slot-label {
   position: absolute;
   top: 4px; left: 16px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.56rem;
   font-weight: 600;
   letter-spacing: 0.20em;
@@ -914,7 +911,7 @@
 /* ── Hint text — idle only ───────────────────────────────────────── */
 
 .ec-drop-slot-hint {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.54rem;
   letter-spacing: 0.10em;
   color: var(--ink-16);
@@ -928,7 +925,7 @@
 /* ── Primary text — shown in all states ─────────────────────────── */
 
 .ec-drop-slot-text {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -944,7 +941,7 @@
 }
 /* Done — text brightens to signal success */
 .ec-drop-slot-text--done {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 400;
   letter-spacing: 0.04em;
@@ -964,7 +961,7 @@
 /* ── Clear affordance — done only ────────────────────────────────── */
 
 .ec-drop-slot-clear {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.52rem;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -1023,22 +1020,12 @@
   box-shadow: 0 0 8px var(--tab-glow-strong);
 }
 
-.mp-action-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  margin-bottom: 0;
-}
 
 
 .mp-canvas-block {
   width: 100%;
 }
 
-.ctrl-btn-add--prev {
-  margin-top: var(--space-xs);
-}
 
 /* ── MirrorDropdown ──────────────────────────────────────────────────
    Custom dropdown replacing the native <select> on the canvas header.
@@ -1223,9 +1210,25 @@
   z-index: 2;
 }
 
-/* Above the field (see the JSX): row 1 ends in the tab's controls and the
-   3D switch, row 2 holds the view's tools, both right-aligned. MapView3D
-   portals its layers into .mp-toolbar-slot. Nothing of it sits on the map. */
+/* Directly above the field, one row (see the JSX): the view on the left
+   (3D switch, zoom, snap, or the 3D view's water, which MapView3D portals
+   into .mp-toolbar-slot), the tab's menus on the right. Its height is fixed
+   so the field stays put when the view changes. */
+.mp-view-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-lg);
+  min-height: var(--space-xl);
+  margin-top: var(--space-xs);
+  margin-bottom: var(--space-xs);
+}
+.mp-view-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-lg);
+}
 .mp-action-tools {
   display: flex;
   flex-wrap: wrap;
@@ -1233,26 +1236,17 @@
   justify-content: flex-end;
   gap: var(--space-lg);
   margin-left: auto;
-  margin-top: var(--space-xs);
-}
-.mp-action-row > .ctrl-btn-add--prev {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.mp-view-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-sm) var(--space-lg);
-  min-height: var(--space-xl);
-  margin-top: var(--space-xs);
-  margin-bottom: var(--space-xs);
 }
 .mp-toolbar-slot {
   display: contents;
 }
 .mp-view-tools .ctrl-btn-meta { align-self: center; }
+.mp-loading {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  color: var(--ink-28);
+  letter-spacing: var(--track-eyebrow);
+}
 
 /* Zoom: actions, so Leise buttons (§5 level 4) around a read-out. */
 .mp-zoom {

@@ -18,10 +18,10 @@
 export const REFERENCE_UNITS = [
   { id: 'UEL0201', label: 'T1 Tank',   note: 'UEF Striker — ~0.57 ogrids wide' },
   { id: 'UEL0105', label: 'Engineer',  note: 'UEF T1 engineer — ~0.54 ogrids wide' },
-  { id: 'UEL0001', label: 'Commander', note: 'UEF ACU — ~2.1 ogrids wide' },
   { id: 'UEB0101', label: 'Factory',   note: 'UEF T1 land factory — ~5 ogrids wide' },
-  // One commander per other faction: each faction's shader reads its
-  // textures differently, so these are the check that all four look right.
+  // One commander per faction: each faction's shader reads its textures
+  // differently, so these are the check that all four look right.
+  { id: 'UEL0001', label: 'UEF Commander', note: 'UEF ACU — ~2.1 ogrids wide, the Unit shader' },
   { id: 'UAL0001', label: 'Aeon Commander',     note: 'Aeon ACU — the Aeon shader' },
   { id: 'URL0001', label: 'Cybran Commander',   note: 'Cybran ACU — the Insect shader' },
   { id: 'XSL0001', label: 'Seraphim Commander', note: 'Seraphim ACU — the Seraphim shader' },

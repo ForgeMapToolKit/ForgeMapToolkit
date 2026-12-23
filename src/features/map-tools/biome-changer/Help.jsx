@@ -162,6 +162,30 @@ function SectionChannels() {
           right.
         </p>
       </Block>
+      <Block title="Fill Missing Roles">
+        <p>
+          A layer whose role the preset has no texture for takes the closest role the
+          preset does have: grass becomes dirt or sand on a desert, cliff takes rock.
+          Off leaves such layers as they are. Every built-in preset fills all ten
+          roles, so this only matters for your own presets.
+        </p>
+      </Block>
+      <Block title="The Layer Browser">
+        <p>
+          A click on a layer&apos;s target picture under Layers opens every ground
+          texture the game ships, by family. A texture picked there wins over the
+          preset for that layer; <Tag>Back to the preset&apos;s texture</Tag> undoes it.
+        </p>
+      </Block>
+      <Block title="Own Presets">
+        <p>
+          <Tag>Save as own preset</Tag> under the preset grid keeps what is set up
+          now (the selected preset and every texture picked in the layer browser)
+          under a name of its own. It joins the preset list on this machine and can
+          be deleted there. <Tag>Capture as own preset</Tag> in Configuration does
+          the same from the map as it is.
+        </p>
+      </Block>
     </Section>
   );
 }

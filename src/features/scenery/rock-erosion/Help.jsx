@@ -186,6 +186,24 @@ function SectionRules() {
           ['Delete All',      'Resets to one empty rule. Deleting the only remaining rule resets it the same way.'],
         ]} />
       </Block>
+      <Block title="Templates">
+        <p>
+          A template sets style, amounts and masks for a typical look; the name,
+          the blueprints and everything below stay editable.
+        </p>
+        <KV rows={[
+          ['Scree below cliffs', 'Rockfall off the cliffs, in short fans at their feet.'],
+          ['Boulder field',      'A loose field of rocks on gentle ground, where the slope mask is low.'],
+          ['Debris in gullies',  'Rubble where water runs and settles: high flow and deposition.'],
+          ['Lone boulders',      'Single big rocks far apart, on flat ground.'],
+        ]} />
+      </Block>
+      <Block title="The Two Styles">
+        <KV rows={[
+          ['Rockfall',     'Rocks break off the cliffs of the loaded map and roll out below them; big ones farther. Needs the .scmap.'],
+          ['Mask Scatter', 'Rocks wherever the masks allow, one per kept grid cell.'],
+        ]} />
+      </Block>
       <Block title="Why Reclaim Mass Matters">
         <p>
           Within a rule, blueprints are ranked by reclaim mass. Light ones are
@@ -311,7 +329,7 @@ function SectionPreview() {
     <Section>
       <Block title="The Preview">
         <KV rows={[
-          ['Background',  'Loaded from the .scmap automatically. Upload / Replace Preview swaps in your own image.'],
+          ['Background',  'Loaded from the .scmap automatically.'],
           ['Dots',        'One per rock, in its rule’s colour. Updates whenever a rule, mask, map value or the seed changes.'],
           ['Rule Legend', 'Rock count per rule, plus total reclaim mass and energy when known. Click a row to select that rule; the rail collapses.'],
           ['Hint line',   'Rock count · mirror state · any warning a rule raised (no terrain, no cliffs, not enough room).'],

@@ -59,7 +59,7 @@ export default function BiomeProps({
             <Dropdown options={policyOptions} value={policy} onChange={onPolicy} ariaLabel="Unmatched prop policy" />
           </div>
 
-          <Switch value={!!matchReclaim} onChange={onMatchReclaim} label="Prefer similar reclaim" sublabel={<>Lets reclaim mass break ties between candidates, so the map&apos;s economy moves as little as possible. Off picks the closest-looking prop instead.</>} />
+          <Switch value={!!matchReclaim} onChange={onMatchReclaim} label="Prefer similar reclaim" title="Reclaim mass breaks ties between candidates, so the map's economy moves as little as possible" />
         </div>
       </div>
 
@@ -86,9 +86,6 @@ export default function BiomeProps({
             <span>Blueprints <b>{plan?.rows?.filter(r => r.changed).length ?? 0}</b></span>
             <span>Left alone <b>{plan?.unmatched ?? 0}</b></span>
             {plan?.drop?.length ? <span>Removed <b>{plan.drop.length}</b></span> : null}
-          </div>
-          <div className="bc-hint">
-            Totals cover only props the scan knows a reclaim value for; unknown ones count as zero.
           </div>
         </div>
       </div>

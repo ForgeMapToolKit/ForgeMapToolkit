@@ -116,7 +116,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('tm_mapSize', v),
   });
-  const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
+  const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
   // Starts, mass points and the map's own props, kept clear of trees.
   const [keepAway, setKeepAway] = usePersistentState(s, 'tm_keepAway', KEEP_AWAY_DEFAULTS, onSharedChange);
@@ -168,7 +168,6 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
   const canvasRef = useRef(null);
   const canvasContainerRef = useRef(null);
-  const fileInputRef = useRef(null);
   const mirrorModeRef = useRef(null);           // DOM ref for the MirrorDropdown trigger
   const mirrorModeValueRef = useRef(mirrorMode); // value snapshot for the marker-gen closure
   useEffect(() => { mirrorModeValueRef.current = mirrorMode; }, [mirrorMode]);
@@ -423,20 +422,6 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   };
 
   // ─── Preview image upload (manual override) ─────────────────────────────────
-
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const imageData = event.target?.result;
-      if (typeof imageData === 'string') {
-        localStorage.setItem('shared_preview_image', imageData);
-        setPreviewImageData(imageData);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
 
   // ─── Global mask uploads ──────────────────────────────────────────────────
 
@@ -1138,10 +1123,6 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     <MapPreview
       render3d={render3d}
       previewLoading={previewLoading}
-      previewImageData={previewImageData}
-      onUploadClick={() => fileInputRef.current?.click()}
-      fileInputRef={fileInputRef}
-      onImageUpload={handleImageUpload}
       controls={<MirrorDropdown value={mirrorMode} onChange={setMirrorMode} triggerRef={mirrorModeRef} />}
       subtitle="Map Preview"
       canvasRef={canvasRef}

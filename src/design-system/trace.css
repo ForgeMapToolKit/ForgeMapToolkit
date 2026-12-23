@@ -85,7 +85,7 @@
 .trace-subsection {
   display: flex;
   align-items: center;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--font-display);
   font-size: 0.60rem;
   font-weight: 600;
   letter-spacing: 0.28em;
@@ -177,7 +177,7 @@
   overflow: hidden;          /* root is bounded; scrolling lives inside */
   /* the bed — a solid recess, darker at the top edge (reads as depth) */
   background: linear-gradient(180deg, var(--tc-bed-a) 0%, var(--tc-bed-b) 220px, var(--tc-bed-b) 100%);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--font-display);
   -webkit-font-smoothing: antialiased;
   /* opacity-only entry — never clips or contains the fixed overlays */
   animation: trace-fade-in 0.4s var(--trace-out) both;

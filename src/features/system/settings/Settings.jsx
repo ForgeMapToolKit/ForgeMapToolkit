@@ -1181,11 +1181,11 @@ const LedgerView = ({ settings, version, updateInfo, onCheckUpdate, onSelect }) 
               className="stc-row"
               style={{ '--row-i': i }}
               onClick={() => onSelect(s.id)}
+              title={s.desc}
             >
               <span className="stc-row-tick" aria-hidden="true" />
               <span className="stc-row-index">{s.index}</span>
               <span className="stc-row-label">{s.label.toUpperCase()}</span>
-              <span className="stc-row-desc">{s.desc}</span>
               <span className={`stc-row-status ${status.tone}`}>{status.text}</span>
               <span className="stc-row-trace" aria-hidden="true" />
             </button>

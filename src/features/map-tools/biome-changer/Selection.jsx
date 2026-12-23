@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { BIOME_CHANNELS } from '../../../shared/map-logic';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
 
@@ -10,13 +11,15 @@ import Switch from '../../../design-system/components/switch/Switch.jsx';
  * in biomePresets.js says so instead of quietly doing less than it looks like.
  */
 export default function BiomeSelection({
-  presets, presetId, onSelect, onDeletePreset,
+  presets, presetId, onSelect, onDeletePreset, onSaveOwn, ownPicks = 0,
   coverage, problems,
   channels, onChannel,
   skyboxUnavailable,
   adoptScales, onAdoptScales,
   fillMissing, onFillMissing,
 }) {
+  const [ownName, setOwnName] = useState('');
+  const selected = presets.find((p) => p.id === presetId);
   return (
     <div className="ctrl-col">
       {/* ── Preset ── */}
@@ -49,10 +52,19 @@ export default function BiomeSelection({
             })}
           </div>
 
-          {presets.find((p) => p.id === presetId)?.own && (
-            <div className="ctrl-action-row">
-              <button type="button" className="ctrl-btn-meta" onClick={() => onDeletePreset(presetId)}
-                title="Remove this captured preset from your list">Delete own preset</button>
+          {/* Own presets: what is set up now (this preset and the textures
+              picked by hand under Layers) under a name of its own. */}
+          {onSaveOwn && selected && (
+            <div className="bc-own-row">
+              <input className="ctrl-input ctrl-input--text" type="text" placeholder={`${selected.label} (own)`}
+                value={ownName} onChange={(e) => setOwnName(e.target.value)} aria-label="Name of the new preset" />
+              <button type="button" className="ctrl-btn-meta" onClick={() => { onSaveOwn(ownName); setOwnName(''); }}
+                title={ownPicks ? `This preset with the ${ownPicks} texture(s) picked under Layers` : 'A copy of this preset to change'}>
+                Save as own preset
+              </button>
+              {selected.own && (
+                <button type="button" className="ctrl-btn-meta" onClick={() => onDeletePreset(presetId)}>Delete</button>
+              )}
             </div>
           )}
 
@@ -74,15 +86,14 @@ export default function BiomeSelection({
             const blocked = ch.id === 'skybox' && skyboxUnavailable;
             const unfilled = !cov?.filled;
             return (
-              <Switch key={ch.id} value={!!channels[ch.id] && !blocked} onChange={() => onChannel(ch.id, !channels[ch.id])} disabled={blocked} className={`bc-channel${(unfilled || blocked) ? ' bc-channel--void' : ''}`} label={<>{ch.label} <i className="bc-channel-cov"> {blocked ? 'map has no skybox · left out' : (cov?.detail ?? '—')} </i></>} sublabel={ch.hint} />
+              <Switch key={ch.id} value={!!channels[ch.id] && !blocked} onChange={() => onChannel(ch.id, !channels[ch.id])} disabled={blocked} className={`bc-channel${(unfilled || blocked) ? ' bc-channel--void' : ''}`} label={<>{ch.label} <i className="bc-channel-cov"> {blocked ? 'map has no skybox · left out' : (cov?.detail ?? '—')} </i></>} title={ch.hint} />
             );
           })}
 
-          {/* Leise: tiling is authored per map, so adopting the preset's scales
-              is opt-in rather than part of the textures channel. */}
-          <Switch value={!!adoptScales} onChange={onAdoptScales} className="bc-channel" label="Adopt preset tile scales" sublabel={<>Off keeps this map&apos;s own tiling — safer, because scale is authored for the map&apos;s size. On takes the preset&apos;s scale values with the textures.</>} />
-
-          <Switch value={!!fillMissing} onChange={onFillMissing} className="bc-channel" label="Fill missing roles" sublabel="A layer whose role the preset lacks takes the closest one it has — grass becomes dirt or sand on a desert. Off leaves such layers as they are." />
+          <Switch value={!!adoptScales} onChange={onAdoptScales} className="bc-channel" label="Adopt preset tile scales"
+            title="Off keeps this map's own tiling; on takes the preset's scales with the textures." />
+          <Switch value={!!fillMissing} onChange={onFillMissing} className="bc-channel" label="Fill missing roles"
+            title="A layer whose role the preset lacks takes the closest role it has." />
         </div>
       </div>
     </div>

@@ -432,7 +432,7 @@ const TabLayout = ({
       {toolbarSlot && (
         <div className="workspace-toolbar">{toolbarSlot}</div>
       )}
-      <div className="workspace-body" ref={bodyRef}>
+      <div className={`workspace-body${pinned ? ' workspace-body--pinned' : ''}`} ref={bodyRef}>
 
         <ConsoleRail
           sections={sections}

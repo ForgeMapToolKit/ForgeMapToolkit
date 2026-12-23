@@ -237,9 +237,7 @@ function SectionCanvas() {
       <Block title="Map Preview">
         <p>
           The preview image is read automatically from the <Tag>.scmap</Tag> the
-          moment a valid Map Name is set. <Tag>Upload Preview</Tag> /
-          {' '}<Tag>Replace Preview</Tag> overrides it with any image — useful
-          when the .scmap doesn't exist yet.
+          moment a valid Map Name is set.
         </p>
       </Block>
 

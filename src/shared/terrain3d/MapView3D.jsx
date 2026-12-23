@@ -68,7 +68,7 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, armyColors = false, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [stored, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   // markers and playable area are the tab's choice, not a switch
@@ -92,9 +92,9 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   // the map's own markers (mass, hydrocarbon, start positions), drawn with
   // the icons of the flat previews; the tab's pins stay spheres on the ground
   const markers = t.status?.markers || NO_PROPS;
-  const ringed = useMemo(() => (markerRings
-    ? markers.map((m) => (markerRings[m.name] ? { ...m, ring: markerRings[m.name] } : m))
-    : markers), [markers, markerRings]);
+  const ringed = useMemo(() => (markerRings || armyColors
+    ? markers.map((m) => ({ ...m, ...(markerRings?.[m.name] ? { ring: markerRings[m.name] } : null), ...(armyColors ? { tinted: true } : null) }))
+    : markers), [markers, markerRings, armyColors]);
   useEffect(() => {
     t.sceneRef.current?.setMarkers(layers.markers ? ringed : NO_PROPS);
   }, [layers.markers, ringed, t.status, t.sceneRef]);
@@ -167,7 +167,6 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
             {st?.hasWater && (
               <Switch inline value={layers.water} onChange={() => toggleLayer('water')} label="Water" title="The map's water" />
             )}
-            <button type="button" className="ctrl-btn-meta" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
             {extras}
           </>
         );

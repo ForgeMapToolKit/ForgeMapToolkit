@@ -56,7 +56,6 @@ const INVOKE_CHANNELS = new Set([
   'library-load',
   'library-scan',
   'list-dir',
-  'load-faction-icon',
   'make-map-adaptive',
   'mcp-new-token',
   'mcp-status',

@@ -71,7 +71,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   const [legendCollapsed, setLegendCollapsed] = usePersistentState(s, 'tt_legendCollapsed', false, onSharedChange);
 
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath, settings, onMapSize: v => onSharedChange('tt_mapSize', v) });
-  const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
+  const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
   const [strata,   setStrata]   = useState(null);
@@ -85,8 +85,6 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
 
   const canvasRef = useRef(null);
   const canvasContainerRef = useRef(null);
-  const fileInputRef = useRef(null);
-
   useEffect(() => {
     if (settings?.mapsFolder) setMapsFolderPath(settings.mapsFolder);
   }, [settings]);
@@ -306,15 +304,6 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     }
   }, [strata, dominance, slotToIdArray, thresholdOf, mapName, assignedCount, resolveScmapPath, writtenText]);
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => { if (typeof ev.target?.result === 'string') setPreviewImageData(ev.target.result); };
-    reader.readAsDataURL(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
   // ── Sections ──────────────────────────────────────────────────────────────
   const TT_SECTIONS = [
     { id: 'config', index: '01', label: 'Configuration', desc: 'Set the map and read its stratum masks and terrain shader.', done: !!strata },
@@ -338,7 +327,6 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
         total={dominance?.total || 0}
         slotToId={slotToId} onSetSlot={setSlot}
         typeOptions={typeOptions} typeById={typeById}
-        slotPalette={SLOT_PALETTE}
         maskLow={strata?.maskLow} maskHigh={strata?.maskHigh}
         maskSize={strata?.size?.[0]} albedoThumbs={albedoThumbs}
         ignoredStrata={ignoredStrata} onToggleIgnore={toggleIgnore}
@@ -346,8 +334,6 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
         slotThreshold={slotThreshold} onSlotThreshold={setLayerThreshold}
         halfRange={halfRange} onHalfRange={setHalfRange}
         onAutoAssign={autoAssign}
-        blendModel={strata ? terrainBlendModel(strata.shaderPath) : null}
-        shaderPath={strata?.shaderPath || ''} blurriness={strata?.blurriness}
       />
     ),
     output: (
@@ -393,9 +379,6 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     <MapPreview
       render3d={render3d}
       previewLoading={previewLoading}
-      previewImageData={previewImageData}
-      fileInputRef={fileInputRef}
-      onImageUpload={handleImageUpload}
       controls={overlayControls}
       subtitle="Dominance Preview"
       canvasRef={canvasRef}

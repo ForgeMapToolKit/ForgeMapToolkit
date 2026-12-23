@@ -32,7 +32,7 @@
      (same-plate behaviour unchanged). */
   background: var(--surface-banner, var(--surface-deep));
   border-bottom: 1px solid var(--line-faint);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--font-display);
   -webkit-font-smoothing: antialiased;
   user-select: none;
   overflow: hidden;

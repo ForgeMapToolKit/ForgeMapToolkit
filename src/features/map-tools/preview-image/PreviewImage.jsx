@@ -225,7 +225,7 @@ const PreviewImageTab = ({ settings }) => {
     <div className="ctrl-block">
       <div className="mp-subtitle">Preview</div>
       {(status === 'done' || status === 'error') && (
-        <div className="mp-action-row">
+        <div className="mp-view-row">
           {status === 'done'  && <span className="ctrl-badge ctrl-badge--ok">Updated</span>}
           {status === 'error' && <span className="ctrl-badge ctrl-badge--err">Failed</span>}
         </div>

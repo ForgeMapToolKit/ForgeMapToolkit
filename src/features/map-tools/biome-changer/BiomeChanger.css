@@ -24,9 +24,6 @@
 .biomechanger-tab .section-content,
 .biomechanger-tab .ec-legend-cards,
 .biomechanger-tab .preview-panel-body { scrollbar-width: none; }
-.biomechanger-tab .section-content::-webkit-scrollbar,
-.biomechanger-tab .ec-legend-cards::-webkit-scrollbar,
-.biomechanger-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* ── 2. Shared readouts ──────────────────────────────────────────────────────── */
 .bc-meta {
@@ -160,82 +157,18 @@
   color:          var(--ink-28);
 }
 
-/* ── 6. Layer rows ───────────────────────────────────────────────────────────── */
-.bc-layers { display: flex; flex-direction: column; gap: var(--space-sm); }
-
-/* §5 content container: one surface, no border. The changed state adds a single
-   left edge in the tab accent — an edge that does not exist at rest. */
-.bc-layer {
-  display:        flex;
-  flex-direction: column;
-  gap:            var(--space-2xs);
-  padding:        var(--space-xs);
-  border-radius:  var(--radius-sm);
-  background:     var(--surface-rail);
-}
-.bc-layer--changed { border-left: 2px solid var(--tab-color); }
-.bc-layer--skipped { opacity: 0.55; }
-
-.bc-layer-head { display: flex; align-items: baseline; gap: var(--space-xs); }
-.bc-layer-title {
-  font-size:      var(--text-md);
-  font-weight:    var(--weight-bold);
-  letter-spacing: var(--track-wide);
-  color:          var(--ink-72);
-}
-.bc-layer-note {
+/* ── 6. Layer rows (LayerCard) ──────────────────────────────────────────────── */
+.bc-layers-head { justify-content: space-between; }
+.bc-layers-count {
   font-family: var(--font-mono);
-  font-size:   var(--text-3xs);
-  color:       var(--ink-22);
-  margin-left: auto;
+  font-size:   var(--text-2xs);
+  color:       var(--ink-40);
 }
-.bc-layer-note--go { color: var(--tab-color); }
-
-.bc-layer-swap { display: flex; align-items: flex-start; gap: var(--space-sm); }
 .bc-swap-arrow {
   align-self: center;
+  margin-top: calc(-1 * var(--space-md));
   font-size:  var(--text-lg);
   color:      var(--ink-28);
-}
-
-.bc-thumb-wrap {
-  display:        flex;
-  flex-direction: column;
-  align-items:    center;
-  gap:            var(--space-3xs);
-  min-width:      0;
-}
-.bc-thumb {
-  width:         var(--space-3xl);
-  height:        var(--space-3xl);
-  border-radius: var(--radius-xs);
-  image-rendering: pixelated;
-}
-.bc-thumb--empty {
-  display:         flex;
-  align-items:     center;
-  justify-content: center;
-  background:      var(--surface-sunk);
-  color:           var(--ink-16);
-  font-size:       var(--text-sm);
-}
-.bc-thumb-label {
-  max-width:     var(--space-4xl);
-  overflow:      hidden;
-  text-overflow: ellipsis;
-  white-space:   nowrap;
-  font-family:   var(--font-mono);
-  font-size:     var(--text-3xs);
-  color:         var(--ink-28);
-}
-
-.bc-layer-detail {
-  display:     flex;
-  flex-wrap:   wrap;
-  gap:         var(--space-xs);
-  font-family: var(--font-mono);
-  font-size:   var(--text-3xs);
-  color:       var(--ink-16);
 }
 
 /* ── 7. Reclaim readout ──────────────────────────────────────────────────────── */
@@ -362,9 +295,12 @@
   .bc-prop-arrow  { display: none; }
 }
 
-/* Role and own texture side by side under a layer row */
-.bc-layer-picks {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-sm);
+
+/* Save as own preset: a name and the action, under the preset grid */
+.bc-own-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
 }
+.bc-own-row .ctrl-input { flex: 1; min-width: 0; }

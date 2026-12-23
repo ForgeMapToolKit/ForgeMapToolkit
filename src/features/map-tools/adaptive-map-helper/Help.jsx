@@ -125,13 +125,21 @@ function SectionCanvas() {
           { action: 'Zoom in / reset view / zoom out',                        keys: ['+', '⊙', '−'] },
         ]}
       />
+      <ShortcutsSection
+        label="Controls in 3D"
+        items={[
+          { action: 'Assign a marker',      keys: 'Click' },
+          { action: 'Clear its assignment', keys: 'Right-click' },
+          { action: 'Orbit',                keys: 'Drag' },
+          { action: 'Pan',                  keys: 'Shift-drag' },
+          { action: 'Zoom',                 keys: 'Wheel' },
+        ]}
+      />
       <Block title="Preview Image">
         <p>
           The map&apos;s own preview is read out of the .scmap automatically and laid
           under the markers, so terrain gives you context while
-          clicking. <Tag>Replace Preview</Tag> above the preview swaps in an image
-          file of your own — use a PNG or JPG. It only changes what you see here;
-          nothing is written to the map.
+          clicking. Nothing of it is written to the map.
         </p>
         <p>
           <Tag>+ Metadata</Tag> beside the map name folds out the map size, its

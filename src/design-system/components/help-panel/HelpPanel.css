@@ -50,7 +50,6 @@
   overflow-y: hidden;
   scrollbar-width: none;
 }
-.hc-rail::-webkit-scrollbar { display: none; }
 /* bottom hairline where the rail meets the stage */
 .hc-rail::after {
   content: '';
@@ -262,13 +261,8 @@
   opacity: 0;
   animation: hc-cfade 0.5s linear 0.5s forwards;
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-18) transparent;
 }
 @keyframes hc-cfade { to { opacity: 1; } }
-.hc-content::-webkit-scrollbar { width: 4px; }
-.hc-content::-webkit-scrollbar-track { background: transparent; }
-.hc-content::-webkit-scrollbar-thumb { background: var(--ink-18); }
-.hc-content::-webkit-scrollbar-thumb:hover { background: var(--ink-35); }
 
 /* ── Bare section ─────────────────────────────────────────────────────
    The register head folds INTO the scroll area so the content runs the

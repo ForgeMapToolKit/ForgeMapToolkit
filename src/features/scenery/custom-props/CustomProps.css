@@ -506,7 +506,3 @@
 }
 
 /* ── Scrollbars ───────────────────────────────────────────────────────── */
-.cpt-tab ::-webkit-scrollbar { width: 4px; height: 4px; }
-.cpt-tab ::-webkit-scrollbar-track { background: transparent; }
-.cpt-tab ::-webkit-scrollbar-thumb { background: var(--ink-16); border-radius: 4px; }
-.cpt-tab ::-webkit-scrollbar-thumb:hover { background: var(--ink-20); }

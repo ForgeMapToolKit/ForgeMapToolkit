@@ -88,7 +88,7 @@ export function preloadTabs() {
 const GuidesPlaceholder = () => (
   <div style={{
     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-    height: '100%', gap: '20px', fontFamily: 'Poppins, sans-serif', textAlign: 'center', padding: '60px 20px',
+    height: '100%', gap: '20px', fontFamily: 'var(--font-display)', textAlign: 'center', padding: '60px 20px',
   }}>
     <div style={{ fontSize: '3rem', opacity: 0.25 }}>📖</div>
     <div style={{ fontSize: '1.4rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.7)' }}>

@@ -1,4 +1,4 @@
-import { VERSIONS, versionMeta, isUpgrade } from './versions.js';
+import { VERSIONS, isUpgrade } from './versions.js';
 import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 /**
@@ -16,7 +16,6 @@ const Configuration = ({
 }) => {
   const same    = sourceVersion !== null && sourceVersion === targetVersion;
   const upgrade = isUpgrade(sourceVersion, targetVersion);
-  const target  = versionMeta(targetVersion);
 
   return (
     <div className="ctrl-col">
@@ -72,9 +71,6 @@ const Configuration = ({
             })}
           </div>
 
-          {target && (
-            <p className="vc-version-desc">{target.desc}</p>
-          )}
 
           {same && (
             <div className="vc-note-inline vc-note-inline--warn">

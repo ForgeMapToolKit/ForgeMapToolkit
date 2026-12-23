@@ -74,9 +74,9 @@ const Configuration = ({
                     className={`ctrl-option${workspaceTarget === opt.id ? ' active' : ''}`}
                     onClick={() => !preparing && setWorkspaceTarget(opt.id)}
                     disabled={preparing}
+                    title={opt.desc}
                   >
                     <span className="ctrl-option-label">{opt.label}</span>
-                    <span className="ctrl-option-desc">{opt.desc}</span>
                   </button>
                 ))}
               </div>
@@ -151,13 +151,6 @@ const Configuration = ({
             </div>
           )}
 
-          {quarter && a !== 0 && (
-            <div className="mrot-note mrot-note--ok">
-              Quarter turn — every raster is rotated by index, so nothing is
-              interpolated and nothing is clipped. Rasters come out
-              byte-identical; positions and orientations are exact.
-            </div>
-          )}
 
         </div>
       </div>

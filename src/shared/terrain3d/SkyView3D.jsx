@@ -107,29 +107,35 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
   // Only what needs saying: the terrain still loading, or an error.
   const text = info?.error ? info.error : info?.loading ? 'Loading the terrain…' : '';
 
+  // The controls sit in the row above the view, as over every preview
+  // (EntityPanel's .mp-view-row): the view's own switches on the left, the
+  // actions on the right. The picture itself carries nothing.
   return (
-    <div className={`sky3d${expanded ? ' sky3d--expanded' : ''}`} data-sky-mode={withTerrain ? 'terrain' : 'sky'}>
-      {withTerrain
-        ? <TerrainSky key={mapFolder} sky={full} mapFolder={mapFolder} mapName={mapName} speed={speed} turn={turning ? TERRAIN_TURN : 0} onInfo={setInfo} />
-        : <BareSky sky={full} speed={speed} turn={turning ? SKY_TURN : 0} onInfo={setInfo} planetMoveRef={planetMoveRef} planetCountRef={planetCountRef} />}
-      {text && (
-        <div className="sky3d-bar">
-          <span className="sky3d-info" role={info?.error ? 'alert' : undefined}>{text}</span>
+    <div className={`sky3d-frame${expanded ? ' sky3d-frame--expanded' : ''}`}>
+      <div className="mp-view-row">
+        <div className="mp-view-tools">
+          <Switch inline value={turning} onChange={setTurning} label="Turn" title="Turn the view slowly on its own" />
+          {mapFolder && (
+            <Switch inline value={withTerrain} onChange={() => setTerrainOn(!terrainOn)} label="Terrain"
+              title="The map's terrain under the sky" />
+          )}
+          {text && <span className="mp-loading" role={info?.error ? 'alert' : undefined}>{text}</span>}
         </div>
-      )}
-      <div className="sky3d-tools">
-        <button type="button" className="ctrl-btn-meta" onClick={() => setPlaying(!playing)}
-          title={playing ? 'Stop the clouds' : 'Let the clouds move again'}>{playing ? 'Pause' : 'Play'}</button>
-        <button type="button" className="ctrl-btn-meta" onClick={() => setRate(nextRate)}
-          title={`The clouds at ${rate}× the game's speed; click for ${nextRate}×`}>{rate}×</button>
-        <Switch inline value={turning} onChange={setTurning} label="Turn" title="Turn the view slowly on its own" />
-        {mapFolder && (
-          <Switch inline value={withTerrain} onChange={() => setTerrainOn(!terrainOn)} label="Terrain"
-            title="The map's terrain under the sky" />
-        )}
-        {onToggleExpand && (
-          <button type="button" className="ctrl-btn-meta" onClick={onToggleExpand}>{expanded ? 'Close' : '⤢ Expand'}</button>
-        )}
+        <div className="mp-action-tools">
+          <button type="button" className="ctrl-btn-meta" onClick={() => setPlaying(!playing)}
+            title={playing ? 'Stop the clouds' : 'Let the clouds move again'}>{playing ? 'Pause' : 'Play'}</button>
+          <button type="button" className="ctrl-btn-meta" onClick={() => setRate(nextRate)}
+            title={`The clouds at ${rate}× the game's speed; click for ${nextRate}×`}>{rate}×</button>
+          {onToggleExpand && (
+            <button type="button" className="ctrl-btn-meta" onClick={onToggleExpand}
+              title={expanded ? 'Back to the tab (Escape)' : 'Fill the window'}>{expanded ? 'Close' : 'Expand'}</button>
+          )}
+        </div>
+      </div>
+      <div className={`sky3d${expanded ? ' sky3d--expanded' : ''}`} data-sky-mode={withTerrain ? 'terrain' : 'sky'}>
+        {withTerrain
+          ? <TerrainSky key={mapFolder} sky={full} mapFolder={mapFolder} mapName={mapName} speed={speed} turn={turning ? TERRAIN_TURN : 0} onInfo={setInfo} />
+          : <BareSky sky={full} speed={speed} turn={turning ? SKY_TURN : 0} onInfo={setInfo} planetMoveRef={planetMoveRef} planetCountRef={planetCountRef} />}
       </div>
     </div>
   );

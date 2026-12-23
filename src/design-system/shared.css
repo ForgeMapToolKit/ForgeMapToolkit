@@ -102,7 +102,7 @@
  *           cpt-section-title, treemap-section-title, st-section-title, etc.
  */
 .section-title {
-  font-family:    'Space Grotesk', sans-serif;
+  font-family:    var(--font-display);
   font-size:      1.5rem;
   font-weight:    600;
   margin-bottom:  14px;
@@ -198,7 +198,7 @@
   border-radius: 0;
   color:         var(--text-primary);
   font-size:     0.95rem;
-  font-family:   'Poppins', sans-serif;
+  font-family:   var(--font-display);
   transition:    all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
   box-sizing:    border-box;
 }
@@ -272,7 +272,7 @@
   font-weight:    600;
   cursor:         pointer;
   font-size:      0.92rem;
-  font-family:    'Poppins', sans-serif;
+  font-family:    var(--font-display);
   letter-spacing: 0.15em;
   text-transform: uppercase;
   transition:     all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
@@ -329,7 +329,7 @@
   border-radius:   0;
   cursor:          pointer;
   font-size:       0.88rem;
-  font-family:     'Poppins', sans-serif;
+  font-family:     var(--font-display);
   font-weight:     500;
   letter-spacing:  0.12em;
   text-transform:  uppercase;
@@ -380,7 +380,7 @@
   border-radius:   0;
   cursor:          pointer;
   font-size:       0.88rem;
-  font-family:     'Poppins', sans-serif;
+  font-family:     var(--font-display);
   font-weight:     600;
   letter-spacing:  0.12em;
   text-transform:  uppercase;
@@ -410,7 +410,7 @@
   padding:        9px 18px;
   border-radius:  0;
   cursor:         pointer;
-  font-family:    'Poppins', sans-serif;
+  font-family:    var(--font-display);
   font-size:      0.74rem;
   font-weight:    500;
   letter-spacing: 0.1em;
@@ -456,7 +456,7 @@
   align-items:     center;
   justify-content: center;
   transition:      all 0.2s;
-  font-family:     'Poppins', sans-serif;
+  font-family:     var(--font-display);
   padding:         0;
   border-radius:   0;
 }
@@ -493,7 +493,7 @@
   height:          45px;
   padding:         0 18px;
   font-size:       0.82rem;
-  font-family:     'Poppins', sans-serif;
+  font-family:     var(--font-display);
   font-weight:     500;
   letter-spacing:  0.1em;
   text-transform:  uppercase;
@@ -555,7 +555,7 @@
   padding:        12px 20px;
   border-radius:  0;
   cursor:         pointer;
-  font-family:    'Poppins', sans-serif;
+  font-family:    var(--font-display);
   font-size:      0.85rem;
   font-weight:    600;
   letter-spacing: 0.08em;
@@ -609,7 +609,7 @@
   display:       flex;
   align-items:   center;
   justify-content: center;
-  font-family:   'Space Grotesk', sans-serif;
+  font-family:   var(--font-display);
   user-select:   none;
 }
 
@@ -748,7 +748,7 @@
   color:          var(--text-primary);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-family:    'Space Grotesk', sans-serif;
+  font-family:    var(--font-display);
 }
 
 .preview-legend-items {
@@ -799,7 +799,7 @@
 .preview-coord-count {
   color:       var(--text-muted);
   font-size:   0.8rem;
-  font-family: monospace;
+  font-family: var(--font-mono);
   background:  var(--line-soft);
   padding:     4px 10px;
 }
@@ -915,7 +915,7 @@
 }
 
 .help-modal-title {
-  font-family:    'Space Grotesk', 'Poppins', sans-serif;
+  font-family:    var(--font-display);
   font-size:      1.8rem;
   font-weight:    700;
   letter-spacing: 0.12em;
@@ -934,7 +934,7 @@
   cursor:        pointer;
   font-size:     0.9rem;
   font-weight:   500;
-  font-family:   'Poppins', sans-serif;
+  font-family:   var(--font-display);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   transition:    all 0.2s ease;
@@ -963,7 +963,7 @@
   background:     transparent;
   border:         none;
   color:          var(--ink-50);
-  font-family:    'Poppins', sans-serif;
+  font-family:    var(--font-display);
   font-size:      0.85rem;
   font-weight:    600;
   letter-spacing: 0.08em;
@@ -993,13 +993,10 @@
   padding:    40px;
 }
 
-.help-modal-content::-webkit-scrollbar { width: 6px; }
-.help-modal-content::-webkit-scrollbar-track { background: var(--surface-ghost); }
-.help-modal-content::-webkit-scrollbar-thumb {
-  background:    linear-gradient(180deg, var(--tab-color), color-mix(in srgb, var(--tab-color) 40%, transparent));
-  border-radius: 3px;
-}
-.help-modal-content::-webkit-scrollbar-thumb:hover { background: var(--tab-color); }
+
+
+
+
 
 /* ── Shared advanced guide layout ── */
 .help-adv-layout {
@@ -1060,7 +1057,7 @@
 .help-adv-hero-content { padding-right: 20px; }
 
 .help-adv-hero-title {
-  font-family:    'Space Grotesk', 'Poppins', sans-serif;
+  font-family:    var(--font-display);
   font-size:      2rem;
   font-weight:    700;
   margin:         0 0 20px;
@@ -1091,7 +1088,7 @@
   padding:        20px 48px;
   font-weight:    700;
   font-size:      1rem;
-  font-family:    'Poppins', sans-serif;
+  font-family:    var(--font-display);
   letter-spacing: 0.15em;
   text-transform: uppercase;
   cursor:         default;
@@ -1113,7 +1110,7 @@
 
 /* Section header — numbered */
 .help-adv-section-header {
-  font-family:    'Space Grotesk', 'Poppins', sans-serif;
+  font-family:    var(--font-display);
   font-size:      1.5rem;
   font-weight:    600;
   margin:         0 0 30px;
@@ -1166,7 +1163,7 @@
   display:        flex;
   align-items:    center;
   justify-content: center;
-  font-family:    'Poppins', sans-serif;
+  font-family:    var(--font-display);
   background:     var(--line-soft);
   color:          var(--ink-60);
   border:         2px solid transparent;
@@ -1469,7 +1466,7 @@
 }
 
 .help-adv-code-block code {
-  font-family: 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-size:   0.78rem;
   color:       var(--ink-85);
 }
@@ -1480,7 +1477,7 @@
   border:        1px solid color-mix(in srgb, var(--tab-color) 12%, transparent);
   padding:       16px 20px;
   margin-bottom: 20px;
-  font-family:   monospace;
+  font-family:   var(--font-mono);
 }
 
 .help-adv-file-tree-header {
@@ -1554,7 +1551,7 @@
 }
 
 .help-info-title {
-  font-family:    'Space Grotesk', 'Poppins', sans-serif;
+  font-family:    var(--font-display);
   font-size:      1.8rem;
   font-weight:    700;
   letter-spacing: 0.06em;

@@ -3,7 +3,7 @@ import { ICON_MASS, ICON_ENERGY, getAcuIcon, useIconsReady } from './luaGenerato
 import { assignKey, findMirror, assignmentColor } from './assign.js';
 
 // ── Map Canvas ───────────────────────────────────────────────────────────────
-export default function MapCanvas({ parsed, mapSize, assignments, armyList, armyColors, onAssign, onRemove, previewDataUrl, mirrorMode, quickArmy, previewAction = null }) {
+export default function MapCanvas({ parsed, mapSize, assignments, armyList, armyColors, onAssign, onRemove, previewDataUrl, mirrorMode, quickArmy }) {
   useIconsReady(); // re-render once icon URLs are resolved
   const wrapRef        = useRef();
   const [iconPx]       = useState(() => {
@@ -136,11 +136,6 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
   const RING = 2;
   const armR  = 12;
   const mapCorners = [w2s(0,0),w2s(mapSize,0),w2s(mapSize,mapSize),w2s(0,mapSize)];
-  // The preview's own controls sit above its top-left corner, where every
-  // other map preview has Replace Preview, kept inside the view when a zoom
-  // pushes that corner out.
-  const actionLeft  = Math.max(8, Math.min(...mapCorners.map(c => c.cx)));
-  const actionTop   = Math.max(8, Math.min(...mapCorners.map(c => c.cy)) - 8);
 
   return (
     <div ref={wrapRef} className="amh-canvas-inner"
@@ -184,7 +179,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
               style={{stroke:isPop?'var(--tab-color)':isHov?'#ffffff':col||'rgba(100,181,246,0.5)'}}
               strokeWidth={isPop||isHov?2:1}/>
             <image href={ICON_MASS} x={cx-h} y={cy-h} width={iSz} height={iSz} style={{imageRendering:'pixelated'}}/>
-            {camera.zoom>2.8&&<text x={cx} y={cy-h-5} textAnchor="middle" fill="#c9d1d9" fontSize={8} fontFamily="monospace">{key.padStart(2,'0')}</text>}
+            {camera.zoom>2.8&&<text x={cx} y={cy-h-5} textAnchor="middle" fill="#c9d1d9" fontSize={8} style={{fontFamily:"var(--font-mono)"}}>{key.padStart(2,'0')}</text>}
           </g>;
         })}
 
@@ -200,7 +195,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
               style={{stroke:isPop?'var(--tab-color)':isHov?'#ffffff':col||'rgba(129,199,132,0.5)'}}
               strokeWidth={isPop||isHov?2:1}/>
             <image href={ICON_ENERGY} x={cx-h} y={cy-h} width={iSz} height={iSz} style={{imageRendering:'pixelated'}}/>
-            {camera.zoom>2.8&&<text x={cx} y={cy-h-5} textAnchor="middle" fill="#c9d1d9" fontSize={8} fontFamily="monospace">H{key}</text>}
+            {camera.zoom>2.8&&<text x={cx} y={cy-h-5} textAnchor="middle" fill="#c9d1d9" fontSize={8} style={{fontFamily:"var(--font-mono)"}}>H{key}</text>}
           </g>;
         })}
 
@@ -215,7 +210,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
             <image href={getAcuIcon(idx)} x={cx-armR} y={cy-armR} width={armR*2} height={armR*2}
               style={{imageRendering:'pixelated'}}/>
             <text x={cx} y={cy+armR+11} textAnchor="middle" fill={col}
-              fontSize={Math.max(8,armR*0.6)} fontWeight="700" fontFamily="monospace">{army}</text>
+              fontSize={Math.max(8,armR*0.6)} fontWeight="700" style={{fontFamily:"var(--font-mono)"}}>{army}</text>
           </g>;
         })}
 
@@ -227,17 +222,11 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           const sub=a?(a.army||a.type||'assigned'):'click to assign';
           return <g>
             <rect x={cx+14} y={cy-26} width={152} height={36} rx={2} fill="#0a0a0a" strokeWidth={1} style={{stroke:'color-mix(in srgb, var(--tab-color) 30%, transparent)'}}/>
-            <text x={cx+20} y={cy-11} fill="#e6edf3" fontSize={11} fontFamily="monospace">{label}</text>
-            <text x={cx+20} y={cy+4}  fill="#888"    fontSize={9}  fontFamily="monospace">{sub}</text>
+            <text x={cx+20} y={cy-11} fill="#e6edf3" fontSize={11} style={{fontFamily:"var(--font-mono)"}}>{label}</text>
+            <text x={cx+20} y={cy+4}  fill="#888"    fontSize={9}  style={{fontFamily:"var(--font-mono)"}}>{sub}</text>
           </g>;
         })()}
       </svg>
-      {previewAction && (
-        <div className="amh-preview-action" style={{ left: actionLeft, top: actionTop }}
-          onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
-          {previewAction}
-        </div>
-      )}
 
       {/* Assignment popup */}
       {popup&&(
@@ -270,7 +259,6 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           <button key={l} className="amh-zoom-item" onClick={e=>{e.stopPropagation();fn();}}>{l}</button>
         ))}
       </div>
-      <div className="amh-controls-hint">Click → assign &nbsp;·&nbsp; Right-click → clear &nbsp;·&nbsp; Scroll → zoom &nbsp;·&nbsp; Mid/Right-drag → pan</div>
     </div>
   );
 }

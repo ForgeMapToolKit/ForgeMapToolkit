@@ -41,7 +41,7 @@
   min-height: 0;
   overflow: hidden;
   background: var(--surface-deep-veil);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--font-display);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -191,7 +191,7 @@ html[data-grain="3"] .hs-grain { transform: translate(-0.8%, -0.5%); }
 /* Boot: prints bright behind the boot line, then recedes into the
    architecture. Runs once on mount; afterwards the ghost is permanent. */
 .hs-standby-designation {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(2.4rem, 5vw, 5rem);
   font-weight: 700;
   letter-spacing: 0.3em;
@@ -411,7 +411,7 @@ html[data-grain="3"] .hs-standby-cursor { visibility: hidden; }
 .hs-proj-designation {
   position: relative;
   z-index: 1;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(4rem, 10.5vw, 11rem);
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -496,7 +496,7 @@ html[data-grain="3"] .hs-standby-cursor { visibility: hidden; }
 .hs-proj-descriptor {
   position: relative;
   z-index: 1;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.82rem;
   font-weight: 300;
   letter-spacing: 0.02em;
@@ -656,7 +656,7 @@ html[data-grain="3"] .hs-standby-cursor { visibility: hidden; }
   z-index: 1; /* above the atmosphere canvas */
 }
 
-.hs-rail::-webkit-scrollbar { display: none; }
+
 
 /* Top hairline */
 .hs-rail::before {
@@ -862,7 +862,7 @@ html[data-grain="3"] .hs-standby-cursor { visibility: hidden; }
 }
 
 .hs-slat-index {
-  font-family: 'Space Grotesk', monospace;
+  font-family: var(--font-mono);
   font-size: 0.55rem;
   font-weight: 600;
   letter-spacing: 0.22em;
@@ -874,7 +874,7 @@ html[data-grain="3"] .hs-standby-cursor { visibility: hidden; }
 /* Label: muted at rest → primary on hover, one beat after the tick
    (ka-chunk). Never accent — color belongs to tick and trace only. */
 .hs-slat-label {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.1em;

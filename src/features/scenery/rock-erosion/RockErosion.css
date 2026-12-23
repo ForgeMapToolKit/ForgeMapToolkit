@@ -30,9 +30,7 @@
 .rockerosion-tab .section-content,
 .rockerosion-tab .ec-legend-cards,
 .rockerosion-tab .preview-panel-body { scrollbar-width: none; }
-.rockerosion-tab .section-content::-webkit-scrollbar,
-.rockerosion-tab .ec-legend-cards::-webkit-scrollbar,
-.rockerosion-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 
 /* ── 3. Channel slot — DropSlot + Invert toggle ─────────────────── */
 
@@ -116,3 +114,12 @@
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
+
+/* a folded subsection: its values after the title, leise */
+.re-fold-summary {
+  margin-left: var(--space-sm);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-30);
+}

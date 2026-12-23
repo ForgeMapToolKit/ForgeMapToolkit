@@ -39,7 +39,7 @@ const FirstRunModal = ({ onDone, onSkip }) => (
           padding: '9px 20px', background: 'transparent',
           border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px',
           color: '#666', fontSize: '11px', cursor: 'pointer',
-          fontFamily: 'Poppins, sans-serif',
+          fontFamily: 'var(--font-display)',
         }}>Skip for now</button>
       </div>
     </div>

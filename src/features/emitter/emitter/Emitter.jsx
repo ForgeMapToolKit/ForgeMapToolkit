@@ -186,7 +186,7 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const [selectedCard,       setSelectedCard]       = useState(0);
   // The point whose coordinates are being typed in: { entity, coord } or null.
   const [focusPoint, setFocusPoint] = useState(null);
-  const { previewImage, previewImageData, setPreviewImageData, previewLoading } =
+  const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
   const [showEmitterLibrary, setShowEmitterLibrary] = useState(false);
   const [showColorPicker,    setShowColorPicker]    = useState(null);
@@ -201,7 +201,6 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const [showHelp,     setShowHelp]     = useState(false);
 
   const canvasRef    = useRef(null);
-  const fileInputRef = useRef(null);
   const canvasContainerRef = useRef(null);
   const mirrorModeRef = useRef(null);
   const mirrorRef    = useRef(mirrorMode);
@@ -685,14 +684,6 @@ TypeClass = ${pairName}`;
 
   // ── Image Upload ──────────────────────────────────────────────────────────────
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => setPreviewImageData(ev.target.result);
-    reader.readAsDataURL(file);
-  };
-
   const handleMaskUpload = (file) => {
     if (!file) return;
     const reader = new FileReader();
@@ -807,10 +798,6 @@ TypeClass = ${pairName}`;
             focusId={focusPoint ? markers.find((m) => m.entityIdx === focusPoint.entity && m.coordIdx === focusPoint.coord)?.id : null}
             render3d={render3d}
             previewLoading={previewLoading}
-            previewImageData={previewImageData}
-            onUploadClick={() => fileInputRef.current?.click()}
-            fileInputRef={fileInputRef}
-            onImageUpload={handleImageUpload}
             controls={
               <MirrorDropdown value={mirrorMode} onChange={setMirrorMode} triggerRef={mirrorModeRef} />
             }

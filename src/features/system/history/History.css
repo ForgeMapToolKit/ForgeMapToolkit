@@ -298,8 +298,8 @@
   overflow-y: auto;
   padding: var(--space-md) var(--space-lg) var(--space-xl);
 }
-.hist-detail-scroll::-webkit-scrollbar { width: 3px; }
-.hist-detail-scroll::-webkit-scrollbar-thumb { background: var(--ink-16); }
+
+
 
 /* Sections are separated by the gap alone — a border-bottom on every
    repeated section is the line soup §4 forbids. */
@@ -563,7 +563,7 @@
    ══════════════════════════════════════════════════════════════════ */
 .hist-diff-root {
   background: var(--surface-rail);
-  font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   line-height: 19px;
 }
@@ -650,7 +650,7 @@
 
 /* Full file view — binary/added/removed content without a line diff */
 .hist-full-view { max-height: 300px; overflow: auto; padding: 10px 14px; background: var(--surface-rail); }
-.hist-full-line { height: 19px; white-space: pre; min-width: max-content; font-family: 'Cascadia Code','Consolas',monospace; font-size: 12px; line-height: 19px; }
+.hist-full-line { height: 19px; white-space: pre; min-width: max-content; font-family: var(--font-mono); font-size: 12px; line-height: 19px; }
 .hist-full-line.is-add { background: var(--diff-add-bg); padding-left: 4px; border-left: 2px solid var(--diff-add); }
 .hist-full-line.is-rem { background: var(--diff-rem-bg); padding-left: 4px; border-left: 2px solid var(--diff-rem); }
 
@@ -684,7 +684,7 @@
   flex-direction: column;
   overflow: hidden;
   animation: trace-rise-in 0.22s var(--trace-out);
-  font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  font-family: var(--font-mono);
 }
 
 /* ── Title bar ───────────────────────────────────────────────────── */
@@ -814,7 +814,7 @@
   border: none;
   outline: none;
   resize: none;
-  font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 20px;
   white-space: pre;
@@ -841,7 +841,7 @@
 .lua-status-rem { color: var(--diff-rem); }
 .lua-status-path {
   margin-left: auto;
-  font-family: monospace;
+  font-family: var(--font-mono);
   opacity: 0.3;
   font-size: 0.6rem;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

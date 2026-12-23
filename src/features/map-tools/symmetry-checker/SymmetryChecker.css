@@ -22,9 +22,7 @@
 .symmetrychecker-tab .section-content,
 .symmetrychecker-tab .ec-legend-cards,
 .symmetrychecker-tab .preview-panel-body { scrollbar-width: none; }
-.symmetrychecker-tab .section-content::-webkit-scrollbar,
-.symmetrychecker-tab .ec-legend-cards::-webkit-scrollbar,
-.symmetrychecker-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 
 /* ── meta / notes ── */
 .sy-meta {

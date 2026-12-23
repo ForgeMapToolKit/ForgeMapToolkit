@@ -33,7 +33,7 @@
 .wr-tab .preview-panel { overflow: visible; }
 
 /* ── Invisible-but-scrollable surfaces ────────────────────────────────
-   The global `* { scrollbar-color: var(--current-accent) … }` in
+   The global `* { scrollbar-color: … }` in
    ForgeMapToolkit.css paints every scroller in the tab accent (red here),
    and in current Chromium that standard property wins over the custom
    ::-webkit-scrollbar styling. We hide the scrollbar entirely in this tab
@@ -41,9 +41,7 @@
 .wr-tab .section-content,
 .wr-tab .ec-legend-cards,
 .wr-tab .preview-panel-body { scrollbar-width: none; }
-.wr-tab .section-content::-webkit-scrollbar,
-.wr-tab .ec-legend-cards::-webkit-scrollbar,
-.wr-tab .preview-panel-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 
 /* ── 3. MirrorDropdown + EmitterToggleBlock ─────────────────────────
    Moved to Shared/Ui/EntityPanel/EntityPanel.css — shared with Props

@@ -35,7 +35,7 @@
   flex-direction: column;
   gap: 1px;
   scrollbar-width: thin;
-  scrollbar-color: var(--surface-scrollbar) transparent;
+
 }
 
 .cli-line {
