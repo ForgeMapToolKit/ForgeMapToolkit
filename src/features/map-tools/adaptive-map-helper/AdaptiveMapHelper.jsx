@@ -24,7 +24,6 @@ import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 const SECTIONS = [
   { id: 'canvas', index: '01', label: 'Canvas', desc: 'Assign mass and hydrocarbon markers to armies on the map.' },
   { id: 'export', index: '02', label: 'Export',  desc: 'Choose export options and generate the adaptive map files.' },
-  { id: 'tables', index: '03', label: 'Tables',  desc: 'Generated tables.lua / options.lua / script.lua output.' },
 ];
 
 // ── Main Component ───────────────────────────────────────────────────────────
@@ -98,6 +97,11 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
 
   const armyList   = parsed ? Object.keys(parsed.armies).sort((a,b)=>parseInt(a.replace('ARMY_',''))-parseInt(b.replace('ARMY_',''))) : [];
   const maxPlayers = armyList.filter(a=>a!=='ARMY_17').length;
+  // Export shows the tables.lua live; "saved" while the file written last
+  // still says the same.
+  const liveTables  = parsed ? generateTablesLua(armyList, assignments, maxPlayers) : '';
+  const tablesSaved = !!generatedCode && generatedCode === liveTables;
+  const tablesFile  = `${(finalizeMapName((mapName || '').trim()) || 'map').replace(/\.v\d{4}$/, '')}_tables.lua`;
 
   const removeAssignment = key => setAssignments(prev=>{ const n={...prev}; delete n[key]; return n; });
 
@@ -147,7 +151,6 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   const writeGeneratedFiles = async (mapFolderPath, baseName, finalName, mapsFolder) => {
     const tables = generateTablesLua(armyList, assignments, maxPlayers);
     setGeneratedCode(tables);
-    setActiveSection('tables');
 
     const writtenFiles = [`${baseName}_tables.lua`];
     const writes = [
@@ -304,21 +307,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
       <div className="amh-topbar-spacer" />
       {view3d && <div className="amh-layers-slot" ref={setLayersEl} />}
       <Switch inline value={view3d} onChange={setView3d} label="3D"
-        title="The map in 3D, with the game's shaders. Assigning works in 2D." />
-    </>
-  );
-
-  // ── Band content — Tables ────────────────────────────────────────────────
-  const tablesTopBar = (
-    <>
-      <span className="amh-code-label">
-        {generatedCode ? (tablesOnly ? 'tables.lua' : 'tables.lua · options.lua · script.lua') : 'tables.lua'}
-      </span>
-      {generatedCode && <span className="ctrl-badge ctrl-badge--ok">saved</span>}
-      <div className="amh-topbar-spacer" />
-      {generatedCode && (
-        <button className="ctrl-btn-add" onClick={()=>navigator.clipboard.writeText(generatedCode)}>Copy tables.lua</button>
-      )}
+        title="The map in 3D, with the game's shaders. Assigning works there too." />
     </>
   );
 
@@ -329,11 +318,11 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     <span className="amh-code-label">Export Options</span>
   );
 
-  // Stays on layoutMode="w" (same as Canvas/Tables) — switching layoutMode
+  // Stays on layoutMode="w" (same as Canvas) — switching layoutMode
   // dynamically on one TabLayout instance is a pattern nothing else in the
   // app uses, and it was the one thing that differed about this section
   // when the Export tab was reported buggy.
-  const topBar          = activeSection === 'canvas' ? canvasTopBar : activeSection === 'export' ? exportTopBar : tablesTopBar;
+  const topBar          = activeSection === 'canvas' ? canvasTopBar : exportTopBar;
   const toolbar         = activeSection === 'canvas' ? canvasToolbar : undefined;
   const canvasToolbarOn = activeSection === 'canvas';
 
@@ -409,37 +398,29 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
                 />
               </div>
             </div>
-            {/* Deliberate negative space (Philosophy §1) — same standby-field
-               treatment Layout Y uses, reused directly since this section
-               stays on Layout W (see the layoutMode comment above). */}
-            <div className="standby-field" aria-hidden="true">
-              <span className="standby-ghost">EXPORT</span>
-              <div className="standby-readout">
-                <span className="standby-readout-line">{assigned} / {totalMarkers} assigned</span>
-                <span className="standby-readout-line">{tablesOnly ? 'tables.lua only' : 'tables + options + script'}</span>
-                <span className="standby-readout-line">{generateReadme ? 'readme on' : 'readme off'}</span>
+            {/* The tables.lua the assignments make, live, beside the options
+               that write it: what Generate will save, before it does. */}
+            <div className="amh-tables-content amh-export-tables">
+              <div className="amh-tables-head">
+                <span className="amh-code-label">{tablesFile}</span>
+                {tablesSaved && <span className="ctrl-badge ctrl-badge--ok">saved</span>}
+                <div className="amh-topbar-spacer" />
+                {liveTables && (
+                  <button className="ctrl-btn-meta" onClick={() => navigator.clipboard.writeText(liveTables)}>Copy</button>
+                )}
               </div>
-              <span className="standby-cursor" />
+              {liveTables ? (
+                <pre className="amh-code-pre">{liveTables}</pre>
+              ) : (
+                <div className="amh-code-empty">
+                  <div className="amh-code-empty-icon">{'{ }'}</div>
+                  <span>Load a map first: switch to Canvas and enter a map name.</span>
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {activeSection === 'tables' && (
-          <div className="amh-tables-content">
-            {generatedCode ? (
-              <pre className="amh-code-pre">{generatedCode}</pre>
-            ) : (
-              <div className="amh-code-empty">
-                <div className="amh-code-empty-icon">{'{ }'}</div>
-                <span>
-                  {parsed
-                    ? 'Configure options in Export, then click Generate & Save Files.'
-                    : 'Load a map first — switch to Canvas and enter a map name.'}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
       </TabLayout>
 
       <AdaptiveMapHelperHelp

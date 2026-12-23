@@ -95,7 +95,7 @@ function SectionWorkflow() {
           { title: 'Name the markers', body: 'In the editor, resource markers must be called "Mass 01", "Mass 02", … and "Hydrocarbon 01", …; spawns are ARMY_1 … ARMY_N. Those are the only names the tab reads from _save.lua.' },
           { title: 'Enter the map', body: 'Type the map folder name into the top bar, e.g. Tartaron.v0006 (.v0001 is assumed if you leave the version off). The Maps Folder from Settings is searched; the save file is read and every marker appears on the canvas.' },
           { title: 'Assign the markers', body: 'Click each mass and hydro marker and pick the army it belongs to. On a symmetric map switch on Mirror; for long runs pick a Quick army so one click assigns.' },
-          { title: 'Generate', body: 'In Export, choose Tables.lua Only or the full set, then Generate & Save Files. A map without the adaptive_ prefix is renamed first. The result opens in Tables.' },
+          { title: 'Generate', body: 'In Export, choose Tables.lua Only or the full set, then Generate & Save Files. A map without the adaptive_ prefix is renamed first. The tables.lua beside the options shows what is written, live.' },
           { title: 'Test it', body: 'Start a skirmish with some slots empty and check that only the expected resources appear before you upload the map.' },
         ]}
       />
@@ -201,8 +201,9 @@ function SectionExport() {
           use Tables.lua Only once you have your own script.
         </p>
         <p>
-          The Tables section then shows the generated <Tag>tables.lua</Tag> with a
-          copy button.
+          Beside the options, Export shows the <Tag>tables.lua</Tag> your assignments
+          make, live as you assign, with a copy button; it is marked saved while
+          it matches the file written last.
         </p>
       </Block>
       <Block title="The Automatic Rename">

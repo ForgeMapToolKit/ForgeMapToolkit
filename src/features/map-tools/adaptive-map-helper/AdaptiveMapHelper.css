@@ -353,12 +353,8 @@
   overflow-x: hidden;
   padding-top: var(--space-md);
 }
-.amh-export-content .standby-field {
-  flex: 0 1 480px;
-}
-
-/* ── Tables section — fills .layout-w-content (which is itself
-   overflow:hidden, so this wrapper owns the scroll region) ──────────── */
+/* ── The tables.lua beside the export options; it owns its scroll
+   region (.layout-w-content is overflow:hidden) ─────────────────────── */
 .amh-tables-content {
   height:  100%;
   display: flex;
@@ -367,6 +363,18 @@
   padding: var(--space-xl) var(--space-3xl);
   box-sizing: border-box;
 }
+.amh-export-tables {
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-sm);
+  border-left: 1px solid var(--line-subtle);
+}
+.amh-tables-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.amh-tables-head .ctrl-btn-meta { align-self: center; }
 .amh-code-label {
   font-size:      var(--text-md);
   color:          var(--ink-40);
