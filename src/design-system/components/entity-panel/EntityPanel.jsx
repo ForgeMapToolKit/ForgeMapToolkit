@@ -550,6 +550,9 @@ export const MapPreview = ({
      the arrow keys move picked markers by 1 unit (Shift 10), and the Snap
      switch puts clicks and moves on the o-grid (one unit, cell centres). */
   mapSize = null,
+  /* Optional. { view: '2d' | '3d' } from the host: switch to that view (a
+     new object each time, e.g. when a finding is to be shown in 3D). */
+  viewRequest = null,
 }) => {
   /* The rail must escape .preview-panel-body, whose overflow-y:auto forces
      its overflow-x to clip — anything in normal flow is trapped. We portal
@@ -638,6 +641,10 @@ export const MapPreview = ({
      the hosts' click maths (canvas.getBoundingClientRect) stays right. */
   const [view, setView] = useState(() => (render3d && localStorage.getItem('fmt_mapPreviewView') === '3d' ? '3d' : '2d'));
   const pickView = (v) => { setView(v); try { localStorage.setItem('fmt_mapPreviewView', v); } catch { /* storage full */ } };
+  useEffect(() => {
+    if (viewRequest?.view === '3d' && render3d) setView('3d');
+    else if (viewRequest?.view === '2d') setView('2d');
+  }, [viewRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const [zoom, setZoom] = useState({ k: 1, x: 0, y: 0 });
   const stageRef = useRef(null);
   const panRef = useRef(null);

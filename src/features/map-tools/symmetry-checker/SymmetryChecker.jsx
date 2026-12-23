@@ -89,7 +89,11 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
   // ── Persistent state ────────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'sy_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'sy_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'symmetry' });
+  // A finding's spot, shown in 3D: the view switches over and flies there.
+  const [focusPoint, setFocusPoint] = useState(null);
+  const [viewRequest, setViewRequest] = useState(null);
+  const showSpot = useCallback((x, z) => { setFocusPoint({ x, z }); setViewRequest({ view: '3d' }); }, []);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'symmetry', focusPoint });
   const [mode,           setMode]           = usePersistentState(s, 'sy_mode', 'point', onSharedChange);
   const [autoMode,       setAutoMode]       = usePersistentState(s, 'sy_autoMode', true, onSharedChange);
   const [heightTolerance, setHeightTolerance] = usePersistentState(s, 'sy_heightTolerance', 0.05, onSharedChange);
@@ -225,8 +229,10 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
       return out;
     };
 
-    const gridFinding = (def, res, fmt) => ({
+    // spots: the worst offenders in map units (cell * k), to show in 3D
+    const gridFinding = (def, res, fmt, k = 1) => ({
       ...def,
+      spots: res.mismatched ? (res.worst || []).slice(0, 5).map(w => ({ x: w.x * k, z: w.z * k })) : [],
       verdict: symmetryVerdict(res),
       headline: res.compared
         ? (res.mismatched
@@ -308,7 +314,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
       out.push(gridFinding(LAYERS[3], merged, () => [
         ...parts.map((p, i) => `${names[i]}: ${p.mismatched.toLocaleString()} / ${p.compared.toLocaleString()} off, worst Δ${p.maxDelta}`),
         `each mask is ${half}² — half the terrain grid`,
-      ]));
+      ], 2));
     }
 
     // 5–8 — Entities. Same pairing for all four; only the identity key differs,
@@ -520,6 +526,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
         findings={findings}
         selectedLayer={selectedLayer}
         onSelectLayer={setSelectedLayer}
+        onShowSpot={showSpot}
         activeMode={activeMode}
         overallVerdict={overallVerdict}
         checkedCount={checked.length}
@@ -551,6 +558,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
 
   const previewSlot = (
     <MapPreview
+      viewRequest={viewRequest}
       render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}

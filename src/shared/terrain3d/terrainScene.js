@@ -725,6 +725,13 @@ export function createTerrainScene(mount) {
       overlayUniforms.OverlayOn.value = !!overlayTex;
       touch();
     },
+    /** Fly the camera to (x, z) in map units, close in, keeping its angles. */
+    focusAt(x, z) {
+      if (!terrain || !Number.isFinite(x) || !Number.isFinite(z)) return;
+      const r = Math.max(24, Math.max(mapSize[0], mapSize[1]) * 0.05);
+      orbit.frame(new THREE.Vector3(x, groundAt(x, z), -z), r);
+      touch();
+    },
     /** Darken the terrain outside { x1, y1, x2, y2 } (map units, _save.lua's
      *  area); null shows the whole map evenly. */
     setPlayable(rect) {

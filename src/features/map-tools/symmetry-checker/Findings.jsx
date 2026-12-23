@@ -25,7 +25,7 @@ const pctOf = (v) => {
 };
 
 export default function SymmetryFindings({
-  findings, selectedLayer, onSelectLayer,
+  findings, selectedLayer, onSelectLayer, onShowSpot,
   activeMode, overallVerdict, checkedCount, failingCount, hasMap,
 }) {
   if (!hasMap) {
@@ -103,11 +103,25 @@ export default function SymmetryFindings({
                           {f.detail.map((d, i) => <li key={i}>{d}</li>)}
                         </ul>
                       )}
+                      {f.spots?.length > 0 && onShowSpot && (
+                        <div className="ctrl-action-row">
+                          {f.spots.map((p, i) => (
+                            <button key={i} type="button" className="ftr-preview-readmore"
+                              onClick={() => onShowSpot(p.x, p.z)} title="Show this spot on the 3D map">
+                              3D: {Math.round(p.x)}, {Math.round(p.z)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       {f.entity?.unpaired?.length > 0 && (
                         <ul className="sy-detail">
                           {f.entity.unpaired.slice(0, 8).map((u, i) => (
                             <li key={i}>
                               <b>{u.label}</b> at {u.position[0].toFixed(1)}, {u.position[2].toFixed(1)}
+                              {onShowSpot && (
+                                <> <button type="button" className="ftr-preview-readmore" onClick={() => onShowSpot(u.position[0], u.position[2])}
+                                  title="Show it on the 3D map">3D</button></>
+                              )}
                               {u.expected && <> — nothing at {u.expected.x.toFixed(1)}, {u.expected.z.toFixed(1)}</>}
                             </li>
                           ))}

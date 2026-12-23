@@ -59,7 +59,7 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, onPick, onHover, extras = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, extras = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [layers, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   const models = useTerrainProps(t, mapName, props);
@@ -77,8 +77,13 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
     : NO_PROPS), [layers.markers, markers]);
   useEffect(() => {
     const own = pins.map((p) => ({ x: ox + p.u * size, z: oz + p.v * size, color: p.color, selected: p.selected, focus: p.focus }));
+    if (focusPoint) own.push({ x: focusPoint.x, z: focusPoint.z, color: '#ff4a4a', scale: 1.6 });
     t.sceneRef.current?.setPins(markerPins.length ? [...markerPins, ...own] : own);
-  }, [pins, markerPins, t.status, t.sceneRef, size, ox, oz]);
+  }, [pins, markerPins, focusPoint, t.status, t.sceneRef, size, ox, oz]);
+  // a tab's "show me this spot": the camera flies there, a red pin marks it
+  useEffect(() => {
+    if (focusPoint && t.status && !t.status.loading && !t.status.error) t.sceneRef.current?.focusAt(focusPoint.x, focusPoint.z);
+  }, [focusPoint, t.status, t.sceneRef]);
   useEffect(() => { t.sceneRef.current?.setPlayable(layers.playable ? t.status?.playable : null); }, [layers.playable, t.status, t.sceneRef]);
   const { setWater } = t;
   useEffect(() => { setWater(layers.water); }, [layers.water, setWater]);

@@ -63,7 +63,11 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
   // ── Persistent state ────────────────────────────────────────────────────────
   const [mapName,        setMapName]        = usePersistentState(s, 'ft_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'ft_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'floating-trees' });
+  // the place picked in the findings: the 3D camera flies there, a red pin marks it
+  const [focusPoint, setFocusPoint] = useState(null);
+  const [viewRequest, setViewRequest] = useState(null);
+  const showIn3d = useCallback((x, z) => { setFocusPoint({ x, z }); setViewRequest({ view: '3d' }); }, []);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'floating-trees', focusPoint });
   const [tolerance,      setTolerance]      = usePersistentState(s, 'ft_tolerance', 0.5, onSharedChange);
   const [includeSingles, setIncludeSingles] = usePersistentState(s, 'ft_includeSingles', true, onSharedChange);
   const [includeUnderwater, setIncludeUnderwater] = usePersistentState(s, 'ft_includeUnderwater', false, onSharedChange);
@@ -384,7 +388,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
       <FloatingTreesFindings
         hasScan={!!scan}
         verdict={verdict} counts={counts} hotspots={hotspots}
-        selectedHotspot={selectedHotspot} onSelectHotspot={onSelectHotspot}
+        selectedHotspot={selectedHotspot} onSelectHotspot={onSelectHotspot} onShowIn3d={showIn3d}
         tolerance={effectiveTolerance}
         truncated={scan?.truncated ?? 0}
         unresolved={(scan?.models || []).filter(m => m.error)}
@@ -430,6 +434,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
 
   const previewSlot = (
     <MapPreview
+      viewRequest={viewRequest}
       render3d={render3d}
       previewLoading={previewLoading}
       previewImageData={previewImageData}

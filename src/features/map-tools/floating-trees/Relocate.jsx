@@ -141,6 +141,7 @@ export default function FloatingTreesRelocate({
                     <span className="ft-row-label">#{m.index}</span>
                     <span className="ft-row-sub">
                       {m.name || shortName(m.path)} · {fmtPos(m.from)} → {fmtPos(m.to)}
+                      {Number.isFinite(m.from?.[1]) && Number.isFinite(m.to?.[1]) && ` · height ${m.from[1].toFixed(1)} → ${m.to[1].toFixed(1)}`}
                     </span>
                     <span className="ft-row-val">{m.dist.toFixed(1)}</span>
                   </div>

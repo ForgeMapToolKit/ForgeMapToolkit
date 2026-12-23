@@ -20,7 +20,7 @@ const VERDICT_CLASS = {
 
 export default function FloatingTreesFindings({
   hasScan, verdict, counts, hotspots,
-  selectedHotspot, onSelectHotspot,
+  selectedHotspot, onSelectHotspot, onShowIn3d,
   tolerance, truncated, unresolved,
 }) {
   if (!hasScan) {
@@ -115,6 +115,13 @@ export default function FloatingTreesFindings({
                 </button>
               ))}
             </div>
+            {selectedHotspot != null && hotspots[selectedHotspot] && onShowIn3d && (
+              <div className="ctrl-action-row">
+                <button type="button" className="ftr-preview-readmore"
+                  onClick={() => onShowIn3d(hotspots[selectedHotspot].x, hotspots[selectedHotspot].z)}
+                  title="Fly the 3D view to this place">Show in 3D</button>
+              </div>
+            )}
             {hotspots.length > 40 && (
               <div className="ft-hint">…and {hotspots.length - 40} more, in the report.</div>
             )}
