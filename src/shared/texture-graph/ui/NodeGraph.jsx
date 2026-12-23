@@ -444,7 +444,11 @@ export default function NodeGraph({
               // priority ladder (compare < bypass < freeze < selection < error).
               className={`ne-node${isCompareA ? ' is-compare-a' : ''}${isCompareB ? ' is-compare-b' : ''}${bypassed ? ' is-bypassed' : ''}${frozen ? ' is-frozen' : ''}${selected ? ' is-sel' : ''}${isError ? ' is-error' : ''}`}
               style={{ left: node.pos[0], top: node.pos[1], width: cardWidth(def), minHeight: h, '--node-accent': accent }}
-              onPointerDown={selectOnClick(id)}
+              // The whole card drags, not only its header: grabbing a pasted
+              // block by a card's body used to collapse the selection to that
+              // one card, so only it moved. Fields and buttons only select.
+              onPointerDown={(e) => (e.target.closest?.('input, button, select, textarea')
+                ? selectOnClick(id)(e) : startNodeDrag(id)(e))}
               onContextMenu={onNormalizeOutput && def.outputs?.length ? (e) => {
                 e.preventDefault(); e.stopPropagation();
                 const r = rootRef.current?.getBoundingClientRect();
