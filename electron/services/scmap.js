@@ -261,12 +261,44 @@ ipcMain.handle('scmap-patch-water', withPathGuard(
 ));
 
 // ── scmap-pack ───────────────────────────────────────────────────────────────
-// Reads an unpacked folder from public/scmap/<mapName>/ and writes a .scmap.
+// Reads an unpacked folder from SCMAP_DIR/<mapName>/ and writes a .scmap.
 // Accepts two calling conventions:
-//   1. { mapName, outputPath }          — legacy / manual invocation
+//   1. { mapName, outputPath }          — the unpacked folder's name
 //   2. { unpackFolder, scmapPath }      — MapResizer flow (passes paths directly)
-// In convention 2, mapName is derived from the scmapPath parent folder so the
-// copy-back logic can still locate the versioned map directory in mapsFolder.
+// Only the version it was called for is written: convention 1 copies the
+// result back into the map folder of that exact name, convention 2 writes
+// scmapPath and nothing else.
+
+const VERSION_SUFFIX = /\.v\d+$/i;
+
+/**
+ * The folder in `dir` that `name` means: the one of exactly that name, or,
+ * for a name without a version, the only version there is. Null when there is
+ * none; throws when the name fits several versions, as picking one would
+ * write one version's data into another.
+ */
+function folderFor(dir, name) {
+  if (!dir || !fs.existsSync(dir)) return null;
+  const folders = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name);
+  const plain = (n) => n.replace(/\.scmap$/i, '').toLowerCase();
+  const exact = folders.find(n => n.toLowerCase() === name.toLowerCase())
+             || folders.find(n => plain(n) === plain(name));
+  if (exact) return path.join(dir, exact);
+  if (VERSION_SUFFIX.test(plain(name))) return null;
+  const versions = folders.filter(n => VERSION_SUFFIX.test(plain(n)) && plain(n).replace(VERSION_SUFFIX, '') === plain(name));
+  if (versions.length > 1) {
+    throw new Error(`"${name}" exists in several versions (${versions.join(', ')}). Nothing was written; unpack the version you mean and pack that one.`);
+  }
+  return versions.length ? path.join(dir, versions[0]) : null;
+}
+
+/** The .scmap of a map folder: the one named after the map, else the only one there. */
+function scmapIn(mapFolder, baseMapName) {
+  const files = fs.readdirSync(mapFolder).filter(f => /\.scmap$/i.test(f));
+  const own = files.find(f => f.toLowerCase() === `${baseMapName}.scmap`.toLowerCase());
+  return path.join(mapFolder, own || (files.length === 1 ? files[0] : `${baseMapName}.scmap`));
+}
+
 ipcMain.handle('scmap-pack', withPathGuard(
   ({ unpackFolder, scmapPath, mapName }) => {
     const settings = readSettings();
@@ -297,22 +329,19 @@ ipcMain.handle('scmap-pack', withPathGuard(
     // Strip both .scmap suffix and any .vNNNN version suffix to get the bare map name
     const baseMapName = mapName.replace(/\.scmap$/i, '').replace(/\.v\d+$/i, ''); // e.g. "Helheim"
 
+    if (/[\\/]/.test(mapName) || !baseMapName) throw new Error(`scmap-pack: not a map name: ${mapName}`);
+
     // ── Resolve input folder ──────────────────────────────────────────────────
-    // If the caller already knows the unpacked folder, use it directly.
-    // Otherwise search SCMAP_DIR for a matching directory (legacy behaviour).
     const scmapDir = SCMAP_DIR;
-    let inputFolder;
-    if (unpackFolder) {
-      inputFolder = unpackFolder;
-    } else {
-      const candidates = fs.existsSync(scmapDir)
-        ? fs.readdirSync(scmapDir, { withFileTypes: true })
-            .filter(e => e.isDirectory() && new RegExp('^' + baseMapName + '(\\.v\\d+)?(\\.scmap)?$', 'i').test(e.name))
-            .sort((a, b) => b.name.localeCompare(a.name)) // prefer highest version
-        : [];
-      inputFolder = candidates.length > 0
-        ? path.join(scmapDir, candidates[0].name)
-        : path.join(scmapDir, mapName.endsWith('.scmap') ? mapName : mapName + '.scmap'); // fallback
+    const inputFolder = unpackFolder || folderFor(scmapDir, mapName);
+    if (!inputFolder) throw new Error(`No unpacked folder found for ${mapName}`);
+
+    // The map's own .scmap. Resolved before anything is written, so a name
+    // that fits several versions stops here.
+    let originalPath = scmapPath || null;
+    if (!originalPath) {
+      const mapFolder = folderFor(readSettings().mapsFolder, mapName);
+      if (mapFolder) originalPath = scmapIn(mapFolder, baseMapName);
     }
 
     // ── Resolve destination ───────────────────────────────────────────────────
@@ -333,30 +362,12 @@ ipcMain.handle('scmap-pack', withPathGuard(
     log.info(`[scmap] Pack complete → ${dest} (${buf.length} bytes)`);
 
     // ── Copy back to original map folder ──────────────────────────────────
-    // mapName + mapsFolder from settings is all we need.
-    // Find the versioned folder: <mapsFolder>/<baseMapName>.v0001/ (or .v0002 etc.)
-    let originalPath = null;
-    try {
-      const settings = readSettings();
-      if (settings.mapsFolder) {
-        const entries = fs.readdirSync(settings.mapsFolder, { withFileTypes: true });
-        const versionedDir = entries
-          .filter(e => e.isDirectory() && new RegExp('^' + baseMapName + '.v\\d+$', 'i').test(e.name))
-          .sort((a, b) => b.name.localeCompare(a.name))[0];
-        if (versionedDir) {
-          originalPath = path.join(settings.mapsFolder, versionedDir.name, `${baseMapName}.scmap`);
-        }
-      }
-    } catch (e) {
-      log.warn('[scmap] Could not resolve original path from settings:', e.message);
-    }
-
-    if (originalPath) {
+    if (!originalPath) {
+      log.warn('[scmap] mapsFolder not set or map folder not found — packed file NOT copied back');
+    } else if (path.resolve(originalPath) !== path.resolve(dest)) {
       backupBeforeOverwrite(originalPath, dest);
       fs.copyFileSync(dest, originalPath);
       log.info(`[scmap] Copied back → ${originalPath}`);
-    } else {
-      log.warn(`[scmap] mapsFolder not set or map folder not found — packed file NOT copied back`);
     }
 
     return { success: true, outputPath: dest, originalPath, bytes: buf.length };
