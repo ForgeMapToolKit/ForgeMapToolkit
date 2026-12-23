@@ -12,6 +12,14 @@
  *   resize  <map-name> <target-size> [options]
  *   preview <map-name> <resolution> [options]
  *   symmetry <map-name> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]
+ *   rotate   <map-name> <angle> [options]
+ *   convert  <map-name> [53|56|60] [--plan]
+ *   stars    <map-name> [options]
+ *   biome    <map-name> <preset> [options]
+ *
+ * Tabs whose generators run only in the window (Skybox Generator, Wave
+ * Normals, Trees, Rock Erosion, Custom Props, the emitter tabs, …) are worked
+ * over MCP with the window_* tools instead (electron/services/mcp-server.js).
  *
  * Examples:
  *   fmt unpack blackstar.v0004
@@ -36,6 +44,7 @@ const scmapUtils = require('./infra/scmap-files');
 const {
   findScmap,
   duplicateMapVersion,
+  refreshChecksums,
   scaleScmap,
   scaleSaveLua,
   updateScenarioLua,
@@ -503,6 +512,213 @@ async function cmdSymmetry(pos, flags) {
   print(`  props       ${verdict(best.pr)}${best.pr ? ` — ${best.pr.unpaired.length} of ${best.pr.total} without a mirror partner` : ''}`);
 }
 
+// ── shared steps of the commands below ───────────────────────────────────────
+
+// The tabs' own logic (src/shared/map-logic, packaged for this).
+async function mapLogic(file) {
+  const { pathToFileURL } = require('url');
+  return import(pathToFileURL(path.join(__dirname, '..', 'src', 'shared', 'map-logic', file)).href);
+}
+
+/** The folder a command writes to: the next version, unless --no-new-version. */
+async function workFolder(mapFolder, flags, tag) {
+  if (flags['new-version'] === false) return { folder: mapFolder, created: null };
+  const dup = await duplicateMapVersion(mapFolder);
+  if (!dup.success) throw new Error(`New version failed: ${dup.error}`);
+  print(`[${tag}] new version: ${dup.newVersionName}`);
+  return { folder: dup.newMapFolder, created: dup.newVersionName };
+}
+
+/** Unpack the folder's .scmap, let `edit` change the unpacked files, pack it back. */
+async function editScmap(folder, edit) {
+  const find = await findScmap(folder);
+  if (!find.success) throw new Error(find.error);
+  const unpackDir = path.join(SCMAP_DIR, path.basename(folder));
+  if (fs.existsSync(unpackDir)) fs.rmSync(unpackDir, { recursive: true, force: true });
+  fs.mkdirSync(unpackDir, { recursive: true });
+  scmapUtils.exportScmapData(scmapUtils.readDatastream(fs.readFileSync(find.scmapPath)), unpackDir, () => {});
+  const result = await edit(unpackDir, find.scmapPath);
+  fs.writeFileSync(find.scmapPath, scmapUtils.writeDatastream(unpackDir));
+  return result;
+}
+
+function scenarioSize(folder) {
+  const file = fs.readdirSync(folder).find(f => f.toLowerCase().endsWith('_scenario.lua'));
+  if (!file) throw new Error('_scenario.lua not found in map folder');
+  const m = fs.readFileSync(path.join(folder, file), 'utf8').match(/size\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*\}/);
+  if (!m) throw new Error('Could not read the map size from _scenario.lua');
+  return [parseInt(m[1], 10), parseInt(m[2], 10)];
+}
+
+const onOff = (flags, key) => flags[key] !== false;
+
+// ── ROTATE ────────────────────────────────────────────────────────────────────
+// The Map Rotator's steps (MapRotator.jsx): new version, rotate the .scmap's
+// terrain, props, decals and water, then the save.lua's markers, units and
+// areas, then bring the checksums back in step.
+async function cmdRotate(pos, flags) {
+  const [mapName, angleArg] = pos;
+  if (!mapName || angleArg === undefined) throw new Error('Usage: rotate <map-name> <angle> [--no-new-version --sun --no-props --no-decals --no-water --no-terrain --no-scripts --no-markers --no-units --no-areas]');
+  const angle = ((Number(angleArg) % 360) + 360) % 360;
+  if (!Number.isFinite(angle) || angle === 0) throw new Error('The angle is degrees clockwise, not 0: 90, 180, 270, or any other.');
+  const { mapFolder } = resolveMap(mapName);
+  const [w, h] = scenarioSize(mapFolder);
+  if (w !== h && angle % 180 !== 0) throw new Error(`A ${w} × ${h} map can only be turned 180°.`);
+  if (angle % 90 !== 0) warn(`${angle}° is no quarter turn: the corners outside the frame are lost and the playable area grows to the rotated box.`);
+  const { rotateScmap, rotateSaveLua } = require('./services/map-rotator');
+  const { folder, created } = await workFolder(mapFolder, flags, 'rotate');
+  print(`[rotate] ${path.basename(folder)}: ${angle}° clockwise`);
+  await editScmap(folder, async (unpackFolder) => {
+    const r = await rotateScmap({
+      unpackFolder, size: w, angle,
+      rotateProps: onOff(flags, 'props'), rotateDecals: onOff(flags, 'decals'), rotateWater: onOff(flags, 'water'),
+      rotateTerrain: onOff(flags, 'terrain'), rotateSun: flags.sun === true, patchScripts: onOff(flags, 'scripts'),
+    });
+    if (!r.success) throw new Error(r.error);
+  });
+  const s = await rotateSaveLua({ mapFolder: folder, size: w, angle, rotateMarkers: onOff(flags, 'markers'), rotateUnits: onOff(flags, 'units'), rotateAreas: onOff(flags, 'areas') });
+  if (!s.success) throw new Error(s.error);
+  await refreshChecksums(folder);
+  ok(`Rotated — ${created || path.basename(folder)}`);
+}
+
+// ── CONVERT ───────────────────────────────────────────────────────────────────
+// The Version Converter: 53 (campaign), 56 (Forged Alliance), 60 (FAF).
+async function cmdConvert(pos, flags) {
+  const [mapName, versionArg] = pos;
+  const { inspectScmap, planConvert, convertScmap } = require('./services/scmap-convert');
+  if (!mapName) throw new Error('Usage: convert <map-name> [53|56|60] [--plan] [--no-new-version]');
+  const { mapFolder, scmapPath } = resolveMap(mapName);
+  const info = inspectScmap({ scmapPath });
+  if (!info.success) throw new Error(info.error);
+  if (versionArg === undefined) { ok(`${path.basename(mapFolder)} is a version ${info.version} map${info.convertible ? '' : ' (not convertible)'}.`); return; }
+  const targetVersion = parseInt(versionArg, 10);
+  if (![53, 56, 60].includes(targetVersion)) throw new Error('The version is 53, 56 or 60.');
+  const plan = planConvert({ scmapPath, targetVersion });
+  if (!plan.success) throw new Error(plan.error);
+  if (plan.from === plan.to) { ok(`${path.basename(mapFolder)} already is version ${targetVersion}.`); return; }
+  print(`[convert] ${plan.from} → ${plan.to}`);
+  for (const n of plan.notes || []) print(typeof n === 'string' ? `  ${n}` : `  ${n.title}: ${n.text}`);
+  if (flags.plan) return;
+  const { folder, created } = await workFolder(mapFolder, flags, 'convert');
+  const find = await findScmap(folder);
+  if (!find.success) throw new Error(find.error);
+  const res = convertScmap({ scmapPath: find.scmapPath, targetVersion, backup: !created });
+  if (!res.success) throw new Error(res.error);
+  await refreshChecksums(folder);
+  ok(`Version ${targetVersion} — ${created || path.basename(folder)}${res.backupPath ? `  (backup ${path.basename(res.backupPath)})` : ''}`);
+}
+
+// ── STARS ─────────────────────────────────────────────────────────────────────
+// The Stars tab's generator (starsLogic.js), written into the .scmap's
+// skyBox.planets the way the tab's Inject does.
+async function cmdStars(pos, flags) {
+  const [mapName] = pos;
+  if (!mapName) throw new Error('Usage: stars <map-name> [--count 50 --clusters 10 --spread 14000 --stddev 1800 --background 0.45 --scale-min 10 --scale-max 30 --y-mode flat|gaussian|disk_halo --y-max 1500 --replace --json --no-new-version]');
+  const L = await mapLogic('starsLogic.js');
+  const D = L.DEFAULTS;
+  const pick = (key, def) => (flags[key] !== undefined && flags[key] !== true ? String(flags[key]) : def);
+  const cfg = {
+    numStars: pick('count', D.numStars), numClusters: pick('clusters', D.numClusters),
+    clusterSpread: pick('spread', D.clusterSpread), clusterStdDev: pick('stddev', D.clusterStdDev),
+    backgroundRatio: pick('background', D.backgroundRatio),
+    scaleMin: pick('scale-min', D.scaleMin), scaleMax: pick('scale-max', D.scaleMax),
+    uvOptions: D.uvOptions, uvWeights: D.uvWeights,
+    exclusionZones: [], exEnabled: false,
+    yMode: pick('y-mode', 'flat'), yMax: pick('y-max', '1500'), yCenter: pick('y-center', '750'), yStdDev: pick('y-stddev', '300'),
+    yLayers: '', diskCenter: '100', diskStdDev: '120', haloStdDev: '800', haloRatio: '0.15',
+    curvePoints: L.DEFAULT_CURVE_POINTS, yClusterScatter: '200',
+  };
+  if (!L.Y_MODES.some(m => m.value === cfg.yMode)) throw new Error(`--y-mode is one of ${L.Y_MODES.map(m => m.value).join(', ')}.`);
+  const stars = L.buildStars(cfg);
+  const { mapFolder } = resolveMap(mapName);
+  if (flags.json) {
+    const out = path.join(mapFolder, 'planets.json');
+    fs.writeFileSync(out, `"Planets": ${JSON.stringify(L.buildPlanetsJson(stars), null, 4)}`);
+    ok(`${stars.length} stars → ${out}`);
+    return;
+  }
+  const { folder, created } = await workFolder(mapFolder, flags, 'stars');
+  const kept = await editScmap(folder, async (unpackFolder) => {
+    const dataLuaPath = path.join(unpackFolder, 'data.lua');
+    let lua = fs.readFileSync(dataLuaPath, 'utf8');
+    if (!/\bskyBox\s*=\s*\{/.test(lua)) throw new Error('This map has no skybox (below v60): run "convert <map> 60" first.');
+    const re = /(skyBox\s*=\s*\{[\s\S]*?planets\s*=\s*\{)([\s\S]*?)(\n {8}\},)/;
+    if (!re.test(lua)) throw new Error('planets section not found in skyBox.');
+    let before = 0;
+    lua = lua.replace(re, (_, open, existing, close) => {
+      before = (existing.match(/position\s*=/g) || []).length;
+      return `${open}${flags.replace ? '\n' : existing}${L.buildPlanetLua(stars)}${close}`;
+    });
+    fs.writeFileSync(dataLuaPath, lua);
+    return flags.replace ? 0 : before;
+  });
+  await refreshChecksums(folder);
+  ok(`${stars.length} stars written — ${created || path.basename(folder)}${kept ? `  (${kept} planets kept; --replace clears them)` : ''}`);
+}
+
+// ── BIOME ─────────────────────────────────────────────────────────────────────
+// The Biome Changer: the roles it guesses for each layer, the preset's
+// textures, water, lighting, sky and minimap, optionally its props.
+async function cmdBiome(pos, flags) {
+  const [mapName, presetId] = pos;
+  const P = await mapLogic('biomePresets.js');
+  const L = await mapLogic('biomeLogic.js');
+  if (!mapName || !presetId) {
+    throw new Error(`Usage: biome <map-name> <preset> [--plan --channels textures,water,lighting,skybox,minimap,env,props --props keep|any-type|drop --adopt-scales --no-new-version]\n  presets: ${P.BIOME_PRESETS.map(p => p.id).join(', ')}`);
+  }
+  const preset = P.getPreset(presetId);
+  if (!preset) throw new Error(`No preset "${presetId}": ${P.BIOME_PRESETS.map(p => p.id).join(', ')}`);
+  const { readBiomeState, applyBiomePatch } = require('./services/biome');
+  const { mapFolder, scmapPath } = resolveMap(mapName);
+  const state = await readBiomeState({ scmapPath });
+  if (state.success === false) throw new Error(state.error);
+
+  const channels = { ...L.DEFAULT_CHANNELS };
+  if (typeof flags.channels === 'string') {
+    const want = flags.channels.split(',').map(s => s.trim()).filter(Boolean);
+    const bad = want.filter(c => !(c in channels));
+    if (bad.length) throw new Error(`Unknown channel ${bad.join(', ')}: ${Object.keys(channels).join(', ')}`);
+    for (const k of Object.keys(channels)) channels[k] = want.includes(k);
+  }
+  if (!state.skybox) channels.skybox = false;
+  const policy = typeof flags.props === 'string' ? flags.props : 'keep';
+  if (!L.PROP_POLICIES.some(p => p.id === policy)) throw new Error(`--props is one of ${L.PROP_POLICIES.map(p => p.id).join(', ')}.`);
+  if (typeof flags.props === 'string') channels.props = true;
+
+  let library = [];
+  try {
+    const { USER_DATA } = require('./services/settings');
+    library = JSON.parse(fs.readFileSync(path.join(USER_DATA, 'libraries.json'), 'utf8')).props || [];
+  } catch (_) { if (channels.props) warn('No scanned game library: props stay as they are (scan it in the app, Settings).'); }
+
+  const roleBySlot = L.guessRoles(state);
+  const common = { state, preset, roleBySlot, textureBySlot: {}, adoptScales: flags['adopt-scales'] === true, fillMissing: true };
+  const rows = L.planTextureSwap(common);
+  const propPlan = L.planPropSwap({ state, library, preset, policy, matchReclaim: false });
+  const patch = L.buildBiomePatch({ ...common, channels, propPlan });
+
+  print(`[biome] ${path.basename(mapFolder)} → ${preset.label}   channels: ${Object.keys(channels).filter(k => channels[k]).join(', ')}`);
+  for (const r of rows) {
+    const name = (p) => (p ? path.basename(p).replace(/_albedo\.dds$/i, '') : '—');
+    print(`  ${String(r.label || r.slot).padEnd(14)} ${String(r.role || '—').padEnd(7)} ${r.skip ? `skip: ${r.skip}` : r.changed ? `${name(r.fromAlbedo)} → ${name(r.toAlbedo)}` : 'identical'}`);
+  }
+  if (channels.props) print(`  props          ${propPlan.changedInstances || 0} instance(s) change`);
+  if (L.patchIsEmpty(patch)) { warn('Nothing to change: the map already looks like this preset.'); return; }
+  if (flags.plan) return;
+
+  const { folder, created } = await workFolder(mapFolder, flags, 'biome');
+  const res = await editScmap(folder, async (unpackFolder) => {
+    const r = await applyBiomePatch({ unpackFolder, patch });
+    if (!r.success) throw new Error(r.error);
+    return r;
+  });
+  await refreshChecksums(folder);
+  ok(`${created || path.basename(folder)} is now ${preset.label} — ${res.touched} field group(s) rewritten`
+    + (res.report?.props?.remapped ? `, ${res.report.props.remapped} prop(s) remapped` : '')
+    + (res.report?.props?.dropped ? `, ${res.report.props.dropped} prop(s) removed` : ''));
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // HELP
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -551,6 +767,51 @@ ${h('COMMANDS')}
                             point, diag-main, diag-anti, quad
         --tolerance <u>     Height still counted as equal, in game units (0.25)
 
+  ${f('rotate')} <map-name> <angle> [options]
+      Turn a map clockwise, as the Map Rotator does: terrain, props, decals,
+      water, markers, units and areas. Non-square maps only by 180°.
+      ${d('Options:')}
+        --no-new-version    Rotate in place instead of a new version
+        --sun               Turn the sun with the map
+        --no-props --no-decals --no-water --no-terrain --no-scripts
+        --no-markers --no-units --no-areas
+
+  ${f('convert')} <map-name> [53|56|60] [options]
+      Without a version: say which version the map is. With one: convert it,
+      as the Version Converter does (60 adds the standard FAF skybox).
+      ${d('Options:')}
+        --plan              Only say what would change
+        --no-new-version    Convert in place (a .bak of the old file is kept)
+
+  ${f('stars')} <map-name> [options]
+      Draw stars with the Stars tab's generator and add them to the map's sky.
+      ${d('Options:')}
+        --count <n> (50)  --clusters <n> (10)  --spread <u> (14000)
+        --stddev <u> (1800)  --background <0..1> (0.45)
+        --scale-min <n> (10)  --scale-max <n> (30)
+        --y-mode flat|gaussian|disk_halo|curve  --y-max <u> (1500)
+        --replace           Remove the sky's planets first
+        --json              Write planets.json into the map folder instead
+        --no-new-version    Write in place
+
+  ${f('biome')} <map-name> <preset> [options]
+      Restyle a map with a Biome Changer preset: layer textures by the roles
+      the tab guesses, water, lighting, sky, minimap; props on request.
+      Presets: tropical, autumn, desert, paradise, tundra, arctic, evergreen,
+      lava, swamp, redrocks, geothermal, …  (no preset lists them all)
+      ${d('Options:')}
+        --plan              Only list what would change
+        --channels <list>   textures,water,lighting,skybox,minimap,env,props
+        --props <policy>    keep | any-type | drop (turns the props channel on)
+        --adopt-scales      Take the preset's texture scales too
+        --no-new-version    Write in place
+
+${h('MCP')}
+
+  With the MCP server on (Settings → MCP Server), an assistant runs these
+  commands through run_cli and works every tab of the window, generators
+  included, through window_open, window_read, window_set and window_click.
+
 ${h('REPL COMMANDS')}
 
   ${f('/help')}              Show this help
@@ -579,6 +840,10 @@ async function dispatch(cmd, pos, flags) {
     case 'resize':  await cmdResize(pos, flags);  break;
     case 'preview': await cmdPreview(pos, flags); break;
     case 'symmetry': await cmdSymmetry(pos, flags); break;
+    case 'rotate':  await cmdRotate(pos, flags);  break;
+    case 'convert': await cmdConvert(pos, flags); break;
+    case 'stars':   await cmdStars(pos, flags);   break;
+    case 'biome':   await cmdBiome(pos, flags);   break;
     default: throw new Error(`Unknown command: "${cmd}"  —  type /help for valid commands`);
   }
 }

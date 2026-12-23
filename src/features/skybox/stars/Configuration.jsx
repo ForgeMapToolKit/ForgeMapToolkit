@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import YCurveEditor from './YCurveEditor.jsx';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
-import { Y_MODES } from './generation';
+import { Y_MODES } from '../../../shared/map-logic/starsLogic.js';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';

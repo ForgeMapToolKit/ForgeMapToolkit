@@ -25,6 +25,7 @@ import { startGrainClock } from '../shared/appActivity.js';
 import ShortcutOverlay from './shortcuts/ShortcutOverlay.jsx';
 import { ruleFromSpec } from '../features/scenery/rock-erosion/placement.js';
 import { luxuryAlert } from '../design-system/components/notifications/notifications.js';
+import { connectWindowControl } from './automation/windowControl.js';
 
 startGrainClock();
 
@@ -160,6 +161,15 @@ electronAPI().invoke('check-update').then(res => {
     await electronAPI().invoke('settings-save', { ...s, firstRun: false });
     setShowFirstRun(false);
   };
+
+  // The MCP server works the window through automation/windowControl.js; it
+  // opens a tab the way the navbar does, chunk first.
+  const activeSectionRef = useRef(activeSection);
+  activeSectionRef.current = activeSection;
+  useEffect(() => connectWindowControl({
+    open: async (id) => { await loadTab(id); setActiveSection(id); },
+    current: () => activeSectionRef.current,
+  }), []);
 
   const isHomepage = activeSection === null;
 

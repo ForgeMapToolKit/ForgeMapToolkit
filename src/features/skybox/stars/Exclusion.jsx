@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { clamp01, exclusionZoneInfo } from './generation';
+import { clamp01, exclusionZoneInfo } from '../../../shared/map-logic/starsLogic.js';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 const EX_RES = 800;

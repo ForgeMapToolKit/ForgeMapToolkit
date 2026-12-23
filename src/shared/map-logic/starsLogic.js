@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────────
-// starsGeneration.js — pure star-placement math for StarsTab.
+// starsLogic.js — pure star-placement math for the Stars tab and fmt stars.
 // No React, no IPC, no DOM. Safe to unit-test in isolation.
-// Lives next to Stars.jsx because it's Stars-specific business logic,
-// not a cross-tab concern (see TAB_CONTRACT §2: "Logik kommt aus
+// In map-logic, which is packaged, so the CLI's `stars` draws with it;
+// it is still Stars-specific (TAB_CONTRACT §2: "Logik kommt aus
 // shared/map-logic — nicht im Tab neu schreiben" applies to *shared*
 // logic; this generator is unique to the Stars feature).
 // ─────────────────────────────────────────────────────────────────

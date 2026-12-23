@@ -25,6 +25,12 @@
  *     with the assistant's rules and says so; nothing is written until the
  *     user checks it and presses Generate there, so every write the
  *     assistant asks for is approved by hand
+ *   - work the window like a user (window_*): list and open tabs, read what
+ *     a tab shows, take a screenshot; with "Allow changes" also fill fields,
+ *     press buttons and answer dialogs. That reaches every tab, the ones
+ *     whose generators run only in the window included
+ *     (src/app/automation/windowControl.js). A native file dialog is out of
+ *     its reach: it waits for the user
  *
  * The map tools go through the same IPC handlers the window uses
  * (infra/logger.js callIpc), so the path allowlist of infra/security.js
@@ -222,11 +228,97 @@ const TOOLS = [
   {
     name: 'run_cli',
     write: true,
-    description: 'Run one command of the toolkit\'s fmt CLI and return what it printed: "unpack <map> [--out dir]", "repack <map> [--out file]", "resize <map> <size> [--no-new-version --no-props]", "preview <map> <resolution> [--no-props --no-decals]", "symmetry <map> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]" (read-only: scores every mirror mode on heightmap, terrain types and props). "help" lists the options.',
+    description: 'Run one command of the toolkit\'s fmt CLI and return what it printed: "unpack <map> [--out dir]", "repack <map> [--out file]", "resize <map> <size> [--no-new-version --no-props]", "preview <map> <resolution> [--no-props --no-decals]", "symmetry <map> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]" (read-only: scores every mirror mode on heightmap, terrain types and props), "rotate <map> <angle> [--sun --no-new-version]", "convert <map> [53|56|60] [--plan]", "stars <map> [--count 50 --replace --json]", "biome <map> <preset> [--plan --channels textures,water,lighting,skybox,minimap --props keep|any-type|drop]" (without a preset it lists them). Every command but symmetry, convert without a version and --plan writes a new map version unless --no-new-version. "help" lists the options.',
     inputSchema: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] },
     run: async ({ command }) => runCli(String(command || '')),
   },
 ];
+
+// ── the window ────────────────────────────────────────────────────────────────
+
+/** The main window: the app bundle, not a popped-out tool (#tool/…) or the log. */
+async function appWindow() {
+  const { BrowserWindow } = require('electron');
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (w.isDestroyed()) continue;
+    try {
+      if (await w.webContents.executeJavaScript("!!window.__fmtControl && !location.hash.startsWith('#tool/')")) return w;
+    } catch (_) { /* a window still loading */ }
+  }
+  throw new Error('The toolkit\'s window is not open.');
+}
+
+/** One call of windowControl.js in the window; the arguments go over as JSON. */
+async function inWindow(fn, args = {}) {
+  const w = await appWindow();
+  const call = `window.__fmtControl.${fn}(${JSON.stringify(args)})`;
+  try {
+    return await w.webContents.executeJavaScript(`Promise.resolve(${call}).then(v => ({ ok: true, v }), e => ({ ok: false, e: String(e && e.message || e) }))`, true);
+  } catch (e) {
+    throw new Error(`The window did not answer: ${e.message}`);
+  }
+}
+async function windowCall(fn, args) {
+  const r = await inWindow(fn, args);
+  if (!r?.ok) throw new Error(r?.e || 'The window gave no answer.');
+  return r.v;
+}
+
+const controlArg = { control: { type: 'string', description: 'A ref from window_read ("c12"), or the control\'s label as shown ("Generate").' } };
+
+const WINDOW_TOOLS = [
+  {
+    name: 'window_tabs',
+    description: 'The toolkit\'s tabs (id, label, category, what each does) and which one is open. Every tab can be worked with window_open, window_read, window_set and window_click, as a user would.',
+    inputSchema: { type: 'object', properties: {} },
+    run: async () => windowCall('tabs'),
+  },
+  {
+    name: 'window_open',
+    description: 'Open a tab (by id or label, see window_tabs) and/or one of its sections from the left rail ("Configuration", "Export", …), then return what window_read returns.',
+    inputSchema: { type: 'object', properties: { tab: { type: 'string' }, section: { type: 'string' } } },
+    run: async ({ tab, section }) => windowCall('open', { tab, section }),
+  },
+  {
+    name: 'window_read',
+    description: 'What the open tab shows: its sections, every visible control (ref, kind, label, value, options, min/max, disabled) and its text; an open dialog with its buttons. Refs name controls for window_set and window_click.',
+    inputSchema: { type: 'object', properties: { text: { type: 'boolean', description: 'Include the tab\'s visible text (default true).' } } },
+    run: async ({ text }) => windowCall('read', { text: text !== false }),
+  },
+  {
+    name: 'window_screenshot',
+    description: 'A PNG of the toolkit\'s window as it is now: previews, 3D views and maps that window_read can only name.',
+    inputSchema: { type: 'object', properties: {} },
+    run: async () => {
+      const w = await appWindow();
+      const img = await w.webContents.capturePage();
+      const size = img.getSize();
+      const png = (size.width > 1600 ? img.resize({ width: 1600 }) : img).toPNG();
+      return { __image: png.toString('base64'), width: size.width, height: size.height };
+    },
+  },
+  {
+    name: 'window_set',
+    write: true,
+    description: 'Set a field of the open tab: text and number fields, sliders, selects (by value or by the option\'s text), switches and checkboxes (true/false). The tab reacts as to a user\'s edit. Returns the control after the change and a dialog if one opened.',
+    inputSchema: { type: 'object', properties: { ...controlArg, value: { description: 'The new value: text, number or true/false.' } }, required: ['control', 'value'] },
+    run: async ({ control, value }) => windowCall('set', { control, value }),
+  },
+  {
+    name: 'window_click',
+    write: true,
+    description: 'Press a button, tab, link or rail item of the open tab, or a button of an open dialog (a Generate, an Apply, a dialog\'s Confirm). This can write to a map exactly as the user\'s click would. Returns a dialog if one opened; a button that opens the system\'s file dialog waits for the user.',
+    inputSchema: { type: 'object', properties: controlArg, required: ['control'] },
+    run: async ({ control }) => windowCall('click', { control }),
+  },
+  {
+    name: 'window_wait',
+    description: 'Wait until a text shows in the open tab or dialog (e.g. "Done", "written"), for a generator that takes a while; at most 300 s.',
+    inputSchema: { type: 'object', properties: { text: { type: 'string' }, seconds: { type: 'number', minimum: 1, maximum: 300 } }, required: ['text'] },
+    run: async ({ text, seconds }) => windowCall('waitFor', { text: String(text || ''), seconds: Number(seconds) || 30 }),
+  },
+];
+TOOLS.push(...WINDOW_TOOLS);
 
 const TEMPLATE_KEYS = ['talus', 'boulderfield', 'gully', 'erratics'];
 const MIRRORS = ['none', 'diagonal', 'horizontal', 'vertical'];
@@ -303,7 +395,8 @@ async function rpc(msg) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'forge-map-toolkit', title: 'Forge Map Toolkit', version: _version },
         instructions: 'Tools of the Forge Map Toolkit for Supreme Commander: Forged Alliance maps in the user\'s maps folder. '
-          + 'Coordinates are map units (a 20 km map is 1024). Tools that change files appear only when the user allows changes.',
+          + 'Coordinates are map units (a 20 km map is 1024). Tools that change files appear only when the user allows changes. '
+          + 'Map tools without a window run through run_cli; every tab of the window, generators included, is worked with window_open, window_read, window_set and window_click.',
       });
     }
     case 'ping': return reply({});
@@ -318,6 +411,10 @@ async function rpc(msg) {
       try {
         const result = await tool.run(msg.params?.arguments || {});
         log.info(`[mcp] ${tool.name} done`);
+        if (result && result.__image) {
+          const { __image, ...rest } = result;
+          return reply({ content: [{ type: 'image', data: __image, mimeType: 'image/png' }, { type: 'text', text: JSON.stringify(rest) }], isError: false });
+        }
         return reply({ content: [{ type: 'text', text: JSON.stringify(result, null, 2) }], structuredContent: result, isError: false });
       } catch (e) {
         log.warn(`[mcp] ${tool.name} failed: ${e.message}`);

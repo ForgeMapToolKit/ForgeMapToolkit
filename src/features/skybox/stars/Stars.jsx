@@ -22,7 +22,7 @@ import {
   DEFAULTS, DEFAULT_UV_ROWS, DEFAULT_CURVE_POINTS,
   uvRowsToOptions, uvRowsToWeights, uvRowsFromText,
   buildStars,
-} from './generation';
+} from '../../../shared/map-logic/starsLogic.js';
 import { exportPlanetsJson, injectStarsIntoScmap } from './injection';
 import { electronAPI } from '../../../ipc';
 import SkyView3D from '../../../shared/terrain3d/SkyView3D.jsx';

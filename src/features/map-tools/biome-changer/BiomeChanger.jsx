@@ -23,7 +23,7 @@ import {
   planTextureSwap, planPropSwap, buildBiomePatch, describePatch, patchIsEmpty,
   presetFromState, presetToSource,
 } from '../../../shared/map-logic';
-import { BIOME_PRESETS, getPreset } from './biomePresets.js';
+import { BIOME_PRESETS, getPreset } from '../../../shared/map-logic/biomePresets.js';
 import { BiomeChangerHelp, BiomeChangerHelpButton } from './Help.jsx';
 import BiomeConfiguration from './Configuration.jsx';
 import BiomeSelection from './Selection.jsx';

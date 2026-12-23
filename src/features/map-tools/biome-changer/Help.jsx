@@ -223,7 +223,7 @@ function SectionPresets() {
     <Section>
       <Block title="One File">
         <p>
-          Biomes live in <Tag>biomePresets.js</Tag> next to this tab. Adding one is
+          Biomes live in <Tag>biomePresets.js</Tag> in src/shared/map-logic. Adding one is
           adding an object to the array — no other file needs touching, and the tab
           measures and displays its coverage automatically.
         </p>

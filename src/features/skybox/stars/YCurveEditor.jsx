@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { DEFAULT_CURVE_POINTS } from './generation';
+import { DEFAULT_CURVE_POINTS } from '../../../shared/map-logic/starsLogic.js';
 
 // ─────────────────────────────────────────────────────────────────
 // YCurveEditor — presentational canvas widget for the "Curve" Y-mode.

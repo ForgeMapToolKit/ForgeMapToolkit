@@ -24,7 +24,7 @@
 // ─────────────────────────────────────────────────────────────────
 
 import { ensureDir, writeFile, readFile, finalizeMapName } from '../../../shared/map-logic';
-import { buildPlanetLua, buildPlanetsJson } from './generation';
+import { buildPlanetLua, buildPlanetsJson } from '../../../shared/map-logic/starsLogic.js';
 import { electronAPI } from '../../../ipc';
 
 function mapFolderPathFor(mapName, mapsFolder) {

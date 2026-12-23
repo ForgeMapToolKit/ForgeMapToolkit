@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DropSlot } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
-import { UV_COLORS, parseUvOptions } from './generation';
+import { UV_COLORS, parseUvOptions } from '../../../shared/map-logic/starsLogic.js';
 
 const UV_RES = 400;
 
