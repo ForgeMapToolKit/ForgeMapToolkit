@@ -64,7 +64,7 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, extras = null, toolbar = null, caption = null, albedoOverride = null, focusPin = true, focusRadius = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [layers, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   const models = useTerrainProps(t, mapName, props);
@@ -143,11 +143,11 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
       {!t.failed && st?.loading && <div className="mv3d-note">Loading the terrain…</div>}
       {!t.failed && st?.error && <div className="mv3d-note" role="alert">{st.error}</div>}
       {(() => {
-        // Buttons first, as one group like the 2D view's; the read-outs after
-        // them. Drawn into the preview's toolbar under the canvas when the
-        // preview has one, so nothing covers the map.
-        const bar = (
-          <div className={toolbar ? 'mv3d-bar mv3d-bar--toolbar' : 'mv3d-bar'}>
+        // The layer switches join the preview's view tools above its top-right
+        // corner when the preview has a place for them (toolbar); the
+        // read-outs go under the view (caption) or stay a label inside it.
+        const controls = (
+          <>
             {models.onMap > 0 && (
               <Switch value={t.showProps} onChange={t.setShowProps} label="Map props"
                 title={`The ${models.onMap.toLocaleString()} props already on the map`} />
@@ -165,6 +165,9 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
             )}
             <button type="button" className="ctrl-btn-meta" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
             {extras}
+          </>
+        );
+        const info = (
             <div className="mv3d-info">
               {st?.technique && <span className="mv3d-tech">{st.technique}{st.exact === false ? ' · approximated' : ''}</span>}
               {st?.sky && <span className="mv3d-tech" title="The map's sky: sky.fx's dome, planets and cirrus clouds" data-sky-decals={st.sky.decals}>Sky · {st.sky.decals} planets{st.sky.cirrus ? ' · clouds' : ''}</span>}
@@ -174,9 +177,14 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
                 </span>
               )}
             </div>
-          </div>
         );
-        return toolbar ? createPortal(bar, toolbar) : bar;
+        if (!toolbar) return <div className="mv3d-bar">{controls}{info}</div>;
+        return (
+          <>
+            {createPortal(<div className="mv3d-bar mv3d-bar--toolbar">{controls}</div>, toolbar)}
+            {caption ? createPortal(info, caption) : <div className="mv3d-caption">{info}</div>}
+          </>
+        );
       })()}
     </div>
   );

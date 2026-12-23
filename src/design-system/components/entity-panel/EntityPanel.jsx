@@ -646,8 +646,10 @@ export const MapPreview = ({
     if (preferred !== 'last') return preferred;
     return localStorage.getItem('fmt_mapPreviewView') === '3d' ? '3d' : '2d';
   });
-  // The 3D view draws its buttons and read-outs here, under the canvas.
+  // The 3D view draws its layer switches into row 2 above the field and its
+  // read-outs into the caption line under it.
   const [toolbarEl, setToolbarEl] = useState(null);
+  const [captionEl, setCaptionEl] = useState(null);
   const pickView = (v) => { setView(v); try { localStorage.setItem('fmt_mapPreviewView', v); } catch { /* storage full */ } };
   useEffect(() => {
     if (viewRequest?.view === '3d' && render3d) setView('3d');
@@ -768,7 +770,11 @@ export const MapPreview = ({
     <div className="ctrl-block">
       <div className="mp-subtitle">{subtitle}</div>
 
-      {/* Action row: replace + mirror controls */}
+      {/* Above the field, two rows. Row 1: Replace Preview on the left; the
+          tab's controls and the view switch (3D) on the right. Row 2, right-
+          aligned over the field's top-right corner: the tools of the view in
+          use, zoom and snap in 2D, the layers in 3D. The 3D switch keeps its
+          place and the field does not move when the view changes. */}
       <div className="mp-action-row">
         {previewLoading ? (
           <span style={{ font: 'var(--font-display)', fontSize: 'var(--text-xs)', color: 'var(--ink-22)', letterSpacing: '0.08em' }}>
@@ -780,7 +786,28 @@ export const MapPreview = ({
             <input ref={fileInputRef} type="file" className="ec-file-input" accept="image/*" onChange={onImageUpload} />
           </label>
         )}
-        {controls}
+        <div className="mp-action-tools">
+          {controls}
+          {render3d && (
+            <Switch value={view === '3d'} onChange={(on) => pickView(on ? '3d' : '2d')} label="3D"
+              title="The map in 3D, with the game's shaders" />
+          )}
+        </div>
+      </div>
+      <div className="mp-view-tools">
+        {view === '2d' && (
+          <div className="mp-zoom" role="group" aria-label="Zoom">
+            <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(0.8)} disabled={zoom.k <= 1} title="Zoom out (mouse wheel)">−</button>
+            <span className="mp-zoom-read">{Math.round(zoom.k * 100)}%</span>
+            <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(1.25)} disabled={zoom.k >= 16} title="Zoom in (mouse wheel); pan with the middle or right mouse button">+</button>
+            <button type="button" className="ctrl-btn-meta" onClick={() => setZoom({ k: 1, x: 0, y: 0 })} disabled={zoom.k === 1} title="Show the whole map">Fit</button>
+          </div>
+        )}
+        {view === '2d' && canMove && units && (
+          <Switch value={snapOn} onChange={toggleSnap} label="Snap"
+            title="Snap to the o-grid: clicks land on cell centres, drags move whole units. Arrow keys move picked markers 1 unit, Shift 10; Shift+drag picks a box" />
+        )}
+        {view === '3d' && render3d && <div className="mp-toolbar-slot" ref={setToolbarEl} />}
       </div>
 
       {/* Canvas — full width, no indent */}
@@ -848,34 +875,14 @@ export const MapPreview = ({
           )}
 
           {view === '3d' && render3d && (
-            <div className="mp-view3d">{render3d({ pins, onPick: pick3d, onHover: hover3d, toolbar: toolbarEl })}</div>
+            <div className="mp-view3d">{render3d({ pins, onPick: pick3d, onHover: hover3d, toolbar: toolbarEl, caption: captionEl })}</div>
           )}
 
           {showPlaceholder && (
             <div className="ec-canvas-placeholder">{placeholder}</div>
           )}
         </div>
-        <div className="mp-toolbar">
-          <div className="mp-viewbar">
-            {render3d && (
-              <Switch value={view === '3d'} onChange={(on) => pickView(on ? '3d' : '2d')} label="3D"
-                title="The map in 3D, with the game's shaders" />
-            )}
-            {view === '2d' && (
-              <div className="mp-zoom" role="group" aria-label="Zoom">
-                <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(0.8)} disabled={zoom.k <= 1} title="Zoom out (mouse wheel)">−</button>
-                <span className="mp-zoom-read">{Math.round(zoom.k * 100)}%</span>
-                <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(1.25)} disabled={zoom.k >= 16} title="Zoom in (mouse wheel); pan with the middle or right mouse button">+</button>
-                <button type="button" className="ctrl-btn-meta" onClick={() => setZoom({ k: 1, x: 0, y: 0 })} disabled={zoom.k === 1} title="Show the whole map">Fit</button>
-              </div>
-            )}
-            {view === '2d' && canMove && units && (
-              <Switch value={snapOn} onChange={toggleSnap} label="Snap"
-                title="Snap to the o-grid: clicks land on cell centres, drags move whole units. Arrow keys move picked markers 1 unit, Shift 10; Shift+drag picks a box" />
-            )}
-          </div>
-          {view === '3d' && render3d && <div className="mp-toolbar-slot" ref={setToolbarEl} />}
-        </div>
+        {view === '3d' && render3d && <div className="mp-caption" ref={setCaptionEl} />}
       </div>{/* mp-canvas-block */}
     </div>{/* ctrl-block */}
 

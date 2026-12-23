@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { CommitBlock } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 /**
  * Floating Trees · Section 01 — Configuration.
  * Presentational: the map, how much air counts as floating, and what is in scope.
@@ -12,7 +12,6 @@ export default function FloatingTreesConfiguration({
   includeSingles, setIncludeSingles,
   includeUnderwater, setIncludeUnderwater,
 }) {
-  const [metaOpen, setMetaOpen] = useState(false);
   const unresolved = (scan?.models || []).filter(m => m.error);
 
   return (
@@ -22,36 +21,7 @@ export default function FloatingTreesConfiguration({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Map</div>
         <div className="ctrl-content">
-          <div className="ctrl-field">
-            <input
-              type="text"
-              className="ctrl-input ctrl-input--text"
-              value={mapName}
-              onChange={(e) => setMapName(e.target.value)}
-              placeholder="e.g. Tartaron.v0006"
-            />
-
-            {mapName && (
-              <button className="ctrl-btn-meta" onClick={() => setMetaOpen(o => !o)}>
-                {metaOpen ? '− Metadata' : '+ Metadata'}
-              </button>
-            )}
-
-            {mapName && metaOpen && mapInfo && (
-              <div className="ctrl-mapinfo">
-                {mapInfo.ok ? (
-                  <>
-                    <span className="ctrl-badge ctrl-badge--ok">Map</span>
-                    <span>{mapInfo.mapSize} × {mapInfo.mapSize}</span>
-                    <span className="ctrl-mapinfo-sep">·</span>
-                    <span>{mapInfo.km} km</span>
-                  </>
-                ) : (
-                  <span className="ctrl-mapinfo-err">{mapInfo.error}</span>
-                )}
-              </div>
-            )}
-          </div>
+          <MapNameField value={mapName} onChange={setMapName} mapInfo={mapInfo} />
 
           {scan && (
             <div className="ft-meta">

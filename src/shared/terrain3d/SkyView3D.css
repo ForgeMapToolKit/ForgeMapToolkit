@@ -80,4 +80,4 @@
   padding: 0;
   gap: var(--space-xs);
 }
-.sky3d-tools .ctrl-btn-meta { pointer-events: auto; }
+.sky3d-tools .ctrl-btn-meta { pointer-events: auto; align-self: center; }

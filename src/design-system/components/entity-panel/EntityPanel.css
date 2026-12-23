@@ -1223,34 +1223,53 @@
   z-index: 2;
 }
 
-/* Under the canvas: the view and zoom groups, then the 3D view's own groups
-   and read-outs (MapView3D portals them into .mp-toolbar-slot). Nothing of it
-   sits on the map itself. */
-.mp-toolbar {
+/* Above the field (see the JSX): row 1 ends in the tab's controls and the
+   3D switch, row 2 holds the view's tools, both right-aligned. MapView3D
+   portals its layers into .mp-toolbar-slot. Nothing of it sits on the map. */
+.mp-action-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-lg);
+  margin-left: auto;
   margin-top: var(--space-xs);
+}
+.mp-action-row > .ctrl-btn-add--prev {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.mp-view-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm) var(--space-lg);
+  min-height: var(--space-xl);
+  margin-top: var(--space-xs);
+  margin-bottom: var(--space-xs);
 }
 .mp-toolbar-slot {
   display: contents;
 }
-.mp-viewbar {
+/* The 3D view's read-outs, a quiet line under the field. */
+.mp-caption {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-lg);
+  justify-content: flex-end;
+  margin-top: var(--space-xs);
 }
 
 /* On/off options are the shared Switch (§5c); in a toolbar row it takes its
    own width instead of the full column's, closer to its label than to the
-   next control. */
-.mp-toolbar .ctrl-toggle-row {
+   next control. A Leise button sits on the row's centre line, not at the
+   top where it sits under an input (.ctrl-btn-meta's align-self). */
+.mp-action-tools .ctrl-toggle-row,
+.mp-view-tools .ctrl-toggle-row {
   width: auto;
   padding: 0;
   gap: var(--space-xs);
 }
+.mp-view-tools .ctrl-btn-meta { align-self: center; }
 
 /* Zoom: actions, so Leise buttons (§5 level 4) around a read-out. */
 .mp-zoom {

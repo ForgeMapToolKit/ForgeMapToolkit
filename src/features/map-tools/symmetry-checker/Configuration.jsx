@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { Dropdown, CommitBlock } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { SYMMETRY_MODE_OPTIONS, symmetryModeById } from '../../../shared/map-logic';
 
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 /**
  * Symmetry Checker · Section 01 — Configuration.
  * Presentational: map name, mirror mode (auto or forced), match tolerances.
@@ -20,7 +20,6 @@ export default function SymmetryConfiguration({
   checkY, setCheckY,
   includePathNodes, setIncludePathNodes,
 }) {
-  const [metaOpen, setMetaOpen] = useState(false);
 
   return (
     <div className="ctrl-col">
@@ -29,36 +28,7 @@ export default function SymmetryConfiguration({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Map</div>
         <div className="ctrl-content">
-          <div className="ctrl-field">
-            <input
-              type="text"
-              className="ctrl-input ctrl-input--text"
-              value={mapName}
-              onChange={(e) => setMapName(e.target.value)}
-              placeholder="e.g. Hades_Dust.v0002"
-            />
-
-            {mapName && (
-              <button className="ctrl-btn-meta" onClick={() => setMetaOpen(o => !o)}>
-                {metaOpen ? '− Metadata' : '+ Metadata'}
-              </button>
-            )}
-
-            {mapName && metaOpen && mapInfo && (
-              <div className="ctrl-mapinfo">
-                {mapInfo.ok ? (
-                  <>
-                    <span className="ctrl-badge ctrl-badge--ok">Map</span>
-                    <span>{mapInfo.mapSize} × {mapInfo.mapSize}</span>
-                    <span className="ctrl-mapinfo-sep">·</span>
-                    <span>{mapInfo.km} km</span>
-                  </>
-                ) : (
-                  <span className="ctrl-mapinfo-err">{mapInfo.error}</span>
-                )}
-              </div>
-            )}
-          </div>
+          <MapNameField value={mapName} onChange={setMapName} mapInfo={mapInfo} />
 
           {map && (
             <div className="sy-meta">

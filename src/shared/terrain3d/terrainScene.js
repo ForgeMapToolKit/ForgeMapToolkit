@@ -380,13 +380,29 @@ export function createTerrainScene(mount) {
     scene.add(inst);
   }
 
-  /** The icon a marker kind is drawn with: the files the 2D previews use. */
+  /** The icon a marker kind is drawn with: the files and the on-screen size
+   *  the 2D previews use. Mass and hydro are --size-icon-sm, a spawn is the
+   *  2D preview's 24 px army icon (MapCanvas armR; no token, docs/TOKEN_GAPS.md). */
   function markerIcon(m) {
-    if (m.kind === 'mass') return { url: 'assets/icons/Library/mass.png', size: 0.032, pixel: false };
-    if (m.kind === 'hydro') return { url: 'assets/icons/Library/energy.png', size: 0.04, pixel: false };
+    const iconPx = parseFloat(getComputedStyle(mount).getPropertyValue('--size-icon-sm')) || 14;
+    if (m.kind === 'mass') return { url: 'assets/icons/Library/mass.png', px: iconPx, pixel: false };
+    if (m.kind === 'hydro') return { url: 'assets/icons/Library/energy.png', px: iconPx, pixel: false };
     const n = /^ARMY_(\d+)$/i.exec(m.name || '')?.[1];
     const url = n && Number(n) <= 16 ? `assets/ACU/ARMY_${n}.png` : 'assets/ACU/ACU_Spawn.png';
-    return { url, size: 0.045, pixel: true };
+    return { url, px: 24, pixel: true };
+  }
+
+  // A sprite without size attenuation is sized in clip space: its height on
+  // screen is scale * projection[1][1] * viewHeight / 2 pixels. Solved for the
+  // icon's pixel size, refitted whenever the view's height changes.
+  function fitMarkers() {
+    if (!markerGroup) return;
+    const h = mount.clientHeight, p11 = camera.projectionMatrix.elements[5];
+    if (h < 1 || !p11) return;
+    for (const sp of markerGroup.children) {
+      const k = (2 * sp.userData.px) / (h * p11);
+      sp.scale.set(k, k, 1);
+    }
   }
 
   function markerTexture(url, pixel) {
@@ -424,10 +440,11 @@ export function createTerrainScene(mount) {
       }
       const sp = new THREE.Sprite(mat);
       sp.renderOrder = m.kind === 'spawn' ? 12 : 11;
-      sp.scale.set(icon.size, icon.size, 1);
+      sp.userData.px = icon.px;
       sp.position.set(m.x, groundAt(m.x, m.z) + 0.5, -m.z);
       markerGroup.add(sp);
     }
+    fitMarkers();
     scene.add(markerGroup);
   }
 
@@ -459,6 +476,7 @@ export function createTerrainScene(mount) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    fitMarkers();
     const pr = renderer.getPixelRatio();
     refraction.setSize(Math.round(w * pr), Math.round(h * pr));
     touch();

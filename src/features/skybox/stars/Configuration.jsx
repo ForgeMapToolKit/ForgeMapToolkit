@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import YCurveEditor from './YCurveEditor.jsx';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { Y_MODES } from './generation';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 // ─────────────────────────────────────────────────────────────────
 // Configuration — Section 01 (Map Details, Star Parameters,
 // Y-Distribution). Pure presentational: destructures props, renders
@@ -36,7 +37,6 @@ export default function Configuration({
 
   onResetDefaults,
 }) {
-  const [metaOpen, setMetaOpen] = useState(false);
   const yModeTriggerRef = useRef(null);
 
   return (
@@ -46,41 +46,7 @@ export default function Configuration({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Map Details</div>
         <div className="ctrl-content">
-          <div className="ctrl-field">
-            <input
-              type="text"
-              className="ctrl-input ctrl-input--text"
-              value={mapName}
-              onChange={e => onMapNameChange(e.target.value)}
-              placeholder="e.g. Hades_Dust.v0002"
-            />
-
-            {mapName && (
-              <button className="ctrl-btn-meta" onClick={() => setMetaOpen(o => !o)}>
-                {metaOpen ? '− Metadata' : '+ Metadata'}
-              </button>
-            )}
-
-            {mapName && metaOpen && (
-              <div className="ctrl-mapinfo">
-                <div className="ctrl-path-hint">
-                  {`/maps/${finalizeMapName(mapName)}/`}
-                </div>
-                {mapInfo && (mapInfo.ok ? (<>
-                  <span className="ctrl-badge ctrl-badge--ok">Map</span>
-                  <span>{mapInfo.mapSize} × {mapInfo.mapSize}</span>
-                  <span className="ctrl-mapinfo-sep">·</span>
-                  <span>{mapInfo.km} km</span>
-                  {mapInfo.playableSize !== mapInfo.mapSize && (<>
-                    <span className="ctrl-mapinfo-sep">·</span>
-                    <span>playable {mapInfo.playableKm} km</span>
-                  </>)}
-                </>) : (
-                  <span className="ctrl-mapinfo-err">{mapInfo.error}</span>
-                ))}
-              </div>
-            )}
-          </div>
+          <MapNameField value={mapName} onChange={onMapNameChange} mapInfo={mapInfo} pathHint={`/maps/${finalizeMapName(mapName)}/`} />
         </div>
       </div>
 

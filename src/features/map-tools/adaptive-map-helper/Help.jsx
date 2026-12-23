@@ -134,8 +134,8 @@ function SectionCanvas() {
           nothing is written to the map.
         </p>
         <p>
-          <Tag>+ Metadata</Tag> folds out the map size, its size in km and the
-          playable area.
+          <Tag>+ Metadata</Tag> beside the map name folds out the map size, its
+          size in km and the playable area.
         </p>
       </Block>
     </Section>

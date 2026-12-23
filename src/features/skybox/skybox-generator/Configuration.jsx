@@ -4,14 +4,14 @@
  * Rein präsentational — keine Hooks, kein IPC, kein State (außer lokale UI-Toggles).
  * The sky itself is drawn in 3D in the aside (shared/terrain3d/SkyView3D.jsx).
  */
-import { useState } from 'react';
 import { SKYBOX_PRESET_COLORS } from './utils.js';
 import { ColorPicker } from '../../../design-system/components/color-picker/ColorPicker.jsx';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 const Configuration = ({
   mapName, setMapName,
-  mapInfo, mapSize, scale,
+  mapInfo, scale,
   subtractHeight, setSubtractHeight,
   subdivAxis, setSubdivAxis,
   subdivHeight, setSubdivHeight,
@@ -21,7 +21,6 @@ const Configuration = ({
   zenithHeight, setZenithHeight,
   onOpenLibrary,
 }) => {
-  const [metaOpen, setMetaOpen] = useState(false);
 
   return (
     <div className="ctrl-col">
@@ -30,38 +29,13 @@ const Configuration = ({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Map Context</div>
         <div className="ctrl-content">
-          <div className="ctrl-field">
-            <input
-              type="text"
-              className="ctrl-input ctrl-input--text"
-              value={mapName}
-              onChange={e=>setMapName(e.target.value)}
-              placeholder="Hades_Dust.v0002"
-            />
-
-
-            {mapName && (
-              <button className="ctrl-btn-meta" onClick={() => setMetaOpen(o => !o)}>
-                {metaOpen ? '− Metadata' : '+ Metadata'}
-              </button>
-            )}
-
-            {mapName && metaOpen && (
-              <div className="ctrl-mapinfo">
-                <div className="ctrl-path-hint">
-                  …/{finalizeMapName(mapName)}/env/skybox/
-                </div>
-                {mapInfo ? (<>
-                  <span className="ctrl-badge ctrl-badge--ok">Map</span>
-                  <span>{mapSize} × {mapSize}</span>
-                  <span className="ctrl-mapinfo-sep">·</span>
-                  <span>Scale {scale.toFixed(0)}</span>
-                </>) : (
-                  <span className="ctrl-mapinfo-err">Map size auto-read from scenario.lua once Map Name is set</span>
-                )}
-              </div>
-            )}
-          </div>
+          <MapNameField value={mapName} onChange={setMapName} mapInfo={mapInfo}
+            pathHint={`…/${finalizeMapName(mapName)}/env/skybox/`}>
+            {mapInfo?.ok && (<>
+              <span className="ctrl-mapinfo-sep">·</span>
+              <span>Scale {scale.toFixed(0)}</span>
+            </>)}
+          </MapNameField>
         </div>
       </div>
 

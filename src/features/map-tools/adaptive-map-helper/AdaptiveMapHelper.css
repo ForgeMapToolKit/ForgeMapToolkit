@@ -15,12 +15,6 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Canvas topBar: compact map-name field for the 52px single-line band ── */
-.amh-topbar-input {
-  width:   auto;
-  flex:    0 1 320px;
-  min-width: 160px;
-}
-
 /* Pushes trailing content to the band's right edge — used in both the
    Canvas and Tables topBar. */
 .amh-topbar-spacer { flex: 1; }
@@ -35,23 +29,6 @@
 .amh-tab .layout-w-toolbar { background: none; }
 .amh-tab .layout-w-top-bar,
 .amh-tab .layout-w-toolbar { border-bottom: none; }
-
-/* Map-name toolbar "+ Metadata" disclosure — a small floating card (needs an
-   opaque backing + one accent edge, same "content container" allowance as
-   the assignment popup) since the 44px toolbar band has no room to expand
-   the row itself without breaking the "one line" rule. */
-.amh-meta-wrap { position: relative; }
-.amh-meta-pop {
-  position:   absolute;
-  top:        calc(100% + var(--space-sm));
-  left:       0;
-  z-index:    50;
-  background: var(--surface-overlay);
-  border:     1px solid color-mix(in srgb, var(--tab-color) 25%, transparent);
-  box-shadow: var(--shadow-md);
-  padding:    var(--space-sm) var(--space-md);
-  white-space: nowrap;
-}
 
 /* Replace Preview, above the preview's top-left corner as in every other
    map preview (MapCanvas previewAction). */
@@ -439,4 +416,13 @@
   width: 100%;
   height: 100%;
   min-height: 0;
+}
+
+/* The 3D view's layer switches, portalled into the toolbar's right end
+   (MapView3D toolbar): laid out by the toolbar itself. */
+.amh-layers-slot { display: contents; }
+.amh-tab .mv3d-bar--toolbar .ctrl-toggle-row {
+  width: auto;
+  padding: 0;
+  gap: var(--space-xs);
 }

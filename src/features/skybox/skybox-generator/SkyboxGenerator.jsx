@@ -548,7 +548,7 @@ const SkyboxGeneratorTab = ({
   // ── 2e. Section-Props-Bündel ──────────────────────────────────
 const configProps = {
     mapName, setMapName,
-    mapInfo, mapSize, scale,
+    mapInfo, scale,
     subtractHeight, setSubtractHeight,
     subdivAxis, setSubdivAxis,
     subdivHeight, setSubdivHeight,
