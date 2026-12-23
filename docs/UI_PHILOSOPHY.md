@@ -213,7 +213,7 @@ corrected.** Philosophy explains why the rule exists; the Law is what a reviewer
 > write them PascalCase. See PROJECT_STRUCTURE.md — it is a known, unresolved
 > inconsistency, not a typo here.
 
-> **Compliance is measured, not assumed.** `npm run lint:design` reports the current
+> **Compliance is measured, not assumed.** `pnpm run lint:design` reports the current
 > state per tab; the numbers live in TAB_UI_CONTRACT's scope section. As of 2026-07-26,
 > seven tabs are fully clean and the largest remaining block is the legacy help modals.
 

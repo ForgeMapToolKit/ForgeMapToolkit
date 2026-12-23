@@ -25,7 +25,7 @@ re-measured and renamed to `TAB_UI_CONTRACT.md` 2026-07-26; §12 added 2026-07-2
 The rules below apply to **every** tab surface. They are not scoped to a subset of tabs —
 what varies is how far each tab has been brought into line.
 
-Compliance is measured mechanically by `npm run lint:design`
+Compliance is measured mechanically by `pnpm run lint:design`
 (`scripts/design-lint.mjs`), which enforces this document's §4/§5/§7 as four checks:
 
 | Check | Meaning | Fails the run? |
@@ -501,7 +501,7 @@ header previously claimed this law was "verified against the three gold-standard
 (Wreckage/Props/Emitter)" and pointed at a `DESIGN_SYSTEM_MIGRATION.md` that no longer
 exists. That framing was wrong in both directions: the law always applied to every tab,
 and the three named tabs are no longer alone in complying. Replaced with a measured
-compliance table from `npm run lint:design`. Notable: `Textures/TextureEditor` now reports
+compliance table from `pnpm run lint:design`. Notable: `Textures/TextureEditor` now reports
 **0** findings — the "remaining 21 BOXED findings" recorded in the §11 entry below have
 been cleared.
 

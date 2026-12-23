@@ -14,7 +14,7 @@
 > geroutet). Der tote `CoOp`-Tab ist seit 2026-12-22 gelöscht. Details in `PROJECT_STRUCTURE.md`.
 >
 > *Auf `TabLayout` zu sein heißt nicht, `TAB_UI_CONTRACT` zu erfüllen.* Das misst
-> `npm run lint:design`; die aktuellen Zahlen stehen in `TAB_UI_CONTRACT.md`.
+> `pnpm run lint:design`; die aktuellen Zahlen stehen in `TAB_UI_CONTRACT.md`.
 >
 > Referenz-Implementierungen zum Abschauen:
 > `src/features/emitter/{Wreckage,Props,Emitter}/` — die ältesten Tabs auf dem
@@ -241,10 +241,10 @@ Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage)
       funktioniert in Light- und Dark-Mode.
 - [ ] Emitter-Zuordnung (falls zutreffend) über `EmitterToggleBlock`, nicht neu gebaut.
 - [ ] Hilfe über `HelpPanel` (`Help.jsx`).
-- [ ] `npm run build` grün.
-- [ ] `npm run lint:design <TabName>` ohne ORPHAN/FOREIGN (die beiden lassen den Lauf
+- [ ] `pnpm run build` grün.
+- [ ] `pnpm run lint:design <TabName>` ohne ORPHAN/FOREIGN (die beiden lassen den Lauf
       mit Exit-Code 1 fehlschlagen). BOXED/LITERAL werden gemeldet, brechen aber nicht —
       dort ist eine menschliche Entscheidung nötig (§5 funktionale Boxen, §7 Datenfarbe).
-- [ ] `npm run lint` (ESLint) grün.
+- [ ] `pnpm run lint` (ESLint) grün.
 - [ ] App-Smoke-Test: Map laden → mapInfo-Badge + Preview → Sektionen durchklicken →
       Generate (SCMAP-Repack **und** Raw-Lua) → Tab wechseln/zurück (State bleibt).

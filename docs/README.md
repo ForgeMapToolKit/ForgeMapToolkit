@@ -39,7 +39,7 @@ definition of done.
 **The visual half — the binding rules.** Loudness levels, the staircase, blocks, the line
 law, the trace principle, progressive disclosure, the three color roles, responsive
 space, the siderail, and the graph-canvas carve-out. Enforced mechanically by
-`npm run lint:design`; the document carries the current per-tab compliance numbers.
+`pnpm run lint:design`; the document carries the current per-tab compliance numbers.
 
 > These two are a **pair**. Together they are the complete contract for a tab. Formerly
 > `TAB_DESIGN_LAW.md`, renamed 2026-07-26 so the pairing is visible in the filename.

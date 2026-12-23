@@ -14,18 +14,19 @@
 <p>
   FMT is built as an Electron application with React and Vite. To work
   on it locally you fork the repository, clone your fork, and install
-  dependencies with npm. From there the usual Vite and Electron dev
+  dependencies with pnpm. From there the usual Vite and Electron dev
   scripts get you a running instance with hot reload.
 </p>
 
 <div class="cp-callout">
   <p>
     Fork and clone
-    <a href="https://github.com/ForgeMapToolKit/ForgeMapToolkit">github.com/ForgeMapToolKit/ForgeMapToolkit</a>,
-    then run <code>npm install</code>. Use <code>npm run electron:dev</code>
-    to start the Vite dev server and Electron together with hot reload.
-    Running <code>npm run dev</code> alone only starts the Vite server
-    without the Electron shell.
+    <a href="https://github.com/ForgeMapToolKit/ForgeMapToolkit" target="_blank" rel="noreferrer">github.com/ForgeMapToolKit/ForgeMapToolkit</a>,
+    then run <code>corepack enable pnpm</code> once and
+    <code>pnpm install</code>. Use <code>pnpm run electron:dev</code> to
+    start the Vite dev server and Electron together with hot reload.
+    Running <code>pnpm run dev</code> alone only starts the Vite server
+    without the Electron shell. npm is not supported.
   </p>
 </div>
 

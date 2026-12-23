@@ -11,7 +11,7 @@
  */
 
 // Written out rather than composed from `n.level` so the class names exist as
-// literals — a template-built className is invisible to npm run lint:design and
+// literals — a template-built className is invisible to pnpm run lint:design and
 // would be reported as an orphan rule.
 const NOTE_CLASS = {
   info: 'vc-note vc-note--info',
