@@ -26,7 +26,8 @@
 .ct-stat-label { font-family: var(--font-display); font-size: var(--text-2xs); letter-spacing: var(--track-wide); text-transform: uppercase; color: var(--ink-28); }
 
 /* ── Shared layout helpers ────────────────────────────────────────── */
-.ct-layout { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xl); }
+/* minmax(0, …): a column never grows past its half for wide content. */
+.ct-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xl); }
 .ct-col { display: flex; flex-direction: column; gap: var(--space-lg); }
 .ct-side { transition: opacity var(--dur-slow) var(--ease-decay); }
 .ct-side--dim { opacity: 0.4; }
@@ -167,8 +168,9 @@
    ══════════════════════════════════════════════════════════════════ */
 .ct-dropzone-grid { display: grid; gap: var(--space-sm); }
 .ct-dropzone-grid.cols-1 { grid-template-columns: 1fr; }
-.ct-dropzone-grid.cols-2 { grid-template-columns: 1fr 1fr; }
-.ct-dropzone-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+.ct-dropzone-grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+/* three to a row where they fit, fewer in a narrow column, never past it */
+.ct-dropzone-grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
 
 /* Background surface only — no boxed border (TAB_UI_CONTRACT §5: never a
    neutral surface *and* a neutral border at once). Affordance + state come

@@ -276,7 +276,8 @@ export const ROLE_FALLBACK = {
  * the map-wide albedo and macro blend, stratum 7 holds water depth and the
  * terrain normal, the upper albedo the height/roughness atlas or the baked
  * shadow. A biome swap there would paint one tiling sand texture across the
- * whole map, so these slots are never touched on such a map.
+ * whole map, so these slots are never touched on such a map — with one
+ * exception, `stockMacroInLower`.
  */
 export function mapDataSlots(shaderPath) {
   const m = /^Terrain(\d)(\d\d)/.exec(String(shaderPath || ''));
@@ -286,6 +287,17 @@ export function mapDataSlots(shaderPath) {
     8: `map data on ${shaderPath} (water depth, terrain normal)`,
     9: `map data on ${shaderPath} (height, roughness, shadow)`,
   };
+}
+
+/**
+ * The lower slot of such a map holding a stock macro texture (/env/<family>/
+ * layers/…macro…) rather than an albedo painted for the map: a generic texture
+ * that colours the whole map and carries the old biome with it (a lava macro
+ * on a map turned tropical keeps it grey). The preset's own macro replaces it,
+ * macro for macro; the normal and the tiling stay.
+ */
+export function stockMacroInLower(slot, albedoPath) {
+  return slot === 0 && /^\/env\/[^/]+\/layers\/[^/]*macro[^/]*\.dds$/i.test(String(albedoPath || ''));
 }
 
 // textureBySlot: { [slot]: { albedo, normal } } — a texture the user picked
@@ -306,10 +318,14 @@ export function planTextureSwap({ state, preset, roleBySlot, textureBySlot = {},
 
   const reserved = mapDataSlots(state.shaderPath);
   return BIOME_LAYER_SLOTS.map((sl) => {
-    const role  = roleBySlot?.[sl.slot] ?? null;
-    let entry = role && role !== 'none'
-      ? roleEntry(preset?.textures?.[role], occurrenceOf[sl.slot] || 0)
-      : null;
+    const lowerMacro = !!reserved[sl.slot] && stockMacroInLower(sl.slot, state.textures?.[sl.texIndex]?.path)
+      && isFilled(preset?.textures?.macro) && !!roleEntry(preset.textures.macro, 0)?.albedo;
+    const role  = lowerMacro ? 'macro' : (roleBySlot?.[sl.slot] ?? null);
+    let entry = lowerMacro
+      ? { albedo: roleEntry(preset.textures.macro, 0).albedo, normal: null }
+      : role && role !== 'none'
+        ? roleEntry(preset?.textures?.[role], occurrenceOf[sl.slot] || 0)
+        : null;
     let fallbackRole = null;
     const own = textureBySlot?.[sl.slot]?.albedo ? textureBySlot[sl.slot] : null;
     if (own) entry = { albedo: own.albedo, normal: own.normal || null };
@@ -329,7 +345,7 @@ export function planTextureSwap({ state, preset, roleBySlot, textureBySlot = {},
     const toNormalScale = adoptScales && sl.normalIndex != null && entry?.normalScale != null ? entry.normalScale : null;
 
     let skip = null;
-    if (reserved[sl.slot])           skip = reserved[sl.slot];
+    if (reserved[sl.slot] && !lowerMacro) skip = reserved[sl.slot];
     else if (own)                    skip = null;
     else if (!role)                  skip = 'no role assigned';
     else if (role === 'none')        skip = 'skipped';

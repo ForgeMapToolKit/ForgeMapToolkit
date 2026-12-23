@@ -69,8 +69,8 @@ export default function TerrainTypeLayers({
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Layers → Terrain Type</div>
         {onAutoAssign && (
-          <div className="tt-autoassign">
-            <button type="button" className="ctrl-btn-meta" onClick={onAutoAssign}
+          <div className="ctrl-action-row">
+            <button type="button" className="ctrl-btn-add" onClick={onAutoAssign}
               title="Give every layer without a terrain type one from its texture's name (dirt → Dirt, sand → Sand, snow → Snowy, …); assigned and excluded layers keep theirs">
               Auto-assign from texture names
             </button>
@@ -116,11 +116,13 @@ export default function TerrainTypeLayers({
                 )}
                 {!ignored && id > 0 && onSlotThreshold && (
                   <div className="ctrl-field">
-                    <div className="ctrl-label tt-slot-threshold">
-                      Threshold — {Math.round(v * 100)}%{own ? '' : ' (the blend\'s)'}
+                    <div className="tt-slot-threshold">
+                      <span className="ctrl-label" title={own ? 'This layer\'s own threshold' : 'The blend\'s dominance threshold'}>
+                        Threshold — {Math.round(v * 100)}%
+                      </span>
                       {own && (
-                        <button type="button" className="ctrl-btn-meta" onClick={() => onSlotThreshold(sl.slot, null)}
-                          title="Follow the blend's dominance threshold again">reset</button>
+                        <button type="button" className="ctrl-btn-add" onClick={() => onSlotThreshold(sl.slot, null)}
+                          title="Follow the blend's dominance threshold again">Reset</button>
                       )}
                     </div>
                     <input

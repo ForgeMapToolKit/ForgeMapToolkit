@@ -43,7 +43,7 @@ function SkyboxCard({ skybox, onClick }) {
     <div className="sl-card" onClick={onClick}>
       <div className="sl-card-thumb">
         {thumb && !imgFailed
-          ? <img src={thumb} alt={skybox.name} onError={() => setImgFailed(true)} />
+          ? <img src={thumb} alt={skybox.name} loading="lazy" decoding="async" onError={() => setImgFailed(true)} />
           : <div className="sl-card-thumb-placeholder">⬡</div>
         }
         {skybox.isCustom && <span className="sl-custom-badge">🔧 Custom</span>}

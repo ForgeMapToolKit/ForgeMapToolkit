@@ -105,9 +105,15 @@ const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTex
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id, !!graph]);
 
+  // The objects whose graph someone has edited. Until then the object keeps
+  // its own albedo: the seeded graph only reproduces it, and drawing it onto
+  // the mesh showed the import's loading checker on the model for the first
+  // seconds after it was added (the pane stays mounted, hidden).
+  const editedRef = useRef(new Set());
   const setGraph = useCallback((updater) => {
+    if (active?.id) editedRef.current.add(active.id);
     onGraphChange(typeof updater === 'function' ? updater(graph) : updater);
-  }, [graph, onGraphChange]);
+  }, [graph, onGraphChange, active?.id]);
 
   const previewRoot = useMemo(() => {
     if (!graph) return null;
@@ -122,7 +128,10 @@ const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTex
     const raf = requestAnimationFrame(() => {
       try {
         const target = ev.evaluate(graph, previewRoot);
-        if (target) {
+        // onto the mesh only an edited graph, and only once every texture it
+        // reads has arrived: never a placeholder
+        const push = target && active?.id && editedRef.current.has(active.id) && !storeRef.current?.loading();
+        if (push) {
           const rgba = ctx.readPixels(target, { flipY: true });
           onApplyTexture({ data: rgba, width: target.w, height: target.h });
         }

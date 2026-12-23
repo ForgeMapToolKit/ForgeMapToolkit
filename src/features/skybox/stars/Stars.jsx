@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import '../../../design-system/index.css';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
@@ -25,6 +25,8 @@ import {
 } from './generation';
 import { exportPlanetsJson, injectStarsIntoScmap } from './injection';
 import { electronAPI } from '../../../ipc';
+import SkyView3D from '../../../shared/terrain3d/SkyView3D.jsx';
+import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // ─────────────────────────────────────────────────────────────────
 // Stars.jsx — Parent (Orchestrierung): State, Hooks, Handler, Overlays.
@@ -318,9 +320,42 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
     export:    <Export        {...exportProps} />,
   };
 
+  // The stars on the map's own sky, seen from inside it: the inject adds
+  // them to the map's planets, so the view does too. A fresh draw on every
+  // change, as the inject draws its own: it shows the spread, not the one
+  // star field the inject will write.
+  const previewPlanets = useMemo(() => {
+    try {
+      return buildStars(buildGenCfg()).map((st) => ({
+        position: [st.x, st.y, st.z],
+        rotation: st.rotation,
+        scale: [st.scale, st.scale],
+        uv: [st.uv.x, st.uv.y, st.uv.z, st.uv.w],
+      }));
+    } catch { return []; }
+  }, [buildGenCfg]);
+  const [skyExpanded, setSkyExpanded] = useState(false);
+  const skyMapName = mapName?.trim() ? finalizeMapName(mapName) : null;
+  const skyMapsFolder = (settings?.mapsFolder || '').trim();
+  const skyMapFolder = mapInfo?.ok && skyMapName && skyMapsFolder ? `${skyMapsFolder}\\${skyMapName}` : null;
+  const skyBlock = (
+    <div className="ctrl-block">
+      <div className="mp-subtitle">Stars in the sky</div>
+      <SkyView3D
+        extraPlanets={previewPlanets}
+        mapName={skyMapName}
+        mapFolder={skyMapFolder}
+        expanded={skyExpanded}
+        onToggleExpand={() => setSkyExpanded(v => !v)}
+      />
+    </div>
+  );
+
   const asideBySection = {
+    config:    skyBlock,
     uv:        <UVAside        {...uvAsideProps} />,
     exclusion: <ExclusionAside {...exclusionAsideProps} />,
+    export:    skyBlock,
   };
 
   // ── Render ────────────────────────────────────────────────────

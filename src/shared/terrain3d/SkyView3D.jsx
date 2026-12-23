@@ -22,7 +22,7 @@
  * and nothing moves while the window is behind another one
  * (shared/appActivity.js).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { createSky } from './sky.js';
@@ -62,6 +62,9 @@ function useSkyTexture(path, mapName) {
   return state.path === path ? state.image : null;
 }
 
+// The tab's colours, read where the view sat in the tab, for the overlay.
+const TAB_VARS = ['--tab-color', '--tab-glow', '--tab-glow-strong', '--current-accent'];
+
 /**
  * Expanded, the view moves to the document body: a tab aside sits under a
  * transformed ancestor, where position: fixed stays inside the aside. The
@@ -75,12 +78,42 @@ export default function SkyView3D(props) {
   const [turning, setTurning] = useState(false);
   const controls = { terrainOn, setTerrainOn, playing, setPlaying, rate, setRate, turning, setTurning };
   const view = <SkyCanvas {...props} controls={controls} />;
-  return props.expanded
-    ? createPortal(<div className="sky3d-overlay">{view}</div>, document.body)
-    : view;
+  // On the body the tab's colours are gone: carry them over from where the
+  // view sat.
+  const anchorRef = useRef(null);
+  const [tabVars, setTabVars] = useState(null);
+  useLayoutEffect(() => {
+    if (!props.expanded || !anchorRef.current) return;
+    const cs = getComputedStyle(anchorRef.current);
+    setTabVars(Object.fromEntries(TAB_VARS.map((n) => [n, cs.getPropertyValue(n)]).filter(([, v]) => v)));
+  }, [props.expanded]);
+  if (!props.expanded) return view;
+  // `panel`: what the tab sets beside the big view, its options
+  return (
+    <>
+      <span ref={anchorRef} hidden />
+      {createPortal(
+        props.panel
+          ? <div className="sky3d-overlay sky3d-overlay--panel trace-tab" style={tabVars || undefined}>{view}<aside className="sky3d-panel">{props.panel}</aside></div>
+          : <div className="sky3d-overlay" style={tabVars || undefined}>{view}</div>,
+        document.body)}
+    </>
+  );
 }
 
-function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, onToggleExpand = null, controls, onPlanetMove = null, planetCount = 0 }) {
+/**
+ * `extraPlanets` (with no `sky`): the map's own sky with these planets added
+ * ([{ position, rotation, scale, uv }] in sky units), as the Stars tab's
+ * inject appends its stars to the map's list. The map's sky comes from the
+ * terrain's load, so the sky alone shows it once the terrain view has read it.
+ */
+function SkyCanvas({ sky: ownSky = null, extraPlanets = null, mapName = null, mapFolder = null, expanded = false, onToggleExpand = null, controls, onPlanetMove = null, planetCount = 0 }) {
+  const [mapSky, setMapSky] = useState(null);
+  useEffect(() => { setMapSky(null); }, [mapFolder]);
+  const sky = useMemo(() => {
+    if (ownSky || !extraPlanets) return ownSky;
+    return mapSky ? { ...mapSky, planets: [...(mapSky.planets || []), ...extraPlanets] } : null;
+  }, [ownSky, extraPlanets, mapSky]);
   // dragging a planet: the tab's own planets (the first planetCount) move
   const planetMoveRef = useRef(onPlanetMove);
   planetMoveRef.current = onPlanetMove;
@@ -89,7 +122,8 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
   const albedoImage = useSkyTexture(sky?.albedo, mapName);
   const cirrusImage = useSkyTexture(sky?.cirrusTexture, mapName);
   const glowImage = useSkyTexture(sky?.decalGlowMultiplier > 0 ? sky?.glow : null, mapName);
-  const full = useMemo(() => (sky ? { ...sky, albedoImage, cirrusImage, glowImage } : null), [sky, albedoImage, cirrusImage, glowImage]);
+  // a map's sky arrives with its images; a tab's gets them read here
+  const full = useMemo(() => (sky ? { ...sky, albedoImage: albedoImage || sky.albedoImage || null, cirrusImage: cirrusImage || sky.cirrusImage || null, glowImage: glowImage || sky.glowImage || null } : null), [sky, albedoImage, cirrusImage, glowImage]);
   const [info, setInfo] = useState(null);
   const { terrainOn, setTerrainOn, playing, setPlaying, rate, setRate, turning, setTurning } = controls;
   const withTerrain = terrainOn && !!mapFolder;
@@ -134,7 +168,7 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
       </div>
       <div className={`sky3d${expanded ? ' sky3d--expanded' : ''}`} data-sky-mode={withTerrain ? 'terrain' : 'sky'}>
         {withTerrain
-          ? <TerrainSky key={mapFolder} sky={full} mapFolder={mapFolder} mapName={mapName} speed={speed} turn={turning ? TERRAIN_TURN : 0} onInfo={setInfo} />
+          ? <TerrainSky key={mapFolder} sky={full} mapFolder={mapFolder} mapName={mapName} speed={speed} turn={turning ? TERRAIN_TURN : 0} onInfo={setInfo} onMapSky={extraPlanets ? setMapSky : null} />
           : <BareSky sky={full} speed={speed} turn={turning ? SKY_TURN : 0} onInfo={setInfo} planetMoveRef={planetMoveRef} planetCountRef={planetCountRef} />}
       </div>
     </div>
@@ -142,7 +176,7 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
 }
 
 /** The map's terrain and props under the tab's sky: the 3D Viewer's scene, framed low. */
-function TerrainSky({ sky, mapFolder, mapName, speed, turn, onInfo }) {
+function TerrainSky({ sky, mapFolder, mapName, speed, turn, onInfo, onMapSky = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName });
   useTerrainProps(t, mapName);   // the map's own props stand on it too
   const { setSpeed } = t;
@@ -160,6 +194,7 @@ function TerrainSky({ sky, mapFolder, mapName, speed, turn, onInfo }) {
   useEffect(() => {
     if (loaded && !framed.current) { framed.current = true; t.sceneRef.current?.frame({ horizon: true }); }
   }, [loaded, t.sceneRef]);
+  useEffect(() => { if (loaded) onMapSky?.(t.sceneRef.current?.mapSkyObject?.() || null); }, [loaded, onMapSky, t.sceneRef]);
   useEffect(() => { setSpeed(speed); }, [speed, setSpeed]);
   useEffect(() => { t.sceneRef.current?.setTurn(turn); }, [turn, t.status, t.sceneRef]);
 

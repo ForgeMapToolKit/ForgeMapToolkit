@@ -505,8 +505,7 @@ export const MapPreview = ({
      ringed on the map, a larger pin in 3D. */
   focusId = null,
   /* Optional. The map units the preview spans. With it (and onMarkersMove)
-     the arrow keys move picked markers by 1 unit (Shift 10), and the Snap
-     switch puts clicks and moves on the o-grid (one unit, cell centres). */
+     the arrow keys move picked markers by 1 unit (Shift 10). */
   mapSize = null,
   /* Optional. { view: '2d' | '3d' } from the host: switch to that view (a
      new object each time, e.g. when a finding is to be shown in 3D). */
@@ -526,13 +525,6 @@ export const MapPreview = ({
   const pickedRef = useRef(pickedMarkers);
   pickedRef.current = pickedMarkers;
   const units = Number(mapSize) > 0 ? Number(mapSize) : null;
-  const [snap, setSnap] = useState(() => localStorage.getItem('fmt_mapSnap') === '1');
-  const toggleSnap = () => setSnap((v) => { try { localStorage.setItem('fmt_mapSnap', v ? '0' : '1'); } catch { /* storage full */ } return !v; });
-  const snapOn = snap && !!units;
-  const snapRef = useRef(snapOn);
-  snapRef.current = snapOn;
-  // a percent delta on the preview, in whole map units when snapping
-  const snapDelta = (d) => (snapRef.current ? (Math.round(d / 100 * units) / units) * 100 : d);
   // Shift+drag on empty ground: a box that picks every marker inside it
   const [box, setBox] = useState(null);
   const boxRef = useRef(null);
@@ -581,14 +573,14 @@ export const MapPreview = ({
     d.moved = true;
     d.dx = (px / d.rect.width) * 100;
     d.dz = (py / d.rect.height) * 100;
-    setDrag({ ids: d.ids, dx: snapDelta(d.dx), dz: snapDelta(d.dz) });
+    setDrag({ ids: d.ids, dx: d.dx, dz: d.dz });
   };
   const markerUp = () => {
     const d = dragRef.current;
     dragRef.current = null;
     setDrag(null);
     if (!d) return;
-    if (d.moved) { onMarkersMove(markers.filter((m) => d.ids.has(m.id)), snapDelta(d.dx), snapDelta(d.dz)); return; }
+    if (d.moved) { onMarkersMove(markers.filter((m) => d.ids.has(m.id)), d.dx, d.dz); return; }
     if (d.shift) {
       setPicked((prev) => { const n = new Set(prev); if (n.has(d.marker.id)) n.delete(d.marker.id); else n.add(d.marker.id); return n; });
       return;
@@ -684,18 +676,10 @@ export const MapPreview = ({
       return n;
     });
   };
-  // A click on the map: swallowed after a box, put on the o-grid when snapping.
+  // A click on the map, swallowed after a box.
   const canvasClick = (e) => {
     if (boxMadeRef.current) { boxMadeRef.current = false; return; }
-    if (!onCanvasClick) return;
-    if (!snapOn) { onCanvasClick(e); return; }
-    const r = e.currentTarget.getBoundingClientRect();
-    const at = (client, start, len) => {
-      const u = (Math.floor(((client - start) / len) * units) + 0.5) / units;
-      return start + u * len;
-    };
-    const clientX = at(e.clientX, r.left, r.width), clientY = at(e.clientY, r.top, r.height);
-    onCanvasClick({ clientX, clientY, target: e.target, currentTarget: e.currentTarget, shiftKey: e.shiftKey, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() });
+    onCanvasClick?.(e);
   };
   const pick3d = ({ u, v }) => {
     const canvas = canvasRef?.current;
@@ -726,27 +710,16 @@ export const MapPreview = ({
       <div className="mp-subtitle">{subtitle}</div>
 
       {/* One row directly above the field, the same in every tab: on the
-          left the view, the 3D switch and the tools of the view in use (zoom
-          and snap in 2D, water in 3D); on the right the tab's own menus. The
-          row keeps its height, so the field does not move when the view
+          left the view, the 3D switch and the 3D view's own tools (water);
+          on the right the tab's own menus. The 2D view zooms with the wheel
+          and pans with the middle or right button, without buttons. The row
+          keeps its height, so the field does not move when the view
           changes. */}
       <div className="mp-view-row">
         <div className="mp-view-tools">
         {render3d && (
           <Switch inline value={view === '3d'} onChange={(on) => pickView(on ? '3d' : '2d')} label="3D"
             title="The map in 3D, with the game's shaders" />
-        )}
-        {view === '2d' && (
-          <div className="mp-zoom" role="group" aria-label="Zoom">
-            <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(0.8)} disabled={zoom.k <= 1} title="Zoom out (mouse wheel)">−</button>
-            <span className="mp-zoom-read">{Math.round(zoom.k * 100)}%</span>
-            <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(1.25)} disabled={zoom.k >= 16} title="Zoom in (mouse wheel); pan with the middle or right mouse button">+</button>
-            <button type="button" className="ctrl-btn-meta" onClick={() => setZoom({ k: 1, x: 0, y: 0 })} disabled={zoom.k === 1} title="Show the whole map">Fit</button>
-          </div>
-        )}
-        {view === '2d' && canMove && units && (
-          <Switch inline value={snapOn} onChange={toggleSnap} label="Snap"
-            title="Snap to the o-grid: clicks land on cell centres, drags move whole units. Arrow keys move picked markers 1 unit, Shift 10; Shift+drag picks a box" />
         )}
         {view === '3d' && render3d && <div className="mp-toolbar-slot" ref={setToolbarEl} />}
         {previewLoading && <span className="mp-loading">Loading…</span>}

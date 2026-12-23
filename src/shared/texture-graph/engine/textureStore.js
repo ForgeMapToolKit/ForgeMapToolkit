@@ -82,5 +82,11 @@ export function createTextureStore(ctx, onChange) {
 
   function dispose() { forget(); }
 
-  return { get, request, forget, dispose };
+  /** Whether any texture is still on its way: a graph drawn now shows placeholders. */
+  function loading() {
+    for (const e of cache.values()) if (e.state === 'loading') return true;
+    return false;
+  }
+
+  return { get, request, forget, dispose, loading };
 }

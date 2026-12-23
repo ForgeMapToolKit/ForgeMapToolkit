@@ -726,7 +726,7 @@ html[data-still] .stc-grain {
 .layout-z-grid {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
 }
 

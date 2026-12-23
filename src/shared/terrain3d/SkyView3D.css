@@ -16,6 +16,24 @@
   background: var(--surface-deep);
 }
 
+/* Expanded with the tab's options: the view on the left, the options in a
+   scrolling column on the right. */
+.sky3d-overlay--panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 30%);
+  gap: var(--space-xl);
+}
+.sky3d-panel {
+  /* the tab's staircase, narrowed to a side column */
+  --stair-subtitle: var(--space-md);
+  --stair-content: var(--space-xl);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-right: var(--space-xs);
+}
+.sky3d-panel-section + .sky3d-panel-section { margin-top: var(--space-2xl); }
+
 /* Expanded, the row above the view stays on top and the view takes the rest. */
 .sky3d-frame--expanded {
   display: flex;

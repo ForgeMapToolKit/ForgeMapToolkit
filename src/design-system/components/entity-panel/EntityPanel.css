@@ -1248,21 +1248,6 @@
   letter-spacing: var(--track-eyebrow);
 }
 
-/* Zoom: actions, so Leise buttons (§5 level 4) around a read-out. */
-.mp-zoom {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-.mp-zoom .ctrl-btn-meta:disabled { color: var(--ink-16); cursor: default; }
-.mp-zoom-read {
-  min-width: 3.2em;
-  text-align: center;
-  font-size: var(--text-xs);
-  color: var(--ink-40);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Shift+drag box that picks markers */
 .mp-box {
   position: absolute;

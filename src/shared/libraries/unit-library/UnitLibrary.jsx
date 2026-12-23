@@ -632,7 +632,7 @@ function UnitCard({ unit, onSelect, showFaction, isNewTier }) {
     >
       <div className="ul-unit-preview" style={{ flexShrink: 0, width: '56px', height: '56px' }}>
         {!imgFailed
-          ? <img src={previewUrl} alt={unit.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={() => setImgFailed(true)} />
+          ? <img src={previewUrl} alt={unit.name} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={() => setImgFailed(true)} />
           : <div className="ul-unit-preview-fallback"><span>{(unit.id || 'U').slice(0, 4).toUpperCase()}</span></div>
         }
       </div>

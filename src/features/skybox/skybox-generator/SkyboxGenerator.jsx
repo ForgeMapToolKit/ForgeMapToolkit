@@ -28,6 +28,7 @@ import Cirrus                           from './Cirrus.jsx';
 import Planets                           from './Planets.jsx';
 import Stars, { StarsAside }             from './Stars.jsx';
 import Output                            from './Output.jsx';
+import OutputSummary                     from './OutputSummary.jsx';
 import Help                              from './Help.jsx';
 import { HelpButton }                    from '../../../design-system/components/help-panel/HelpPanel.jsx';
 
@@ -669,7 +670,27 @@ const configProps = {
 
   const skyMapName = mapName?.trim() ? finalizeMapName(mapName) : null;
   const skyMapFolder = mapInfo?.ok && skyMapName && mapsFolderPath?.trim() ? `${mapsFolderPath.trim()}\\${skyMapName}` : null;
-  const skyBlock = (
+  // Expanded, the view fills the window with every option beside it: the
+  // four sections' controls one under another, so a change is seen at once
+  // on the big sky. The Library stays in the tab (its overlay sits under
+  // this one).
+  const expandedPanel = (
+    <>
+      {[
+        ['Atmosphere', <Configuration key="a" {...configProps} onOpenLibrary={null} />],
+        ['Cirrus', <Cirrus key="c" {...cirrusProps} />],
+        ['Planets', <Planets key="p" {...planetsProps} />],
+        ['Stars', <><Stars key="s" {...starsProps} /><StarsAside key="sa" {...starsAsideProps} /></>],
+      ].map(([title, body]) => (
+        <section className="sky3d-panel-section" key={title}>
+          <div className="section-header"><h2 className="section-title">{title}</h2></div>
+          {body}
+        </section>
+      ))}
+    </>
+  );
+
+  const skyBlock = activeSection === 'output' ? null : (
     <div className="ctrl-block">
       <div className="mp-subtitle">Sky in 3D</div>
       <SkyView3D
@@ -678,6 +699,7 @@ const configProps = {
         mapFolder={skyMapFolder}
         expanded={skyExpanded}
         onToggleExpand={() => setSkyExpanded(v => !v)}
+        panel={expandedPanel}
         planetCount={planets.length}
         onPlanetMove={(i, [x, y, z]) => setPlanets(ps => ps.map((p, k) => (k === i
           ? { ...p, x: x.toFixed(1), y: y.toFixed(1), z: z.toFixed(1) } : p)))}
@@ -687,6 +709,8 @@ const configProps = {
 
   const asideBySection = {
     stars: <StarsAside {...starsAsideProps} />,
+    output: <OutputSummary sky={skyObject} manualPlanets={planets.length} mapName={mapName}
+      mapsFolderPath={mapsFolderPath} exportRaw={!!exportRawScmskybox} readme={!!generateReadme} />,
   };
 
   // ── 2f. Render ────────────────────────────────────────────────

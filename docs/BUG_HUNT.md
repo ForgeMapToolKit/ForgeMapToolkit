@@ -69,6 +69,13 @@ work), **ui** (looks or behaves unlike the rest).
 | 5 | function | Unit Library | Sort overrides and the blacklist never loaded: both calls used `getIpcRenderer`, which no longer existed after the faction icons moved to plain files, and the error was swallowed | fixed; both go through `electronAPI()` |
 | 6 | look | 3D Viewer, studio light | Aeon and Cybran units were near black: the studio colour decode left out the metal brightening of their shaders (Aeon `pow(albedo, 1 - metallic * 0.95)`, Cybran `albedo * 2.3` on metal) | fixed; Aeon silver as in game, Cybran stays dark (its albedo averages 0.02, the shape comes from reflections, which only the game shaders draw) |
 | 7 | layout | Every tab with a second rail (Community Upload) | With the navigation rail pinned open it lay over the content, which kept only the collapsed rail's 52 px gutter, so the Prop/Skybox/Emitter/Texture rail was hidden under it | fixed; pinned, the rail pushes the content (`.workspace-body--pinned`) |
+| 8 | performance | Emitter, Wreckage, Terrain Type: 3D placement | Every click and hover picked the terrain by raycasting the whole terrain mesh: about 1 s of main-thread work per placed point | fixed; a ray march over the heightfield with bisection, 0 ms of long tasks per click |
+| 9 | performance | Props Library (also Skybox and Unit Library) | Opening it decoded every DDS preview at full size at once, 254 of them | fixed; previews load near the screen, at most three at a time, at 256 px: 22 of 254 at open. Two render passes of about 470 ms for the 368 cards remain |
+| 10 | look | 3D Viewer, UEF ACU | The checker placeholder of the Shading pane was pushed onto the model in the first seconds, before its textures had loaded | fixed; only an edited material, and only once its textures are loaded, reaches the model |
+| 11 | look | 3D Viewer | A black square behind the axis gizmo: its pass cleared the colour buffer | fixed; the gizmo draws with `autoClear` off |
+| 12 | look | 3D views, sun shadows | Pixelated shadow edges at 1024 px with a single compare | fixed; 2048 px and a 6x6 weighted filter (25 bilinear taps) |
+| 13 | layout | Community, Skybox upload | Its form row ran past the left column into the right one: grid tracks without `minmax(0, …)` grew with their content | fixed; `.ct-layout`, `.layout-z-grid` and the drop-zone grids |
+| 14 | look | Biome Changer, Terrain200 maps | On helheim.v0004 Tropical changed almost nothing: the lower slot (a lava macro texture on that map) was reserved as map data, and the preset's Evergreen dirt matched the three dirt strata | fixed; a stock macro in the lower slot takes the preset's macro, Tropical uses the tropical folder's greens |
 
 ## End-to-end flows (e1–e15)
 

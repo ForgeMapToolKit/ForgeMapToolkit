@@ -122,7 +122,6 @@ function SectionCanvas() {
           { action: 'Clear a marker\'s assignment',                           keys: 'Right-click' },
           { action: 'Zoom around the cursor (0.3× – 10×)',                    keys: 'Wheel' },
           { action: 'Pan (middle or right button)',                           keys: 'Drag' },
-          { action: 'Zoom in / reset view / zoom out',                        keys: ['+', '⊙', '−'] },
         ]}
       />
       <ShortcutsSection

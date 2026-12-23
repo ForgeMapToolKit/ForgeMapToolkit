@@ -246,7 +246,12 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
     renderer.setViewport(w - size - pad, pad, size, size);
     renderer.setScissor(w - size - pad, pad, size, size);
     renderer.clearDepth();
+    // only the depth: an automatic clear wiped the colour in the square too,
+    // a dark box over the grid round the gizmo
+    const auto = renderer.autoClear;
+    renderer.autoClear = false;
     renderer.render(gizmoScene, gizmoCam);
+    renderer.autoClear = auto;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, w, h);
   }

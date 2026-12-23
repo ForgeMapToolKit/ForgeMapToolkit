@@ -250,15 +250,6 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
         />
       )}
 
-      {/* Zoom controls */}
-      <div className="amh-zoom-controls">
-        {[{l:'+',fn:()=>setCamera(c=>({...c,zoom:Math.min(10,c.zoom*1.3)}))},
-          {l:'⊙',fn:()=>setCamera({x:0,y:0,zoom:1})},
-          {l:'−',fn:()=>setCamera(c=>({...c,zoom:Math.max(0.3,c.zoom*0.77)}))}
-        ].map(({l,fn})=>(
-          <button key={l} className="amh-zoom-item" onClick={e=>{e.stopPropagation();fn();}}>{l}</button>
-        ))}
-      </div>
     </div>
   );
 }

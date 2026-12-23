@@ -642,20 +642,22 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, activeP
               <div className="pte-tint-row" style={{ '--tint': `rgb(${adj.tint.r},${adj.tint.g},${adj.tint.b})` }}>
                 <div className="pte-tint-swatch" />
                 <div className="pte-tint-channels">
-                  <AccentSlider label="R" value={adj.tint.r} min={0} max={255} defaultVal={255} onChange={v=>updT('r',v)} accent="rgb(255,96,96)" />
-                  <AccentSlider label="G" value={adj.tint.g} min={0} max={255} defaultVal={128} onChange={v=>updT('g',v)} accent="rgb(96,255,128)" />
-                  <AccentSlider label="B" value={adj.tint.b} min={0} max={255} defaultVal={0}   onChange={v=>updT('b',v)} accent="rgb(96,160,255)" />
+                  <AccentSlider label="R" value={adj.tint.r} min={0} max={255} defaultVal={255} onChange={v=>updT('r',v)} />
+                  <AccentSlider label="G" value={adj.tint.g} min={0} max={255} defaultVal={128} onChange={v=>updT('g',v)} />
+                  <AccentSlider label="B" value={adj.tint.b} min={0} max={255} defaultVal={0}   onChange={v=>updT('b',v)} />
                 </div>
               </div>
-              <div className="pte-tint-presets">
+              {/* Quick picks: square swatches, the name on hover; the one in use
+                  is ringed in the tab colour. */}
+              <div className="pte-tint-presets" role="group" aria-label="Tint presets">
                 {[['Red',255,60,60],['Orange',255,140,0],['Yellow',255,220,0],
                   ['Green',60,200,60],['Teal',0,180,160],['Blue',60,120,255],
                   ['Purple',160,60,255],['Pink',255,80,160],['White',255,255,255],
                 ].map(([n,r,g,b]) => (
-                  <button key={n}
-                    className={`pte-tint-preset${(r+g+b) > 400 ? ' is-light' : ''}`}
+                  <button key={n} type="button" title={n} aria-label={n}
+                    className={`pte-tint-preset${adj.tint.r === r && adj.tint.g === g && adj.tint.b === b ? ' is-active' : ''}`}
                     style={{ '--tint': `rgb(${r},${g},${b})` }}
-                    onClick={() => onChange({ ...adj, tint:{ ...adj.tint, r, g, b } }, false)}>{n}</button>
+                    onClick={() => onChange({ ...adj, tint:{ ...adj.tint, r, g, b } }, false)} />
                 ))}
               </div>
             </>

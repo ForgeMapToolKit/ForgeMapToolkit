@@ -22,7 +22,8 @@
  * in Configuration. You get a complete preset object as JSON on the clipboard —
  * paste it in here, give it an id, label, blurb and swatch, done. The `tropical`
  * entry below was made exactly that way (from the stock map X1MP_010), and is the
- * reference for what a filled preset looks like.
+ * reference for what a filled preset looks like — its grass, dirt, gravel and
+ * rock since moved to the tropical family's own textures (see there).
  *
  * ─── Schema ───────────────────────────────────────────────────────────────────
  *
@@ -80,7 +81,12 @@
 
 export const BIOME_PRESETS = [
   // ══ FILLED — the reference. Captured from the stock map X1MP_010 (v60,
-  //    TTerrainXP), floats rounded to four decimals for legibility. ══════════
+  //    TTerrainXP), floats rounded to four decimals for legibility. Its
+  //    grass, dirt, gravel and rock are no longer the capture's: X1MP_010
+  //    borrows Evergreen's grey dirt and dull grasses, and on a map whose
+  //    strata are mostly dirt (helheim) the preset turned it into dirt, not
+  //    a jungle. They are the tropical folder's greens now, picked by mean
+  //    colour (trgrass002–006 are the greenest stock grasses). ══════════════
   {
     id: 'tropical',
     label: 'Tropical',
@@ -94,16 +100,20 @@ export const BIOME_PRESETS = [
       // would make applying this preset to its own map a change instead of a no-op.
       sand:   { albedo: '/env/tropical/layers/trop_sand_albedo.dds',        scale: 5,  normal: '/env/desert/layers/des_sandlight_normal.dds', normalScale: 4 },
       accent: { albedo: '/env/tropical/layers/tr_reef_coral2_albedo.dds',   scale: 13, normal: '/env/tropical/layers/tr_reef_coral_normal.dds', normalScale: 8 },
-      gravel: { albedo: '/env/evergreen2/layers/eg_gravel005_albedo.dds',   scale: 6,  normal: '/env/desert/layers/des_sandlight_normal.dds', normalScale: 4 },
-      dirt:   { albedo: '/env/evergreen2/layers/eg_dirt002_albedo.dds',     scale: 8,  normal: '/env/tropical/layers/trbush_moss_normal.dds', normalScale: 7.3 },
-      rock:   { albedo: '/env/tropical/layers/trrock007_albedo.dds',        scale: 10, normal: '/env/tropical/layers/trrock006_normal.dds',   normalScale: 12 },
-      // Four grass layers on the source map, two distinct textures — captured as
-      // variants so applying this preset back onto its own map is a true no-op.
+      // wet shore pebbles instead of Evergreen's grey gravel
+      gravel: { albedo: '/env/tropical/layers/wetsand002_albedo.dds',       scale: 6,  normal: '/env/tropical/layers/trop_sand_normal.dds',   normalScale: 4 },
+      // jungle floor, moss and its transition, instead of grey-brown dirt
+      dirt: [
+        { albedo: '/env/tropical/layers/trbush_moss_albedo.dds', scale: 8, normal: '/env/tropical/layers/trbush_moss_normal.dds', normalScale: 7.3 },
+        { albedo: '/env/tropical/layers/trtrans005_albedo.dds',  scale: 8, normal: '/env/tropical/layers/trtrans002_normal.dds',  normalScale: 8 },
+      ],
+      rock:   { albedo: '/env/tropical/layers/trrock002_albedo.dds',        scale: 10, normal: '/env/tropical/layers/trrock006_normal.dds',   normalScale: 12 },
+      // Four variants, so a map with several grass layers keeps them apart.
       grass: [
-        { albedo: '/env/evergreen2/layers/evgrass010a_albedo.dds', scale: 10, normal: '/env/tropical/layers/trop_rock_normal.dds', normalScale: 10 },
-        { albedo: '/env/evergreen2/layers/evgrass009_albedo.dds',  scale: 15.3, normal: '/env/tropical/layers/trop_sand_normal.dds', normalScale: 10 },
-        { albedo: '/env/evergreen2/layers/evgrass010a_albedo.dds', scale: 15, normal: '/env/tropical/layers/trop_sand_normal.dds', normalScale: 12 },
-        { albedo: '/env/evergreen2/layers/evgrass010a_albedo.dds', scale: 15, normal: '/env/evergreen2/layers/eg_snow_normal.dds', normalScale: 10 },
+        { albedo: '/env/tropical/layers/trgrass004_albedo.dds', scale: 10, normal: '/env/tropical/layers/trop_grassjung_normal.dds', normalScale: 10 },
+        { albedo: '/env/tropical/layers/trgrass002_albedo.dds', scale: 12, normal: '/env/tropical/layers/tr_grasshills_normal.dds',  normalScale: 10 },
+        { albedo: '/env/tropical/layers/trgrass006_albedo.dds', scale: 12, normal: '/env/tropical/layers/trop_grassjung_normal.dds', normalScale: 10 },
+        { albedo: '/env/tropical/layers/trgrass003_albedo.dds', scale: 15, normal: '/env/tropical/layers/tr_grasshills_normal.dds',  normalScale: 10 },
       ],
       macro:  { albedo: '/env/evergreen/layers/macrotexture000_albedo.dds', scale: 128 },
       // Roles the source map did not have, from the same family, so every

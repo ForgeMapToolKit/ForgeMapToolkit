@@ -317,23 +317,6 @@
 .wn-written-name { color: var(--tab-color); font-family: var(--font-mono); }
 .wn-written-meta { color: var(--ink-35); }
 
-/* §5: one surface, no border. Deliberately not .cp-code — that primitive is a
-   three-part terminal box with a filled tab-color header bar, built for footer
-   article snippets; this is a plain value dump inside a control block. */
-.wn-code {
-  margin: var(--space-xs) 0 0;
-  padding: var(--space-sm);
-  max-height: 22rem;
-  overflow: auto;
-  border-radius: var(--radius-sm);
-  background: var(--surface-rail);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: 1.7;
-  color: var(--ink-72);
-  white-space: pre;
-}
-
 .wn-field--wide { grid-column: 1 / -1; }
 
 /* The map's or the hand-set wave motion: one row per layer. */
@@ -348,4 +331,41 @@
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--ink-50);
+}
+
+/* The water settings under the preview: one row per layer, the editor's
+   names, every number a field. */
+.wn-ws {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+}
+.wn-ws-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2xs) var(--space-sm);
+  align-items: center;
+}
+.wn-ws-row { display: contents; }
+.wn-ws-texture {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-50);
+}
+.wn-ws-input { min-width: 0; }
+.wn-ws-crest {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+.wn-ws-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-72);
 }

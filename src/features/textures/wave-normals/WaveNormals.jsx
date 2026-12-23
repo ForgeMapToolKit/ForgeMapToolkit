@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './WaveNormals.css';
@@ -26,10 +26,10 @@ import WaveLayers from './Layers.jsx';
 import WaveFoam from './Foam.jsx';
 import WaveFidelity from './Fidelity.jsx';
 import WaveExport from './Export.jsx';
+import WaterSettings from './WaterSettings.jsx';
 import { WaveNormalsHelp, WaveNormalsHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
-import useEditorBridge from '../../../shared/editor-bridge/useEditorBridge';
 
 const DEFAULT_RATES = RECOMMENDED_SLOTS.map(s => s.repeatRate);
 
@@ -418,41 +418,6 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   }, [layers, settings, mapsFolderPath, mapName, baseName, format, writeSlots, writeScmap,
       liftSun, editorRows]);
 
-  // ── Editor live bridge ────────────────────────────────────────────────────
-  // While live, every bake (and every change of motion or repeat) shows on the
-  // Editor's water. Only the material changes there, nothing is written to the
-  // map; Write Set still does that. Textures go out only when the layers, the
-  // format or the slot selection changed — motion alone sends just the values.
-  const bridge = useEditorBridge(mapName);
-  const [bridgeSent, setBridgeSent] = useState(null);
-  const sentTextures = useRef(null);
-  useEffect(() => {
-    if (!bridge.live) { sentTextures.current = null; return undefined; }
-    if (!layers?.length) return undefined;
-    const t = setTimeout(async () => {
-      const key = { layers, format, slots: JSON.stringify(writeSlots) };
-      const prev = sentTextures.current;
-      const fresh = !prev || prev.layers !== key.layers || prev.format !== key.format || prev.slots !== key.slots;
-      const waves = editorRows.map((row) => {
-        const layer = layers.find(l => l.index === row.index);
-        const chosen = layer && writeSlots[row.index] !== false;
-        return {
-          index: row.index,
-          movement: row.movement,
-          repeat: row.repeatRate,
-          format,
-          ...(chosen ? (fresh ? { levels: buildMipChain(layer.rgba, layer.width) } : { keep: true }) : {}),
-        };
-      });
-      const res = await electronAPI().invoke('bridge-send-water', { mapName: mapName.trim(), waves });
-      if (res?.success) sentTextures.current = key;
-      setBridgeSent(res?.success
-        ? { at: Date.now(), layers: waves.filter(w => w.levels || w.keep).length }
-        : { error: res?.error || 'send failed' });
-    }, 300);
-    return () => clearTimeout(t);
-  }, [bridge.live, layers, format, writeSlots, editorRows, mapName]);
-
   const toggleWriteSlot = useCallback((i) => {
     setWriteSlots(prev => {
       const next = [...(prev || [true, true, true, true])];
@@ -512,13 +477,12 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   const exportProps = {
     mapName, setMapName, mapInfo, baseName, setBaseName, format, setFormat,
     flowSpeed, setFlowSpeed, angleSpread, setAngleSpread,
-    recommended, editorRows, layers,
+    editorRows, layers,
     motionOverride, motionRead, onReadMotion: readMotionFromMap, onLayerMotion: setLayerMotion,
     onClearMotion: () => { setMotionOverride(null); setMotionRead(null); },
     writeSlots, toggleWriteSlot,
     writeScmap, setWriteScmap, liftSun, setLiftSun,
     onWrite: writeFiles, writing, written,
-    bridge, bridgeSent,
   };
 
   const threshold = recommended?.threshold ?? 1;
@@ -553,6 +517,8 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
               elapsed={elapsed}
               onBake={() => bake(null)}
             />
+            <WaterSettings editorRows={editorRows} writeSlots={writeSlots} baseName={baseName}
+              written={written} recommended={recommended} onScale={setRate} onMotion={setLayerMotion} />
           </div>
         )}
       >

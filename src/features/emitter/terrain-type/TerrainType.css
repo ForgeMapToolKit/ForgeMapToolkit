@@ -49,14 +49,7 @@
 /* ── blend controls ── */
 /* Spacing only — .ctrl-toggle-row supplies the track/pole/label mechanic. */
 /* a layer's own threshold, under its terrain type */
-.tt-slot-threshold { display: flex; align-items: baseline; gap: var(--space-xs); }
-
-/* Auto-assign, right-aligned above the layer cards. */
-.tt-autoassign {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-sm);
-}
+.tt-slot-threshold { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-xs); }
 
 /* Output: what Apply writes, one row per terrain type. */
 .tt-written {

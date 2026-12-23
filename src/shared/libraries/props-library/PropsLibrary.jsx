@@ -649,7 +649,10 @@ function TypeSection({ type, props, selected, onToggle, showCategory, collapsed,
 
 function PropCard({ prop, isSelected, onToggle, showCategory }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const resolvedSrc = useDdsPreview(imgFailed ? null : prop.previewUrl);
+  // the library lists every prop of the game: a card decodes its preview
+  // only once it nears the screen, at card size
+  const previewRef = useRef(null);
+  const resolvedSrc = useDdsPreview(imgFailed ? null : prop.previewUrl, { lazyRef: previewRef, maxSize: 256 });
   const hasMass   = prop.reclaimMass   != null && prop.reclaimMass   !== 0;
   const hasEnergy = prop.reclaimEnergy != null && prop.reclaimEnergy !== 0;
   const hasTime   = prop.reclaimTime   != null && prop.reclaimTime   !== 0;
@@ -664,9 +667,9 @@ function PropCard({ prop, isSelected, onToggle, showCategory }) {
       <div className={`pl-prop-check ${isSelected?'checked':''}`}>
         {isSelected && <span>✓</span>}
       </div>
-      <div className="pl-prop-preview">
+      <div className="pl-prop-preview" ref={previewRef}>
         {resolvedSrc
-          ? <img src={resolvedSrc} alt={prop.name} onError={() => setImgFailed(true)} />
+          ? <img src={resolvedSrc} alt={prop.name} loading="lazy" decoding="async" onError={() => setImgFailed(true)} />
           : <div className="pl-prop-preview-fallback"><span>{getTypeIcon(prop.propType)}</span></div>
         }
       </div>

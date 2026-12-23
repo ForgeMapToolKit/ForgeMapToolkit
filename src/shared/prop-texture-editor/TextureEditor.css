@@ -533,25 +533,25 @@
   display: flex; align-items: center; gap: var(--space-sm);
   margin: var(--space-xs) 0;
 }
+/* The tint itself is data colour (§7 Role 2); the frame around it is not:
+   square, no glow, the tab colour marks the pick. */
 .pte-tint-swatch {
-  width: 28px; height: 28px; flex-shrink: 0;
-  border-radius: var(--radius-md);
+  width: var(--space-xl); height: var(--space-xl); flex-shrink: 0;
+  border-radius: var(--radius-sm);
   background: var(--tint);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--tint) 40%, transparent);
 }
 .pte-tint-channels { flex: 1; }
-.pte-tint-presets { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.pte-tint-presets { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); }
 .pte-tint-preset {
-  padding: 2px 7px;
-  border: none; border-radius: var(--radius-md);
+  width: var(--space-lg); height: var(--space-lg);
+  padding: 0;
+  border: none; border-radius: var(--radius-sm);
   background: var(--tint);
-  font-family: inherit; font-size: var(--text-xs);
-  color: var(--ink-100);
   cursor: pointer;
-  transition: filter var(--dur-fast) linear;
+  transition: box-shadow var(--dur-fast) linear;
 }
-.pte-tint-preset.is-light { color: var(--text-on-accent); }
-.pte-tint-preset:hover { filter: brightness(1.15); }
+.pte-tint-preset:hover { box-shadow: 0 0 0 1px var(--ink-55); }
+.pte-tint-preset.is-active { box-shadow: 0 0 0 2px var(--tab-color), 0 0 10px var(--tab-glow); }
 
 /* ── Region ──────────────────────────────────────────────────────────────── */
 .pte-sel-coords {

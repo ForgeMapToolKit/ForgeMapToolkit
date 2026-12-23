@@ -178,6 +178,33 @@ export function createTerrainScene(mount) {
   let lastDraw = 0;
   let terrainMat = null;
   let waterMat = null;
+  // A tab's own wave set on the map's water (setWaves), and the map's own
+  // samplers and motion to go back to: { slots, movement, repeat, crest }.
+  let waveOverride = null;
+  let waveTex = [null, null, null, null];
+  let mapWaves = null;
+  function applyWaves() {
+    if (!waterMat) return;
+    const u = waterMat.uniforms;
+    if (!mapWaves) {
+      mapWaves = {
+        samplers: [0, 1, 2, 3].map((i) => u[`NormalSampler${i}`].value),
+        movement: [1, 2, 3, 4].map((i) => u[`normal${i}Movement`].value.clone()),
+        repeat: u.normalRepeatRate.value.clone(),
+        crest: u.waveCrestThreshold.value,
+      };
+    }
+    const o = waveOverride;
+    for (let i = 0; i < 4; i++) {
+      u[`NormalSampler${i}`].value = waveTex[i] || mapWaves.samplers[i];
+      const m = o?.movement?.[i];
+      if (m) u[`normal${i + 1}Movement`].value.set(m[0], m[1]);
+      else u[`normal${i + 1}Movement`].value.copy(mapWaves.movement[i]);
+    }
+    if (o?.repeat?.length === 4) u.normalRepeatRate.value.set(...o.repeat);
+    else u.normalRepeatRate.value.copy(mapWaves.repeat);
+    u.waveCrestThreshold.value = o?.crest ?? mapWaves.crest;
+  }
   let mapSize = [512, 512];
   let center = new THREE.Vector3(256, 0, -256);
   let showWater = true;
@@ -204,8 +231,9 @@ export function createTerrainScene(mount) {
   // Points a tab has placed, drawn as pins on the ground (setPins), and the
   // height lookup they stand on.
   let heightAt = () => 0;
+  let terrainMinY = 0, terrainMaxY = 0;
   let pins = [];
-  let pinMesh = null;
+  let pinGroup = null;
   // The map's own markers (setMarkers): mass, hydrocarbon and start
   // positions, drawn with the icons the flat previews use, at one size on
   // screen however far the camera is, and over the hills like the game's
@@ -240,6 +268,49 @@ export function createTerrainScene(mount) {
     propVersion++;
     propOwned.forEach((t) => t.dispose());
     propOwned.length = 0;
+  }
+
+  // The first point where a ray meets the ground, { x, z } in map units, or
+  // null. Walks the heightmap instead of raycasting the terrain mesh: the mesh
+  // has hundreds of thousands of triangles and a three.js raycast tests every
+  // one, some 60 ms on each click and on each mouse move over the view. The
+  // walk takes half-unit steps across the map's box and bisects the step
+  // that crosses the ground.
+  function marchHeightfield(origin, dir) {
+    const [w, h] = mapSize;
+    // the box: x 0..w, world z -h..0 (map z negated), y terrainMinY..terrainMaxY
+    const lo = [0, terrainMinY - 1, -h], hi = [w, terrainMaxY + 1, 0];
+    const o = [origin.x, origin.y, origin.z], d = [dir.x, dir.y, dir.z];
+    let t0 = 0, t1 = Infinity;
+    for (let k = 0; k < 3; k++) {
+      if (Math.abs(d[k]) < 1e-9) {
+        if (o[k] < lo[k] || o[k] > hi[k]) return null;
+        continue;
+      }
+      let a = (lo[k] - o[k]) / d[k], b = (hi[k] - o[k]) / d[k];
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+      if (t0 > t1) return null;
+    }
+    const above = (t) => {
+      const x = o[0] + d[0] * t, z = -(o[2] + d[2] * t);
+      return o[1] + d[1] * t - groundAt(Math.min(w, Math.max(0, x)), Math.min(h, Math.max(0, z)));
+    };
+    const horiz = Math.hypot(d[0], d[2]) || 1e-9;
+    const step = 0.5 / horiz;
+    let prev = t0, fPrev = above(t0);
+    if (fPrev < 0) return { x: o[0] + d[0] * t0, z: -(o[2] + d[2] * t0) };
+    for (let t = t0 + step; t <= t1 + step; t += step) {
+      const tc = Math.min(t, t1), f = above(tc);
+      if (f <= 0) {
+        let a = prev, b = tc;
+        for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (above(m) > 0) a = m; else b = m; }
+        return { x: o[0] + d[0] * b, z: -(o[2] + d[2] * b) };
+      }
+      prev = tc; fPrev = f;
+      if (tc >= t1) break;
+    }
+    return null;
   }
 
   // Bilinear, in map units: a prop stands where the terrain is, not on the
@@ -361,32 +432,60 @@ export function createTerrainScene(mount) {
   }
 
   function dropPins() {
-    if (!pinMesh) return;
-    scene.remove(pinMesh);
-    pinMesh.geometry.dispose();
-    pinMesh.material.dispose();
-    pinMesh = null;
+    if (!pinGroup) return;
+    scene.remove(pinGroup);
+    pinGroup.children.forEach((sp) => sp.material.dispose());
+    pinGroup = null;
+  }
+
+  // A tab's point as the flat preview draws it (.ec-marker in EntityPanel.css):
+  // a dot in its colour, a light rim (--ink-80, --ink-95 when selected) and a
+  // glow in its colour. Screen-sized like the marker icons, so it reads the
+  // same at every zoom; one texture per colour and state.
+  const pinTextures = new Map();
+  function pinTexture(color, state) {
+    const key = `${color}|${state}`;
+    let tex = pinTextures.get(key);
+    if (tex) return tex;
+    const dot = state === 'focus' ? 20 : state === 'selected' ? 14 : 12;
+    const rim = state === 'normal' ? 2 : 3;
+    const glow = state === 'normal' ? 7 : 10;
+    const px = dot + glow * 2, k = 2;   // drawn at twice the size for a clean edge
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = px * k;
+    const g = cv.getContext('2d');
+    g.scale(k, k);
+    const c = px / 2;
+    g.shadowColor = color; g.shadowBlur = glow;
+    g.beginPath(); g.arc(c, c, dot / 2, 0, Math.PI * 2);
+    g.fillStyle = color; g.fill();
+    g.shadowBlur = 0;
+    g.beginPath(); g.arc(c, c, dot / 2 - rim / 2, 0, Math.PI * 2);
+    g.lineWidth = rim;
+    g.strokeStyle = state === 'normal' ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.95)';
+    g.stroke();
+    tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.userData.px = px;
+    pinTextures.set(key, tex);
+    return tex;
   }
 
   function buildPins() {
     dropPins();
     if (!pins.length || !terrain) return;
-    const r = Math.max(mapSize[0], mapSize[1]) / 220;
-    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial(), pins.length);
-    const m = new THREE.Matrix4(), c = new THREE.Color();
-    pins.forEach((p, i) => {
-      const k = p.focus ? 2.6 : p.selected ? 1.5 : (p.scale > 0 ? p.scale : 1);
-      m.makeScale(k, k, k);
-      m.setPosition(p.x, heightAt(Math.round(p.x), Math.round(p.z)) + r * k, -p.z);
-      inst.setMatrixAt(i, m);
-      // The frame is written linear, untouched: take the CSS colour as is.
-      try { c.setStyle(p.color || '#ffffff', THREE.LinearSRGBColorSpace); } catch { c.set(0xffffff); }
-      inst.setColorAt(i, c);
-    });
-    inst.instanceMatrix.needsUpdate = true;
-    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-    pinMesh = inst;
-    scene.add(inst);
+    pinGroup = new THREE.Group();
+    for (const p of pins) {
+      const state = p.focus || p.scale > 1 ? 'focus' : p.selected ? 'selected' : 'normal';
+      const tex = pinTexture(p.color || '#ffffff', state);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true }));
+      sp.renderOrder = 13;
+      sp.userData.px = tex.userData.px;
+      sp.position.set(p.x, groundAt(p.x, p.z) + 0.5, -p.z);
+      pinGroup.add(sp);
+    }
+    fitMarkers();
+    scene.add(pinGroup);
   }
 
   /** The icon a marker kind is drawn with: the files and the on-screen size
@@ -407,10 +506,10 @@ export function createTerrainScene(mount) {
   // screen is scale * projection[1][1] * viewHeight / 2 pixels. Solved for the
   // icon's pixel size, refitted whenever the view's height changes.
   function fitMarkers() {
-    if (!markerGroup) return;
+    if (!markerGroup && !pinGroup) return;
     const h = mount.clientHeight, p11 = camera.projectionMatrix.elements[5];
     if (h < 1 || !p11) return;
-    for (const sp of markerGroup.children) {
+    for (const sp of [...(markerGroup?.children || []), ...(pinGroup?.children || [])]) {
       const k = (2 * sp.userData.px) / (h * p11);
       sp.scale.set(k, k, 1);
     }
@@ -683,6 +782,7 @@ export function createTerrainScene(mount) {
       const tech = techniqueFor(res.technique);
       const { geometry, minY, maxY, height } = buildTerrainGeometry(res.heightmap, res.size, res.heightmapScale);
       heightAt = height;
+      terrainMinY = minY; terrainMaxY = maxY;
       owned.push(geometry);
 
       const albedo = arrayTexture(res.albedo);
@@ -815,6 +915,8 @@ export function createTerrainScene(mount) {
         water = new THREE.Mesh(plane, waterMat);
         water.position.set(w / 2, 0, -h / 2);
         scene.add(water);
+        mapWaves = null;
+        applyWaves();
       }
 
       center = new THREE.Vector3(w / 2, (minY + maxY) / 2, -h / 2);
@@ -839,6 +941,9 @@ export function createTerrainScene(mount) {
 
     /** What the last setProps drew, and the blueprints it could not. */
     propStats: () => propStats,
+
+    /** The sky the map's .scmap names, with its decoded images, or null. */
+    mapSkyObject: () => mapSky,
 
     /** Pins on the ground: [{ x, z, color, selected, focus }] in map units. */
     setPins(list) { touch(); pins = Array.isArray(list) ? list : []; buildPins(); },
@@ -869,8 +974,7 @@ export function createTerrainScene(mount) {
       const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
       camera.updateMatrixWorld();
       ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObject(terrain, false)[0];
-      return hit ? { x: hit.point.x, z: -hit.point.z } : null;
+      return marchHeightfield(ray.ray.origin, ray.ray.direction);
     },
 
     /** Draw this sky (the skyBox fields plus albedoImage / cirrusImage)
@@ -883,6 +987,21 @@ export function createTerrainScene(mount) {
       return sky?.stats || null;
     },
     setWaterVisible(on) { touch(); showWater = !!on; applyTerrainWater(); },
+    /**
+     * The Wave Normals tab's bake on the map's water: { slots: [{ slot, rgba,
+     * width, height }], movement: [[x, y] ×4], repeat: [r ×4], crest }, the
+     * map's own waves for every part left out; null gives the map's back.
+     */
+    setWaves(w) {
+      touch();
+      waveTex.forEach((t) => t?.dispose());
+      waveTex = [0, 1, 2, 3].map((s) => {
+        const l = w?.slots?.find((x) => x && x.slot === s);
+        return l ? dataTexture(new Uint8Array(l.rgba), l.width, l.height ?? l.width) : null;
+      });
+      waveOverride = w || null;
+      applyWaves();
+    },
     /**
      * A tab's layer over the terrain: a canvas (or { width, height, data }
      * RGBA) whose top left lies at map x, z and that covers `size` map units
@@ -978,6 +1097,7 @@ export function createTerrainScene(mount) {
 
     dispose() {
       disposed = true;
+      waveTex.forEach((t) => t?.dispose());
       frames.cancel();
       clearTimeout(settleTimer);
       visible = false;
@@ -993,6 +1113,7 @@ export function createTerrainScene(mount) {
       albedoOverrides.clear();
       overlayTex?.dispose();
       markerTextures.forEach((t) => t.dispose());
+      pinTextures.forEach((t) => t.dispose());
       ringTextures.forEach((t) => t.dispose());
       renderer.dispose();
       // Give the GL context back now: Chromium keeps ~16 and drops the

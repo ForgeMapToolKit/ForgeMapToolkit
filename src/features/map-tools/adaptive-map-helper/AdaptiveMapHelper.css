@@ -138,50 +138,6 @@
   cursor:   default;
 }
 
-/* ── Zoom controls ──────────────────────────────────────────────────── */
-.amh-zoom-controls {
-  position:       absolute;
-  bottom:         var(--space-md);
-  right:          var(--space-md);
-  display:        flex;
-  flex-direction: column;
-  gap:            var(--space-2xs);
-  z-index:        20;
-}
-/* One surface at rest, no border (§5 "content containers"); the tab-colour
-   edge + glow is an interaction-only signal (Philosophy §5 "glow coupled
-   exclusively to hover/active"), drawn as an inset ring so the control
-   never grows a generic four-sided border. */
-.amh-zoom-item {
-  width:       30px;
-  height:      30px;
-  background:  var(--sheen-022);
-  border:      none;
-  color:       var(--ink-55);
-  cursor:      pointer;
-  font-size:   14px;
-  transition:  color var(--dur-base) linear, box-shadow var(--dur-base) linear;
-  font-family: var(--font-display);
-}
-.amh-zoom-item:hover {
-  color:       var(--tab-color);
-  box-shadow:  inset 0 0 0 1px var(--tab-color), 0 0 10px var(--tab-glow);
-}
-
-/* ── Controls hint ──────────────────────────────────────────────────── */
-.amh-controls-hint {
-  position:    absolute;
-  bottom:      var(--space-sm);
-  left:        50%;
-  transform:   translateX(-50%);
-  font-size:   var(--text-sm);
-  color:       var(--ink-20);
-  letter-spacing: 0.05em;
-  pointer-events: none;
-  white-space: nowrap;
-  z-index:     10;
-}
-
 /* ── Assignment popup — floating over the canvas ─────────────────────── */
 /* A floating card needs an opaque backing; its one edge is tab-colour
    (signal, §5), never a neutral frame. */

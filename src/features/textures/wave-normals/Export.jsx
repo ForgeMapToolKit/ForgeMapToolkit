@@ -1,8 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Field, Slider, Select, Readout, Toggle } from './Fields.jsx';
 import { nearestEngineTexture } from '../../../shared/ocean/faWater.js';
-import { electronAPI } from '../../../ipc';
-import EditorBridgeBadge from '../../../shared/editor-bridge/EditorBridgeBadge';
 import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 const FORMATS = [
@@ -20,7 +18,7 @@ const FORMATS = [
  *
  * With the "patch .scmap" toggle on, the export both writes the DDS files and
  * rewrites the map's water settings so nothing has to be assembled by hand. The
- * printed settings block is kept as a fallback and a record of what was written.
+ * water settings themselves stand under the preview (WaterSettings.jsx).
  */
 /** One layer's Speed and Angle, typed. Commits on every valid number. */
 function MotionRow({ row, onChange }) {
@@ -39,49 +37,14 @@ function MotionRow({ row, onChange }) {
 export default function WaveExport({
   mapName, setMapName, mapInfo, baseName, setBaseName, format, setFormat,
   flowSpeed, setFlowSpeed, angleSpread, setAngleSpread,
-  recommended, editorRows = [], layers,
+  editorRows = [], layers,
   motionOverride = null, motionRead = null, onReadMotion, onLayerMotion, onClearMotion,
   writeSlots = [], toggleWriteSlot = () => {},
   writeScmap = true, setWriteScmap = () => {}, liftSun = false, setLiftSun = () => {},
   onWrite, writing, written,
-  bridge, bridgeSent,
 }) {
   const isSelected = i => writeSlots[i] !== false;
-  const [copied, setCopied] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
   const mapNameRef = useRef(null);
-
-  const settingsBlock = () => {
-    const lines = [
-      '-- Wave Normals — water settings for the FA map editor',
-      recommended
-        ? `-- waveCrestThreshold: ${recommended.threshold.toFixed(3)}   (mean Σα ${recommended.meanSum.toFixed(3)}, max ${recommended.maxSum.toFixed(3)})`
-        : '',
-      '',
-      ...editorRows.map(r => {
-        const keep = !isSelected(r.index);
-        const texture = keep
-          ? `${nearestEngineTexture(r.L).path}   (stock — this slot is not generated)`
-          : written?.files.find(f => f.index === r.index)?.gamePath ?? '<write the set first>';
-        return [
-          `Layer ${r.index}:`,
-          `  Texture  ${texture}`,
-          `  Scale    ${r.scale.toFixed(3)}   (repeatRate ${r.repeatRate})`,
-          `  Speed    ${r.speed.toFixed(4)}`,
-          `  Angle    ${r.angle.toFixed(1)}°`,
-        ].join('\n');
-      }),
-    ];
-    return lines.filter(Boolean).join('\n');
-  };
-
-  const copy = async () => {
-    try {
-      await electronAPI().invoke('clipboard-write-text', { text: settingsBlock() });
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch { /* clipboard is a convenience, not a requirement */ }
-  };
 
   const hasLayers = !!layers?.length;
   const hasName   = !!mapName.trim();
@@ -217,23 +180,6 @@ export default function WaveExport({
         </div>
       </div>
 
-      {/* ── Editor live bridge ── */}
-      <div className="ctrl-block">
-        <div className="ctrl-subtitle">Show in Editor</div>
-        <div className="ctrl-content">
-          <EditorBridgeBadge bridge={bridge} mapName={mapName} />
-          <span className="ctrl-path-hint">
-            {bridge.live
-              ? (bridgeSent?.error
-                ? `Not sent: ${bridgeSent.error}`
-                : bridgeSent
-                  ? `On the Editor's water: ${bridgeSent.layers} layer${bridgeSent.layers === 1 ? '' : 's'}`
-                  : (layers?.length ? 'Sending…' : 'Bake the layers first'))
-              : 'Editor not connected'}
-          </span>
-        </div>
-      </div>
-
       {/* ── Wire into map ── */}
       <div className="ctrl-block">
         <div className="ctrl-subtitle">Wire Into Map</div>
@@ -283,22 +229,6 @@ export default function WaveExport({
               )}
             </div>
           )}
-
-          {/* Leise, per §3 block order: the manual fallback for anyone patching
-              the map by hand, kept out of the way of the path that works. */}
-          <div className="ctrl-action-row">
-            <button
-              className="ctrl-btn-meta"
-              onClick={() => setShowSettings(v => !v)}
-              type="button"
-            >{showSettings ? 'Hide water settings' : 'Show water settings'}</button>
-            {showSettings && (
-              <button className="ctrl-btn-meta" onClick={copy} type="button">
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-            )}
-          </div>
-          {showSettings && <pre className="wn-code">{settingsBlock()}</pre>}
         </div>
       </div>
 

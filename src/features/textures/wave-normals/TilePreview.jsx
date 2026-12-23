@@ -8,7 +8,7 @@ const VIEW_TABS = [
   { id: 'shaded',    label: 'Layer' },
   { id: 'normal',    label: 'Normal' },
   { id: 'foam',      label: 'Foam α' },
-  { id: 'water3d',   label: '3D Water' },
+  { id: 'water3d',   label: '3D' },
 ];
 
 const PATCHES = [60, 120, 250, 500, 1000];
@@ -58,7 +58,8 @@ export default function TilePreview({ layers, threshold, busy, progress, water3d
         <span className="wn-preview-spacer" />
 
         {view === 'water3d' ? (
-          <Water3DControls depth={depth} setDepth={setDepth} speed={speed} setSpeed={setSpeed} />
+          <Water3DControls depth={depth} setDepth={setDepth} speed={speed} setSpeed={setSpeed}
+            onMap={!!(water3d?.mapFolder && water3d?.mapName)} />
         ) : view === 'composite' ? (
           <>
             <label className="wn-preview-label">View</label>

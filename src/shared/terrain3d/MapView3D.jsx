@@ -24,6 +24,10 @@
  * the canvas as their albedo, updated whenever the canvas changes: an editor's
  * texture on the map, lit as the game lights it.
  *
+ * `waves` is a wave set for the map's water ({ slots, movement, repeat,
+ * crest }, terrainScene.setWaves), `speed` how fast its time runs;
+ * `onStatus` hears what the terrain load reports ({ loading, error, hasWater … }).
+ *
  * `props` are props the tab is about to write ([{ x, z, heading, blueprint }]
  * in map units): they stand on the map as the game draws them, loaded only
  * once the 3D view is open (usePropModels.js).
@@ -68,7 +72,7 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, armyColors = false, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, armyColors = false, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null, waves = null, speed = null, onStatus = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [stored, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   // markers and playable area are the tab's choice, not a switch
@@ -90,7 +94,7 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   const oz = Number(frame?.offsetY) || 0;
 
   // the map's own markers (mass, hydrocarbon, start positions), drawn with
-  // the icons of the flat previews; the tab's pins stay spheres on the ground
+  // the icons of the flat previews; the tab's pins look like its 2D points
   const markers = t.status?.markers || NO_PROPS;
   const ringed = useMemo(() => (markerRings || armyColors
     ? markers.map((m) => ({ ...m, ...(markerRings?.[m.name] ? { ring: markerRings[m.name] } : null), ...(armyColors ? { tinted: true } : null) }))
@@ -108,8 +112,12 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
     if (focusPoint && t.status && !t.status.loading && !t.status.error) t.sceneRef.current?.focusAt(focusPoint.x, focusPoint.z, focusRadius);
   }, [focusPoint, focusRadius, t.status, t.sceneRef]);
   useEffect(() => { t.sceneRef.current?.setPlayable(layers.playable ? t.status?.playable : null); }, [layers.playable, t.status, t.sceneRef]);
-  const { setWater } = t;
+  const { setWater, setSpeed } = t;
   useEffect(() => { setWater(layers.water); }, [layers.water, setWater]);
+  useEffect(() => { if (waves) t.sceneRef.current?.setWaves(waves); }, [waves, t.status, t.sceneRef]);
+  useEffect(() => () => t.sceneRef.current?.setWaves(null), [t.sceneRef]);
+  useEffect(() => { if (speed != null) setSpeed(speed); }, [speed, setSpeed]);
+  useEffect(() => { onStatus?.(t.status || null); }, [t.status, onStatus]);
 
   // the tab's layer (a canvas over the part of the map its preview shows)
   useEffect(() => {
