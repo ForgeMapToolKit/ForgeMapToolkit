@@ -170,6 +170,7 @@ module.exports = {
     'cli-output',
     'library-scan-complete',
     'library-scan-started',
+    'mcp-prepare',
   ],
 
   internal: [

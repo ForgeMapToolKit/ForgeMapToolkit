@@ -21,6 +21,10 @@
  *   - read: list the maps, read a map's size, markers, props and .scmap
  *   - change maps only when "Allow changes" is on as well: a new map
  *     version, and the fmt CLI's unpack / repack / resize / preview
+ *   - set a generator up (prepare_rock_erosion): the tab opens in the window
+ *     with the assistant's rules and says so; nothing is written until the
+ *     user checks it and presses Generate there, so every write the
+ *     assistant asks for is approved by hand
  *
  * The map tools go through the same IPC handlers the window uses
  * (infra/logger.js callIpc), so the path allowlist of infra/security.js
@@ -39,6 +43,7 @@ const path   = require('path');
 const { ipcMain } = require('electron');
 const { log, callIpc } = require('../infra/logger');
 const { readSettings, onSettingsSaved, USER_DATA } = require('./settings');
+const { broadcast } = require('../infra/events');
 
 const TOKEN_FILE = path.join(USER_DATA, 'mcp-token.txt');
 function readToken() {
@@ -185,6 +190,36 @@ const TOOLS = [
     run: async ({ map }) => ok(await callIpc('mr-duplicate-map-version', { mapFolder: mapFolder(map) })),
   },
   {
+    name: 'prepare_rock_erosion',
+    write: true,
+    description: 'Set Rock Erosion up in the toolkit\'s window: the map, the mirror and one or more rules (a template, an amount, the rock blueprints). The tab opens with these settings and a note that the assistant prepared them; nothing is written until the user checks it and presses Generate. Templates: talus (scree below cliffs), boulderfield (loose rocks on gentle ground), gully (debris where water runs), erratics (lone boulders far apart).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...mapArg,
+        mirror: { type: 'string', enum: ['none', 'diagonal', 'horizontal', 'vertical'], description: 'Mirror the rocks for a symmetric map.' },
+        rules: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 12,
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              template: { type: 'string', enum: ['talus', 'boulderfield', 'gully', 'erratics'] },
+              amount: { type: 'number', minimum: 0, maximum: 100, description: 'Percent of the template\'s count or density, default 100.' },
+              count: { type: 'integer', minimum: 1, maximum: 20000, description: 'Rockfall templates only: rocks per side, overrides the template\'s.' },
+              blueprints: { type: 'array', items: { type: 'string' }, description: 'Rock prop blueprints, e.g. "/env/evergreen/props/rocks/rock01_prop.bp".' },
+            },
+            required: ['template', 'blueprints'],
+          },
+        },
+      },
+      required: ['map', 'rules'],
+    },
+    run: async ({ map, mirror, rules }) => prepareRockErosion(map, mirror, rules),
+  },
+  {
     name: 'run_cli',
     write: true,
     description: 'Run one command of the toolkit\'s fmt CLI and return what it printed: "unpack <map> [--out dir]", "repack <map> [--out file]", "resize <map> <size> [--no-new-version --no-props]", "preview <map> <resolution> [--no-props --no-decals]". "help" lists the options.',
@@ -192,6 +227,35 @@ const TOOLS = [
     run: async ({ command }) => runCli(String(command || '')),
   },
 ];
+
+const TEMPLATE_KEYS = ['talus', 'boulderfield', 'gully', 'erratics'];
+const MIRRORS = ['none', 'diagonal', 'horizontal', 'vertical'];
+
+// Checked here, filled into the tab by the window (ForgeMapToolkit.jsx), which
+// owns the templates (rock-erosion/placement.js).
+function prepareRockErosion(map, mirror, rules) {
+  const folder = path.basename(mapFolder(map));
+  if (mirror !== undefined && !MIRRORS.includes(mirror)) throw new Error(`mirror is one of ${MIRRORS.join(', ')}.`);
+  if (!Array.isArray(rules) || !rules.length || rules.length > 12) throw new Error('Give 1 to 12 rules.');
+  const clean = rules.map((r, i) => {
+    if (!TEMPLATE_KEYS.includes(r?.template)) throw new Error(`Rule ${i + 1}: template is one of ${TEMPLATE_KEYS.join(', ')}.`);
+    const bps = (Array.isArray(r.blueprints) ? r.blueprints : []).map((b) => String(b).trim()).filter((b) => /^\/[\w./-]+\.bp$/i.test(b));
+    if (!bps.length) throw new Error(`Rule ${i + 1}: give at least one blueprint path ending in .bp.`);
+    const out = { template: r.template, blueprints: bps.slice(0, 32), name: String(r.name || '').slice(0, 60) };
+    if (Number.isFinite(+r.amount)) out.amount = Math.max(0, Math.min(100, Math.round(+r.amount)));
+    if (Number.isFinite(+r.count)) out.count = Math.max(1, Math.min(20000, Math.round(+r.count)));
+    return out;
+  });
+  const windows = require('electron').BrowserWindow?.getAllWindows?.() || [];
+  if (!windows.length) throw new Error('The toolkit\'s window is not open.');
+  broadcast('mcp-prepare', { tab: 'rockerosion', map: folder, mirror: mirror || null, rules: clean });
+  return {
+    prepared: true,
+    map: folder,
+    rules: clean.length,
+    note: 'Rock Erosion is open in the toolkit with these rules. Nothing is written yet: the user checks the preview and presses Generate.',
+  };
+}
 
 // The CLI prints; its output is the answer. One command at a time, as in the
 // in-app terminal, because console is the process's own.

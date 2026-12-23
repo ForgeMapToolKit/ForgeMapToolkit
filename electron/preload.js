@@ -141,6 +141,7 @@ const LISTEN_CHANNELS = new Set([
   'cli-output',
   'library-scan-complete',
   'library-scan-started',
+  'mcp-prepare',
 ]);
 // </generated>
 

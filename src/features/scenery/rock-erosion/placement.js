@@ -48,6 +48,25 @@ export const RULE_TEMPLATES = [
     rule: { style: 'scatter', density: 4, diffusion: 100, spacing: 12 }, prefs: { slope: { mode: 'preferLow', strength: 80 } } },
 ];
 
+/**
+ * A whole rule from an assistant's request over MCP (mcp-server.js checked
+ * it): the template's fields, then its amount, count and blueprints.
+ */
+export function ruleFromSpec(spec, i = 0) {
+  const t = RULE_TEMPLATES.find((x) => x.key === spec.template);
+  const rule = {
+    ...RULE_DEFAULTS,
+    ...templateFields(spec.template),
+    id: Date.now() + i + Math.random(),
+    name: spec.name || t?.label || `Rule ${i + 1}`,
+    color: `hsl(${(i * 67 + 20) % 360}, 70%, 60%)`,
+    blueprintPaths: spec.blueprints?.length ? [...spec.blueprints] : [''],
+  };
+  if (Number.isFinite(spec.amount)) rule.amount = spec.amount;
+  if (Number.isFinite(spec.count) && rule.style === 'rockfall') rule.count = spec.count;
+  return rule;
+}
+
 /** The fields a template sets, channel preferences included. */
 export function templateFields(key) {
   const t = RULE_TEMPLATES.find((x) => x.key === key);

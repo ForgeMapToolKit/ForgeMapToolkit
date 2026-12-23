@@ -20,6 +20,8 @@ import './ForgeMapToolkit.css';
 import { electronAPI } from '../ipc';
 import { startGrainClock } from '../shared/appActivity.js';
 import ShortcutOverlay from './shortcuts/ShortcutOverlay.jsx';
+import { ruleFromSpec } from '../features/scenery/rock-erosion/placement.js';
+import { luxuryAlert } from '../design-system/components/notifications/notifications.js';
 
 startGrainClock();
 
@@ -198,6 +200,28 @@ electronAPI().invoke('check-update').then(res => {
 
   const updateShared = (key, val) => setSharedState(prev => ({ ...prev, [key]: val }));
 
+  // An AI assistant set a generator up over MCP (electron/services/mcp-server.js):
+  // fill the tab's settings, open it fresh so it reads them, and say so. The
+  // tab writes nothing until the user presses Generate.
+  const [tabEpoch, setTabEpoch] = useState(0);
+  useEffect(() => electronAPI().on('mcp-prepare', (req) => {
+    if (req?.tab !== 'rockerosion' || !Array.isArray(req.rules)) return;
+    const rules = req.rules.map((r, i) => ruleFromSpec(r, i));
+    setSharedState(prev => ({
+      ...prev,
+      re_mapName: req.map,
+      ...(req.mirror ? { re_mirrorMode: req.mirror } : {}),
+      re_rules: rules,
+    }));
+    setActiveSection('rockerosion');
+    setTabEpoch(n => n + 1);
+    luxuryAlert(
+      `The AI assistant set Rock Erosion up on ${req.map}: ${rules.map(r => r.name).join(', ')}. ` +
+      'Nothing is written yet. Check the rules and the preview, then press Generate yourself.',
+      'Prepared by the assistant',
+    );
+  }), []);
+
   // Which map folders exist, for finalizeMapName; again whenever the maps
   // folder changes in Settings.
   useEffect(() => { primeMapFolders(settings?.mapsFolder); }, [settings?.mapsFolder]);
@@ -267,7 +291,7 @@ const tabProps = {
         )}
 
         {!isHomepage && (
-          <div className="tab-content">
+          <div className="tab-content" key={tabEpoch}>
             {renderTab(activeSection, { tabProps, settings, setSettings, sharedState })}
           </div>
         )}

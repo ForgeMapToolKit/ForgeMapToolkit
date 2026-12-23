@@ -161,7 +161,7 @@ function SectionMcp() {
   return (
     <Section>
       <Block title="What it is">
-        <p>An AI assistant that speaks MCP (Claude Code, Claude Desktop and others) can use the toolkit while it runs: list your maps, read a map&apos;s size, start positions, mass points, props and terrain, and, if you allow it, make a new map version or run the CLI&apos;s unpack, repack, resize and preview.</p>
+        <p>An AI assistant that speaks MCP (Claude Code, Claude Desktop and others) can use the toolkit while it runs: list your maps, read a map&apos;s size, start positions, mass points, props and terrain, and, if you allow it, make a new map version, run the CLI&apos;s unpack, repack, resize and preview, or set Rock Erosion up with its rules. A tab the assistant sets up opens here with a note; it writes nothing until you press Generate yourself.</p>
       </Block>
       <KV rows={[
         ['MCP Server',     'Off by default. On, the toolkit listens at http://127.0.0.1:<port>/mcp while it is open.'],
