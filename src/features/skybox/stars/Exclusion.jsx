@@ -245,12 +245,11 @@ export function ExclusionAside({
     const onMove = (e) => {
       if (!exDragging.current) return;
       const pos = getPosRelativeToCanvas(e.clientX, e.clientY);
+      // Both corners clamped to the canvas: a drag past the left or top edge
+      // used to keep its full width and grow the zone to the right.
       const x0 = exDragStart.current.x, y0 = exDragStart.current.y;
-      const rx = Math.min(x0, pos.x), ry = Math.min(y0, pos.y);
-      const rw = Math.abs(pos.x - x0), rh = Math.abs(pos.y - y0);
-      const cx = clamp01(rx), cy = clamp01(ry);
-      const cw = Math.min(rw, 1 - cx), ch = Math.min(rh, 1 - cy);
-      exDraft.current = { x0: cx, y0: cy, x1: cx + cw, y1: cy + ch };
+      const px = clamp01(pos.x), py = clamp01(pos.y);
+      exDraft.current = { x0: Math.min(x0, px), y0: Math.min(y0, py), x1: Math.max(x0, px), y1: Math.max(y0, py) };
       drawExCanvas(exclusionZones, exDraft.current);
     };
     const onUp = () => {

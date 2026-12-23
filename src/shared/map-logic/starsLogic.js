@@ -83,22 +83,26 @@ export function uvRowsFromText(uvOptions, uvWeights) {
 }
 
 // ── Exclusion zones ─────────────────────────────────────────────
+// The canvas shows ±spread, but cluster stars scatter past it (a centre near
+// the edge plus its standard deviation). A zone drawn up to the canvas edge
+// therefore runs on past it: otherwise every star it keeps out lands just
+// beyond the edge, and a zone over the whole canvas kept out nothing.
+const EDGE = 0.002;
 export function inExclusionZone(px, pz, zone, spread) {
   if (!zone) return false;
-  const toW = v => (v * 2 - 1) * spread;
-  const x0 = toW(Math.min(zone.x0, zone.x1)), x1 = toW(Math.max(zone.x0, zone.x1));
-  const z0 = toW(Math.min(zone.y0, zone.y1)), z1 = toW(Math.max(zone.y0, zone.y1));
-  return px >= x0 && px <= x1 && pz >= z0 && pz <= z1;
+  const lo = (a, b) => (Math.min(a, b) <= EDGE ? -Infinity : (Math.min(a, b) * 2 - 1) * spread);
+  const hi = (a, b) => (Math.max(a, b) >= 1 - EDGE ? Infinity : (Math.max(a, b) * 2 - 1) * spread);
+  return px >= lo(zone.x0, zone.x1) && px <= hi(zone.x0, zone.x1)
+      && pz >= lo(zone.y0, zone.y1) && pz <= hi(zone.y0, zone.y1);
 }
 
 export function exclusionZoneInfo(zone, clusterSpread) {
   if (!zone) return null;
   const spread = parseFloat(clusterSpread) || 14000;
-  const toW = v => ((v * 2 - 1) * spread).toFixed(0);
-  return (
-    `X ${toW(Math.min(zone.x0, zone.x1))} → ${toW(Math.max(zone.x0, zone.x1))}` +
-    `   Z ${toW(Math.min(zone.y0, zone.y1))} → ${toW(Math.max(zone.y0, zone.y1))}`
-  );
+  // An edge on the canvas border runs on past it (inExclusionZone): ∞.
+  const lo = (a, b) => (Math.min(a, b) <= EDGE ? '−∞' : ((Math.min(a, b) * 2 - 1) * spread).toFixed(0));
+  const hi = (a, b) => (Math.max(a, b) >= 1 - EDGE ? '∞' : ((Math.max(a, b) * 2 - 1) * spread).toFixed(0));
+  return `X ${lo(zone.x0, zone.x1)} → ${hi(zone.x0, zone.x1)}   Z ${lo(zone.y0, zone.y1)} → ${hi(zone.y0, zone.y1)}`;
 }
 
 // ── RNG helpers ───────────────────────────────────────────────────
@@ -216,6 +220,8 @@ export function buildStars(cfg) {
     return weights.length - 1;
   };
 
+  // With zones over most of the sky the count may not fit: the loop gives up
+  // after 50 tries per star and returns fewer, never a star inside a zone.
   while (stars.length < nStars && attempts < nStars * 50) {
     attempts++;
     let x, y, z, isCluster;

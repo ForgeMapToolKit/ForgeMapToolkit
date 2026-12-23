@@ -76,6 +76,7 @@ work), **ui** (looks or behaves unlike the rest).
 | 12 | look | 3D views, sun shadows | Pixelated shadow edges at 1024 px with a single compare | fixed; 2048 px and a 6x6 weighted filter (25 bilinear taps) |
 | 13 | layout | Community, Skybox upload | Its form row ran past the left column into the right one: grid tracks without `minmax(0, …)` grew with their content | fixed; `.ct-layout`, `.layout-z-grid` and the drop-zone grids |
 | 14 | look | Biome Changer, Terrain200 maps | On helheim.v0004 Tropical changed almost nothing: the lower slot (a lava macro texture on that map) was reserved as map data, and the preset's Evergreen dirt matched the three dirt strata | fixed; a stock macro in the lower slot takes the preset's macro, Tropical uses the tropical folder's greens |
+| 15 | function | Stars, exclusion zones | Zones kept stars out of the canvas square only: cluster stars scatter past ±spread, so a zone on the edge sent them just beyond it (a zone over the whole canvas still let all 3000 through). A drag past the left or top edge also made the zone wider than drawn | fixed; an edge on the canvas border runs on to infinity (shown as ∞), both drag corners are clamped. `t-stars-exclusion.js`: 0 of 2000 injected stars in the zone |
 
 ## End-to-end flows (e1–e15)
 
