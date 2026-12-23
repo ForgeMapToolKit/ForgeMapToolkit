@@ -73,14 +73,14 @@ export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists 
 
       {status?.scmap && (
         <>
-          <div className="ctrl-subtitle">Terrain shader</div>
+          <div className="ctrl-card-section">Terrain shader</div>
           <div className="v3-note">
             {status.exact
               ? <>{status.technique}: {FAMILY_TEXT[status.family]}, ported from terrain.fx.</>
               : <>{status.technique || 'No technique'} is not one of the ported shaders; drawn with TTerrainXP.</>}
           </div>
 
-          <div className="ctrl-subtitle">Water</div>
+          <div className="ctrl-card-section">Water</div>
           {status.hasWater ? (
             <>
               <Switch value={terrain.water} onChange={terrain.setWater} label="Show the water" />
@@ -105,7 +105,7 @@ export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists 
             </>
           ) : <div className="v3-note">This map has no water.</div>}
 
-          <div className="ctrl-subtitle">Props</div>
+          <div className="ctrl-card-section">Props</div>
           {props?.onMap > 0 ? (
             <>
               <Switch value={terrain.showProps} onChange={terrain.setShowProps} label="Show the map's props" />
@@ -125,7 +125,7 @@ export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists 
             </div>
           )}
 
-          <div className="ctrl-subtitle">Decals</div>
+          <div className="ctrl-card-section">Decals</div>
           {status.decals && (status.decals.normal + status.decals.albedo) > 0 ? (
             <>
               <Switch value={terrain.decals} onChange={terrain.setDecals} label="Show the decals" />
@@ -137,7 +137,7 @@ export function MapTerrainPanel({ terrain, props, mapName, onMapName, mapExists 
             </>
           ) : <div className="v3-note">This map has no decals the view draws.</div>}
 
-          <div className="ctrl-subtitle">Game shaders</div>
+          <div className="ctrl-card-section">Game shaders</div>
           <ul className="v3-shader-list">
             {status.shaders.map((s) => (
               <li key={s.file} title={`ported from ${s.ported}\ninstalled ${s.installed ?? '—'}${s.archive ? ` (${s.archive})` : ''}`}>

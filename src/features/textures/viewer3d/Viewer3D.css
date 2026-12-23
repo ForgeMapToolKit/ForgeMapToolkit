@@ -114,6 +114,8 @@
   width: 19rem;
   flex-shrink: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;   /* shader names like Terrain400NormalsPS run long */
 }
 .v3-side[hidden] { display: none; }
 
@@ -121,6 +123,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+}
+/* A section break inside a side panel: a step of air above, a hairline
+   to start the section. */
+.v3-panel .ctrl-card-section {
+  margin-top: var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--ink-09);
 }
 
 /* ── Viewport ─────────────────────────────────────────────────────────── */
