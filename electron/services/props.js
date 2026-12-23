@@ -19,6 +19,8 @@ const { openArchive } = require('../infra/archives');
 const { log, yieldTick } = require('../infra/logger');
 const { readSettings, getGamedataPaths } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
+const { fetchFromGitHub } = require('../infra/download');
+const { decode } = require('../infra/decode-pool');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -49,151 +51,12 @@ function tagEmitter(name) {
 // ═══════════════════════════════════════════════════════════════════════════════
 // IPC — MAP CUSTOM PROPS SCANNER
 // Scans mapsFolder/mapName.v0001/env/props/**/*.bp
-// ── Helper: decode an uncompressed DDS (A8R8G8B8/BGRA) to PNG Buffer ────────
-// ── Pure-JS DDS decoder: supports DXT1/BC1, DXT3/BC2, DXT5/BC3, ATI2/BC5, uncompressed ──
-function decodeDXT1Block(src, offset, rgba, bx, by, w) {
-  const c0 = src.readUInt16LE(offset), c1 = src.readUInt16LE(offset + 2);
-  const r0=(c0>>11&31)*255/31|0, g0=(c0>>5&63)*255/63|0, b0=(c0&31)*255/31|0;
-  const r1=(c1>>11&31)*255/31|0, g1=(c1>>5&63)*255/63|0, b1=(c1&31)*255/31|0;
-  const cr=[r0,r1,0,0], cg=[g0,g1,0,0], cb=[b0,b1,0,0], ca=[255,255,255,255];
-  if (c0 > c1) {
-    cr[2]=(2*r0+r1)/3|0; cg[2]=(2*g0+g1)/3|0; cb[2]=(2*b0+b1)/3|0;
-    cr[3]=(r0+2*r1)/3|0; cg[3]=(g0+2*g1)/3|0; cb[3]=(b0+2*b1)/3|0;
-  } else {
-    cr[2]=(r0+r1)/2|0; cg[2]=(g0+g1)/2|0; cb[2]=(b0+b1)/2|0;
-    cr[3]=0; cg[3]=0; cb[3]=0; ca[3]=0;
-  }
-  const bits = src.readUInt32LE(offset + 4);
-  for (let py=0; py<4; py++) for (let px=0; px<4; px++) {
-    const x=bx+px, y=by+py; if (x>=w) continue;
-    const idx=(bits>>(2*(py*4+px)))&3, p=(y*w+x)*4;
-    rgba[p]=cr[idx]; rgba[p+1]=cg[idx]; rgba[p+2]=cb[idx]; rgba[p+3]=ca[idx];
-  }
-}
-function decodeDXT3Block(src, offset, rgba, bx, by, w) {
-  const alphaLo=src.readUInt32LE(offset), alphaHi=src.readUInt32LE(offset+4);
-  decodeDXT1Block(src, offset+8, rgba, bx, by, w);
-  for (let py=0; py<4; py++) for (let px=0; px<4; px++) {
-    const x=bx+px, y=by+py; if (x>=w) continue;
-    const i=py*4+px, word=i<8?alphaLo:alphaHi, shift=(i%8)*4;
-    rgba[(y*w+x)*4+3]=((word>>shift)&0xF)*17;
-  }
-}
-function decodeDXT5Block(src, offset, rgba, bx, by, w) {
-  const a0=src[offset], a1=src[offset+1];
-  const at=[a0,a1,0,0,0,0,0,0];
-  if (a0>a1){for(let i=2;i<8;i++)at[i]=((8-i)*a0+(i-1)*a1)/7|0;}
-  else{for(let i=2;i<6;i++)at[i]=((6-i)*a0+(i-1)*a1)/5|0;at[6]=0;at[7]=255;}
-  decodeDXT1Block(src, offset+8, rgba, bx, by, w);
-  // 16 three-bit indices: pixels 0-7 in the first three bytes, 8-15 in the next three.
-  const lo = src[offset+2] | (src[offset+3]<<8) | (src[offset+4]<<16);
-  const hi = src[offset+5] | (src[offset+6]<<8) | (src[offset+7]<<16);
-  for(let py=0;py<4;py++) for(let px=0;px<4;px++){
-    const x=bx+px, y=by+py; if(x>=w) continue;
-    const i=py*4+px;
-    rgba[(y*w+x)*4+3]=at[i<8 ? (lo>>(3*i))&7 : (hi>>(3*(i-8)))&7];
-  }
-}
-// Bytes of one mip level, or 0 for a format this decoder does not read.
-function ddsLevelBytes(fourCCStr, bpp, w, h) {
-  const blocks = Math.max(1, Math.ceil(w / 4)) * Math.max(1, Math.ceil(h / 4));
-  if (fourCCStr === 'DXT1') return blocks * 8;
-  if (fourCCStr === 'DXT3' || fourCCStr === 'DXT5' || fourCCStr === 'ATI2' || fourCCStr === 'BC5S') return blocks * 16;
-  if (fourCCStr === '') return w * h * (bpp / 8);
-  return 0;
-}
 
-/**
- * Decodes a DDS into a PNG buffer. With maxSize, the first mip level whose
- * longer side is at most maxSize is decoded instead of the full image: a
- * preview of a 4096 px albedo then reads its 512 px level, a 64th of the work.
- * A file without mip levels is decoded at full size.
- */
-async function decodeDDSToPNG(ddsBuffer, maxSize = 0) {
-  if (ddsBuffer.length < 128 || ddsBuffer.toString('ascii', 0, 4) !== 'DDS ') return null;
-  const fullH  = ddsBuffer.readUInt32LE(12);
-  const fullW  = ddsBuffer.readUInt32LE(16);
-  const fourCC = ddsBuffer.readUInt32LE(84);
-  const fourCCName = fourCC === 0 ? '' : Buffer.from([
-    fourCC&0xFF, (fourCC>>8)&0xFF, (fourCC>>16)&0xFF, (fourCC>>24)&0xFF
-  ]).toString('ascii');
-  const flags  = ddsBuffer.readUInt32LE(8);
-  const mips   = (flags & 0x20000) ? Math.max(1, ddsBuffer.readUInt32LE(28)) : 1;
-  let width = fullW, height = fullH, base = 128;
-  if (maxSize > 0) {
-    const bpp = ddsBuffer.readUInt32LE(88);
-    for (let l = 0; l < mips - 1 && Math.max(width, height) > maxSize; l++) {
-      const bytes = ddsLevelBytes(fourCCName, bpp, width, height);
-      const nw = Math.max(1, width >> 1), nh = Math.max(1, height >> 1);
-      const next = ddsLevelBytes(fourCCName, bpp, nw, nh);
-      if (!bytes || base + bytes + next > ddsBuffer.length) break;
-      base += bytes; width = nw; height = nh;
-    }
-  }
-  const rgba = Buffer.alloc(width * height * 4, 0);
-
-  // Uncompressed BGRA/BGR/BGRA (pfFlags & 0x40 = RGB, & 0x1 = alpha)
-  if (fourCC === 0) {
-    const bpp = ddsBuffer.readUInt32LE(88); // bit count
-    const bytes = bpp / 8;
-    for (let i = 0; i < width * height; i++) {
-      const s = base + i * bytes;
-      rgba[i*4]   = ddsBuffer[s+2] ?? 0;  // R (from B)
-      rgba[i*4+1] = ddsBuffer[s+1] ?? 0;  // G
-      rgba[i*4+2] = ddsBuffer[s]   ?? 0;  // B (from R)
-      rgba[i*4+3] = bytes >= 4 ? (ddsBuffer[s+3] ?? 255) : 255;
-    }
-    return pngCodec.encode(rgba, width, height);
-  }
-
-  const fourCCStr = fourCCName;
-
-  if (fourCCStr === 'DXT1') {
-    const bw=Math.ceil(width/4), bh=Math.ceil(height/4);
-    for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT1Block(ddsBuffer, base+(by*bw+bx)*8, rgba, bx*4, by*4, width);
-  } else if (fourCCStr === 'DXT3') {
-    const bw=Math.ceil(width/4), bh=Math.ceil(height/4);
-    for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT3Block(ddsBuffer, base+(by*bw+bx)*16, rgba, bx*4, by*4, width);
-  } else if (fourCCStr === 'DXT5') {
-    const bw=Math.ceil(width/4), bh=Math.ceil(height/4);
-    for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT5Block(ddsBuffer, base+(by*bw+bx)*16, rgba, bx*4, by*4, width);
-  } else if (fourCCStr === 'ATI2' || fourCCStr === 'BC5S') {
-    // ATI2/BC5: two BC4 channels (R=X, G=Y normal map) — decode as RG, B=0
-    const bw=Math.ceil(width/4), bh=Math.ceil(height/4);
-    for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++) {
-      const off=base+(by*bw+bx)*16;
-      // Channel R (X)
-      const r0=ddsBuffer[off],r1=ddsBuffer[off+1];
-      const rlo=ddsBuffer[off+2]|(ddsBuffer[off+3]<<8)|(ddsBuffer[off+4]<<16);
-      const rhi=ddsBuffer[off+5]|(ddsBuffer[off+6]<<8)|(ddsBuffer[off+7]<<16);
-      const rt=[r0,r1,0,0,0,0,0,0];
-      if(r0>r1){for(let i=2;i<8;i++)rt[i]=((8-i)*r0+(i-1)*r1)/7|0;}
-      else{for(let i=2;i<6;i++)rt[i]=((6-i)*r0+(i-1)*r1)/5|0;rt[6]=0;rt[7]=255;}
-      // Channel G (Y)
-      const g0=ddsBuffer[off+8],g1=ddsBuffer[off+9];
-      const glo=ddsBuffer[off+10]|(ddsBuffer[off+11]<<8)|(ddsBuffer[off+12]<<16);
-      const ghi=ddsBuffer[off+13]|(ddsBuffer[off+14]<<8)|(ddsBuffer[off+15]<<16);
-      const gt=[g0,g1,0,0,0,0,0,0];
-      if(g0>g1){for(let i=2;i<8;i++)gt[i]=((8-i)*g0+(i-1)*g1)/7|0;}
-      else{for(let i=2;i<6;i++)gt[i]=((6-i)*g0+(i-1)*g1)/5|0;gt[6]=0;gt[7]=255;}
-      for(let py=0;py<4;py++) for(let px=0;px<4;px++){
-        const x=bx+px,y=by+py; if(x>=width) continue;
-        const i=py*4+px, p=(y*width+x)*4;
-        rgba[p]  =rt[i<8 ? (rlo>>(3*i))&7 : (rhi>>(3*(i-8)))&7];
-        rgba[p+1]=gt[i<8 ? (glo>>(3*i))&7 : (ghi>>(3*(i-8)))&7];
-        rgba[p+2]=128; rgba[p+3]=255;
-      }
-    }
-  } else {
-    log.warn(`[decodeDDSToPNG] unsupported fourCC: "${fourCCStr}" (0x${fourCC.toString(16)})`);
-    return null;
-  }
-
-  return pngCodec.encode(rgba, width, height);
-}
+/** A DDS as PNG bytes; maxSize: from the first mip level whose longer side fits. Null for an unknown format. */
+const decodeDDSToPNG = async (bytes, maxSize = 0) => {
+  const png = await decode('png', { bytes, maxSize });
+  return png && Buffer.from(png.buffer, png.byteOffset, png.byteLength);
+};
 
 // ── IPC: local DDS file → base64 PNG data URL (for renderer preview) ─────────
 // Results are kept by file identity (path, size, mtime, maxSize) up to a byte
@@ -267,15 +130,7 @@ ipcMain.handle('dds-url-to-dataurl', async (event, { url }) => {
     const hit = _ddsUrlCache.get(url);
     if (hit) { _ddsUrlCache.delete(url); _ddsUrlCache.set(url, hit); return { success: true, dataUrl: hit }; }
     log.debug(`[dds-url-to-dataurl] fetching: ${url}`);
-    const ddsBuf = await new Promise((resolve, reject) => {
-      const https = require('https');
-      https.get(url, res => {
-        if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
-        const chunks = [];
-        res.on('data', c => chunks.push(c));
-        res.on('end', () => resolve(Buffer.concat(chunks)));
-      }).on('error', reject);
-    });
+    const ddsBuf = await fetchFromGitHub(url);
     const pngBuf = await decodeDDSToPNG(ddsBuf);
     if (!pngBuf) return { success: false, error: 'Unsupported DDS format' };
     const dataUrl = 'data:image/png;base64,' + pngBuf.toString('base64');
@@ -291,6 +146,16 @@ ipcMain.handle('dds-url-to-dataurl', async (event, { url }) => {
 // Pairs each .bp with a matching .dds (albedo) in the same folder
 // Returns props with file:// previewUrl for local DDS-converted preview
 // ═══════════════════════════════════════════════════════════════════════════════
+
+/** file name → path, the first of each name. */
+function byBaseName(files) {
+  const out = new Map();
+  for (const f of files) {
+    const name = path.posix.basename(f);
+    if (!out.has(name)) out.set(name, f);
+  }
+  return out;
+}
 
 ipcMain.handle('scan-map-props', withPathGuard(
   ({ mapsFolder }) => [mapsFolder],
@@ -318,6 +183,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
         const allFiles = walkDir(envPropsRoot);
         const bpFiles  = allFiles.filter(f => f.toLowerCase().endsWith('.bp') && !f.toLowerCase().endsWith('_emit.bp'));
         const ddsFiles = new Set(allFiles.filter(f => f.toLowerCase().endsWith('.dds')).map(f => f.replace(/\\/g, '/').toLowerCase()));
+        const ddsByName = byBaseName(ddsFiles);
 
         log.info(`scan-map-props: ${bpFiles.length} .bp files, ${ddsFiles.size} .dds files in ${envPropsRoot}`);
 
@@ -352,7 +218,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
                 matchedDds = path.join(bpDir, albedoBase);
                 log.debug(`[dds-match] HIT: ${matchedDds}`);
               } else {
-                const found = [...ddsFiles].find(f => path.basename(f) === albedoBase.toLowerCase());
+                const found = ddsByName.get(albedoBase.toLowerCase());
                 if (found) { matchedDds = found; log.debug(`[dds-match] HIT basename: ${matchedDds}`); }
                 else log.debug(`[dds-match] MISS — sample ddsFiles: ${[...ddsFiles].slice(0,2).join(' | ')}`);
               }
@@ -375,7 +241,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
                 const lodDdsKey = path.join(bpDir, filename).replace(/\\/g, '/').toLowerCase();
                 const lodDdsPath = ddsFiles.has(lodDdsKey)
                   ? path.join(bpDir, filename)
-                  : [...ddsFiles].find(f => path.basename(f) === filename.toLowerCase());
+                  : ddsByName.get(filename.toLowerCase());
                 if (lodDdsPath && !lodPreviewUrls[lodN]) {
                   lodPreviewUrls[lodN] = 'file:///' + lodDdsPath.replace(/\\/g, '/').replace(/^\//, '');
                 }
@@ -433,6 +299,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
         const allFiles = walkDir(subDir);
         const bpFiles  = allFiles.filter(f => f.toLowerCase().endsWith('.bp') && !f.toLowerCase().endsWith('_emit.bp'));
         const ddsFiles = new Set(allFiles.filter(f => f.toLowerCase().endsWith('.dds')).map(f => f.replace(/\\/g, '/').toLowerCase()));
+        const ddsByName = byBaseName(ddsFiles);
 
         log.info(`scan-map-props: toolkit biome "${sub.name}" -> ${bpFiles.length} props`);
 
@@ -459,7 +326,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
               if (ddsFiles.has(sameFolderDds)) {
                 matchedDds = path.join(bpDir, albedoBase);
               } else {
-                const found = [...ddsFiles].find(f => path.basename(f) === albedoBase.toLowerCase());
+                const found = ddsByName.get(albedoBase.toLowerCase());
                 if (found) matchedDds = found;
               }
             }
@@ -1531,6 +1398,7 @@ ipcMain.handle('scan-global-props', async () => {
           .filter(f => /\.(dds|png|tga)$/i.test(f))
           .map(f => f.replace(/\\/g, '/').toLowerCase())
       );
+      const ddsByName = byBaseName(ddsFiles);
 
       if (bpFiles.length === 0) continue;
 
@@ -1569,7 +1437,7 @@ ipcMain.handle('scan-global-props', async () => {
             if (ddsFiles.has(sameFolderKey)) {
               matchedDds = path.join(bpDir, albedoBase);
             } else {
-              const found = [...ddsFiles].find(f => path.basename(f) === albedoBase.toLowerCase());
+              const found = ddsByName.get(albedoBase.toLowerCase());
               if (found) matchedDds = found;
             }
           }
@@ -1594,7 +1462,7 @@ ipcMain.handle('scan-global-props', async () => {
               const lodKey = path.join(bpDir, filename).replace(/\\/g, '/').toLowerCase();
               const lodDdsPath = ddsFiles.has(lodKey)
                 ? path.join(bpDir, filename)
-                : [...ddsFiles].find(f => path.basename(f) === filename.toLowerCase());
+                : ddsByName.get(filename.toLowerCase());
               if (lodDdsPath && !lodPreviewUrls[lodN]) {
                 lodPreviewUrls[lodN] = 'file:///' + lodDdsPath.replace(/\\/g, '/').replace(/^\//, '');
               }
@@ -1652,7 +1520,7 @@ ipcMain.handle('save-custom-prop', async (event, { propName, files }) => {
 
     // Write each file
     for (const [, fileInfo] of Object.entries(files)) {
-      const destPath = path.join(propDir, fileInfo.name);
+      const destPath = path.join(propDir, path.basename(fileInfo.name));
       if (fileInfo.encoding === 'base64') {
         fs.writeFileSync(destPath, Buffer.from(fileInfo.data, 'base64'));
       } else {

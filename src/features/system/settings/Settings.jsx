@@ -69,7 +69,7 @@ const DEFAULT_PATHS = {
 
 const SETTINGS_DEFAULTS = {
   mapName:               '',
-  logLevel:              'all',
+  logLevel:              'info',
   defaultMapSize:        '512',
   generateReadme:        true,
   defaultDecimalCoords:  2,
@@ -182,7 +182,7 @@ function sectionStatus(id, s) {
     case 'performance':
       return { text: `${s.maxWorkers ?? 4} WORKERS · CACHE ${s.ddsCacheSize ?? 200}`, tone: 'dim' };
     case 'developer':
-      return { text: `LOG ${(s.logLevel || 'all').toUpperCase()}${s.devTools ? ' · DEVTOOLS' : ''}`, tone: 'dim' };
+      return { text: `LOG ${(s.logLevel || 'info').toUpperCase()}${s.devTools ? ' · DEVTOOLS' : ''}`, tone: 'dim' };
     case 'mcp':
       return s.mcpEnabled
         ? { text: `ON · PORT ${s.mcpPort || 39517}${s.mcpAllowWrites ? ' · CHANGES' : ' · READ ONLY'}`, tone: 'ok' }
@@ -985,7 +985,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
         </div>
         <ChipSelector
           options={LOG_LEVEL_OPTIONS}
-          value={settings.logLevel || 'all'}
+          value={settings.logLevel || 'info'}
           onChange={v => set('logLevel', v)}
         />
       </div>

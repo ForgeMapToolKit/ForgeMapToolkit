@@ -3,9 +3,14 @@
 // main.js — Electron entry point
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const { app, BrowserWindow, ipcMain, Menu, MenuItem, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, MenuItem } = require('electron');
 const path = require('path');
 const fs   = require('fs');
+
+// Started by the autosave task: one copy, no window (services/settings.js).
+if (process.argv.includes('--autosave-run')) {
+  process.exit(require('./services/autosave-runner').run(app.getPath('userData')));
+}
 
 // Dev-server address — one constant, shared with vite.config.js and the dev CSP.
 const { DEV_ORIGIN, DEV_WS } = require('./dev-server');
@@ -21,12 +26,15 @@ const {
 // Alle Side-Effect-Module rufen ipcMain.handle/on beim require() auf.
 // instrumentIpc() muss den Wrapper VORHER setzen, sonst werden diese
 // Handler nie geloggt → Logger zeigt keine Einträge.
-instrumentIpc(ipcMain);
+// Only the app's own pages may call them (infra/window-guard.js).
+const { isAppUrl, installWindowGuard } = require('./infra/window-guard');
+instrumentIpc(ipcMain, isAppUrl);
+installWindowGuard();
 
 // ── Restliche Module ──────────────────────────────────────────────────────────
 const {
   LIBRARIES_FILE,
-  readSettings, scheduleAutosave,
+  readSettings, scheduleAutosave, syncAutosaveTask,
   register: registerSettingsIpc,
 } = require('./services/settings');
 
@@ -118,19 +126,7 @@ function createWindow() {
 
   bridgeRendererConsole(mainWindow);
 
-  // ── External links → system browser, not an internal window ───────────────
-  // Without this, <a target="_blank"> (used by Footer.jsx's `extern: true`
-  // nav links -- GitHub, Discord, forum, etc.) makes Electron spawn its own
-  // BrowserWindow to load the URL in-process. That window still inherits the
-  // app-wide CSP from installCSP() (script-src/style-src/connect-src 'self'),
-  // so the external site's own scripts/styles/XHRs get blocked and it renders
-  // as broken, unstyled HTML. Denying the popup and handing the URL to
-  // shell.openExternal() instead opens it in the user's actual default
-  // browser, where it isn't subject to our CSP at all.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
-    return { action: 'deny' };
-  });
+  // Links to other sites open in the system browser: infra/window-guard.js.
 
   if (process.env.NODE_ENV === 'development') {
     log.info(`Loading dev server: ${DEV_ORIGIN}`);
@@ -194,15 +190,6 @@ function openLogWindow() {
     return;
   }
 
-  // Resolve preload path robustly — works in both dev and packaged builds.
-  // __dirname may point to an asar archive in production; app.getAppPath()
-  // always returns the real filesystem root of the app bundle.
-  const preloadPath = app.isPackaged
-    ? path.join(process.resourcesPath, 'app', 'electron', 'log-preload.js')
-    : path.join(__dirname, 'log-preload.js');
-
-  log.info('[log-window] preload path:', preloadPath);
-
   logWindow = new BrowserWindow({
     width: 1000,
     height: 680,
@@ -212,7 +199,7 @@ function openLogWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      preload: preloadPath,
+      preload: path.join(__dirname, 'log-preload.js'),
     },
   });
 
@@ -318,7 +305,7 @@ app.whenReady().then(() => {
   }
   setVerboseIpc(startSettings?.verboseIpc);
 
-  log.info(`\u2550\u2550\u2550 App started \u2014 v${app.getVersion()} \u2014 log level: ${startSettings?.logLevel ?? 'all'} \u2550\u2550\u2550`);
+  log.info(`\u2550\u2550\u2550 App started \u2014 v${app.getVersion()} \u2014 log level: ${startSettings?.logLevel ?? 'info'} \u2550\u2550\u2550`);
   log.info(`Platform: ${process.platform} ${process.arch} | Node: ${process.version} | Electron: ${process.versions.electron}`);
   log.info(`userData: ${app.getPath('userData')}`);
   log.info(`Log file: ${LOG_FILE}`);
@@ -328,7 +315,11 @@ app.whenReady().then(() => {
   registerLoggerIpc(ipcMain, openLogWindow);
 
   const s = readSettings();
-  if (s.autosaveEnabled) scheduleAutosave(s);
+  if (s.autosaveEnabled) {
+    scheduleAutosave(s);
+    // Older versions registered a task whose script did not exist.
+    syncAutosaveTask(s).catch((e) => log.warn('[autosave-task] sync failed:', e.message));
+  }
 
   setTimeout(async () => {
     const settings = readSettings();

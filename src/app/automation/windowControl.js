@@ -172,6 +172,11 @@ async function settle(ms = 400) {
   return modal ? { modal: { text: clean(modal.innerText).slice(0, 1500), buttons: controlsIn(modal).filter((c) => c.kind === 'button').map((c) => c.label) } } : {};
 }
 
+/** Settings decide which folders and which program the toolkit may use: the user's to change. */
+function refuseInSettings() {
+  if (activeId() === 'settings') throw new Error('Settings are changed by the user only. Ask them to do it.');
+}
+
 const api = {
   tabs() {
     return {
@@ -221,6 +226,7 @@ const api = {
   },
 
   async set({ control, value }) {
+    refuseInSettings();
     const el = find(control);
     const kind = kindOf(el);
     if (el.disabled) throw new Error(`"${labelOf(el)}" is disabled.`);
@@ -245,6 +251,7 @@ const api = {
   },
 
   async click({ control }) {
+    refuseInSettings();
     const el = find(control);
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') throw new Error(`"${labelOf(el)}" is disabled.`);
     const label = labelOf(el);

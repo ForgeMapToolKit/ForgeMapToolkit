@@ -7,7 +7,7 @@
  *   LOG_FILE       — path to the current session log file
  *   yieldTick()    — event-loop yield helper for heavy loops
  *   bridgeRendererConsole(win) — hooks console + network events on a BrowserWindow
- *   instrumentIpc(ipcMain)     — wraps ipcMain.handle / .on with automatic logging
+ *   instrumentIpc(ipcMain, isTrustedUrl) — wraps ipcMain.handle / .on: logging, sender check
  *   registerIpc(ipcMain, openLogWindowFn) — registers the four logger IPC handlers
  */
 
@@ -24,10 +24,11 @@ try {
 
 // ── Log levels ────────────────────────────────────────────────────────────────
 const LOG_LEVELS = { all: 0, debug: 1, info: 2, warn: 3, error: 4, off: 99 };
-let currentLogLevel = 'all';
+let currentLogLevel = 'all';   // until main.js has read the settings
 
 // ── In-memory ring-buffer (max 50 000 lines) ──────────────────────────────────
 const logBuffer = [];
+const logReaders = new Set();   // webContents of open log windows
 
 // ── Session log folder — keeps last 15 sessions automatically ────────────────
 function resolveLogDir() {
@@ -82,16 +83,15 @@ function appLog(level, ...args) {
   const line = { time: new Date().toISOString(), level, msg };
 
   logBuffer.push(line);
-  if (logBuffer.length > 50000) logBuffer.shift();
+  if (logBuffer.length > 55000) logBuffer.splice(0, logBuffer.length - 50000); // in chunks: shift() moves the whole list for every line
 
   // Write to disk
   const levelPad = level.toUpperCase().padEnd(5);
   logStream.write(`[${line.time}] [${levelPad}] ${msg}\n`);
 
-  // Forward to all open renderer windows (incl. log window)
-for (const win of (_BrowserWindow?.getAllWindows() ?? [])) {
-
-    try { if (!win.isDestroyed()) win.webContents.send('log-line', line); } catch (_) {}
+  // Forward to the log window, once it has asked for the history
+  for (const contents of logReaders) {
+    try { contents.send('log-line', line); } catch (_) {}
   }
 
   // Mirror to terminal
@@ -122,7 +122,8 @@ function yieldTick(yieldEvery = 50) {
 // ── IPC auto-instrumentation ──────────────────────────────────────────────────
 /**
  * Wraps ipcMain.handle and ipcMain.on so every call/response/error
- * is logged automatically. Call this ONCE, before any handler is registered.
+ * is logged automatically, and refuses calls from pages isTrustedUrl(url)
+ * does not accept. Call this ONCE, before any handler is registered.
  */
 // Settings → Diagnostics → Verbose IPC Logging. Off: every call is logged at
 // debug level with its arguments cut at 300 characters. On: at info level,
@@ -140,6 +141,8 @@ function setVerboseIpc(on) { verboseIpc = !!on; }
 // lists and objects is copied: the library's 2700 emitters were stringified
 // in full on every load to log 300 characters of them.
 const LOG_ITEMS = 24;
+// Tokens never reach the log, which users attach to bug reports.
+const SECRET_KEY = /token$|^authorization$|^device_code$|secret|password/i;
 function loggable(v, depth) {
   if (v === null || typeof v !== 'object') {
     if (typeof v === 'string' && v.length > 2000 && v.startsWith('data:')) return `<data URL, ${v.length} chars>`;
@@ -159,7 +162,10 @@ function loggable(v, depth) {
   const out = {};
   const keys = Object.keys(v);
   const n = verboseIpc ? keys.length : Math.min(keys.length, LOG_ITEMS);
-  for (let i = 0; i < n; i++) out[keys[i]] = loggable(v[keys[i]], depth + 1);
+  for (let i = 0; i < n; i++) {
+    const secret = SECRET_KEY.test(keys[i]) && typeof v[keys[i]] === 'string' && v[keys[i]];
+    out[keys[i]] = secret ? '<hidden>' : loggable(v[keys[i]], depth + 1);
+  }
   if (n < keys.length) out['…'] = `${keys.length - n} more`;
   return out;
 }
@@ -181,7 +187,16 @@ function callIpc(channel, args) {
   return Promise.resolve(h({ sender: null, internal: true }, args));
 }
 
-function instrumentIpc(ipcMain) {
+function instrumentIpc(ipcMain, isTrustedUrl) {
+  // A call from any page but the app's own is refused, whatever loaded it.
+  const trusted = (event, channel) => {
+    // No frame: the page sent this while it was closing or reloading.
+    const url = event.senderFrame?.url ?? event.sender.getURL();
+    if (isTrustedUrl(url)) return true;
+    log.warn(`IPC refused: ${channel} from ${url || 'a closed page'}`);
+    return false;
+  };
+
   // Save a reference to the real emitter methods BEFORE wrapping.
   // registerIpc() uses _rawOn to register log-plumbing channels so they
   // are never intercepted by the logging wrapper.
@@ -194,6 +209,7 @@ function instrumentIpc(ipcMain) {
   ipcMain.handle = (channel, handler) => {
     handlers.set(channel, handler);
     return _origHandle(channel, async (event, ...args) => {
+      if (!trusted(event, channel)) throw new Error('Not allowed from this page');
       const start  = Date.now();
       const argStr = args.length ? ipcText(args) : '(no args)';
       ipcLog(`IPC ▶ ${channel}`, argStr);
@@ -215,6 +231,7 @@ function instrumentIpc(ipcMain) {
     if (['log-line', 'log-request-history', 'set-log-level'].includes(channel))
       return _origOn(channel, handler);
     return _origOn(channel, (event, ...args) => {
+      if (!trusted(event, channel)) return;
       const argStr = args.length ? ipcText(args) : '(no args)';
       ipcLog(`IPC (on) ▶ ${channel}`, argStr);
       try {
@@ -232,9 +249,9 @@ function instrumentIpc(ipcMain) {
  * Call once after each window is created.
  */
 function bridgeRendererConsole(win) {
-  win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
-    const lvl = level === 3 ? 'error' : level === 2 ? 'warn' : level === 1 ? 'info' : 'debug';
-    const src = sourceId ? ` [${sourceId}:${line}]` : '';
+  win.webContents.on('console-message', ({ level, message, lineNumber, sourceId }) => {
+    const lvl = level === 'warning' ? 'warn' : level;
+    const src = sourceId ? ` [${sourceId}:${lineNumber}]` : '';
     appLog(lvl, `[renderer]${src} ${message}`);
   });
 
@@ -323,6 +340,10 @@ function registerIpc(ipcMain, openLogWindowFn) {
   _rawOn('log-request-history', (event) => {
     log.debug('[logger] log-request-history received — sending', logBuffer.length, 'lines');
     event.sender.send('log-history', logBuffer);
+    if (!logReaders.has(event.sender)) {
+      logReaders.add(event.sender);
+      event.sender.once('destroyed', () => logReaders.delete(event.sender));
+    }
   });
 
   ipcMain.handle('open-log-window',   () => openLogWindowFn());

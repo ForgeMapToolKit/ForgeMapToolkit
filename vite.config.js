@@ -44,7 +44,6 @@ export default defineConfig({
     // HMR (the renderer loads a stale/zombie server and live updates never
     // arrive). strictPort surfaces a lingering process immediately.
     strictPort: true,
-    fs: { strict: false },
     hmr: {
       host: 'localhost',
       port: DEV_PORT,

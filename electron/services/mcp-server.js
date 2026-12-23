@@ -29,8 +29,9 @@
  *     a tab shows, take a screenshot; with "Allow changes" also fill fields,
  *     press buttons and answer dialogs. That reaches every tab, the ones
  *     whose generators run only in the window included
- *     (src/app/automation/windowControl.js). A native file dialog is out of
- *     its reach: it waits for the user
+ *     (src/app/automation/windowControl.js), Settings excepted: the folders
+ *     and the program the toolkit may use are the user's to choose. A native
+ *     file dialog is out of its reach: it waits for the user
  *
  * The map tools go through the same IPC handlers the window uses
  * (infra/logger.js callIpc), so the path allowlist of infra/security.js
@@ -48,6 +49,7 @@ const fs     = require('fs');
 const path   = require('path');
 const { ipcMain } = require('electron');
 const { log, callIpc } = require('../infra/logger');
+const { isPathAllowed } = require('../infra/security');
 const { readSettings, onSettingsSaved, USER_DATA } = require('./settings');
 const { broadcast } = require('../infra/events');
 
@@ -228,6 +230,7 @@ const TOOLS = [
   {
     name: 'run_cli',
     write: true,
+    destructive: true,
     description: 'Run one command of the toolkit\'s fmt CLI and return what it printed: "unpack <map> [--out dir]", "repack <map> [--out file]", "resize <map> <size> [--no-new-version --no-props]", "preview <map> <resolution> [--no-props --no-decals]", "symmetry <map> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]" (read-only: scores every mirror mode on heightmap, terrain types and props), "rotate <map> <angle> [--sun --no-new-version]", "convert <map> [53|56|60] [--plan]", "stars <map> [--count 50 --replace --json]", "biome <map> <preset> [--plan --channels textures,water,lighting,skybox,minimap --props keep|any-type|drop]" (without a preset it lists them). Every command but symmetry, convert without a version and --plan writes a new map version unless --no-new-version. "help" lists the options.',
     inputSchema: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] },
     run: async ({ command }) => runCli(String(command || '')),
@@ -307,6 +310,7 @@ const WINDOW_TOOLS = [
   {
     name: 'window_click',
     write: true,
+    destructive: true,
     description: 'Press a button, tab, link or rail item of the open tab, or a button of an open dialog (a Generate, an Apply, a dialog\'s Confirm). This can write to a map exactly as the user\'s click would. Returns a dialog if one opened; a button that opens the system\'s file dialog waits for the user.',
     inputSchema: { type: 'object', properties: controlArg, required: ['control'] },
     run: async ({ control }) => windowCall('click', { control }),
@@ -367,6 +371,13 @@ async function runCli(command) {
   try {
     if (!tokens.length) { cli.printHelp(); return { output: lines.join('\n') }; }
     const { cmd, pos, flags } = cli.parseArgs(tokens);
+    // The user's own terminal may name any folder, the assistant only those
+    // the toolkit works in.
+    for (const p of [flags.out, flags.from, path.isAbsolute(pos[0] || '') ? pos[0] : null]) {
+      if (typeof p === 'string' && !isPathAllowed(path.resolve(p), readSettings)) {
+        throw new Error(`Outside the folders set in the toolkit: ${p}`);
+      }
+    }
     await cli.dispatch(cmd, pos, flags);
     return { output: lines.join('\n') };
   } finally {
@@ -401,9 +412,9 @@ async function rpc(msg) {
     }
     case 'ping': return reply({});
     case 'tools/list':
-      return reply({ tools: visibleTools(s).map(({ name, description, inputSchema, write }) => ({
+      return reply({ tools: visibleTools(s).map(({ name, description, inputSchema, write, destructive }) => ({
         name, description, inputSchema,
-        annotations: { readOnlyHint: !write, destructiveHint: false, openWorldHint: false },
+        annotations: { readOnlyHint: !write, destructiveHint: !!destructive, openWorldHint: false },
       })) });
     case 'tools/call': {
       const tool = visibleTools(s).find((t) => t.name === msg.params?.name);

@@ -18,6 +18,8 @@ const fs    = require('fs');
 const https = require('https');
 const { app, ipcMain, dialog } = require('electron');
 const { openArchive } = require('../infra/archives');
+const { fetchFromGitHub } = require('../infra/download');
+const { openInBrowser } = require('../infra/window-guard');
 
 const { log }                                                        = require('../infra/logger');
 const { withPathGuard: _withPathGuardBase }                          = require('../infra/security');
@@ -248,17 +250,8 @@ ipcMain.handle('check-update', async () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 ipcMain.handle('open-external', async (event, url) => {
-  const { shell } = require('electron');
-  // Security fix: only allow http/https URLs — prevents opening executables
-  let parsed;
-  try { parsed = new URL(url); } catch { return { success: false, error: 'Invalid URL' }; }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    log.warn('[open-external] Blocked non-http(s) URL:', url);
-    return { success: false, error: 'Only https/http URLs are allowed' };
-  }
-  log.info('Opening external URL:', url);
-  await shell.openExternal(url);
-  return { success: true };
+  // http(s) only: anything else could open a program.
+  return openInBrowser(url) ? { success: true } : { success: false, error: 'Only https/http URLs are allowed' };
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -434,9 +427,7 @@ ipcMain.handle('resolve-prop-to-emit', async (event, { propGamePath }) => {
         try {
           const zip = await getScdZip(scdPath);
 
-          const entry = zip.entries.find((e) =>
-            e.name.replace(/\\/g, '/').toLowerCase() === scriptInZip.toLowerCase()
-          );
+          const entry = zip.find(scriptInZip);
 
           if (!entry) continue;
 
@@ -669,48 +660,10 @@ ipcMain.handle('list-dir', withPathGuard(
 ipcMain.handle('download-file', withPathGuard(
   ({ dest }) => [dest],
   async (event, { url, dest }) => {
-    // Security: only allow https downloads
     try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'https:') {
-        log.warn('[security] download-file blocked non-https URL:', url);
-        return { success: false, error: 'Only https URLs are allowed for downloads' };
-      }
-    } catch {
-      return { success: false, error: 'Invalid URL' };
-    }
-
-    try {
-      // Ensure destination directory exists
+      const bytes = await fetchFromGitHub(url);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-
-      await new Promise((resolve, reject) => {
-        const file = fs.createWriteStream(dest);
-
-        const doGet = (targetUrl) => {
-          const urlObj = new URL(targetUrl);
-          const opts = {
-            hostname: urlObj.hostname,
-            path:     urlObj.pathname + urlObj.search,
-            headers:  { 'User-Agent': 'ForgeMapToolkit' },
-          };
-          https.get(opts, res => {
-            // Follow redirects (GitHub raw sometimes redirects)
-            if (res.statusCode === 301 || res.statusCode === 302) {
-              return doGet(res.headers.location);
-            }
-            if (res.statusCode !== 200) {
-              file.destroy();
-              return reject(new Error(`HTTP ${res.statusCode} for ${targetUrl}`));
-            }
-            res.pipe(file);
-            file.on('finish', () => { file.close(); resolve(); });
-            file.on('error', reject);
-          }).on('error', reject);
-        };
-
-        doGet(url);
-      });
+      fs.writeFileSync(dest, bytes);
 
       log.info(`download-file: ${url} → ${dest}`);
       return { success: true };

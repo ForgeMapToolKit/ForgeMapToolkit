@@ -9,6 +9,7 @@
  *
  * Exports:
  *   copyMapFolder({ mapsFolder, mapName, destFolder, versioned }) → path of the copy
+ *   isAutosaveDue(settings) → whether the last copy is an interval old
  */
 
 const fs   = require('fs');
@@ -79,4 +80,15 @@ function copyMapFolder({ mapsFolder, mapName, destFolder, versioned }) {
   return target;
 }
 
-module.exports = { copyMapFolder };
+/**
+ * The open toolkit's timer and the scheduled task both ask before copying, so
+ * together they make one copy per interval. Half a minute of slack: neither
+ * fires to the second.
+ */
+function isAutosaveDue({ autosaveLastRun, autosaveInterval }) {
+  const last = Date.parse(autosaveLastRun || '');
+  const interval = Math.max(1, Number(autosaveInterval) || 15) * 60_000;
+  return !(Date.now() - last < interval - 30_000);
+}
+
+module.exports = { copyMapFolder, isAutosaveDue };

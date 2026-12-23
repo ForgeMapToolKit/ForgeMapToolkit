@@ -200,6 +200,7 @@ async function cmdRepack(pos, flags) {
   if (!fs.existsSync(unpackDir)) throw new Error(`Unpack dir not found: ${unpackDir}\nRun 'unpack ${mapName}' first.`);
 
   const absOut = flags.out ? path.resolve(flags.out) : scmapPath;
+  if (!/\.scmap$/i.test(absOut)) throw new Error(`--out must name a .scmap file: ${absOut}`);
 
   print(`[repack] ${unpackDir}`);
   print(`[repack] → ${absOut}`);

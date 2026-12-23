@@ -1,80 +1,76 @@
 /**
  * autosave-runner.js
  * ─────────────────────────────────────────────────────────────────────────────
- * Standalone Node.js script — no Electron dependency.
- * Called by the Windows Task Scheduler; runs, copies the map, exits.
- *
- * Usage (Task Scheduler):
- *   node "C:\path\to\electron\autosave-runner.js" "C:\path\to\userData"
- *
- * Or with the bundled node from Electron resources:
- *   "C:\path\to\app\resources\node.exe" autosave-runner.js <userData>
+ * One autosave without the app: the Windows Task Scheduler starts the toolkit
+ * with --autosave-run (services/settings.js autosaveCommand), and main.js calls
+ * run() and quits before a window opens. No Electron dependency.
  */
 
 'use strict';
 
 const fs   = require('fs');
 const path = require('path');
-const { copyMapFolder } = require('../infra/map-copy');
+const { copyMapFolder, isAutosaveDue } = require('../infra/map-copy');
+const { writeFileAtomic } = require('../infra/atomic-write');
 
-// ── Resolve userData path ──────────────────────────────────────────────────────
-// Passed as first CLI argument by the Task Scheduler action.
-const userDataArg = process.argv[2];
-if (!userDataArg) {
-  console.error('[autosave-runner] ERROR: userData path not provided as first argument.');
-  process.exit(1);
+/** Copies the map set in userDataDir/settings.json; returns the exit code. */
+function run(userDataDir) {
+  const SETTINGS_FILE = path.join(userDataDir, 'settings.json');
+  const LOG_FILE      = path.join(userDataDir, 'autosave-runner.log');
+
+  // ── Tiny logger ───────────────────────────────────────────────────────────────
+  function log(msg) {
+    const line = `[${new Date().toISOString()}] ${msg}`;
+    console.log(line);
+    try { fs.appendFileSync(LOG_FILE, line + '\n'); } catch (_) {}
+  }
+
+  // ── Read settings ─────────────────────────────────────────────────────────────
+  let settings;
+  try {
+    settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+  } catch (e) {
+    log(`ERROR: Could not read settings.json: ${e.message}`);
+    return 1;
+  }
+
+  if (!settings.autosaveEnabled) {
+    log('Autosave is disabled — nothing to do.');
+    return 0;
+  }
+  if (!isAutosaveDue(settings)) return 0;   // the open toolkit made the copy
+
+  const { mapsFolder, autosaveMapName, autosavePath, autosaveVersioned } = settings;
+
+  if (!mapsFolder || !autosaveMapName || !autosavePath) {
+    log('ERROR: Autosave not fully configured (missing mapsFolder, autosaveMapName, or autosavePath).');
+    return 1;
+  }
+
+  const src = path.join(mapsFolder, autosaveMapName);
+  if (!fs.existsSync(src)) {
+    log(`ERROR: Source folder not found: ${src}`);
+    return 1;
+  }
+
+  // ── Run ───────────────────────────────────────────────────────────────────────
+  try {
+    const dest = copyMapFolder({
+      mapsFolder, mapName: autosaveMapName, destFolder: autosavePath, versioned: autosaveVersioned,
+    });
+    log(`${autosaveVersioned ? 'Versioned' : 'Overwrite'} copy → ${dest}`);
+
+    // Write lastRun back to settings.json so the UI shows the correct time
+    // (read again: the toolkit may have saved while the map was copied)
+    const now = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    now.autosaveLastRun = new Date().toISOString();
+    writeFileAtomic(SETTINGS_FILE, JSON.stringify(now, null, 2));
+    log('Done — lastRun updated.');
+    return 0;
+  } catch (e) {
+    log(`ERROR during copy: ${e.message}`);
+    return 1;
+  }
 }
 
-const SETTINGS_FILE = path.join(userDataArg, 'settings.json');
-const LOG_FILE      = path.join(userDataArg, 'autosave-runner.log');
-
-// ── Tiny logger ───────────────────────────────────────────────────────────────
-function log(msg) {
-  const line = `[${new Date().toISOString()}] ${msg}`;
-  console.log(line);
-  try { fs.appendFileSync(LOG_FILE, line + '\n'); } catch (_) {}
-}
-
-// ── Read settings ─────────────────────────────────────────────────────────────
-let settings;
-try {
-  settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
-} catch (e) {
-  log(`ERROR: Could not read settings.json: ${e.message}`);
-  process.exit(1);
-}
-
-if (!settings.autosaveEnabled) {
-  log('Autosave is disabled — nothing to do.');
-  process.exit(0);
-}
-
-const { mapsFolder, autosaveMapName, autosavePath, autosaveVersioned } = settings;
-
-if (!mapsFolder || !autosaveMapName || !autosavePath) {
-  log('ERROR: Autosave not fully configured (missing mapsFolder, autosaveMapName, or autosavePath).');
-  process.exit(1);
-}
-
-const src = path.join(mapsFolder, autosaveMapName);
-if (!fs.existsSync(src)) {
-  log(`ERROR: Source folder not found: ${src}`);
-  process.exit(1);
-}
-
-// ── Run ───────────────────────────────────────────────────────────────────────
-try {
-  const dest = copyMapFolder({
-    mapsFolder, mapName: autosaveMapName, destFolder: autosavePath, versioned: autosaveVersioned,
-  });
-  log(`${autosaveVersioned ? 'Versioned' : 'Overwrite'} copy → ${dest}`);
-
-  // Write lastRun back to settings.json so the UI shows the correct time
-  settings.autosaveLastRun = new Date().toISOString();
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
-  log('Done — lastRun updated.');
-  process.exit(0);
-} catch (e) {
-  log(`ERROR during copy: ${e.message}`);
-  process.exit(1);
-}
+module.exports = { run };

@@ -450,7 +450,7 @@ ipcMain.handle('scmap-select-file', async () => {
   return { canceled: false, path: result.filePaths[0], filePath: result.filePaths[0] };
 });
 
-ipcMain.handle('png-to-preview-dds', async (event, { pngPath, destPath }) => {
+ipcMain.handle('png-to-preview-dds', withPathGuard(({ pngPath, destPath }) => [pngPath, destPath], async (event, { pngPath, destPath }) => {
   try {
     // Guard: both paths must be absolute and within safe locations.
     // pngPath must exist; destPath must share the same parent directory
@@ -483,7 +483,7 @@ ipcMain.handle('png-to-preview-dds', async (event, { pngPath, destPath }) => {
     log.error('png-to-preview-dds failed:', e.message);
     return { success: false, error: e.message };
   }
-});
+}));
 
 
 ipcMain.handle('scmap-snapshot-folder', withPathGuard(

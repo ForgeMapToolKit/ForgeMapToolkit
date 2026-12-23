@@ -61,7 +61,7 @@ ipcMain.handle('mr-duplicate-map-version', withPathGuard(
 // Returns: { success, alreadyAdaptive?, newMapFolder, newFolderName,
 //            renamedFiles, patchedFiles } | { success: false, error }
 
-ipcMain.handle('make-map-adaptive', async (event, { mapFolder }) => {
+ipcMain.handle('make-map-adaptive', withPathGuard(({ mapFolder }) => [mapFolder], async (event, { mapFolder }) => {
   try {
     // ── 0. Validate input ────────────────────────────────────────────────────
     if (!mapFolder || !fs.existsSync(mapFolder)) {
@@ -331,7 +331,7 @@ ipcMain.handle('make-map-adaptive', async (event, { mapFolder }) => {
     log.error('[make-map-adaptive] failed:', e);
     return { success: false, error: e.message };
   }
-});
+}));
 
 // ── preview-render ────────────────────────────────────────────────────────────
 // Calls FAForeverMapEditor.exe with CLI args documented by FAF:
@@ -343,7 +343,7 @@ ipcMain.handle('make-map-adaptive', async (event, { mapFolder }) => {
 // Args: { editorPath, width, height, scenarioPath, outputFolder }
 // Returns: { success, pngPath } | { success: false, error }
 
-ipcMain.handle('preview-render', async (event, { editorPath, width, height, scenarioPath, outputFolder, renderProps = true }) => {
+ipcMain.handle('preview-render', withPathGuard(({ scenarioPath, outputFolder }) => [scenarioPath, outputFolder], async (event, { editorPath, width, height, scenarioPath, outputFolder, renderProps = true }) => {
   // Declared here (not inside the try{} below) so the catch{} block can also
   // call restoreScenario() — a const/let declared inside try{} is out of
   // scope in the paired catch{}, which silently swallowed restore failures
@@ -366,6 +366,9 @@ ipcMain.handle('preview-render', async (event, { editorPath, width, height, scen
     if (!isConfiguredEditorPath(editorPath)) {
       log.warn('[preview-render] Blocked editorPath not matching configured Map Editor path:', editorPath);
       return { success: false, error: 'editorPath does not match the configured Map Editor path' };
+    }
+    if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 16384)) {
+      return { success: false, error: `Not an image size: ${width} × ${height}` };
     }
     if (!fs.existsSync(editorPath)) {
       return { success: false, error: `Editor not found: ${editorPath}` };
@@ -543,7 +546,7 @@ ipcMain.handle('preview-render', async (event, { editorPath, width, height, scen
     try { restoreScenario(); } catch (_) {}
     return { success: false, error: e.message };
   }
-});
+}));
 
 
 // ── preview-replace-dds ───────────────────────────────────────────────────────

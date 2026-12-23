@@ -6,7 +6,7 @@
  *   SETTINGS_FILE, LIBRARIES_FILE, CIVILIANS_FILE, SCMAP_DIR, GITHUB_REPO
  *   readSettings(), writeSettings(s)
  *   scheduleAutosave(settings)
- *   getRunnerPath(), getNodeExe(), getGamedataPaths(settings)
+ *   syncAutosaveTask(settings), getGamedataPaths(settings)
  *   register(deps) — registers all settings + autosave IPC handlers
  *
  * Headless-compatible: wenn Electron nicht verfügbar ist, wird app.getPath('userData')
@@ -19,7 +19,8 @@ const fs   = require('fs');
 const os   = require('os');
 const { broadcast } = require('../infra/events');
 const { grantPath } = require('../infra/security');
-const { copyMapFolder } = require('../infra/map-copy');
+const { copyMapFolder, isAutosaveDue } = require('../infra/map-copy');
+const { writeFileAtomic } = require('../infra/atomic-write');
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ELECTRON SHIM
@@ -91,7 +92,7 @@ const DEFAULT_SETTINGS = {
   maxParallelFileReads: 2,
   verboseIpc:           false,
   hardwareAccel:        true,
-  logLevel:             'all',
+  logLevel:             'info',
   devTools:             false,
   firstRun:             true,
   appVersion:           (_app ? _app.getVersion() : '0.0.0'),
@@ -116,25 +117,52 @@ const DEFAULT_SETTINGS = {
 const savedListeners = [];
 function onSettingsSaved(fn) { savedListeners.push(fn); }
 
+// The parsed file, kept until its size or time changes: the CLI and the
+// autosave task write it from their own process. Callers get a copy.
+let cached = null;   // { stamp, value }
+
 function readSettings() {
+  let stamp;
   try {
-    if (fs.existsSync(SETTINGS_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    const st = fs.statSync(SETTINGS_FILE);
+    stamp = `${st.mtimeMs}|${st.size}`;
+  } catch {
+    return { ...DEFAULT_SETTINGS };   // no settings yet
+  }
+  if (cached?.stamp !== stamp) {
+    let value = {};
+    try {
+      value = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
       log.debug('Settings loaded from disk');
-      return { ...DEFAULT_SETTINGS, ...parsed };
+    } catch (e) {
+      log.error('readSettings failed, using defaults:', e);
+      // The next save replaces the file; what it held stays readable beside it.
+      try { fs.copyFileSync(SETTINGS_FILE, `${SETTINGS_FILE}.unreadable`); } catch (_) {}
     }
-  } catch (e) { log.error('readSettings failed:', e); }
-  log.info('No settings file found — using defaults');
-  return { ...DEFAULT_SETTINGS };
+    cached = { stamp, value };
+  }
+  return { ...DEFAULT_SETTINGS, ...structuredClone(cached.value) };
 }
 
 function writeSettings(s) {
   try {
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2));
+    writeFileAtomic(SETTINGS_FILE, JSON.stringify(s, null, 2));
+    cached = null;
     log.debug('Settings written to disk');
   } catch (e) {
     log.error('writeSettings failed:', e);
     throw e;
+  }
+}
+
+const TEXT_SETTINGS = ['faInstallPath', 'fafPath', 'mapsFolder', 'emitterBpFolder', 'backupFolder',
+  'autosavePath', 'autosaveMapName', 'editorPath'];
+
+/** Throws on anything that would leave the app without usable settings. */
+function checkSettings(s) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('Not a settings object');
+  for (const key of TEXT_SETTINGS) {
+    if (s[key] != null && typeof s[key] !== 'string') throw new Error(`Setting "${key}" must be text`);
   }
 }
 
@@ -166,9 +194,9 @@ async function runAutosave() {
     });
     log.info(`[autosave] ${s.autosaveVersioned ? 'versioned copy' : 'copy'} → ${dest}`);
 
-    const updated = { ...s, autosaveLastRun: new Date().toISOString() };
-    writeSettings(updated);
-    notifyRenderer('autosave-complete', { success: true, ts: updated.autosaveLastRun });
+    const ts = new Date().toISOString();
+    writeSettings({ ...readSettings(), autosaveLastRun: ts });
+    notifyRenderer('autosave-complete', { success: true, ts });
   } catch (e) {
     log.error('[autosave] failed:', e);
     notifyRenderer('autosave-complete', { success: false, error: e.message });
@@ -191,8 +219,8 @@ function scheduleAutosave(settings) {
   }
 
   _autosaveTimer = setInterval(() => {
-    log.debug('[autosave] interval fired');
-    runAutosave();
+    // The scheduled task may have made the copy already.
+    if (isAutosaveDue(readSettings())) runAutosave();
   }, intervalMs);
 
   log.info(`[autosave] scheduled every ${settings.autosaveInterval} min`);
@@ -202,20 +230,16 @@ function scheduleAutosave(settings) {
 
 const TASK_NAME = 'ForgeMapToolkit_Autosave';
 
-function getRunnerPath() {
-  const appPath = _app ? _app.getAppPath() : path.resolve(__dirname, '..');
-  return path.join(appPath, 'utils', 'autosave-runner.js');
-}
-
-function getNodeExe() {
-  const resourcesPath = _app ? (process.resourcesPath || '') : '';
-  const bundled = path.join(resourcesPath, 'node.exe');
-  if (bundled && fs.existsSync(bundled)) return bundled;
-  return 'node';
+// The task starts the toolkit itself with --autosave-run: main.js copies the
+// map and quits before any window opens (services/autosave-runner.js). That
+// needs no Node on the machine and works from inside app.asar.
+function autosaveCommand() {
+  const app = _app.isPackaged ? '' : ` "${_app.getAppPath()}"`;
+  return `"${process.execPath}"${app} --autosave-run`;
 }
 
 async function syncAutosaveTask(settings) {
-  if (!_app) return; // Nicht verfügbar im headless-Modus
+  if (!_app || process.platform !== 'win32') return;
   const { execFile }      = require('child_process');
   const { promisify }     = require('util');
   const execFileAsync     = promisify(execFile);
@@ -233,9 +257,6 @@ async function syncAutosaveTask(settings) {
     return;
   }
 
-  const nodeExe     = getNodeExe();
-  const runner      = getRunnerPath();
-  const userData    = USER_DATA;
   const intervalMin = Math.max(1, Math.round(settings.autosaveInterval || 15));
 
   const args = [
@@ -243,7 +264,7 @@ async function syncAutosaveTask(settings) {
     '/TN', TASK_NAME,
     '/SC', 'MINUTE',
     '/MO', String(intervalMin),
-    '/TR', `"${nodeExe}" "${runner}" "${userData}"`,
+    '/TR', autosaveCommand(),
   ];
 
   try {
@@ -278,6 +299,7 @@ function register(deps) {
 
   _ipcMain.handle('settings-save', async (event, newSettings) => {
     try {
+      checkSettings(newSettings);
       const old = readSettings();
       writeSettings(newSettings);
       setVerboseIpc(newSettings.verboseIpc);
@@ -368,8 +390,7 @@ module.exports = {
   writeSettings,
   onSettingsSaved,
   scheduleAutosave,
-  getRunnerPath,
-  getNodeExe,
+  syncAutosaveTask,
   getGamedataPaths,
   register,
 };

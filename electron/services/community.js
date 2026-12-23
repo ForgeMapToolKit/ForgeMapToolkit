@@ -16,6 +16,7 @@ const fs    = require('fs');
 const { app, ipcMain, shell, BrowserWindow, clipboard } = require('electron');
 const { log, bridgeRendererConsole } = require('../infra/logger');
 const { safeStorage } = require('electron');
+const { fetchFromGitHub } = require('../infra/download');
 const { GITHUB_REPO } = require('./settings');
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -189,23 +190,28 @@ function getContribToken(useGitHubAuth) {
 
   // Fallback: maintainer PAT — NOTE: only works if the PAT has Contents+PullRequests write scope
   // on the contributions repo. A fine-grained PAT scoped to a different repo will get 403.
+  const token = readMaintainerToken();
+  if (token) {
+    log.warn('[contrib] getContribToken: falling back to maintainer PAT — ensure it has repo write scope on ' + CONTRIB_REPO);
+    return { token, authorName: null };
+  }
+
+  throw new Error('No GitHub token available. Please connect your GitHub account in the Contributions tab before submitting.');
+}
+
+/** The maintainer PAT: encrypted, or in the plaintext file where safeStorage was unavailable. */
+function readMaintainerToken() {
   try {
     const binFile = CONTRIB_TOKEN_FILE.replace('.json', '.bin');
     if (fs.existsSync(binFile) && safeStorage.isEncryptionAvailable()) {
-      const encrypted = fs.readFileSync(binFile);
-      const token = safeStorage.decryptString(encrypted);
-      log.warn('[contrib] getContribToken: falling back to maintainer PAT (encrypted)');
-      return { token, authorName: null };
+      return safeStorage.decryptString(fs.readFileSync(binFile)) || null;
     }
-    // Legacy plaintext fallback
-    const stored = JSON.parse(fs.readFileSync(CONTRIB_TOKEN_FILE, 'utf8'));
-    if (stored?.token) {
-      log.warn('[contrib] getContribToken: falling back to maintainer PAT (plaintext legacy) — ensure it has repo write scope on ' + CONTRIB_REPO);
-      return { token: stored.token, authorName: null };
-    }
-  } catch (_) {}
-
-  throw new Error('No GitHub token available. Please connect your GitHub account in the Contributions tab before submitting.');
+  } catch (e) {
+    log.warn('[contrib] maintainer token unreadable:', e.message);
+  }
+  try {
+    return JSON.parse(fs.readFileSync(CONTRIB_TOKEN_FILE, 'utf8'))?.token || null;
+  } catch { return null; }
 }
 
 // ── github-auth-status ────────────────────────────────────────────────────────
@@ -256,7 +262,8 @@ ipcMain.handle('github-auth-poll', async () => {
     try { data = JSON.parse(raw); } catch (_) {
       data = Object.fromEntries(new URLSearchParams(raw));
     }
-    log.debug('[contrib] github-auth-poll response:', raw.slice(0, 120));
+    // Never the reply itself: once the user confirms, it holds the access token.
+    log.debug('[contrib] github-auth-poll:', data.access_token ? 'confirmed' : data.error || 'no token');
 
     if (data.access_token) {
       // Fetch GitHub username + avatar
@@ -477,14 +484,7 @@ ipcMain.handle('contrib-set-maintainer-token', async (event, { token }) => {
   }
 });
 
-ipcMain.handle('contrib-get-maintainer-token-status', async () => {
-  try {
-    const stored = JSON.parse(fs.readFileSync(CONTRIB_TOKEN_FILE, 'utf8'));
-    return { configured: !!stored?.token };
-  } catch (_) {
-    return { configured: false };
-  }
-});
+ipcMain.handle('contrib-get-maintainer-token-status', async () => ({ configured: !!readMaintainerToken() }));
 
 // ── contrib-load-github-data ──────────────────────────────────────────────────
 // Reads merged + open PRs from the contributions repo and builds the
@@ -502,11 +502,8 @@ function getBestAuthHeader() {
     const auth = _readAuthToken();
     if (auth?.access_token) return { Authorization: `token ${auth.access_token}` };
   } catch (_) {}
-  try {
-    const stored = JSON.parse(fs.readFileSync(CONTRIB_TOKEN_FILE, 'utf8'));
-    if (stored?.token) return { Authorization: `token ${stored.token}` };
-  } catch (_) {}
-  return {};
+  const token = readMaintainerToken();
+  return token ? { Authorization: `token ${token}` } : {};
 }
 
 ipcMain.handle('contrib-load-github-data', async (_event, { force = false } = {}) => {
@@ -804,6 +801,15 @@ ipcMain.handle('contrib-load-github-data', async (_event, { force = false } = {}
   }
 });
 
+/** public/<folder>/<assetName>, for names that stay below public/. */
+function assetDir(folder, assetName) {
+  const parts = [...String(folder || '').split('/'), String(assetName || '')];
+  if (parts.some((p) => !p.trim() || p === '.' || p === '..' || /[\\/:]/.test(p))) {
+    throw new Error(`Not an asset name: ${folder}/${assetName}`);
+  }
+  return path.join(app.getAppPath(), 'public', ...parts);
+}
+
 // ── contrib-download-asset ────────────────────────────────────────────────────
 // Downloads all files of an approved contribution into public/<folder>/<assetName>.
 // PNGs/JPEGs are NEVER downloaded — they are preview-only.
@@ -821,15 +827,14 @@ ipcMain.handle('contrib-download-asset', async (event, { folder, assetName, subI
 
   try {
     const apiBase   = `/repos/${CONTRIB_OWNER}/${CONTRIB_REPO}`;
-    const appRoot   = app.getAppPath();
-    const destRoot  = path.join(appRoot, 'public', folder, assetName);
+    const destRoot  = assetDir(folder, assetName);
 
     const authHeader = getBestAuthHeader();
 
     // List all files in the asset folder
     const files = await ghRequest({
       hostname: 'api.github.com',
-      path: `${apiBase}/contents/${folder}/${assetName}`,
+      path: encodeURI(`${apiBase}/contents/${folder}/${assetName}`),
       headers: authHeader,
     });
 
@@ -881,23 +886,10 @@ ipcMain.handle('contrib-download-asset', async (event, { folder, assetName, subI
       }
     }
 
-    // Download each file via download_url
-    const https = require('https');
-    function downloadFile(url, destPath) {
-      return new Promise((resolve, reject) => {
-        const file = fs.createWriteStream(destPath);
-        https.get(url, res => {
-          if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
-          res.pipe(file);
-          file.on('finish', () => { file.close(); resolve(); });
-        }).on('error', reject);
-      });
-    }
-
     for (const f of filesToDownload) {
-      const dest = path.join(destRoot, f.name);
+      const dest = path.join(destRoot, path.basename(f.name));
       log.info(`[contrib] Downloading ${f.name} → ${dest}`);
-      await downloadFile(f.download_url, dest);
+      fs.writeFileSync(dest, await fetchFromGitHub(f.download_url));
     }
 
     log.info(`[contrib] Downloaded ${filesToDownload.length} files to ${destRoot}`);
@@ -913,8 +905,7 @@ ipcMain.handle('contrib-download-asset', async (event, { folder, assetName, subI
 // individually so the Skybox Generator tab can load the fields directly.
 ipcMain.handle('contrib-parse-scmskybox', async (event, { folder, assetName }) => {
   try {
-    const appRoot   = app.getAppPath();
-    const skyboxDir = path.join(appRoot, 'public', folder, assetName);
+    const skyboxDir = assetDir(folder, assetName);
     const scmFile   = fs.readdirSync(skyboxDir).find(f => f.endsWith('.scmskybox'));
     if (!scmFile) return { success: false, error: 'No .scmskybox file found locally' };
 
