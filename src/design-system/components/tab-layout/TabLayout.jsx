@@ -182,7 +182,9 @@ const LayoutX = ({
     <div className={`workspace-main-inner ${widthClass}`}>
       <div className="workspace-column" ref={columnRef}>
         <SectionHeader section={section} renderEyebrow={renderEyebrow} />
-        <div className="section-content">{children}</div>
+        {/* keyed by section: one scroll box per section, so a section opens
+            at its top instead of at the scroll the last one was left at */}
+        <div className="section-content" key={section?.id}>{children}</div>
       </div>
       <AsidePanel
         caption={asideCaption}
@@ -207,7 +209,7 @@ const LayoutY = ({
   <div className="workspace-main-inner layout-y workspace-main-inner--fixed">
     <div className="workspace-column" ref={columnRef}>
       <SectionHeader section={section} renderEyebrow={renderEyebrow} />
-      <div className="section-content">{children}</div>
+      <div className="section-content" key={section?.id}>{children}</div>
     </div>
     <StandbyField ghostLabel={ghostLabel} readout={readout} />
   </div>

@@ -4,19 +4,33 @@
  * Run summary + the primary apply action (unpack → write → pack).
  */
 export default function TerrainTypeExport({
-  assignedCount, cellCount, threshold,
+  assignedCount, cellCount, written = [], typeById = {}, grid,
   applying, applyMsg, onApply, ready,
 }) {
+  const rgb = (c) => (Array.isArray(c) ? `rgb(${c[0]}, ${c[1]}, ${c[2]})` : 'transparent');
   return (
     <div className="ctrl-col">
+      {/* What Apply writes into terrainType.raw: each type's share of the
+          grid, the thresholds already applied. The layer count, the grid and
+          the threshold were here before; the Layers step shows them already. */}
       <div className="ctrl-block">
-        <div className="ctrl-subtitle">Summary</div>
+        <div className="ctrl-subtitle">Written</div>
         <div className="ctrl-content">
-          <div className="tt-meta">
-            <span>Assigned layers <b>{assignedCount}</b></span>
-            <span>Grid cells <b>{cellCount ? cellCount.toLocaleString() : '—'}</b></span>
-            <span>Threshold <b>{Math.round(threshold * 100)}%</b></span>
-          </div>
+          {written.length ? (
+            <ul className="tt-written">
+              {written.map((w) => (
+                <li key={w.id} className="tt-written-row">
+                  <span className="tt-swatch" style={{ background: rgb(typeById[w.id]?.color) }} />
+                  <span className="tt-written-name">{typeById[w.id]?.name || `Type ${w.id}`}</span>
+                  <span className="tt-written-desc">{w.id === 1 ? 'unassigned or below the threshold' : (typeById[w.id]?.description || '')}</span>
+                  <span className="tt-cov">{(100 * w.share).toFixed(1)} %</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="tt-written-empty">Read the map in Configuration first.</div>
+          )}
+          {grid && <div className="tt-model">{grid} cells · {cellCount.toLocaleString()} in all · {assignedCount} layer{assignedCount === 1 ? '' : 's'} assigned</div>}
         </div>
       </div>
 

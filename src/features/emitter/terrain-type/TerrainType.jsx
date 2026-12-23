@@ -354,7 +354,8 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       <TerrainTypeExport
         assignedCount={assignedCount}
         cellCount={dominance?.total || 0}
-        threshold={threshold}
+        written={written} typeById={typeById}
+        grid={dominance ? `${dominance.w} × ${dominance.h}` : null}
         applying={applying} applyMsg={applyMsg}
         onApply={apply}
         ready={!!dominance && assignedCount > 0}

@@ -174,3 +174,34 @@
   justify-content: flex-end;
   margin-bottom: var(--space-sm);
 }
+
+/* Output: what Apply writes, one row per terrain type. */
+.tt-written {
+  list-style: none;
+  margin: 0 0 var(--space-sm);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+.tt-written-row {
+  display: grid;
+  grid-template-columns: var(--size-icon-sm) minmax(0, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.tt-written-name {
+  font-size: var(--text-sm);
+  color: var(--ink-85);
+}
+.tt-written-desc {
+  font-size: var(--text-2xs);
+  color: var(--ink-38);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-written-empty {
+  font-size: var(--text-xs);
+  color: var(--ink-45);
+}
