@@ -17,6 +17,32 @@ import { electronAPI } from '../../../ipc';
 const SPEEDS = [0, 0.25, 0.5, 1, 2, 4];
 const DEPTHS = [0.05, 0.15, 0.3, 0.5, 0.75, 1];
 
+/**
+ * Depth and Time, for the preview's own header row: the 3D view's controls
+ * sit at the right of the Composite / Layer / 3D chips, not in a bar of
+ * their own under them.
+ */
+export function Water3DControls({ depth, setDepth, speed, setSpeed }) {
+  return (
+    <>
+      <label className="wn-preview-label">Depth</label>
+      <Dropdown
+        options={DEPTHS.map(d => ({ value: d, label: d.toFixed(2) }))}
+        value={depth}
+        onChange={setDepth}
+        ariaLabel="Water depth under the camera"
+      />
+      <label className="wn-preview-label">Time</label>
+      <Dropdown
+        options={SPEEDS.map(s => ({ value: s, label: s === 0 ? 'paused' : `${s}×` }))}
+        value={speed}
+        onChange={setSpeed}
+        ariaLabel="Animation speed"
+      />
+    </>
+  );
+}
+
 const STATE_TEXT = {
   match: 'matches FAF',
   compatible: 'matches FAF',
@@ -24,13 +50,11 @@ const STATE_TEXT = {
   missing: 'not found in the game files',
 };
 
-export default function Water3D({ layers, editorRows, writeSlots, threshold, mapFolder, mapName }) {
+export default function Water3D({ layers, editorRows, writeSlots, threshold, mapFolder, mapName, speed = 1, depth = 0.3 }) {
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
   const [failed, setFailed] = useState(false);
   const [env, setEnv] = useState(null);
-  const [speed, setSpeed] = useState(1);
-  const [depth, setDepth] = useState(0.3);
 
   useEffect(() => {
     const scene = createWaterScene(mountRef.current);
@@ -86,23 +110,6 @@ export default function Water3D({ layers, editorRows, writeSlots, threshold, map
 
   return (
     <>
-      <div className="wn-preview-bar">
-        <label className="wn-preview-label">Depth</label>
-        <Dropdown
-          options={DEPTHS.map(d => ({ value: d, label: d.toFixed(2) }))}
-          value={depth}
-          onChange={setDepth}
-          ariaLabel="Water depth under the camera"
-        />
-        <label className="wn-preview-label">Time</label>
-        <Dropdown
-          options={SPEEDS.map(s => ({ value: s, label: s === 0 ? 'paused' : `${s}×` }))}
-          value={speed}
-          onChange={setSpeed}
-          ariaLabel="Animation speed"
-        />
-      </div>
-
       <div className="wn-preview-stage wn-water3d" ref={mountRef}>
         {failed && <div className="wn-preview-empty">No WebGL here — the 3D water needs it.</div>}
       </div>

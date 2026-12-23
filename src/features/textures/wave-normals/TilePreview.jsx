@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { renderComposite, renderLayer } from './renderPreview.js';
-import Water3D from './Water3D.jsx';
+import Water3D, { Water3DControls } from './Water3D.jsx';
 
 const VIEW_TABS = [
   { id: 'composite', label: 'Composite' },
@@ -25,6 +25,8 @@ export default function TilePreview({ layers, threshold, busy, progress, water3d
   const [patch, setPatch] = useState(250);
   const [slot, setSlot]   = useState(0);
   const [foamOn, setFoamOn] = useState(true);
+  const [speed, setSpeed] = useState(1);
+  const [depth, setDepth] = useState(0.3);
   const [renderMs, setRenderMs] = useState(null);
 
   useEffect(() => {
@@ -60,7 +62,9 @@ export default function TilePreview({ layers, threshold, busy, progress, water3d
 
         <span className="wn-preview-spacer" />
 
-        {view === 'water3d' ? null : view === 'composite' ? (
+        {view === 'water3d' ? (
+          <Water3DControls depth={depth} setDepth={setDepth} speed={speed} setSpeed={setSpeed} />
+        ) : view === 'composite' ? (
           <>
             <label className="wn-preview-label">View</label>
             <Dropdown
@@ -89,7 +93,7 @@ export default function TilePreview({ layers, threshold, busy, progress, water3d
       </div>
 
       {view === 'water3d' ? (
-        <Water3D layers={layers} threshold={threshold} {...water3d} />
+        <Water3D layers={layers} threshold={threshold} speed={speed} depth={depth} {...water3d} />
       ) : (<>
       <div className="wn-preview-stage">
         {layers?.length
