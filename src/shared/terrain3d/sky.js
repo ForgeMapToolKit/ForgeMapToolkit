@@ -232,11 +232,13 @@ export function createSky(sky) {
 
   let decals = 0;
   let glowScene = null;
+  let decalGeo = null;
   if (sky.albedoImage && sky.planets?.length) {
     const tex = clampTexture(sky.albedoImage, THREE.ClampToEdgeWrapping);
     owned.push(tex);
     const geo = decalGeometry(sky.planets);
     owned.push(geo);
+    decalGeo = geo;
     const mat = new THREE.ShaderMaterial({
       vertexShader: DECAL_VERTEX, fragmentShader: DECAL_FRAGMENT, side, transparent: true, depthTest: false, depthWrite: false,
       uniforms: { decalAlbedoSampler: { value: tex }, viewRight: { value: new THREE.Vector3() }, viewUp: { value: new THREE.Vector3() } },
@@ -317,6 +319,34 @@ export function createSky(sky) {
       renderer.clear();
       aim(camera, scene, tick);
       renderer.render(scene, cam);
+    },
+    /** The planet whose centre is nearest (ndcX, ndcY), within `reach` (NDC),
+     *  among the first `count`; -1 for none. Valid after a render. */
+    planetAt(ndcX, ndcY, count, reach = 0.08) {
+      if (!decalGeo) return -1;
+      const c = decalGeo.getAttribute('center');
+      const p = new THREE.Vector3();
+      let best = -1, bestD = reach;
+      for (let i = 0; i < Math.min(count, decals); i++) {
+        p.set(c.getX(i * 4), c.getY(i * 4), c.getZ(i * 4)).project(cam);
+        if (p.z > 1 || p.z < -1) continue;
+        const d = Math.hypot(p.x - ndcX, (p.y - ndcY) / cam.aspect);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    },
+    /** Moves planet i onto the view ray through (ndcX, ndcY), at its distance
+     *  from the sky's centre. Returns its new position in .scmap order (x, y, z). */
+    movePlanet(i, ndcX, ndcY) {
+      if (!decalGeo || i < 0 || i >= decals) return null;
+      const c = decalGeo.getAttribute('center');
+      const old = new THREE.Vector3(c.getX(i * 4), c.getY(i * 4), c.getZ(i * 4));
+      const dist = old.distanceTo(at);
+      const dir = new THREE.Vector3(ndcX, ndcY, 0.5).unproject(cam).sub(at).normalize();
+      const p = at.clone().addScaledVector(dir, dist);
+      for (let k = 0; k < 4; k++) c.setXYZ(i * 4 + k, p.x, p.y, p.z);
+      c.needsUpdate = true;
+      return [p.x, p.y, -p.z];
     },
     /** The decals' glow alpha into the current target (cleared to 0), as render() aims. */
     renderGlow(renderer, camera) {

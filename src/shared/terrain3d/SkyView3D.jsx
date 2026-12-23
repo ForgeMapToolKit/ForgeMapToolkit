@@ -79,7 +79,12 @@ export default function SkyView3D(props) {
     : view;
 }
 
-function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, onToggleExpand = null, controls }) {
+function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, onToggleExpand = null, controls, onPlanetMove = null, planetCount = 0 }) {
+  // dragging a planet: the tab's own planets (the first planetCount) move
+  const planetMoveRef = useRef(onPlanetMove);
+  planetMoveRef.current = onPlanetMove;
+  const planetCountRef = useRef(planetCount);
+  planetCountRef.current = planetCount;
   const albedoImage = useSkyTexture(sky?.albedo, mapName);
   const cirrusImage = useSkyTexture(sky?.cirrusTexture, mapName);
   const glowImage = useSkyTexture(sky?.decalGlowMultiplier > 0 ? sky?.glow : null, mapName);
@@ -106,7 +111,7 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
     <div className={`sky3d${expanded ? ' sky3d--expanded' : ''}`} data-sky-mode={withTerrain ? 'terrain' : 'sky'}>
       {withTerrain
         ? <TerrainSky key={mapFolder} sky={full} mapFolder={mapFolder} mapName={mapName} speed={speed} turn={turning ? TERRAIN_TURN : 0} onInfo={setInfo} />
-        : <BareSky sky={full} speed={speed} turn={turning ? SKY_TURN : 0} onInfo={setInfo} />}
+        : <BareSky sky={full} speed={speed} turn={turning ? SKY_TURN : 0} onInfo={setInfo} planetMoveRef={planetMoveRef} planetCountRef={planetCountRef} />}
       <div className="sky3d-bar">
         <span className="sky3d-info" role={info?.error ? 'alert' : undefined}>{text}</span>
       </div>
@@ -156,7 +161,7 @@ function TerrainSky({ sky, mapFolder, mapName, speed, turn, onInfo }) {
 }
 
 /** The sky alone, seen from the middle of the map. */
-function BareSky({ sky, speed, turn, onInfo }) {
+function BareSky({ sky, speed, turn, onInfo, planetMoveRef, planetCountRef }) {
   const mountRef = useRef(null);
   const ctx = useRef(null);
 
@@ -227,15 +232,37 @@ function BareSky({ sky, speed, turn, onInfo }) {
 
     // look around: drag turns the view, the wheel narrows or widens it
     let drag = null;
-    const down = (e) => { drag = { x: e.clientX, y: e.clientY, yaw: c.yaw, pitch: c.pitch }; mount.setPointerCapture(e.pointerId); };
+    let planetDrag = null;
+    const ndcOf = (e) => {
+      const b = mount.getBoundingClientRect();
+      return [((e.clientX - b.left) / b.width) * 2 - 1, -(((e.clientY - b.top) / b.height) * 2 - 1)];
+    };
+    const down = (e) => {
+      if (planetMoveRef.current && c.sky?.planetAt && e.button === 0) {
+        const [nx, ny] = ndcOf(e);
+        const i = c.sky.planetAt(nx, ny, planetCountRef.current);
+        if (i >= 0) { planetDrag = { i, pos: null }; mount.setPointerCapture(e.pointerId); return; }
+      }
+      drag = { x: e.clientX, y: e.clientY, yaw: c.yaw, pitch: c.pitch }; mount.setPointerCapture(e.pointerId);
+    };
     const move = (e) => {
+      if (planetDrag) {
+        const [nx, ny] = ndcOf(e);
+        planetDrag.pos = c.sky.movePlanet(planetDrag.i, nx, ny) || planetDrag.pos;
+        c.kick();
+        return;
+      }
       if (!drag) return;
       const k = (camera.fov * Math.PI / 180) / Math.max(1, mount.clientHeight);
       c.yaw = drag.yaw + (e.clientX - drag.x) * k;
       c.pitch = Math.max(-0.6, Math.min(Math.PI / 2 - 0.01, drag.pitch + (e.clientY - drag.y) * k));
       c.kick();
     };
-    const up = () => { drag = null; };
+    const up = () => {
+      drag = null;
+      if (planetDrag?.pos) planetMoveRef.current?.(planetDrag.i, planetDrag.pos);
+      planetDrag = null;
+    };
     const wheel = (e) => {
       e.preventDefault();
       camera.fov = Math.max(20, Math.min(110, camera.fov * Math.exp(e.deltaY * 0.001)));
@@ -287,5 +314,5 @@ function BareSky({ sky, speed, turn, onInfo }) {
     c.kick();
   }, [sky, onInfo]);
 
-  return <div className="sky3d-mount" ref={mountRef} />;
+  return <div className="sky3d-mount" ref={mountRef} title="Drag a planet to move it; drag the sky to look around" />;
 }

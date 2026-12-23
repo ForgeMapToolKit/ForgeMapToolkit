@@ -676,6 +676,9 @@ const configProps = {
         mapFolder={skyMapFolder}
         expanded={skyExpanded}
         onToggleExpand={() => setSkyExpanded(v => !v)}
+        planetCount={planets.length}
+        onPlanetMove={(i, [x, y, z]) => setPlanets(ps => ps.map((p, k) => (k === i
+          ? { ...p, x: x.toFixed(1), y: y.toFixed(1), z: z.toFixed(1) } : p)))}
       />
     </div>
   );
