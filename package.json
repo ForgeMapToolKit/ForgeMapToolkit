@@ -46,7 +46,8 @@
       "dist/**/*",
       "electron/**/*",
       "public/**/*",
-      "data/**/*"
+      "data/**/*",
+      "src/shared/map-logic/**/*"
     ],
     "win": {
       "signtoolOptions": {

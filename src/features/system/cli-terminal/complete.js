@@ -18,6 +18,7 @@ export const COMMANDS = {
     flags: ['--no-new-version', '--no-props', '--no-decals', '--no-markers', '--no-areas', '--no-textures', '--no-skybox', '--no-fog'],
   },
   preview: { second: ['512', '1024', '2048', '4096'], flags: ['--no-props', '--no-decals'] },
+  symmetry: { second: null, flags: ['--mode', '--tolerance'] },
 };
 const SLASH = ['/help', '/clear', '/session-list', '/exit'];
 

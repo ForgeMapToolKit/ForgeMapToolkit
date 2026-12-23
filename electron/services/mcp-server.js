@@ -222,7 +222,7 @@ const TOOLS = [
   {
     name: 'run_cli',
     write: true,
-    description: 'Run one command of the toolkit\'s fmt CLI and return what it printed: "unpack <map> [--out dir]", "repack <map> [--out file]", "resize <map> <size> [--no-new-version --no-props]", "preview <map> <resolution> [--no-props --no-decals]". "help" lists the options.',
+    description: 'Run one command of the toolkit\'s fmt CLI and return what it printed: "unpack <map> [--out dir]", "repack <map> [--out file]", "resize <map> <size> [--no-new-version --no-props]", "preview <map> <resolution> [--no-props --no-decals]", "symmetry <map> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]" (read-only: scores every mirror mode on heightmap, terrain types and props). "help" lists the options.',
     inputSchema: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] },
     run: async ({ command }) => runCli(String(command || '')),
   },

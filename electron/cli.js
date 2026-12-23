@@ -11,6 +11,7 @@
  *   repack  <map-name> [--out <output.scmap>]
  *   resize  <map-name> <target-size> [options]
  *   preview <map-name> <resolution> [options]
+ *   symmetry <map-name> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]
  *
  * Examples:
  *   fmt unpack blackstar.v0004
@@ -452,6 +453,56 @@ function buildDdsHeader(width, height) {
   return buf;
 }
 
+// ── SYMMETRY ──────────────────────────────────────────────────────────────────
+// The Symmetry Checker's own logic (src/shared/map-logic/symmetryLogic.js,
+// packaged for this), on the heightmap, terrain types and props: the same
+// numbers the tab shows, read-only.
+async function cmdSymmetry(pos, flags) {
+  const [mapName] = pos;
+  if (!mapName) throw new Error('Usage: symmetry <map-name> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]');
+  const { scmapPath } = resolveMap(mapName);
+  const { pathToFileURL } = require('url');
+  const L = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'shared', 'map-logic', 'symmetryLogic.js')).href);
+  const data = scmapUtils.readDatastream(fs.readFileSync(scmapPath));
+  const [w, h] = data.size;
+  const scale = data.heightmapScale || 1 / 128;
+  const tolUnits = flags.tolerance !== undefined ? Number(flags.tolerance) : 0.25;
+  if (!Number.isFinite(tolUnits) || tolUnits < 0) throw new Error('--tolerance is a height in game units, 0 or more.');
+  const heights = data.heightmap ? L.heightmapView(data.heightmap.data) : null;
+  const terrain = data.terrainType ? new Uint8Array(data.terrainType.data) : null;
+  const box = L.mirrorBox({ size: w, sizeZ: h });
+  const props = (data.props || []).filter(p => p.position);
+
+  const measure = (mode) => {
+    const hr = heights ? L.compareGrid({ values: heights, n: w + 1, nz: h + 1, mode, tolerance: Math.round(tolUnits / scale) }) : null;
+    const tr = terrain ? L.compareGrid({ values: terrain, n: w, nz: h, mode }) : null;
+    const pr = props.length ? L.pairEntities({ items: props, mode, box, tolerance: 0.5, keyOf: it => (it.path || '').toLowerCase() }) : null;
+    return { mode, hr, tr, pr, score: L.scoreSymmetryMode({ heightRatio: hr?.ratio, terrainRatio: tr?.ratio, propRatio: pr?.ratio }) };
+  };
+  const modes = L.SYMMETRY_MODES.map(m => m.id).filter(id => L.symmetryModeFits(id, w, h));
+  const wanted = flags.mode && flags.mode !== 'auto' ? flags.mode : null;
+  if (wanted && !L.SYMMETRY_MODES.some(m => m.id === wanted)) throw new Error(`--mode is auto or one of ${L.SYMMETRY_MODES.map(m => m.id).join(', ')}.`);
+  if (wanted && !modes.includes(wanted)) throw new Error(`${wanted}: ${L.SYMMETRY_UNFIT_NOTE}.`);
+  const ranked = (wanted ? [wanted] : modes).map(measure).sort((a, b) => b.score - a.score);
+  const pct = (r) => (r ? `${(r.ratio * 100).toFixed(3)} %` : '—');
+  const verdict = (r) => (r ? L.SYMMETRY_VERDICT_LABEL[L.symmetryVerdict(r.compared != null ? r : { compared: r.total, mismatched: r.unpaired.length })] : 'Not checked');
+
+  print(`${path.basename(path.dirname(scmapPath))}  ${w} × ${h}  ·  height tolerance ${tolUnits} units  ·  ${props.length} props`);
+  if (!wanted) {
+    print('');
+    print('mode         score   height off   terrain off   props unpaired');
+    for (const r of ranked) {
+      print(`${r.mode.padEnd(12)} ${r.score.toFixed(3)}   ${pct(r.hr).padStart(10)}   ${pct(r.tr).padStart(11)}   ${pct(r.pr).padStart(14)}`);
+    }
+  }
+  const best = ranked[0];
+  print('');
+  ok(`${wanted ? 'Checked as' : 'Best fit'}: ${best.mode}`);
+  print(`  heightmap   ${verdict(best.hr)}${best.hr ? ` — ${best.hr.mismatched} of ${best.hr.compared} samples off, worst ${(best.hr.maxDelta * scale).toFixed(3)} units` : ''}`);
+  print(`  terrain     ${verdict(best.tr)}${best.tr ? ` — ${best.tr.mismatched} of ${best.tr.compared} cells differ` : ''}`);
+  print(`  props       ${verdict(best.pr)}${best.pr ? ` — ${best.pr.unpaired.length} of ${best.pr.total} without a mirror partner` : ''}`);
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // HELP
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -492,6 +543,14 @@ ${h('COMMANDS')}
         --no-props          Render without props
         --no-decals         Render without decals
 
+  ${f('symmetry')} <map-name> [options]
+      Check a map's symmetry, read-only: heightmap, terrain types and props,
+      the way the Symmetry Checker tab does.
+      ${d('Options:')}
+        --mode <mode>       auto (default: score every mode), vertical, horizontal,
+                            point, diag-main, diag-anti, quad
+        --tolerance <u>     Height still counted as equal, in game units (0.25)
+
 ${h('REPL COMMANDS')}
 
   ${f('/help')}              Show this help
@@ -519,6 +578,7 @@ async function dispatch(cmd, pos, flags) {
     case 'repack':  await cmdRepack(pos, flags);  break;
     case 'resize':  await cmdResize(pos, flags);  break;
     case 'preview': await cmdPreview(pos, flags); break;
+    case 'symmetry': await cmdSymmetry(pos, flags); break;
     default: throw new Error(`Unknown command: "${cmd}"  —  type /help for valid commands`);
   }
 }
