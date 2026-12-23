@@ -45,7 +45,11 @@ float hash(vec2 p) {
 float pnoise(vec2 p, vec2 period, float seed) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  vec2 i0 = mod(i, period), i1 = mod(i + 1.0, period);
+  // Wrap the lattice index. A plain mod(5.0, 5.0) can come out as 4.99999 on
+  // a GPU (division by a reciprocal), which hashes the last column apart from
+  // the first and leaves a seam at the right edge; wrapping the cell centre
+  // (i + 0.5) and flooring it is exact for whole numbers.
+  vec2 i0 = floor(mod(i + 0.5, period)), i1 = floor(mod(i + 1.5, period));
   float a = hash(i0 + seed), b = hash(vec2(i1.x, i0.y) + seed);
   float c = hash(vec2(i0.x, i1.y) + seed), d = hash(i1 + seed);
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
