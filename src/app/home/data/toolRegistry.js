@@ -11,9 +11,9 @@
  *  2. Add one entry to TOOLS below — home screen and navbar pick it up automatically
  *  3. Register its component + route in tabRoutes.jsx
  *
- * The `category` field is not just navigation metadata: `src/components/tabs/`
- * mirrors it on disk, one folder per category navLabel (Emitter, Scenery, Skybox,
- * Textures, MapTools, System, Community). Changing a tool's category means moving
+ * The `category` field is not just navigation metadata: `src/features/`
+ * mirrors it on disk, one folder per category (emitter, scenery, skybox,
+ * textures, map-file, transform, checks, system, community). Changing a tool's category means moving
  * its folder too, or the two drift apart again.
  *
  * Field reference:
@@ -21,7 +21,8 @@
  *  - colorVar:              bare custom-property name used by the mega navbar
  *  - description:           short copy (home screen)
  *  - navDescription:        long copy (mega navbar description panel)
- *  - index:                 two-digit designation for the future TRACE rail
+ *  - index:                 two-digit designation, numbered below in display order
+ *                           (category order, then the order of TOOLS); never written by hand
  *  - status:                'active' | 'coming-soon'
  */
 
@@ -39,7 +40,9 @@ export const CATEGORIES = [
   { key: 'generator', homeLabel: 'Scenery',        navLabel: 'Scenery',   navDefaultDesc: 'Generate and distribute props, trees and rock formations procedurally using masks and erosion maps.' },
   { key: 'skybox',    homeLabel: 'Skybox',        navLabel: 'Skybox',    navDefaultDesc: 'Design realistic star distributions and full skyboxes for immersive map atmospheres.' },
   { key: 'textures',  homeLabel: 'Textures',      navLabel: 'Textures',  navDefaultDesc: 'Author the texture assets a map loads — compose them from a node graph, or simulate them physically.' },
-  { key: 'maptools',  homeLabel: 'Map Tools',     navLabel: 'Map Tools', navDefaultDesc: 'Work on a map as a whole — unpack and repack it, resize it, adapt it to another format, or render its preview.' },
+  { key: 'mapfile',   homeLabel: 'Map File',      navLabel: 'Map File',  navDefaultDesc: 'The map package itself — unpack and repack its .scmap, set up its adaptive options, render its lobby preview.' },
+  { key: 'transform', homeLabel: 'Transform',     navLabel: 'Transform', navDefaultDesc: 'Turn a map into another map — resize it, rotate it, convert it to another format version, restyle it with a biome.' },
+  { key: 'checks',    homeLabel: 'Checks',        navLabel: 'Checks',    navDefaultDesc: 'Read a map and report what is off — how symmetric it is, which props float or sink.' },
   { key: 'system',    homeLabel: 'System',        navLabel: 'System',    navDefaultDesc: 'The suite itself rather than any one map — generation history, the raw editor CLI, and your settings.' },
   { key: 'community', homeLabel: 'Community' },
 ];
@@ -49,7 +52,6 @@ export const TOOLS = [
     id: 'emitter',
     label: 'Emitter',
     category: 'emitter',
-    index: '01',
     color: 'var(--emitter-color)',
     glow: 'var(--emitter-glow)',
     glowStrong: 'var(--emitter-glow-strong)',
@@ -62,7 +64,6 @@ export const TOOLS = [
     id: 'wreckages',
     label: 'Wreckages',
     category: 'emitter',
-    index: '02',
     color: 'var(--wreckages-color)',
     glow: 'var(--wreckages-glow)',
     glowStrong: 'var(--wreckages-glow-strong)',
@@ -75,7 +76,6 @@ export const TOOLS = [
     id: 'props',
     label: 'Props',
     category: 'emitter',
-    index: '03',
     color: 'var(--props-color)',
     glow: 'var(--props-glow)',
     glowStrong: 'var(--props-glow-strong)',
@@ -88,7 +88,6 @@ export const TOOLS = [
     id: 'customprops',
     label: 'Custom Props',
     category: 'generator',
-    index: '04',
     color: 'var(--customprops-color)',
     glow: 'var(--customprops-glow)',
     glowStrong: 'var(--customprops-glow-strong)',
@@ -101,7 +100,6 @@ export const TOOLS = [
     id: 'treemap',
     label: 'TreeMap',
     category: 'generator',
-    index: '05',
     color: 'var(--treemap-color)',
     glow: 'var(--treemap-glow)',
     glowStrong: 'var(--treemap-glow-strong)',
@@ -114,7 +112,6 @@ export const TOOLS = [
     id: 'rockerosion',
     label: 'Rock Erosion',
     category: 'generator',
-    index: '06',
     color: 'var(--rockerosion-color)',
     glow: 'var(--rockerosion-glow)',
     glowStrong: 'var(--rockerosion-glow-strong)',
@@ -127,7 +124,6 @@ export const TOOLS = [
     id: 'wavenormals',
     label: 'Wave Normals',
     category: 'textures',
-    index: '07',
     color: 'var(--wavenormals-color)',
     glow: 'var(--wavenormals-glow)',
     glowStrong: 'var(--wavenormals-glow-strong)',
@@ -140,7 +136,6 @@ export const TOOLS = [
     id: 'terraintype',
     label: 'Terrain Type',
     category: 'emitter',
-    index: '19',
     color: 'var(--terraintype-color)',
     glow: 'var(--terraintype-glow)',
     glowStrong: 'var(--terraintype-glow-strong)',
@@ -153,7 +148,6 @@ export const TOOLS = [
     id: 'stars',
     label: 'Stars',
     category: 'skybox',
-    index: '08',
     color: 'var(--stars-color)',
     glow: 'var(--stars-glow)',
     glowStrong: 'var(--stars-glow-strong)',
@@ -166,7 +160,6 @@ export const TOOLS = [
     id: 'skybox-generator',
     label: 'Skybox Generator',
     category: 'skybox',
-    index: '09',
     color: 'var(--skybox-generator-color)',
     glow: 'var(--skybox-generator-glow)',
     glowStrong: 'var(--skybox-generator-glow-strong)',
@@ -182,7 +175,6 @@ export const TOOLS = [
     id: 'node-editor',
     label: 'Texture Editor',
     category: 'textures',
-    index: '20',
     color: 'var(--node-editor-color)',
     glow: 'var(--node-editor-glow)',
     glowStrong: 'var(--node-editor-glow-strong)',
@@ -195,7 +187,6 @@ export const TOOLS = [
     id: 'viewer3d',
     label: '3D Viewer',
     category: 'textures',
-    index: '21',
     color: 'var(--viewer3d-color)',
     glow: 'var(--viewer3d-glow)',
     glowStrong: 'var(--viewer3d-glow-strong)',
@@ -207,8 +198,7 @@ export const TOOLS = [
   {
     id: 'scmaptool',
     label: 'SCMAP Tool',
-    category: 'maptools',
-    index: '10',
+    category: 'mapfile',
     color: '#FFFA00',
     glow: 'rgba(255,250,0,0.35)',
     glowStrong: 'rgba(255,250,0,0.6)',
@@ -220,8 +210,7 @@ export const TOOLS = [
   {
     id: 'adaptivemaphelper',
     label: 'Adaptive Map Helper',
-    category: 'maptools',
-    index: '11',
+    category: 'mapfile',
     color: '#ff8c00',
     glow: 'rgba(255,140,0,0.35)',
     glowStrong: 'rgba(255,140,0,0.6)',
@@ -234,7 +223,6 @@ export const TOOLS = [
     id: 'history',
     label: 'History',
     category: 'system',
-    index: '12',
     color: '#FF8AFF',
     glow: 'rgba(255, 138, 255, 0.35)',
     glowStrong: 'rgba(255, 138, 255, 0.6)',
@@ -246,8 +234,7 @@ export const TOOLS = [
   {
     id: 'mapresizer',
     label: 'Map Resizer',
-    category: 'maptools',
-    index: '13',
+    category: 'transform',
     color: '#00E5CC',
     glow: 'rgba(0, 229, 204, 0.20)',
     glowStrong: 'rgba(0, 229, 204, 0.45)',
@@ -259,8 +246,7 @@ export const TOOLS = [
   {
     id: 'maprotator',
     label: 'Map Rotator',
-    category: 'maptools',
-    index: '25',
+    category: 'transform',
     color: 'var(--maprotator-color)',
     glow: 'var(--maprotator-glow)',
     glowStrong: 'var(--maprotator-glow-strong)',
@@ -272,8 +258,7 @@ export const TOOLS = [
   {
     id: 'versionconverter',
     label: 'Version Converter',
-    category: 'maptools',
-    index: '26',
+    category: 'transform',
     color: 'var(--versionconverter-color)',
     glow: 'var(--versionconverter-glow)',
     glowStrong: 'var(--versionconverter-glow-strong)',
@@ -285,8 +270,7 @@ export const TOOLS = [
   {
     id: 'biomechanger',
     label: 'Biome Changer',
-    category: 'maptools',
-    index: '22',
+    category: 'transform',
     color: 'var(--biomechanger-color)',
     glow: 'var(--biomechanger-glow)',
     glowStrong: 'var(--biomechanger-glow-strong)',
@@ -298,8 +282,7 @@ export const TOOLS = [
   {
     id: 'symmetrychecker',
     label: 'Symmetry Checker',
-    category: 'maptools',
-    index: '23',
+    category: 'checks',
     color: 'var(--symmetrychecker-color)',
     glow: 'var(--symmetrychecker-glow)',
     glowStrong: 'var(--symmetrychecker-glow-strong)',
@@ -311,8 +294,7 @@ export const TOOLS = [
   {
     id: 'floatingtrees',
     label: 'Floating Trees',
-    category: 'maptools',
-    index: '24',
+    category: 'checks',
     color: 'var(--floatingtrees-color)',
     glow: 'var(--floatingtrees-glow)',
     glowStrong: 'var(--floatingtrees-glow-strong)',
@@ -324,8 +306,7 @@ export const TOOLS = [
   {
     id: 'previewimage',
     label: 'Preview Image',
-    category: 'maptools',
-    index: '14',
+    category: 'mapfile',
     color: 'var(--previewimage-color)',
     glow: 'var(--previewimage-glow)',
     glowStrong: 'var(--previewimage-glow-strong)',
@@ -338,7 +319,6 @@ export const TOOLS = [
     id: 'cliterminal',
     label: 'CLI Terminal',
     category: 'system',
-    index: '17',
     color: 'var(--cliterminal-color)',
     glow: 'var(--cliterminal-glow)',
     glowStrong: 'var(--cliterminal-glow-strong)',
@@ -351,7 +331,6 @@ export const TOOLS = [
     id: 'contributions',
     label: 'Contributions',
     category: 'community',
-    index: '15',
     color: 'var(--contributions-color)',
     glow: 'var(--contributions-glow)',
     glowStrong: 'var(--contributions-glow-strong)',
@@ -364,7 +343,6 @@ export const TOOLS = [
     id: 'settings',
     label: 'Settings',
     category: 'system',
-    index: '16',
     color: 'var(--settings-color, #888)',
     glow: 'var(--settings-glow, rgba(136,136,136,0.15))',
     glowStrong: 'var(--settings-glow-strong, rgba(136,136,136,0.3))',
@@ -377,7 +355,6 @@ export const TOOLS = [
     id: 'guides',
     label: 'Guides',
     category: 'community',
-    index: '18',
     color: '#C86FFF',
     glow: 'rgba(200,111,255,0.25)',
     glowStrong: 'rgba(200,111,255,0.5)',
@@ -387,6 +364,11 @@ export const TOOLS = [
     status: 'coming-soon',
   },
 ];
+
+// Numbered in the order the home screen and the navbar show them: by category,
+// then as listed above. Hand-written numbers drifted as tabs were added.
+CATEGORIES.flatMap((c) => TOOLS.filter((t) => t.category === c.key))
+  .forEach((t, i) => { t.index = String(i + 1).padStart(2, '0'); });
 
 export const getTool = (id) => TOOLS.find(t => t.id === id) ?? null;
 

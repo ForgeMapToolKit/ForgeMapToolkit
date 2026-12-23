@@ -3,16 +3,14 @@
  * ToolSlat — a single station on the TRACE rail.
  *
  * Two-part construction:
- *  - the BUTTON is the socket: full rail height, fixed geometry, never
+ *  - the BUTTON is the socket: full column width, fixed geometry, never
  *    moves — so the hit target is stable under the cursor
  *  - the COLUMN is the rigid block inside it: machined face, neutral
- *    top edge, accent tick, index + label. At rest it sits recessed,
- *    its top face 34px below the rail's top hairline.
+ *    edge, accent tick on its leading edge, index + label in one line.
  *
  * On engage (hover/focus/active):
- *  - the column rises 30px as one rigid body — a control pillar
- *    unlocking upward from the machine surface. No scaling, no bounce,
- *    no neighbor displacement; the rail stays grounded
+ *  - the block slides 8px out of its bed as one rigid body. No scaling,
+ *    no bounce, no neighbor displacement; the rail stays grounded
  *  - rise is heavy and engineered (~260ms, damped stop); release is a
  *    slow hydraulic settle (~550ms)
  *  - the tick ignites electrically (~60ms), label steps to primary one

@@ -51,9 +51,9 @@ src/
     ├── scenery/       custom-props · rock-erosion · trees
     ├── skybox/        skybox-generator · stars
     ├── textures/      texture-editor · viewer3d · wave-normals
-    ├── map-tools/     adaptive-map-helper · biome-changer · floating-trees ·
-    │                  map-resizer · map-rotator · preview-image · scmap ·
-    │                  symmetry-checker · version-converter
+    ├── map-file/      scmap · adaptive-map-helper · preview-image
+    ├── transform/     map-resizer · map-rotator · version-converter · biome-changer
+    ├── checks/        symmetry-checker · floating-trees
     ├── system/        cli-terminal · history · settings
     └── community/     contributions · guides
 

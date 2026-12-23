@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import TraceLine from './TraceLine.jsx';
+import { getCategory } from '../data/toolRegistry.js';
 
 /**
  * ProjectionStage — central projection field of the TRACE home screen.
@@ -139,7 +140,7 @@ const ProjectionStage = ({ tool, commitTool, appVersion, lastMap, mapDims }) => 
           </div>
 
           <div className="hs-proj-index">
-            {displayTool.index} — {displayTool.category.toUpperCase()}
+            {displayTool.index} — {(getCategory(displayTool.category)?.navLabel || getCategory(displayTool.category)?.homeLabel || displayTool.category).toUpperCase()}
           </div>
 
           <div className="hs-proj-designation">

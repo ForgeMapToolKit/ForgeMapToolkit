@@ -2,10 +2,11 @@ import ToolSlat from './ToolSlat.jsx';
 import { CATEGORIES, getToolsByCategory } from '../data/toolRegistry.js';
 
 /**
- * ToolRail — fixed-geometry bottom selector of the TRACE system.
+ * ToolRail — bottom selector of the TRACE system.
  *
- * Full 184px height. Category label floats top-left as a ghost caption.
- * Slats fill the full rail height — hover lifts the whole column.
+ * One column per category, its tools stacked as stations under a ghost
+ * caption; the grid wraps when the window is too narrow for every column.
+ * Hover slides the station out of its bed.
  *
  * Props:
  *  - activeToolId:    currently focused/hovered tool id (null = none)

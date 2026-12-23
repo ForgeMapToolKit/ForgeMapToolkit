@@ -82,7 +82,7 @@ export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, onRecor
     const v = dataLua.match(/\bversion\s*=\s*(\d+)/)?.[1];
     throw new Error(
       `${finalName} is a version ${v ?? '<60'} map and has no skybox yet, so there is nowhere to put stars. ` +
-      'Convert it to v60 in Map Tools → Version Converter (that adds the standard FAF skybox), ' +
+      'Convert it to v60 in Transform → Version Converter (that adds the standard FAF skybox), ' +
       'or write a skybox with Skybox Generator, then generate the stars again.');
   }
 

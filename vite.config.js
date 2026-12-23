@@ -22,7 +22,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main:        path.resolve(__dirname, 'index.html'),
-        'scmap-popout': path.resolve(__dirname, 'src/features/map-tools/scmap/pop-out/scmapPopout.html'),
+        'scmap-popout': path.resolve(__dirname, 'src/features/map-file/scmap/pop-out/scmapPopout.html'),
       },
       output: {
         manualChunks(id) {
