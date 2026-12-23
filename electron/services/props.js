@@ -71,24 +71,55 @@ function decodeDXT3Block(src, offset, rgba, bx, by, w) {
 }
 function decodeDXT5Block(src, offset, rgba, bx, by, w) {
   const a0=src[offset], a1=src[offset+1];
-  const ab=Buffer.from([src[offset+2],src[offset+3],src[offset+4],src[offset+5],src[offset+6],src[offset+7]]);
   const at=[a0,a1,0,0,0,0,0,0];
   if (a0>a1){for(let i=2;i<8;i++)at[i]=((8-i)*a0+(i-1)*a1)/7|0;}
   else{for(let i=2;i<6;i++)at[i]=((6-i)*a0+(i-1)*a1)/5|0;at[6]=0;at[7]=255;}
   decodeDXT1Block(src, offset+8, rgba, bx, by, w);
-  let bits=0n;
-  for(let i=5;i>=0;i--) bits=(bits<<8n)|BigInt(ab[i]);
+  // 16 three-bit indices: pixels 0-7 in the first three bytes, 8-15 in the next three.
+  const lo = src[offset+2] | (src[offset+3]<<8) | (src[offset+4]<<16);
+  const hi = src[offset+5] | (src[offset+6]<<8) | (src[offset+7]<<16);
   for(let py=0;py<4;py++) for(let px=0;px<4;px++){
     const x=bx+px, y=by+py; if(x>=w) continue;
     const i=py*4+px;
-    rgba[(y*w+x)*4+3]=at[Number((bits>>(BigInt(i)*3n))&7n)];
+    rgba[(y*w+x)*4+3]=at[i<8 ? (lo>>(3*i))&7 : (hi>>(3*(i-8)))&7];
   }
 }
-async function decodeDDSToPNG(ddsBuffer) {
+// Bytes of one mip level, or 0 for a format this decoder does not read.
+function ddsLevelBytes(fourCCStr, bpp, w, h) {
+  const blocks = Math.max(1, Math.ceil(w / 4)) * Math.max(1, Math.ceil(h / 4));
+  if (fourCCStr === 'DXT1') return blocks * 8;
+  if (fourCCStr === 'DXT3' || fourCCStr === 'DXT5' || fourCCStr === 'ATI2' || fourCCStr === 'BC5S') return blocks * 16;
+  if (fourCCStr === '') return w * h * (bpp / 8);
+  return 0;
+}
+
+/**
+ * Decodes a DDS into a PNG buffer. With maxSize, the first mip level whose
+ * longer side is at most maxSize is decoded instead of the full image: a
+ * preview of a 4096 px albedo then reads its 512 px level, a 64th of the work.
+ * A file without mip levels is decoded at full size.
+ */
+async function decodeDDSToPNG(ddsBuffer, maxSize = 0) {
   if (ddsBuffer.length < 128 || ddsBuffer.toString('ascii', 0, 4) !== 'DDS ') return null;
-  const height = ddsBuffer.readUInt32LE(12);
-  const width  = ddsBuffer.readUInt32LE(16);
+  const fullH  = ddsBuffer.readUInt32LE(12);
+  const fullW  = ddsBuffer.readUInt32LE(16);
   const fourCC = ddsBuffer.readUInt32LE(84);
+  const fourCCName = fourCC === 0 ? '' : Buffer.from([
+    fourCC&0xFF, (fourCC>>8)&0xFF, (fourCC>>16)&0xFF, (fourCC>>24)&0xFF
+  ]).toString('ascii');
+  const flags  = ddsBuffer.readUInt32LE(8);
+  const mips   = (flags & 0x20000) ? Math.max(1, ddsBuffer.readUInt32LE(28)) : 1;
+  let width = fullW, height = fullH, base = 128;
+  if (maxSize > 0) {
+    const bpp = ddsBuffer.readUInt32LE(88);
+    for (let l = 0; l < mips - 1 && Math.max(width, height) > maxSize; l++) {
+      const bytes = ddsLevelBytes(fourCCName, bpp, width, height);
+      const nw = Math.max(1, width >> 1), nh = Math.max(1, height >> 1);
+      const next = ddsLevelBytes(fourCCName, bpp, nw, nh);
+      if (!bytes || base + bytes + next > ddsBuffer.length) break;
+      base += bytes; width = nw; height = nh;
+    }
+  }
   const rgba = Buffer.alloc(width * height * 4, 0);
 
   // Uncompressed BGRA/BGR/BGRA (pfFlags & 0x40 = RGB, & 0x1 = alpha)
@@ -96,7 +127,7 @@ async function decodeDDSToPNG(ddsBuffer) {
     const bpp = ddsBuffer.readUInt32LE(88); // bit count
     const bytes = bpp / 8;
     for (let i = 0; i < width * height; i++) {
-      const s = 128 + i * bytes;
+      const s = base + i * bytes;
       rgba[i*4]   = ddsBuffer[s+2] ?? 0;  // R (from B)
       rgba[i*4+1] = ddsBuffer[s+1] ?? 0;  // G
       rgba[i*4+2] = ddsBuffer[s]   ?? 0;  // B (from R)
@@ -105,46 +136,44 @@ async function decodeDDSToPNG(ddsBuffer) {
     return pngCodec.encode(rgba, width, height);
   }
 
-  const fourCCStr = Buffer.from([
-    fourCC&0xFF, (fourCC>>8)&0xFF, (fourCC>>16)&0xFF, (fourCC>>24)&0xFF
-  ]).toString('ascii');
+  const fourCCStr = fourCCName;
 
   if (fourCCStr === 'DXT1') {
     const bw=Math.ceil(width/4), bh=Math.ceil(height/4);
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT1Block(ddsBuffer, 128+(by*bw+bx)*8, rgba, bx*4, by*4, width);
+      decodeDXT1Block(ddsBuffer, base+(by*bw+bx)*8, rgba, bx*4, by*4, width);
   } else if (fourCCStr === 'DXT3') {
     const bw=Math.ceil(width/4), bh=Math.ceil(height/4);
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT3Block(ddsBuffer, 128+(by*bw+bx)*16, rgba, bx*4, by*4, width);
+      decodeDXT3Block(ddsBuffer, base+(by*bw+bx)*16, rgba, bx*4, by*4, width);
   } else if (fourCCStr === 'DXT5') {
     const bw=Math.ceil(width/4), bh=Math.ceil(height/4);
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++)
-      decodeDXT5Block(ddsBuffer, 128+(by*bw+bx)*16, rgba, bx*4, by*4, width);
+      decodeDXT5Block(ddsBuffer, base+(by*bw+bx)*16, rgba, bx*4, by*4, width);
   } else if (fourCCStr === 'ATI2' || fourCCStr === 'BC5S') {
     // ATI2/BC5: two BC4 channels (R=X, G=Y normal map) — decode as RG, B=0
     const bw=Math.ceil(width/4), bh=Math.ceil(height/4);
     for (let by=0;by<bh;by++) for (let bx=0;bx<bw;bx++) {
-      const off=128+(by*bw+bx)*16;
+      const off=base+(by*bw+bx)*16;
       // Channel R (X)
       const r0=ddsBuffer[off],r1=ddsBuffer[off+1];
-      const rb=ddsBuffer.slice(off+2,off+8);
+      const rlo=ddsBuffer[off+2]|(ddsBuffer[off+3]<<8)|(ddsBuffer[off+4]<<16);
+      const rhi=ddsBuffer[off+5]|(ddsBuffer[off+6]<<8)|(ddsBuffer[off+7]<<16);
       const rt=[r0,r1,0,0,0,0,0,0];
       if(r0>r1){for(let i=2;i<8;i++)rt[i]=((8-i)*r0+(i-1)*r1)/7|0;}
       else{for(let i=2;i<6;i++)rt[i]=((6-i)*r0+(i-1)*r1)/5|0;rt[6]=0;rt[7]=255;}
       // Channel G (Y)
       const g0=ddsBuffer[off+8],g1=ddsBuffer[off+9];
-      const gb=ddsBuffer.slice(off+10,off+16);
+      const glo=ddsBuffer[off+10]|(ddsBuffer[off+11]<<8)|(ddsBuffer[off+12]<<16);
+      const ghi=ddsBuffer[off+13]|(ddsBuffer[off+14]<<8)|(ddsBuffer[off+15]<<16);
       const gt=[g0,g1,0,0,0,0,0,0];
       if(g0>g1){for(let i=2;i<8;i++)gt[i]=((8-i)*g0+(i-1)*g1)/7|0;}
       else{for(let i=2;i<6;i++)gt[i]=((6-i)*g0+(i-1)*g1)/5|0;gt[6]=0;gt[7]=255;}
-      let rbits=0n; for(let i=5;i>=0;i--) rbits=(rbits<<8n)|BigInt(rb[i]);
-      let gbits=0n; for(let i=5;i>=0;i--) gbits=(gbits<<8n)|BigInt(gb[i]);
       for(let py=0;py<4;py++) for(let px=0;px<4;px++){
         const x=bx+px,y=by+py; if(x>=width) continue;
         const i=py*4+px, p=(y*width+x)*4;
-        rgba[p]  =rt[Number((rbits>>(BigInt(i)*3n))&7n)];
-        rgba[p+1]=gt[Number((gbits>>(BigInt(i)*3n))&7n)];
+        rgba[p]  =rt[i<8 ? (rlo>>(3*i))&7 : (rhi>>(3*(i-8)))&7];
+        rgba[p+1]=gt[i<8 ? (glo>>(3*i))&7 : (ghi>>(3*(i-8)))&7];
         rgba[p+2]=128; rgba[p+3]=255;
       }
     }
@@ -157,24 +186,61 @@ async function decodeDDSToPNG(ddsBuffer) {
 }
 
 // ── IPC: local DDS file → base64 PNG data URL (for renderer preview) ─────────
-ipcMain.handle('dds-to-dataurl', withPathGuard(
-  ({ filePath }) => [filePath],
-  async (event, { filePath }) => {
-  try {
-    log.debug(`[dds-to-dataurl] requested: ${filePath}`);
-    if (!fs.existsSync(filePath)) {
-      log.warn(`[dds-to-dataurl] file not found: ${filePath}`);
-      return { success: false, error: 'File not found: ' + filePath };
-    }
-    const ddsBuf = fs.readFileSync(filePath);
-    log.debug(`[dds-to-dataurl] read ${ddsBuf.length} bytes, header: ${ddsBuf.toString('ascii',0,4)}`);
-    const pngBuf = await decodeDDSToPNG(ddsBuf);
+// Results are kept by file identity (path, size, mtime, maxSize) up to a byte
+// budget, and a request for a file already being decoded waits for that decode:
+// a list of 14 props sharing one albedo used to decode it 14 times in a row,
+// each a full-resolution pass on the main thread.
+const _ddsFileCache = new Map();   // key -> data URL
+const _ddsInFlight  = new Map();   // key -> Promise<result>
+const DDS_FILE_BUDGET = 96 * 1024 * 1024; // characters of data URL kept
+let _ddsFileBytes = 0;
+function rememberDds(key, dataUrl) {
+  if (dataUrl.length > DDS_FILE_BUDGET / 4) return; // one huge full-size image never evicts the rest
+  _ddsFileCache.set(key, dataUrl);
+  _ddsFileBytes += dataUrl.length;
+  while (_ddsFileBytes > DDS_FILE_BUDGET && _ddsFileCache.size) {
+    const [k, v] = _ddsFileCache.entries().next().value;
+    _ddsFileCache.delete(k);
+    _ddsFileBytes -= v.length;
+  }
+}
+
+async function ddsFileToDataUrl(filePath, maxSize) {
+  if (!fs.existsSync(filePath)) {
+    log.warn(`[dds-to-dataurl] file not found: ${filePath}`);
+    return { success: false, error: 'File not found: ' + filePath };
+  }
+  const st = fs.statSync(filePath);
+  const key = `${filePath}|${st.size}|${st.mtimeMs}|${maxSize}`;
+  const hit = _ddsFileCache.get(key);
+  if (hit) {
+    _ddsFileCache.delete(key); _ddsFileCache.set(key, hit); // most recent last
+    return { success: true, dataUrl: hit };
+  }
+  const running = _ddsInFlight.get(key);
+  if (running) return running;
+  const job = (async () => {
+    const ddsBuf = await fs.promises.readFile(filePath);
+    const pngBuf = await decodeDDSToPNG(ddsBuf, maxSize);
     if (!pngBuf) {
       log.warn(`[dds-to-dataurl] decodeDDSToPNG returned null for: ${filePath}`);
       return { success: false, error: 'Unsupported DDS format' };
     }
-    log.debug(`[dds-to-dataurl] success, png size: ${pngBuf.length}`);
-    return { success: true, dataUrl: 'data:image/png;base64,' + pngBuf.toString('base64') };
+    const dataUrl = 'data:image/png;base64,' + pngBuf.toString('base64');
+    rememberDds(key, dataUrl);
+    log.debug(`[dds-to-dataurl] ${path.basename(filePath)} → ${pngBuf.length} bytes PNG${maxSize ? ` (max ${maxSize}px)` : ''}`);
+    return { success: true, dataUrl };
+  })().finally(() => _ddsInFlight.delete(key));
+  _ddsInFlight.set(key, job);
+  return job;
+}
+
+ipcMain.handle('dds-to-dataurl', withPathGuard(
+  ({ filePath }) => [filePath],
+  async (event, { filePath, maxSize }) => {
+  try {
+    const n = Math.round(Number(maxSize));
+    return await ddsFileToDataUrl(filePath, Number.isFinite(n) && n >= 16 ? Math.min(n, 8192) : 0);
   } catch (err) {
     log.error('dds-to-dataurl:', err.message);
     return { success: false, error: err.message };

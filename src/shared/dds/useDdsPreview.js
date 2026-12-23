@@ -6,14 +6,35 @@
  * cannot decode DDS, so main decodes it into a data URL. Those data URLs are
  * kept in one cache for the whole app, least recently used first out, capped
  * by Settings → Performance → DDS Preview Cache Size.
+ *
+ * Previews are small, so main is asked for a level of at most PREVIEW_PX: a
+ * 4096 px albedo then decodes its 512 px mip instead of the whole image. Rows
+ * that show the same file while it is being decoded share one request.
  */
 
 import { useEffect, useState } from 'react';
 import { electronAPI } from '../../ipc';
 
 const DEFAULT_SIZE = 200;
+const PREVIEW_PX = 512;
 let limit = DEFAULT_SIZE;
 const cache = new Map(); // previewUrl -> data URL or null (decode failed)
+const inFlight = new Map(); // previewUrl -> Promise<data URL or null>
+
+function request(previewUrl) {
+  const running = inFlight.get(previewUrl);
+  if (running) return running;
+  const filePath = previewUrl.replace(/^file:\/+/, '').replace(/\//g, '\\');
+  const job = electronAPI().invoke('dds-to-dataurl', { filePath, maxSize: PREVIEW_PX })
+    .then((result) => {
+      const src = result?.success ? result.dataUrl : null;
+      remember(previewUrl, src);
+      return src;
+    })
+    .finally(() => inFlight.delete(previewUrl));
+  inFlight.set(previewUrl, job);
+  return job;
+}
 
 /** Applies the setting; shrinks the cache at once when it got smaller. */
 export function setDdsCacheSize(n) {
@@ -51,13 +72,8 @@ export default function useDdsPreview(previewUrl) {
 
     let live = true;
     setResolvedSrc(null);
-    const filePath = previewUrl.replace(/^file:\/+/, '').replace(/\//g, '\\');
-    electronAPI().invoke('dds-to-dataurl', { filePath })
-      .then((result) => {
-        const src = result?.success ? result.dataUrl : null;
-        remember(previewUrl, src);
-        if (live) setResolvedSrc(src);
-      })
+    request(previewUrl)
+      .then((src) => { if (live) setResolvedSrc(src); })
       .catch(() => { if (live) setResolvedSrc(null); });
     return () => { live = false; };
   }, [previewUrl]);

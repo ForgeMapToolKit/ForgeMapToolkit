@@ -9,7 +9,8 @@ async function loadPreviewUrlToCanvas(previewUrl) {
   let src = previewUrl;
   if (previewUrl.toLowerCase().endsWith('.dds')) {
     const filePath = previewUrl.replace(/^file:\/+/, '').replace(/\//g, '\\');
-    const result = await electronAPI().invoke('dds-to-dataurl', { filePath });
+    // The canvas is at most MAX_PREVIEW_PX, so main decodes the mip level that size.
+    const result = await electronAPI().invoke('dds-to-dataurl', { filePath, maxSize: MAX_PREVIEW_PX });
     if (!result?.success) return null;
     src = result.dataUrl;
   }
