@@ -48,16 +48,26 @@ export const symmetryBasis = (id) => symmetryModeById(id).basis;
 // formula puts the fold on the true centre sample, which maps to itself. Both
 // cases are therefore handled by the one expression — no special-casing.
 
-const mirrorIndex = (basis, i, j, n) => {
+// Rectangular maps exist (2048 × 1024): n samples per row, nz rows. The two
+// axis mirrors and the point mirror work on any rectangle; a diagonal swaps
+// the axes, so it only exists on a square grid.
+const mirrorIndex = (basis, i, j, n, nz = n) => {
   switch (basis) {
     case 'vertical':   return [n - 1 - i, j];
-    case 'horizontal': return [i, n - 1 - j];
-    case 'point':      return [n - 1 - i, n - 1 - j];
+    case 'horizontal': return [i, nz - 1 - j];
+    case 'point':      return [n - 1 - i, nz - 1 - j];
     case 'diag-main':  return [j, i];
     case 'diag-anti':  return [n - 1 - j, n - 1 - i];
     default:           return [i, j];
   }
 };
+
+/** Whether a mode can be checked on a w × h map: the diagonals need a square. */
+export const symmetryModeFits = (id, w, h) =>
+  w === h || !symmetryBasis(id).some((b) => b.startsWith('diag'));
+
+/** What a check says when the mode cannot apply to the map's shape. */
+export const SYMMETRY_UNFIT_NOTE = 'a diagonal mirror needs a square map';
 
 // ── World-space mirroring ─────────────────────────────────────────────────────
 // Entity coordinates are in map units over [0, size]. `axis` is the extent the
@@ -89,12 +99,13 @@ export function mirrorPoint(basis, x, z, box) {
   }
 }
 
-/** The mirror extent for a map: the whole grid, or the playable rectangle. */
-export function mirrorBox({ size, playable, usePlayable }) {
+/** The mirror extent for a map: the whole grid, or the playable rectangle.
+ *  sizeZ is the map's depth when it is not square. */
+export function mirrorBox({ size, sizeZ = size, playable, usePlayable }) {
   if (usePlayable && playable) {
     return { loX: playable.x1, hiX: playable.x2, loZ: playable.y1, hiZ: playable.y2 };
   }
-  return { loX: 0, hiX: size, loZ: 0, hiZ: size };
+  return { loX: 0, hiX: size, loZ: 0, hiZ: sizeZ };
 }
 
 // ── Grid comparison ───────────────────────────────────────────────────────────
@@ -104,7 +115,8 @@ export function mirrorBox({ size, playable, usePlayable }) {
  *
  * @param {object} o
  * @param {Uint8Array|Uint16Array|Int32Array} o.values  n×n samples, row-major
- * @param {number}   o.n          samples per side
+ * @param {number}   o.n          samples per row
+ * @param {number}   [o.nz]       rows, when the grid is not square (default n)
  * @param {string}   o.mode       symmetry mode id
  * @param {number}   [o.tolerance] deviation in raw sample units still counted as equal
  * @param {number}   [o.channels]  interleaved channels per sample (masks: 4)
@@ -115,10 +127,16 @@ export function mirrorBox({ size, playable, usePlayable }) {
  *            worst:Array<{x:number,z:number,a:number,b:number,delta:number}>}}
  */
 export function compareGrid({
-  values, n, mode, tolerance = 0, channels = 1,
+  values, n, nz = n, mode, tolerance = 0, channels = 1,
   errorSize = 0, step = 1,
 }) {
   const bases = symmetryBasis(mode);
+  // A diagonal on a rectangle has no partner for most samples: nothing is
+  // compared, so the verdict is 'skip' instead of reading past the grid (which
+  // used to come out as an all-green "every sample matches").
+  if (!symmetryModeFits(mode, n, nz)) {
+    return { compared: 0, mismatched: 0, maxDelta: 0, meanDelta: 0, rms: 0, ratio: 0, error: null, errorSize: 0, worst: [], unfit: true };
+  }
   const es = errorSize > 0 ? Math.min(errorSize, n) : 0;
   const error = es ? new Float32Array(es * es) : null;
 
@@ -138,12 +156,12 @@ export function compareGrid({
 
   const at = (i, j, c) => values[(j * n + i) * channels + c];
 
-  for (let j = 0; j < n; j += step) {
+  for (let j = 0; j < nz; j += step) {
     for (let i = 0; i < n; i += step) {
       // Largest deviation over every required reflection and every channel.
       let delta = 0;
       for (const basis of bases) {
-        const [mi, mj] = mirrorIndex(basis, i, j, n);
+        const [mi, mj] = mirrorIndex(basis, i, j, n, nz);
         for (let c = 0; c < channels; c++) {
           const d = Math.abs(at(i, j, c) - at(mi, mj, c));
           if (d > delta) delta = d;
@@ -156,12 +174,12 @@ export function compareGrid({
         sum += delta;
         sumSq += delta * delta;
         if (delta > maxDelta) maxDelta = delta;
-        const [mi, mj] = mirrorIndex(bases[0], i, j, n);
+        const [mi, mj] = mirrorIndex(bases[0], i, j, n, nz);
         keepWorst({ x: i, z: j, a: at(i, j, 0), b: at(mi, mj, 0), delta });
       }
       if (error && delta > 0) {
         const ei = ((i / n) * es) | 0;
-        const ej = ((j / n) * es) | 0;
+        const ej = ((j / nz) * es) | 0;
         const p = ej * es + ei;
         if (delta > error[p]) error[p] = delta;
       }

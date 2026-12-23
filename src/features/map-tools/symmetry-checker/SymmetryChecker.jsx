@@ -22,6 +22,7 @@ import {
   SYMMETRY_MODES, symmetryModeById,
   mirrorBox, compareGrid, heightmapView, pairEntities,
   symmetryVerdict, SYMMETRY_VERDICT_LABEL, scoreSymmetryMode, buildSymmetryReport,
+  symmetryModeFits, SYMMETRY_UNFIT_NOTE,
 } from '../../../shared/map-logic';
 import { SymmetryHelp, SymmetryHelpButton } from './Help.jsx';
 import SymmetryConfiguration from './Configuration.jsx';
@@ -164,7 +165,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
   }, [mapFolderPath]);
 
   const box = useMemo(
-    () => (map ? mirrorBox({ size: map.size[0], playable: map.playable, usePlayable }) : null),
+    () => (map ? mirrorBox({ size: map.size[0], sizeZ: map.size[1], playable: map.playable, usePlayable }) : null),
     [map, usePlayable],
   );
 
@@ -179,16 +180,18 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
   // not the exact deviation, which the per-layer pass measures at full detail.
   const detected = useMemo(() => {
     if (!map || !box) return [];
-    const n = map.size[0];
+    const n = map.size[0], nz = map.size[1];
     const hStep = Math.max(1, Math.round((n + 1) / DETECT_TARGET));
     const tStep = Math.max(1, Math.round(n / DETECT_TARGET));
 
-    return SYMMETRY_MODES.map(m => {
+    // A mode the map's shape cannot have (a diagonal on a rectangle) is not a
+    // candidate at all: left in, its empty comparison would score perfect.
+    return SYMMETRY_MODES.filter(m => symmetryModeFits(m.id, n, nz)).map(m => {
       const h = map.heights
-        ? compareGrid({ values: map.heights, n: n + 1, mode: m.id, tolerance: heightSteps, step: hStep })
+        ? compareGrid({ values: map.heights, n: n + 1, nz: nz + 1, mode: m.id, tolerance: heightSteps, step: hStep })
         : null;
       const t = map.terrain
-        ? compareGrid({ values: map.terrain, n, mode: m.id, tolerance: 0, step: tStep })
+        ? compareGrid({ values: map.terrain, n, nz, mode: m.id, tolerance: 0, step: tStep })
         : null;
       const p = map.props?.length
         ? pairEntities({
@@ -212,8 +215,8 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
   // ── The findings ────────────────────────────────────────────────────────────
   const findings = useMemo(() => {
     if (!map || !box) return [];
-    const n = map.size[0];
-    const half = n >> 1;
+    const n = map.size[0], nz = map.size[1];
+    const half = n >> 1, halfZ = nz >> 1;
     const out = [];
 
     // A layer built from several grids gets one overlay field: the worst
@@ -234,7 +237,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
       ...def,
       spots: res.mismatched ? (res.worst || []).slice(0, 5).map(w => ({ x: w.x * k, z: w.z * k })) : [],
       verdict: symmetryVerdict(res),
-      headline: res.compared
+      headline: res.unfit ? SYMMETRY_UNFIT_NOTE : res.compared
         ? (res.mismatched
             ? `${res.mismatched.toLocaleString()} of ${res.compared.toLocaleString()} samples differ`
             : `all ${res.compared.toLocaleString()} samples match`)
@@ -249,7 +252,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
     //     a fraction of a unit, which is why this layer has a real tolerance.
     if (map.heights) {
       const res = compareGrid({
-        values: map.heights, n: n + 1, mode: activeMode,
+        values: map.heights, n: n + 1, nz: nz + 1, mode: activeMode,
         tolerance: heightSteps, errorSize: ERROR_SIZE,
       });
       const scale = map.heightmapScale || 1;
@@ -264,7 +267,7 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
     // 2 — Terrain type. Byte identity only; a "close" type id is a different
     //     material, so a tolerance would be meaningless here.
     if (map.terrain) {
-      const res = compareGrid({ values: map.terrain, n, mode: activeMode, tolerance: 0, errorSize: ERROR_SIZE });
+      const res = compareGrid({ values: map.terrain, n, nz, mode: activeMode, tolerance: 0, errorSize: ERROR_SIZE });
       out.push(gridFinding(LAYERS[1], res, r => [
         'terrain types are compared exactly — a different id is a different material',
         ...r.worst.slice(0, 5).map(w => `at ${w.x}, ${w.z} — type ${w.a} vs ${w.b}`),
@@ -275,15 +278,16 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
     //     channel decides. DXT compression makes single-byte noise normal, so
     //     this layer rides the same grid tolerance.
     if (map.low && map.high) {
-      const a = compareGrid({ values: map.low,  n, mode: activeMode, tolerance: maskTolerance, channels: 4, errorSize: ERROR_SIZE });
-      const b = compareGrid({ values: map.high, n, mode: activeMode, tolerance: maskTolerance, channels: 4, errorSize: ERROR_SIZE });
+      const a = compareGrid({ values: map.low,  n, nz, mode: activeMode, tolerance: maskTolerance, channels: 4, errorSize: ERROR_SIZE });
+      const b = compareGrid({ values: map.high, n, nz, mode: activeMode, tolerance: maskTolerance, channels: 4, errorSize: ERROR_SIZE });
       const merged = {
+        unfit: a.unfit,
         compared: a.compared + b.compared,
         mismatched: a.mismatched + b.mismatched,
         maxDelta: Math.max(a.maxDelta, b.maxDelta),
         meanDelta: (a.meanDelta + b.meanDelta) / 2,
         rms: Math.max(a.rms, b.rms),
-        ratio: (a.mismatched + b.mismatched) / (a.compared + b.compared),
+        ratio: (a.compared + b.compared) ? (a.mismatched + b.mismatched) / (a.compared + b.compared) : 0,
         error: mergeError([a.error, b.error]), errorSize: a.errorSize,
         worst: [...a.worst, ...b.worst].sort((x, y) => y.delta - x.delta).slice(0, 12),
       };
@@ -299,14 +303,15 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
     // 4 — Water masks: three half-resolution grids checked as one layer.
     if (map.foam && map.flat && map.bias) {
       const parts = [map.foam, map.flat, map.bias].map(v =>
-        compareGrid({ values: v, n: half, mode: activeMode, tolerance: maskTolerance, errorSize: ERROR_SIZE }));
+        compareGrid({ values: v, n: half, nz: halfZ, mode: activeMode, tolerance: maskTolerance, errorSize: ERROR_SIZE }));
       const merged = {
+        unfit: parts[0].unfit,
         compared: parts.reduce((t, p) => t + p.compared, 0),
         mismatched: parts.reduce((t, p) => t + p.mismatched, 0),
         maxDelta: Math.max(...parts.map(p => p.maxDelta)),
         meanDelta: parts.reduce((t, p) => t + p.meanDelta, 0) / parts.length,
         rms: Math.max(...parts.map(p => p.rms)),
-        ratio: parts.reduce((t, p) => t + p.mismatched, 0) / parts.reduce((t, p) => t + p.compared, 0),
+        ratio: parts.reduce((t, p) => t + p.compared, 0) ? parts.reduce((t, p) => t + p.mismatched, 0) / parts.reduce((t, p) => t + p.compared, 0) : 0,
         error: mergeError(parts.map(p => p.error)), errorSize: parts[0].errorSize,
         worst: parts.flatMap(p => p.worst).sort((x, y) => y.delta - x.delta).slice(0, 12),
       };
@@ -322,6 +327,9 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
     const entityFinding = (def, items, keyOf, labelOf, extra = []) => {
       if (!items?.length) {
         return { ...def, verdict: 'skip', headline: 'none in this map', stats: null, detail: extra };
+      }
+      if (!symmetryModeFits(activeMode, n, nz)) {
+        return { ...def, verdict: 'skip', headline: SYMMETRY_UNFIT_NOTE, stats: null, detail: extra };
       }
       const r = pairEntities({
         items, mode: activeMode, box,

@@ -14,7 +14,7 @@ export {
   SYMMETRY_MODES, SYMMETRY_MODE_OPTIONS, symmetryModeById, symmetryBasis,
   mirrorPoint, mirrorBox, compareGrid, heightmapView, pairEntities,
   SYMMETRY_NEAR_RATIO, symmetryVerdict, SYMMETRY_VERDICT_LABEL,
-  scoreSymmetryMode, buildSymmetryReport,
+  scoreSymmetryMode, buildSymmetryReport, symmetryModeFits, SYMMETRY_UNFIT_NOTE,
 } from './symmetryLogic';
 export {
   FLOAT_OBVIOUS, ANCHOR_DRIFT, FLOAT_VERDICT_LABEL,

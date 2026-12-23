@@ -103,6 +103,7 @@ function SectionModes() {
           ['Diagonal ╲',   'A true reflection across the NW–SE diagonal.'],
           ['Diagonal ╱',   'A true reflection across the NE–SW diagonal.'],
           ['Quad ✚',       <>Both axes at once. Checked as two separate reflections that <em>both</em> have to hold, which is why a group of four props passes and a group of two does not.</>],
+          ['Not square',   'A rectangular map (2048 × 1024) has no diagonal: the two diagonals are left out of detection and, picked by hand, every layer says so instead of a verdict. The other four fold on the rectangle.'],
         ]} />
       </Block>
       <Block title="What Detection Scores">
