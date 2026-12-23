@@ -29,6 +29,7 @@ import Planets                           from './Planets.jsx';
 import Stars, { StarsAside }             from './Stars.jsx';
 import Output                            from './Output.jsx';
 import Help                              from './Help.jsx';
+import { HelpButton }                    from '../../../design-system/components/help-panel/HelpPanel.jsx';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 import {
@@ -555,6 +556,7 @@ const configProps = {
     zenithColor, setZenithColor,
     horizonHeight, setHorizonHeight,
     zenithHeight, setZenithHeight,
+    onOpenLibrary: onOpenSkyboxLibrary,
   };
 
   const cirrusProps = {
@@ -710,11 +712,8 @@ const configProps = {
         <Help onClose={() => setShowHelp(false)} />
       )}
 
-      {!showSkyboxLibrary && !showHelp && (
-        <>
-          <button className="skybox-library-btn" onClick={onOpenSkyboxLibrary} title="Skybox Library">⊞</button>
-          <button className="help-btn" onClick={() => setShowHelp(true)} title="Help Guide">?</button>
-        </>
+      {!showSkyboxLibrary && (
+        <HelpButton open={showHelp} onClick={() => setShowHelp(o => !o)} />
       )}
 
       <TabLayout

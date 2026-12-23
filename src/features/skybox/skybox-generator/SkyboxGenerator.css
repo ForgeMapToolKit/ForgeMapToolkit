@@ -27,38 +27,6 @@
   /* flex / overflow:hidden / dot-grid inherited from .trace-tab */
 }
 
-/* ── 2. Toolbar / aside bits ──────────────────────────────────────── */
-
-/* Floating library button — same fixed circular language as .help-btn
-   (shared.css), positioned just to its left so both float bottom-right
-   without overlapping. */
-.skybox-library-btn {
-  position: fixed;
-  bottom: 30px;
-  right: 100px;
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--tab-color) 0%, color-mix(in srgb, var(--tab-color) 85%, transparent) 100%);
-  border: 3px solid color-mix(in srgb, var(--tab-color) 40%, transparent);
-  color: var(--text-on-accent);
-  font-size: 1.6rem;
-  font-weight: 700;
-  cursor: pointer;
-  z-index: 10000;
-  box-shadow: 0 8px 30px color-mix(in srgb, var(--tab-color) 45%, transparent),
-              0 0 60px   color-mix(in srgb, var(--tab-color) 25%, transparent);
-  transition: transform var(--dur-base) linear, box-shadow var(--dur-base) linear;
-}
-.skybox-library-btn:hover {
-  transform: scale(1.15);
-  box-shadow: 0 12px 40px color-mix(in srgb, var(--tab-color) 65%, transparent),
-              0 0 80px    color-mix(in srgb, var(--tab-color) 45%, transparent);
-}
-@media (max-width: 900px) {
-  .skybox-library-btn { width: 50px; height: 50px; bottom: 20px; right: 80px; }
-}
-
 /* ── 3. Field help text + row grids ──────────────────────────────── */
 
 .sb-field-help {

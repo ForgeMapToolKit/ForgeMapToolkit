@@ -19,6 +19,7 @@ const Configuration = ({
   zenithColor, setZenithColor,
   horizonHeight, setHorizonHeight,
   zenithHeight, setZenithHeight,
+  onOpenLibrary,
 }) => {
   const [metaOpen, setMetaOpen] = useState(false);
 
@@ -37,6 +38,11 @@ const Configuration = ({
               onChange={e=>setMapName(e.target.value)}
               placeholder="Hades_Dust.v0002"
             />
+
+            {/* A finished sky from the library instead of generating one */}
+            {onOpenLibrary && (
+              <button className="ctrl-btn-meta" onClick={onOpenLibrary}>Skybox Library</button>
+            )}
 
             {mapName && (
               <button className="ctrl-btn-meta" onClick={() => setMetaOpen(o => !o)}>
