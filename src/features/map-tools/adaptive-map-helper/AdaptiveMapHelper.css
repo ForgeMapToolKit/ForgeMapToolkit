@@ -361,15 +361,18 @@
   height:   100%;
   overflow: hidden;
   display:  flex;
-  justify-content: center;
 }
 .amh-export-column {
   /* Base .workspace-column is flex:1 (assumes a Layout X/Y ancestor rule
-     narrows it) — this lives directly in .layout-w-content instead, so the
-     fixed ~360px basis has to be set explicitly here. */
-  flex:     0 0 360px;
-  width:    360px;
+     narrows it) — this lives directly in .layout-w-content instead. Half the
+     width, as every other tab's control column has: the staircase blocks
+     (subtitle left, content right) need it. At a fixed 360 px they were cut
+     and the column scrolled sideways. */
+  flex:       0 0 50%;
+  width:      50%;
+  min-width:  0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding-top: var(--space-md);
 }
 .amh-export-content .standby-field {
