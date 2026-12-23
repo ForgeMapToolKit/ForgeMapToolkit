@@ -111,6 +111,7 @@ function SectionRoles() {
           ['No guess',    'When nothing matches, the row stays unassigned rather than picking something — a wrong role is worse than no role, so you decide.'],
           ['Unused layers', 'A layer with scale 0 is unused in FA and is left alone.'],
           ['Overriding',  'Set any row by hand. Re-guess from file names resets the whole set.'],
+          ['Own texture', 'The second picker under a row takes any ground texture the game ships (env/<family>/layers) for that one layer, whatever the preset and the role say. Its normal comes along when the game has one; "From the preset" goes back. Reading a map clears these picks.'],
         ]} />
       </Block>
       <Block title="Several Textures In One Role">

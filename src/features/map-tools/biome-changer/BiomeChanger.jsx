@@ -64,6 +64,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   const [presetId,       setPresetId]       = usePersistentState(s, 'bc_presetId', BIOME_PRESETS[0]?.id ?? '', onSharedChange);
   const [channels,       setChannels]       = usePersistentState(s, 'bc_channels', DEFAULT_CHANNELS, onSharedChange);
   const [roleBySlot,     setRoleBySlot]     = usePersistentState(s, 'bc_roleBySlot', {}, onSharedChange);
+  const [textureBySlot,  setTextureBySlot]  = usePersistentState(s, 'bc_textureBySlot', {}, onSharedChange);
   const [adoptScales,    setAdoptScales]    = usePersistentState(s, 'bc_adoptScales', false, onSharedChange);
   const [fillMissing,    setFillMissing]    = usePersistentState(s, 'bc_fillMissing', true, onSharedChange);
   const [propPolicy,     setPropPolicy]     = usePersistentState(s, 'bc_propPolicy', 'keep', onSharedChange);
@@ -120,8 +121,8 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   const problems = useMemo(() => (preset ? validatePreset(preset) : []), [preset]);
 
   const textureRows = useMemo(
-    () => planTextureSwap({ state: biome, preset, roleBySlot, adoptScales, fillMissing }),
-    [biome, preset, roleBySlot, adoptScales, fillMissing],
+    () => planTextureSwap({ state: biome, preset, roleBySlot, textureBySlot, adoptScales, fillMissing }),
+    [biome, preset, roleBySlot, textureBySlot, adoptScales, fillMissing],
   );
   const propPlan = useMemo(
     () => planPropSwap({ state: biome, library, preset, policy: propPolicy, matchReclaim }),
@@ -135,8 +136,8 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     [channels, skyboxUnavailable],
   );
   const patch = useMemo(
-    () => buildBiomePatch({ state: biome, preset, roleBySlot, channels: liveChannels, adoptScales, fillMissing, propPlan }),
-    [biome, preset, roleBySlot, liveChannels, adoptScales, fillMissing, propPlan],
+    () => buildBiomePatch({ state: biome, preset, roleBySlot, textureBySlot, channels: liveChannels, adoptScales, fillMissing, propPlan }),
+    [biome, preset, roleBySlot, textureBySlot, liveChannels, adoptScales, fillMissing, propPlan],
   );
   const patchRows = useMemo(() => describePatch(patch, propPlan), [patch, propPlan]);
 
@@ -193,6 +194,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
       if (!res?.success) throw new Error(res?.error || 'biome-read-state failed');
       setBiome(res);
       setRoleBySlot(guessRoles(res));
+      setTextureBySlot({});
       loadThumbs(BIOME_LAYER_SLOTS.map(sl => res.textures?.[sl.texIndex]?.path || ''), mapFolderPath, setThumbs);
 
       // Prop swapping needs the scanned game library. Cached, so this is cheap;
@@ -205,7 +207,32 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     } finally {
       setLoading(false);
     }
-  }, [resolveMap, loadThumbs, setRoleBySlot]);
+  }, [resolveMap, loadThumbs, setRoleBySlot, setTextureBySlot]);
+
+  // Every ground texture the game ships (env/<family>/layers/*_albedo.dds), so a
+  // layer can take one by hand. Its normal is the same name with _normal, when
+  // the game has one. From the texture library cache.
+  const [layerTextures, setLayerTextures] = useState([]);
+  useEffect(() => {
+    if (!biome || layerTextures.length) return;
+    // Never scanned on this machine: scan once (cached afterwards), then read.
+    const read = () => api().invoke('texture-library-load');
+    read().then(async (res) => (res?.scanned ? res : (await api().invoke('texture-library-scan'))?.success ? read() : res)).then((res) => {
+      const all = res?.textures || [];
+      const byPath = new Set(all.map((t) => t.gamePath.toLowerCase()));
+      const seen = new Set();
+      const list = [];
+      for (const t of all) {
+        const m = /^\/env\/([^/]+)\/layers\/([^/]+)_albedo\.dds$/i.exec(t.gamePath);
+        if (!m || seen.has(t.gamePath.toLowerCase())) continue;
+        seen.add(t.gamePath.toLowerCase());
+        const normal = t.gamePath.replace(/_albedo\.dds$/i, '_normal.dds');
+        list.push({ albedo: t.gamePath, normal: byPath.has(normal.toLowerCase()) ? normal : null, family: m[1].toLowerCase(), name: m[2] });
+      }
+      list.sort((a, b) => a.family.localeCompare(b.family) || a.name.localeCompare(b.name));
+      setLayerTextures(list);
+    }).catch(() => {});
+  }, [biome, layerTextures.length]);
 
   // Target thumbnails follow the plan, so the Layers rows show before/after.
   useEffect(() => {
@@ -313,6 +340,11 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
 
   const setChannel = (id, on) => setChannels({ ...channels, [id]: on });
   const setRole    = (slot, role) => setRoleBySlot({ ...roleBySlot, [slot]: role });
+  const setTexture = (slot, entry) => {
+    const next = { ...textureBySlot };
+    if (entry) next[slot] = entry; else delete next[slot];
+    setTextureBySlot(next);
+  };
   const resetRoles = () => setRoleBySlot(guessRoles(biome));
 
   // ── Sections ──────────────────────────────────────────────────────────────
@@ -347,6 +379,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     layers: (
       <BiomeLayers
         rows={textureRows} onSetRole={setRole} onResetRoles={resetRoles}
+        layerTextures={layerTextures} onSetTexture={setTexture}
         thumbs={thumbs} toThumbs={toThumbs}
         hasBiome={!!biome} presetLabel={preset?.label}
       />

@@ -158,6 +158,9 @@ module.exports = {
     'resolve-stratum-albedos',
     'scmap-read-strata',
     'scmap-write-terraintype',
+    // texture-scanner
+    'texture-library-load',
+    'texture-library-scan',
   ],
 
   send: [
@@ -205,8 +208,6 @@ module.exports = {
     'autosave-get-status',
     // texture-scanner
     'texture-extract',
-    'texture-library-load',
-    'texture-library-scan',
   ],
 
   // Handlers in modules main.js does not load yet: the guide editor (the

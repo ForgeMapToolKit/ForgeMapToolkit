@@ -361,3 +361,10 @@
   .bc-prop        { grid-template-columns: auto 1fr; row-gap: var(--space-3xs); }
   .bc-prop-arrow  { display: none; }
 }
+
+/* Role and own texture side by side under a layer row */
+.bc-layer-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+}

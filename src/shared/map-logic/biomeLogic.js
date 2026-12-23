@@ -288,7 +288,10 @@ export function mapDataSlots(shaderPath) {
   };
 }
 
-export function planTextureSwap({ state, preset, roleBySlot, adoptScales = false, fillMissing = true }) {
+// textureBySlot: { [slot]: { albedo, normal } } — a texture the user picked
+// for one layer by hand. It wins over the role and the preset, so a layer can
+// take any game texture, not only one a preset names.
+export function planTextureSwap({ state, preset, roleBySlot, textureBySlot = {}, adoptScales = false, fillMissing = true }) {
   if (!state) return [];
   // Occurrence index of each slot within its own role, in slot order — that is
   // what picks the variant out of an array-valued role entry.
@@ -308,6 +311,8 @@ export function planTextureSwap({ state, preset, roleBySlot, adoptScales = false
       ? roleEntry(preset?.textures?.[role], occurrenceOf[sl.slot] || 0)
       : null;
     let fallbackRole = null;
+    const own = textureBySlot?.[sl.slot]?.albedo ? textureBySlot[sl.slot] : null;
+    if (own) entry = { albedo: own.albedo, normal: own.normal || null };
     if (!entry && fillMissing && role && role !== 'none') {
       fallbackRole = (ROLE_FALLBACK[role] || []).find(r => isFilled(preset?.textures?.[r])) || null;
       if (fallbackRole) entry = roleEntry(preset.textures[fallbackRole], occurrenceOf[sl.slot] || 0);
@@ -325,6 +330,7 @@ export function planTextureSwap({ state, preset, roleBySlot, adoptScales = false
 
     let skip = null;
     if (reserved[sl.slot])           skip = reserved[sl.slot];
+    else if (own)                    skip = null;
     else if (!role)                  skip = 'no role assigned';
     else if (role === 'none')        skip = 'skipped';
     else if (!entry)                 skip = `preset has no "${role}" texture`;
@@ -332,7 +338,7 @@ export function planTextureSwap({ state, preset, roleBySlot, adoptScales = false
     if (fromScale === 0 && !skip)    skip = 'layer unused on this map (scale 0)';
 
     return {
-      ...sl, role, fallbackRole,
+      ...sl, role, fallbackRole, custom: !!own,
       fromAlbedo, fromNormal, fromScale, normalScale,
       toAlbedo, toNormal, toScale, toNormalScale,
       skip,
@@ -536,12 +542,12 @@ function normalizeMidColor(v) {
  * where the map does not already agree — the patch is the single source of truth
  * for what apply will do, so anything the UI shows as "unchanged" must be absent.
  */
-export function buildBiomePatch({ state, preset, roleBySlot, channels = DEFAULT_CHANNELS, adoptScales = false, fillMissing = true, propPlan = null }) {
+export function buildBiomePatch({ state, preset, roleBySlot, textureBySlot = {}, channels = DEFAULT_CHANNELS, adoptScales = false, fillMissing = true, propPlan = null }) {
   const patch = {};
   if (!state || !preset) return patch;
 
   if (channels.textures) {
-    const rows = planTextureSwap({ state, preset, roleBySlot, adoptScales, fillMissing }).filter(r => r.changed);
+    const rows = planTextureSwap({ state, preset, roleBySlot, textureBySlot, adoptScales, fillMissing }).filter(r => r.changed);
     const textures = [], normals = [];
     for (const r of rows) {
       const tex = { index: r.texIndex };

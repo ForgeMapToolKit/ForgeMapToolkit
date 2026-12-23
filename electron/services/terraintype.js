@@ -23,8 +23,8 @@ const { log } = require('../infra/logger');
 const { readSettings } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 const { decodeDDSToRGBA } = require('../domain/dds-decode');
+const { resolveTexture } = require('./node-editor');
 const scmapUtils = require('../domain/scmap');
-const { openArchive } = require('../infra/archives');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -122,23 +122,10 @@ ipcMain.handle('scmap-write-terraintype', withPathGuard(
 ));
 
 // ── Albedo texture preview (best-effort, from the FA install) ───────────────
-// Stratum albedo textures are game assets, not part of the scmap — they live in
-// the FA install's gamedata .scd archives (env.scd for layer albedos) or, rarely,
-// in a custom map's own folder. We open only env.scd/textures.scd (where layer
-// albedos live), cache them, and return small decoded thumbnails. Missing FA
-// install / texture → null; the UI falls back to the path name.
-
-const _scdCache = new Map(); // scdPath -> { zip, index: Map(lowerName -> entry) }
-
-async function openScd(scdPath) {
-  if (_scdCache.has(scdPath)) return _scdCache.get(scdPath);
-  const zip = await openArchive(scdPath);
-  const index = new Map();
-  for (const e of zip.entries) index.set(e.name.toLowerCase(), e);
-  const entry = { zip, index };
-  _scdCache.set(scdPath, entry);
-  return entry;
-}
+// Stratum albedo textures are game assets, not part of the scmap: they live in
+// the game's archives (env.scd for layer albedos) or, rarely, in a custom map's
+// own folder. Small decoded thumbnails come back; a texture that resolves
+// nowhere gives null and the UI falls back to the path name.
 
 function nearestThumb(src, sw, sh, d) {
   const out = Buffer.alloc(d * d * 4);
@@ -153,7 +140,7 @@ function nearestThumb(src, sw, sh, d) {
   return out;
 }
 
-async function loadAlbedoThumb(gamePath, mapFolderPath, faInstallPath) {
+async function loadAlbedoThumb(gamePath, mapFolderPath) {
   if (!gamePath) return null;
   const norm = gamePath.replace(/\\/g, '/').replace(/^\//, '');
   let ddsBuf = null;
@@ -168,24 +155,19 @@ async function loadAlbedoThumb(gamePath, mapFolderPath, faInstallPath) {
     try { if (fs.existsSync(c)) { ddsBuf = fs.readFileSync(c); break; } } catch (_) { /* skip */ }
   }
 
-  // 2. FA install env.scd / textures.scd
-  if (!ddsBuf && faInstallPath) {
-    const gamedata = path.join(faInstallPath, 'gamedata');
-    for (const name of ['env.scd', 'textures.scd']) {
-      const scdPath = path.join(gamedata, name);
-      if (!fs.existsSync(scdPath)) continue;
-      try {
-        const { zip, index } = await openScd(scdPath);
-        const hit = index.get(norm.toLowerCase());
-        if (hit) { ddsBuf = await zip.read(hit); break; }
-      } catch (_) { /* skip bad scd */ }
-    }
+  // 2. The game's archives, through the resolver the 3D views use: it takes an
+  //    install path that is the game folder or its gamedata folder, and the FAF
+  //    data folder as well. This one only ever tried <install>/gamedata, so with
+  //    the setting on gamedata itself no game texture resolved and the Biome
+  //    Changer's target thumbnails stayed empty.
+  if (!ddsBuf) {
+    try { ddsBuf = await resolveTexture('/' + norm, readSettings(), null); } catch (_) { ddsBuf = null; }
   }
 
   if (!ddsBuf) return null;
-  const dec = decodeDDSToRGBA(ddsBuf);
-  if (!dec) return null;
   const D = 64;
+  const dec = decodeDDSToRGBA(ddsBuf, { maxSize: D });
+  if (!dec) return null;
   return { w: D, h: D, rgba: nearestThumb(dec.data, dec.width, dec.height, D) };
 }
 
@@ -195,14 +177,14 @@ ipcMain.handle('resolve-stratum-albedos', withPathGuard(
     const p = [];
     if (mapFolderPath) p.push(mapFolderPath);
     if (st.faInstallPath) p.push(st.faInstallPath);
+    if (st.fafPath) p.push(st.fafPath);
     return p;
   },
   async (event, { texturePaths, mapFolderPath }) => {
     try {
-      const fa = readSettings().faInstallPath || '';
       const thumbs = [];
       for (const tp of (texturePaths || [])) {
-        try { thumbs.push(await loadAlbedoThumb(tp, mapFolderPath, fa)); }
+        try { thumbs.push(await loadAlbedoThumb(tp, mapFolderPath)); }
         catch (_) { thumbs.push(null); }
       }
       return { success: true, thumbs };

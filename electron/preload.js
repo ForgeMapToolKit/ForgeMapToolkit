@@ -124,6 +124,8 @@ const INVOKE_CHANNELS = new Set([
   'submit-contribution-pr',
   'symmetry-read-map',
   'terrain-preview-load',
+  'texture-library-load',
+  'texture-library-scan',
   'viewer3d-load-mesh',
   'viewer3d-resolve-blueprint',
   'water-preview-load',

@@ -36,6 +36,7 @@ const fileOf = (p) => (p ? String(p).split('/').pop() : '—');
 
 export default function BiomeLayers({
   rows, onSetRole, onResetRoles,
+  layerTextures = [], onSetTexture,
   thumbs, toThumbs,
   hasBiome, presetLabel,
 }) {
@@ -43,6 +44,11 @@ export default function BiomeLayers({
     { value: '', label: '— unassigned —' },
     ...BIOME_ROLES.map(r => ({ value: r.id, label: r.label })),
   ]), []);
+  // The preset's pick first, then every game ground texture by family.
+  const textureOptions = useMemo(() => ([
+    { value: '', label: 'From the preset' },
+    ...layerTextures.map(t => ({ value: t.albedo, label: `${t.family} · ${t.name}` })),
+  ]), [layerTextures]);
 
   if (!hasBiome) {
     return (
@@ -79,7 +85,7 @@ export default function BiomeLayers({
                   <span className="bc-layer-title">{r.label}</span>
                   {r.skip
                     ? <span className="bc-layer-note">{r.skip}</span>
-                    : <span className="bc-layer-note bc-layer-note--go">{r.changed ? 'will change' : 'identical'}{r.fallbackRole ? ` · as ${r.fallbackRole}` : ''}</span>}
+                    : <span className="bc-layer-note bc-layer-note--go">{r.changed ? 'will change' : 'identical'}{r.custom ? ' · own texture' : r.fallbackRole ? ` · as ${r.fallbackRole}` : ''}</span>}
                 </div>
 
                 <div className="bc-layer-swap">
@@ -108,12 +114,22 @@ export default function BiomeLayers({
                   <span>scale {r.fromScale ?? '—'}{r.toScale != null ? ` → ${r.toScale}` : ''}</span>
                 </div>
 
-                <Dropdown
-                  options={roleOptions}
-                  value={r.role ?? ''}
-                  onChange={(v) => onSetRole(r.slot, v || null)}
-                  ariaLabel={`Role for ${r.label}`}
-                />
+                <div className="bc-layer-picks">
+                  <Dropdown
+                    options={roleOptions}
+                    value={r.role ?? ''}
+                    onChange={(v) => onSetRole(r.slot, v || null)}
+                    ariaLabel={`Role for ${r.label}`}
+                  />
+                  {layerTextures.length > 0 && (
+                    <Dropdown
+                      options={textureOptions}
+                      value={r.custom ? r.toAlbedo : ''}
+                      onChange={(v) => onSetTexture(r.slot, v ? layerTextures.find(t => t.albedo === v) : null)}
+                      ariaLabel={`Texture for ${r.label}`}
+                    />
+                  )}
+                </div>
               </div>
             ))}
           </div>
