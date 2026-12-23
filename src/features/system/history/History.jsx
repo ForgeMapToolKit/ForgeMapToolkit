@@ -1146,6 +1146,8 @@ function HistoryTab() {
       await api.invoke('history-save', { data: grouped });
       setSelectedId(null);
       setClearState('idle');
+      // The tab has no entries any more, so its filter and this button go too.
+      setActiveTab('all');
       refresh();
     } catch (err) {
       console.error('[HistoryTab] clear failed:', err);
@@ -1219,7 +1221,7 @@ function HistoryTab() {
               </div>
 
               {/* Clear history — only when a specific tab is selected */}
-              {activeTab !== 'all' && (
+              {activeTab !== 'all' && allEntries.some(e => e.tabId === activeTab) && (
                 <>
                   {clearState === 'idle' && (
                     <button className="ctrl-btn-danger" onClick={handleClear}>Clear {activeLabel} History</button>

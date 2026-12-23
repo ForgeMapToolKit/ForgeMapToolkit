@@ -143,7 +143,7 @@ function SectionEditor() {
       <Block title="Tint And Region">
         <KV rows={[
           ['Tint (Color Overlay)', 'Opacity 0–100 % paints a flat colour over the texture. Above 0 % the R, G, B sliders and nine presets appear.'],
-          ['Restrict to Region',   'Limits all adjustments to a rectangle. Drag one on the second (adjusted) preview, or start from Select All / Center 50 %. Reset removes the region.'],
+          ['Restrict to Region',   'Limits all adjustments to a rectangle; everything outside stays original. Drag one on the second (adjusted) preview, or start from Select All / Center 50 %. Drag again to redefine it; Reset removes the region.'],
         ]} />
       </Block>
       <Block title="Preview And Baked Passes">

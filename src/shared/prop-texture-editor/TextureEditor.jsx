@@ -165,13 +165,6 @@ const SectionLabel = ({ children }) => (
   <div className="pte-section-label">{children}</div>
 );
 
-const InfoBox = ({ title, children }) => (
-  <div className="pte-info">
-    {title && <strong className="pte-info-title">{title}</strong>}
-    {children}
-  </div>
-);
-
 // ── PropEditor ────────────────────────────────────────────────────────────────
 const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, activePreviewUrl, onPassClick }, ref) {
   // activePreviewUrl: overrides prop.previewUrl when a LOD sub-tab is active
@@ -668,9 +661,6 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, activeP
         {/* Restrict to Region */}
         <div>
           <SectionLabel>Restrict to Region</SectionLabel>
-          <InfoBox title="How it works">
-            <strong className="pte-info-em">Drag a rectangle</strong> on the adjusted preview (left panel, second image) to restrict all adjustments to that area. Everything outside stays original. Drag to redefine or click Reset to clear.
-          </InfoBox>
           {adj.selection.enabled && (
             <div className="pte-sel-coords">
               <span>X {(adj.selection.x*100).toFixed(0)}%</span>

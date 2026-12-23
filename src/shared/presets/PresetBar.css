@@ -1,18 +1,29 @@
-/* PresetBar — same look as the Skybox Generator's Cirrus presets. */
+/* PresetBar: a meta toggle like Advanced, then the presets set off by a thin rule. */
 .preset-bar {
+  margin-bottom: var(--space-md);
+}
+.preset-bar-toggle {
+  gap: var(--space-xs);
+}
+.preset-bar-summary {
+  color: var(--ink-30);
+  font-weight: var(--weight-regular);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.preset-bar-body {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-xs);
-  margin-bottom: var(--space-lg);
+  margin-top: var(--space-xs);
+  padding-left: var(--space-sm);
+  border-left: 1px solid var(--ink-15);
 }
 .preset-bar-grid {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
-}
-.preset-bar-empty {
-  color: var(--ink-55);
-  font-size: var(--text-xs);
 }
 .preset-bar-btn {
   background: var(--surface-ghost);
@@ -39,6 +50,7 @@
   gap: var(--space-3xs);
 }
 .preset-bar-save {
+  align-self: stretch;
   display: flex;
   align-items: center;
   gap: var(--space-sm);

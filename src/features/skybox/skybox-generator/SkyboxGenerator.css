@@ -112,105 +112,15 @@
 
 /* ── 4. Cirrus presets ────────────────────────────────────────────── */
 
-.sb-cirrus-preset-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-xs);
-}
-/* A resting preset is a surface, not a frame (§5); the --tab-color ring is
-   drawn only for hover/active, inset so the button never changes size. */
-.sb-cirrus-preset-btn {
-  background: var(--surface-ghost);
-  border: none;
-  color: var(--ink-55);
-  padding: var(--space-xs) var(--space-sm);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: box-shadow var(--dur-base) linear, color var(--dur-base) linear, background var(--dur-base) linear;
-}
-.sb-cirrus-preset-btn:hover {
-  box-shadow: inset 0 0 0 1px var(--tab-color);
-  color: var(--tab-color);
-}
-.sb-cirrus-preset-btn.active {
-  box-shadow: inset 0 0 0 1px var(--tab-color);
-  color: var(--tab-color);
-  background: color-mix(in srgb, var(--tab-color) 10%, transparent);
-}
-.sb-cirrus-preset-custom-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-.sb-cirrus-preset-custom-row .sb-cirrus-preset-btn { flex: 1; }
+/* The buttons themselves are PresetBar's; this is the save form inside it. */
 .sb-cirrus-save-preset-panel {
-  margin-top: var(--space-sm);
+  align-self: stretch;
   padding: var(--space-sm);
   border-left: 1px solid var(--line-medium);
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
 }
-
-.sb-cirrus-layer-box {
-  display: grid;
-  grid-template-columns: 1fr 52px;
-  gap: 10px;
-  align-items: start;
-  margin-bottom: 7px;
-  padding: 9px 11px;
-  background: color-mix(in srgb, var(--shade-pure) 28%, transparent);
-  /* One edge in the layer's data colour (§7 Role 2) — no neutral frame. */
-  border-left: 3px solid var(--layer-color, transparent);
-  transition: box-shadow 0.2s ease;
-}
-.sb-cirrus-layer-box:hover {
-  box-shadow: 0 0 14px -4px var(--layer-color, transparent);
-}
-
-/* Layer read-out inside the box — ids, bars and the arrow carry the layer's
-   data colour; values stay neutral ink. */
-.sb-ci-head { display: flex; align-items: center; gap: var(--space-xs); margin-bottom: var(--space-xs); }
-.sb-ci-id {
-  font-family: var(--font-mono); font-weight: var(--weight-bold); font-size: var(--text-lg);
-  color: var(--layer-color, var(--ink-55));
-}
-.sb-ci-row { display: flex; align-items: center; gap: 6px; margin-bottom: var(--space-2xs); }
-.sb-ci-row--last { margin-bottom: var(--space-xs); }
-.sb-ci-label {
-  font-size: var(--text-2xs); letter-spacing: var(--track-snug); text-transform: uppercase;
-  color: var(--ink-28);
-}
-.sb-ci-label--fixed { width: 40px; }
-.sb-ci-bar {
-  flex-shrink: 0; height: 4px;
-  border-radius: var(--radius-sm);
-  background: var(--layer-color, var(--ink-40));
-  opacity: 0.75;
-}
-.sb-ci-val { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-55); }
-.sb-ci-val--block { display: block; margin-top: 1px; }
-.sb-ci-stats { display: flex; gap: var(--space-md); }
-.sb-ci-arrow { display: flex; align-items: center; justify-content: center; height: 52px; }
-
-/* Masking chain — one ghost surface, no edge (§5). */
-.sb-ci-chain {
-  margin-top: var(--space-sm);
-  padding: var(--space-xs) var(--space-sm);
-  background: var(--sheen-022);
-  font-size: var(--text-sm); line-height: 1.9;
-}
-.sb-ci-chain-title {
-  margin-bottom: var(--space-2xs);
-  font-size: var(--text-2xs); font-weight: var(--weight-semi);
-  letter-spacing: var(--track-snug); text-transform: uppercase;
-  color: var(--ink-35);
-}
-.sb-ci-chain-op   { margin: 0 var(--space-2xs); color: var(--ink-22); }
-.sb-ci-chain-mult { font-family: var(--font-mono); color: var(--tab-color); }
-.sb-ci-chain-note { margin-left: 6px; font-size: var(--text-2xs); color: var(--ink-35); }
 
 /* ── 5. Output summary + Lua preview ─────────────────────────────── */
 

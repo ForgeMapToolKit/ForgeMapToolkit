@@ -24,7 +24,7 @@ import { luxuryAlert }                       from '../../../design-system/compon
 // ── Sektions-Komponenten ──────────────────────────────────────────────────────
 import Configuration from './Configuration.jsx';
 import SkyView3D from '../../../shared/terrain3d/SkyView3D.jsx';
-import Cirrus, { CirrusLayerDiagram }    from './Cirrus.jsx';
+import Cirrus                           from './Cirrus.jsx';
 import Planets                           from './Planets.jsx';
 import Stars, { StarsAside }             from './Stars.jsx';
 import Output                            from './Output.jsx';
@@ -684,12 +684,6 @@ const configProps = {
   );
 
   const asideBySection = {
-    cirrus: (
-      <div className="ctrl-block">
-        <div className="mp-subtitle">Layer Structure</div>
-        <CirrusLayerDiagram layers={cirrusLayers} cirrusMult={cirrusMult} />
-      </div>
-    ),
     stars: <StarsAside {...starsAsideProps} />,
   };
 

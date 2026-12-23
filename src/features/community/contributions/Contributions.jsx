@@ -155,7 +155,7 @@ function GitHubAuthPanel({ authState, onConnect, onDisconnect }) {
   if (authState.status === 'polling') return (
     <div className="ct-auth-panel">
       <div className="ct-auth-polling-main">
-        <div className="ct-auth-polling-label">Open in your browser and enter the code below:</div>
+        <div className="ct-auth-polling-label">Your browser opened GitHub, and the code is on the clipboard. Paste it there and approve:</div>
         <a className="ct-auth-url" href="https://github.com/login/device" target="_blank" rel="noreferrer">github.com/login/device</a>
       </div>
       <div className="ct-auth-code-wrap">
@@ -1519,6 +1519,11 @@ export default function ContributionsTab({ onNavigateTab }) {
     const result = await electronAPI().invoke('github-auth-start');
     if (result?.error) { console.error('[contrib] auth-start failed:', result.error); return; }
     setAuthState({ status: 'polling', code: result.user_code });
+    // Copy the code and open the page at once: the user only pastes and approves.
+    // (main routes window.open to the default browser.)
+    navigator.clipboard?.writeText(result.user_code).catch(() => {});
+    const uri = String(result.verification_uri || '');
+    window.open(uri.startsWith('https://github.com/') ? uri : 'https://github.com/login/device', '_blank');
     const startPolling = (intervalMs) => {
       if (pollRef.current) clearInterval(pollRef.current);
       pollRef.current = setInterval(async () => {

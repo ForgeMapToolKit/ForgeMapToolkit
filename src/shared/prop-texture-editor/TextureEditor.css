@@ -505,19 +505,6 @@
 }
 
 /* Note — one left edge, no surface (§5). */
-.pte-info {
-  margin-bottom: var(--space-md);
-  padding: var(--space-2xs) 0 var(--space-2xs) var(--space-md);
-  border-left: 1px solid var(--line-medium);
-  font-size: var(--text-md); line-height: 1.65;
-  color: var(--ink-38);
-}
-.pte-info-title {
-  display: block; margin-bottom: var(--space-2xs);
-  font-size: var(--text-md);
-  color: var(--ink-55);
-}
-.pte-info-em { color: var(--tab-color); }
 
 /* ── Sliders (row) ───────────────────────────────────────────────────────── */
 .pte-slider-stack { display: flex; flex-direction: column; gap: 2px; }
