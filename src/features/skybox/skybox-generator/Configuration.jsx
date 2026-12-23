@@ -39,10 +39,6 @@ const Configuration = ({
               placeholder="Hades_Dust.v0002"
             />
 
-            {/* A finished sky from the library instead of generating one */}
-            {onOpenLibrary && (
-              <button className="ctrl-btn-meta" onClick={onOpenLibrary}>Skybox Library</button>
-            )}
 
             {mapName && (
               <button className="ctrl-btn-meta" onClick={() => setMetaOpen(o => !o)}>
@@ -68,6 +64,18 @@ const Configuration = ({
           </div>
         </div>
       </div>
+
+      {/* A finished sky from the library instead of generating one */}
+      {onOpenLibrary && (
+        <div className="ctrl-block">
+          <div className="ctrl-subtitle">Library</div>
+          <div className="ctrl-content">
+            <div className="ctrl-action-row">
+              <button className="ctrl-btn-add" onClick={onOpenLibrary}>Open the Skybox Library</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Geometry */}
       <div className="ctrl-block">
