@@ -75,13 +75,19 @@ export default function NodeGraph({
   onMoveNode, onMoveNodes, onRemoveNode, onConnect,
   onRenameNode, onCombineOutputs, onLinkDragEmpty,
   errorNodeId, errorMessage, compareA, compareB, onToggleCompare, onToggleBypass,
-  onExport, controlRef = null,
+  onExport, controlRef = null, onNormalizeOutput = null, onPeekNode = null,
 }) {
+  // hovering a cable a moment shows its source node in the viewport
+  const peekTimer = useRef(0);
+  const peekOn = (id) => { if (!onPeekNode) return; clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => onPeekNode(id), 250); };
+  const peekOff = () => { if (!onPeekNode) return; clearTimeout(peekTimer.current); onPeekNode(null); };
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
   const rootRef = useRef(null);
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
   // Last pointer position over the graph, for pasting where the mouse is.
   const pointerRef = useRef(null);
   const [conn, setConn] = useState(null); // { from:{id,socket,dir}, start:{x,y}, cursor:{x,y} }
+  const [menu, setMenu] = useState(null); // right-click on a node: { id, x, y } in graph-root pixels
   const [marquee, setMarquee] = useState(null); // screen-space {left,top,width,height} while box-selecting
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
@@ -337,7 +343,8 @@ export default function NodeGraph({
       onPointerDown={onCanvasPointerDown}
       onPointerMove={(e) => { pointerRef.current = { x: e.clientX, y: e.clientY }; }}
       onDoubleClick={resetView}
-      onContextMenu={(e) => { e.preventDefault(); setConn(null); }}
+      onContextMenu={(e) => { e.preventDefault(); setConn(null); setMenu(null); }}
+      onPointerDownCapture={(e) => { if (menu && !e.target.closest?.('.ne-ctx')) setMenu(null); }}
     >
       <div
         className="ne-graph-inner"
@@ -374,8 +381,10 @@ export default function NodeGraph({
                 <path
                   className="ne-edge-hit" d={d}
                   onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onSelectEdge(edge); }}
+                  onPointerEnter={() => peekOn(edge.from[0])}
+                  onPointerLeave={peekOff}
                 >
-                  <title>Click to select · Delete to remove</title>
+                  <title>Click to select · Delete to remove · rest on it to see its image in the viewport</title>
                 </path>
               </g>
             );
@@ -406,6 +415,11 @@ export default function NodeGraph({
               className={`ne-node${isCompareA ? ' is-compare-a' : ''}${isCompareB ? ' is-compare-b' : ''}${bypassed ? ' is-bypassed' : ''}${frozen ? ' is-frozen' : ''}${selected ? ' is-sel' : ''}${isError ? ' is-error' : ''}`}
               style={{ left: node.pos[0], top: node.pos[1], width: cardWidth(def), minHeight: h, '--node-accent': accent }}
               onPointerDown={selectOnClick(id)}
+              onContextMenu={onNormalizeOutput && def.outputs?.length ? (e) => {
+                e.preventDefault(); e.stopPropagation();
+                const r = rootRef.current?.getBoundingClientRect();
+                if (r) setMenu({ id, x: e.clientX - r.left, y: e.clientY - r.top });
+              } : undefined}
               title={isError ? errorMessage : undefined}
             >
               <div
@@ -515,6 +529,13 @@ export default function NodeGraph({
 
       <div className="ne-zoom-badge" title="Scroll to zoom · middle-drag to pan · drag to box-select · double-click to reset">{Math.round(view.zoom * 100)}%</div>
       {conn && <div className="ne-graph-hint">Release on a socket to connect · on empty canvas to search · on another output to Combine</div>}
+      {menu && (
+        <div className="ne-ctx" style={{ left: menu.x, top: menu.y }} role="menu">
+          <button type="button" role="menuitem" className="ne-ctx-item"
+            onClick={() => { onNormalizeOutput(menu.id); setMenu(null); }}
+            title="Put an Auto Level after this node: its output stretched to the full 0-1 range">Normalize output</button>
+        </div>
+      )}
     </div>
   );
 }

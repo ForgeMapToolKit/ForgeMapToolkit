@@ -37,7 +37,7 @@ import { electronAPI } from '../../../ipc';
  * snapshot undo/redo *scoped to the active tab* (continuous gestures like a
  * slider- or node-drag coalesce into one step via a tag+time key; switching
  * tabs resets the stack — cross-document undo would silently restore the
- * wrong document), and a Tab-triggered add-node search.
+ * wrong document), and a Tab- or Shift+A-triggered add-node search.
  */
 
 // A graph restored from disk/the shared store has to still make sense against
@@ -360,10 +360,14 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   // Root shown in the preview: a frozen node wins outright (that's the whole
   // point — selecting an earlier node to tune it must NOT change what's
   // pinned in the Viewport), else the single selected node, else the output.
+  // A hovered cable outranks even that while the pointer rests on it: the
+  // image travelling down the cable, gone again when the pointer leaves.
+  const [peekId, setPeekId] = useState(null);
   const previewRoot = useMemo(() => {
+    if (peekId && graph.nodes[peekId]) return peekId;
     if (frozenId && graph.nodes[frozenId]) return frozenId;
     return selectedId && graph.nodes[selectedId] ? selectedId : findOutput(graph);
-  }, [frozenId, selectedId, graph]);
+  }, [peekId, frozenId, selectedId, graph]);
 
   // ── Re-evaluate + blit whenever the document or preview root changes ──────
   // Compare mode evaluates BOTH marked nodes and splits the blit; otherwise
@@ -505,6 +509,24 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     setSearchOpen(false);
   }, [pendingLink, onAddNode, setGraph]);
 
+  // Right-click "Normalize output": an Auto Level right after the node, and
+  // everything its first output fed now hangs off the Auto Level instead.
+  const onNormalizeOutput = useCallback((nodeId) => {
+    setGraph(g => {
+      const node = g.nodes[nodeId];
+      const def = node && getNodeDef(node.type);
+      const out = def?.outputs?.[0]?.name;
+      if (!out) return g;
+      const lvl = getNodeDef('auto-level');
+      const { graph: g1, id } = addNode(g, 'auto-level', [node.pos[0] + 220, node.pos[1]]);
+      const fed = g1.edges.filter(e => e.from[0] === nodeId && e.from[1] === out);
+      let g2 = connect(g1, [nodeId, out], [id, lvl.inputs[0].name]);
+      for (const e of fed) g2 = connect(g2, [id, lvl.outputs[0].name], e.to);
+      queueMicrotask(() => { setSelectedIds(new Set([id])); setSelectedEdge(null); });
+      return g2;
+    }, 'normalize');
+  }, [setGraph]);
+
   // Viewport drag mode: only when a Transform node is selected and has drag on.
   // The drag writes straight into params.x/y (the parametric rule, §6.1).
   const selectedNode = selectedId ? graph.nodes[selectedId] : null;
@@ -546,7 +568,7 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       // Tab opens the add-node search (unless typing in a field). Not a
       // link-drag-search, so make sure a stale pendingLink can't sneak in an
       // auto-connect from some earlier, unrelated drag.
-      if (e.key === 'Tab' && !inField && !searchOpen) {
+      if ((e.key === 'Tab' || (e.key.toLowerCase() === 'a' && e.shiftKey && !e.ctrlKey && !e.metaKey)) && !inField && !searchOpen) {
         e.preventDefault();
         setPendingLink(null);
         setSearchOpen(true); setSearchQuery('');
@@ -838,6 +860,8 @@ const TextureEditor = ({ settings, shared = {}, onSharedChange = () => {} }) => 
               onRenameNode={onRenameNode}
               onCombineOutputs={onCombineOutputs}
               onLinkDragEmpty={onLinkDragEmpty}
+              onNormalizeOutput={onNormalizeOutput}
+              onPeekNode={setPeekId}
               errorNodeId={errorNodeId}
               errorMessage={errorMessage}
               compareA={compare.a}

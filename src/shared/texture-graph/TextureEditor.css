@@ -589,3 +589,19 @@
 .ne-uv-presets { display: flex; flex-wrap: wrap; gap: var(--space-3xs); }
 
 .ne-fatal { padding: var(--space-3xl); text-align: center; color: var(--ink-40); line-height: 1.8; }
+
+/* right-click menu on a node */
+.ne-ctx {
+  position: absolute; z-index: 20;
+  min-width: 160px;
+  background: var(--surface-overlay);
+  border: 1px solid var(--ink-22);
+  padding: var(--space-3xs) 0;
+}
+.ne-ctx-item {
+  display: block; width: 100%; text-align: left;
+  background: none; border: 0; color: var(--ink-80); font: inherit;
+  font-size: var(--text-sm);
+  padding: var(--space-3xs) var(--space-sm); cursor: pointer;
+}
+.ne-ctx-item:hover { color: var(--tab-color); background: color-mix(in srgb, var(--tab-color) 10%, transparent); }
