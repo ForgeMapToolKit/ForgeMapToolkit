@@ -2,15 +2,15 @@
 #
 # Install scripts are refused by default; only the ones named here may run.
 #
-#   electron             postinstall downloads the Electron binary for this
-#                        platform from GitHub releases (electron/electron),
-#                        checked against the SHASUMS256 file of that release.
-#                        Without it there is nothing to run the app with.
+#   electron             needs none since version 42: the first start of the
+#                        app downloads the binary for this platform from
+#                        GitHub releases, checked against the checksums in
+#                        the package.
 #   electron-winstaller  pulled in by electron-builder for Squirrel installers,
 #                        a target this project does not build. Its script
 #                        copies a vendored 7-Zip into place; not needed.
 allowBuilds:
-  electron: true
+  electron: false
   electron-winstaller: false
 
 # Versions forced past what a dependency's own range would settle on.
@@ -20,5 +20,8 @@ allowBuilds:
 #                        react-markdown -> mdast-util-to-hast, whose range
 #                        (^1.0.0) allows the fixed release; this keeps the
 #                        lockfile from ever resolving below it.
+#   semver@7             below 7.8.6 has a known denial of service; it reaches
+#                        us through electron-builder.
 overrides:
   '@ungap/structured-clone': '^1.3.1'
+  'semver@7': '^7.8.6'
