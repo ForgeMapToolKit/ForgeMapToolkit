@@ -108,6 +108,23 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
   // null: the studio matcap. Otherwise the lighting, environment cube and
   // water a map gives mesh.fx; objects whose ShaderName has a port use it.
   let gameEnv = null;
+  // Studio light: the game shader lit from over the viewer's left shoulder
+  // with neutral colours, so a unit never shows its dark side to the camera
+  // (a map's fixed sun leaves half of every model in shadow-fill).
+  const STUDIO_LIGHT = { sunColor: [1.3, 1.28, 1.24], sunAmbience: [0.3, 0.31, 0.34], shadowFillColor: [0.16, 0.16, 0.18], lightingMultiplier: 1.7 };
+  const gameMaterials = new Set();
+  let studioLight = false;
+  const studioDir = new THREE.Vector3();
+  const lightOf = () => (studioLight ? { ...gameEnv.lighting, ...STUDIO_LIGHT } : gameEnv.lighting);
+  function applyLight(mat) {
+    const l = lightOf();
+    const u = mat.uniforms;
+    u.sunDiffuse.value.set(...l.sunColor);
+    u.sunAmbient.value.set(...l.sunAmbience);
+    u.shadowFill.value.set(...l.shadowFillColor);
+    u.lightMultiplier.value = l.lightingMultiplier;
+    if (!studioLight) u.sunDirection.value.set(...l.sunDirection);
+  }
 
   /** A texture as the game samples it: raw bytes, no colour conversion. */
   function makeRawTexture({ data, width, height }) {
@@ -159,10 +176,13 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
     });
     mat.userData.own = own;
     mat.userData.game = true;
+    gameMaterials.add(mat);
+    if (studioLight) applyLight(mat);
     return mat;
   }
 
   function disposeMaterial(mat) {
+    gameMaterials.delete(mat);
     mat.userData.own?.forEach(t => t.dispose());
     mat.userData.albedoRaw?.dispose();
     mat.dispose();
@@ -206,6 +226,13 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
     const h = mount.clientHeight || 1;
     renderer.setViewport(0, 0, w, h);
     renderer.setScissorTest(false);
+    if (studioLight && gameMaterials.size) {
+      // towards the light: up, a little left, and back towards the viewer
+      camera.updateMatrixWorld();
+      const e = camera.matrixWorld.elements;
+      studioDir.set(-0.45 * e[0] + 0.75 * e[4] + 0.5 * e[8], -0.45 * e[1] + 0.75 * e[5] + 0.5 * e[9], -0.45 * e[2] + 0.75 * e[6] + 0.5 * e[10]).normalize();
+      for (const m of gameMaterials) m.uniforms.sunDirection.value.copy(studioDir);
+    }
     renderer.render(scene, camera);
 
     // Corner gizmo: same orientation as the main camera, drawn into a small
@@ -436,6 +463,13 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
      * or pass null for the studio matcap. Returns nothing; objects whose
      * ShaderName has no port keep the matcap either way.
      */
+    /** The game shader under a studio light that follows the view (true) or
+     *  the map's own sun (false). */
+    setStudioLight(on) {
+      studioLight = !!on;
+      if (gameEnv) for (const m of gameMaterials) applyLight(m);
+      requestRender();
+    },
     setGameShading(env) {
       if (gameEnv) {
         gameEnv.cube.dispose(); gameEnv.ramp.dispose(); gameEnv.white.dispose();
