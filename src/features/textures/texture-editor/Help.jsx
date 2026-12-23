@@ -89,7 +89,7 @@ function SectionNodes() {
   return (
     <Section>
       <Block title="Sources — make an image">
-        <p>Noise (FBM), Voronoi, Cracks, Gradient, Sky Gradient, Solid Colour, Import Texture.</p>
+        <p>Noise (FBM), Voronoi, Cracks, Gradient, Sky Gradient, Solid Colour, Import Texture, Cirrus Fibers (a ready cirrus texture: long combed threads in all four channels, never 0, seamless).</p>
       </Block>
       <Block title="Modifiers — change one image">
         <p>

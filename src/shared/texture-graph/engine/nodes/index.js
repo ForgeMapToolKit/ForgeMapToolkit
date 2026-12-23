@@ -35,6 +35,7 @@ import './tile.js';
 import './seamless.js';
 import './uvRegion.js';
 import './cirrus.js';
+import './cirrusFibers.js';
 import './alphaRamp.js';
 import './blend.js';
 import './layers.js';
