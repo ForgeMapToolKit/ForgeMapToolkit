@@ -248,6 +248,7 @@
 
   --size-footer-bar:  56px;   /* collapsed footer bar height             */
   --size-icon-sm:     14px;   /* small inline SVG icon                   */
+  --size-help-tab:    30px;   /* the HELP edge tab at the window's right  */
   --size-icon-md:     18px;   /* medium SVG icon                         */
   --size-icon-lg:     22px;   /* large inline SVG icon                   */
   --size-spinner:     15px;   /* loading spinner diameter                */

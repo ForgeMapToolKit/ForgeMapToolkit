@@ -290,7 +290,7 @@
   top: 50%;
   transform: translateY(-50%);
   z-index: calc(var(--z-overlay, 1000) + 1);
-  width: 30px;
+  width: var(--size-help-tab);
   height: 92px;
   display: flex;
   align-items: center;

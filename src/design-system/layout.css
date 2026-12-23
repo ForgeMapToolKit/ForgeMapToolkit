@@ -419,6 +419,8 @@ html[data-grain="3"] .surface-grain { transform: translate(-0.8%, -0.5%); }
   overflow-y: auto;
   overflow-x: hidden;
   padding: var(--space-md) var(--space-lg) var(--space-xl);
+  /* clear of the HELP tab fixed over the window's right edge */
+  padding-right: calc(var(--size-help-tab) + var(--space-sm));
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
