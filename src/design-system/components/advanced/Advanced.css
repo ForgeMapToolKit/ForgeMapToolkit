@@ -1,0 +1,21 @@
+/* Advanced: a meta toggle, then the fields set off by a thin rule. */
+.adv {
+  margin-top: var(--space-xs);
+}
+
+.adv-toggle {
+  gap: var(--space-xs);
+}
+
+.adv-summary {
+  color: var(--ink-30);
+  font-weight: var(--weight-regular);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.adv-body {
+  margin-top: var(--space-xs);
+  padding-left: var(--space-sm);
+  border-left: 1px solid var(--ink-15);
+}

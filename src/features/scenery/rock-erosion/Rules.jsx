@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
+import Advanced from '../../../design-system/components/advanced/Advanced.jsx';
 import { EntityCard, EntityCardGrid, AddTile, Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { STYLE_OPTIONS, withRuleDefaults, RULE_TEMPLATES, templateFields } from './placement.js';
 
@@ -240,6 +241,10 @@ export default function RockErosionRules({
                         <NumberField label="Rocks (per side)" value={rule.count} placeholder="150"
                           title="Rocks on one side of the map; the mirror adds the same number on the other"
                           onChange={(v) => updateRule(idx, 'count', v)} />
+                      </div>
+                      <Advanced scope="rockerosion"
+                        summary={`cliff ${rule.cliffAngle ?? 35}° · runout ${rule.runout ?? 50} · ${rule.clump ?? 6} per event · spacing ${rule.spacing ?? 1}`}>
+                      <div className="re-density-grid">
                         <NumberField label="Cliff Angle °" value={rule.cliffAngle} placeholder="35" max={89}
                           title="Ground steeper than this sheds rock"
                           onChange={(v) => updateRule(idx, 'cliffAngle', v)} />
@@ -253,6 +258,7 @@ export default function RockErosionRules({
                           title="Minimum gap between rocks in world units, scaled up for heavier blueprints"
                           onChange={(v) => updateRule(idx, 'spacing', v)} />
                       </div>
+                      </Advanced>
                     </div>
                   )}
 
@@ -279,6 +285,9 @@ export default function RockErosionRules({
                           onClick={(e) => e.stopPropagation()}
                         />
                       </div>
+                    </div>
+                    <Advanced scope="rockerosion" summary={`diffusion ${rule.diffusion || 0} · spacing ${rule.spacing ?? 1}`}>
+                    <div className="re-density-grid">
                       <div className="ctrl-field">
                         <div className="ctrl-label">Diffusion</div>
                         <input
@@ -294,6 +303,7 @@ export default function RockErosionRules({
                         title="Minimum gap between rocks in world units, scaled up for heavier blueprints"
                         onChange={(v) => updateRule(idx, 'spacing', v)} />
                     </div>
+                    </Advanced>
                   </div>
                   )}
 

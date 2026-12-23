@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
+import Advanced from '../../../design-system/components/advanced/Advanced.jsx';
 import KeepAwayBlock from '../../../design-system/components/keep-away/KeepAwayBlock.jsx';
 import { normalizeKeepAway } from '../../../shared/map-logic/keepAway.js';
 export default function TreesConfiguration({
@@ -75,6 +76,7 @@ export default function TreesConfiguration({
             />
           </div>
 
+          <Advanced scope="treemap" summary={`min distance ${parseFloat(minDistance) > 0 ? minDistance : 'off'} · soft edge ${parseFloat(softEdge) > 0 ? softEdge : 'off'}`}>
           <div className="ctrl-field">
             <div className="ctrl-label">Minimum Distance <span className="tm-grid-point-count">{parseFloat(minDistance) > 0 ? 'map units' : 'off'}</span></div>
             <input
@@ -98,6 +100,7 @@ export default function TreesConfiguration({
               onBlur={(e) => { const v = parseFloat(e.target.value); if (isNaN(v) || v < 0) setSoftEdge('0'); else if (v > 64) setSoftEdge('64'); }}
             />
           </div>
+          </Advanced>
 
           <div className="ctrl-action-row">
             <button className="ctrl-btn-add" onClick={onRandomize}>Randomize Seed</button>
