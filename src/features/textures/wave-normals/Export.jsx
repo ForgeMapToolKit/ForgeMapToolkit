@@ -21,10 +21,25 @@ const FORMATS = [
  * rewrites the map's water settings so nothing has to be assembled by hand. The
  * printed settings block is kept as a fallback and a record of what was written.
  */
+/** One layer's Speed and Angle, typed. Commits on every valid number. */
+function MotionRow({ row, onChange }) {
+  const num = (key, v) => { const n = Number(v); if (v !== '' && Number.isFinite(n)) onChange(key, n); };
+  return (
+    <>
+      <span className="wn-motion-layer">{row.index} · scale {row.scale.toFixed(0)}</span>
+      <input type="number" className="ctrl-input" step="0.001" min="0" aria-label={`Speed of layer ${row.index}`}
+        defaultValue={row.speed.toFixed(4)} key={`s${row.speed.toFixed(4)}`} onChange={(e) => num('speed', e.target.value)} />
+      <input type="number" className="ctrl-input" step="1" min="0" max="360" aria-label={`Angle of layer ${row.index}`}
+        defaultValue={row.angle.toFixed(1)} key={`a${row.angle.toFixed(1)}`} onChange={(e) => num('angle', e.target.value)} />
+    </>
+  );
+}
+
 export default function WaveExport({
   mapName, setMapName, mapInfo, baseName, setBaseName, format, setFormat,
   flowSpeed, setFlowSpeed, angleSpread, setAngleSpread,
   recommended, editorRows = [], layers,
+  motionOverride = null, motionRead = null, onReadMotion, onLayerMotion, onClearMotion,
   writeSlots = [], toggleWriteSlot = () => {},
   writeScmap = true, setWriteScmap = () => {}, liftSun = false, setLiftSun = () => {},
   onWrite, writing, written,
@@ -180,10 +195,45 @@ export default function WaveExport({
             hint="Fans each layer's scroll heading off the wind so the four scales cross instead of sliding as one rigid sheet — the base layer runs with the wind, finer layers scatter. 0 locks them all to the wind direction."
           />
 
-          <Readout rows={editorRows.map(r => [
-            `layer ${r.index} · scale ${r.scale.toFixed(0)}`,
-            `speed ${r.speed.toFixed(3)} · ${r.angle.toFixed(0)}°`,
-          ])} />
+          {!motionOverride && (
+            <Readout rows={editorRows.map(r => [
+              `layer ${r.index} · scale ${r.scale.toFixed(0)}`,
+              `speed ${r.speed.toFixed(3)} · ${r.angle.toFixed(0)}°`,
+            ])} />
+          )}
+
+          <div className="ctrl-action-row ctrl-action-row--between">
+            <button type="button" className="ctrl-btn-meta" onClick={onReadMotion}
+              title="Take the four Speed/Angle pairs from the map's .scmap, to keep them or edit them">
+              Read from the map
+            </button>
+            {motionOverride
+              ? (
+                <button type="button" className="ctrl-btn-meta" onClick={onClearMotion}
+                  title="Solve every layer's motion from the wind again">
+                  Back to the wind
+                </button>
+              )
+              : (
+                <button type="button" className="ctrl-btn-meta" onClick={() => onLayerMotion?.(0, 'speed', Number(editorRows[0]?.speed.toFixed(4)) || 0)}
+                  title="Type each layer's Speed and Angle yourself">
+                  Set by hand
+                </button>
+              )}
+          </div>
+          {motionRead?.error && <span className="ctrl-path-hint">{motionRead.error}</span>}
+          {motionRead?.from && motionOverride && <span className="ctrl-path-hint">From {motionRead.from}{motionRead.waterOff ? ' (its water is switched off)' : ''}. Edit any value; the sliders above no longer apply.</span>}
+
+          {motionOverride && (
+            <div className="wn-motion-grid">
+              <span className="ctrl-label">Layer</span>
+              <span className="ctrl-label">Speed</span>
+              <span className="ctrl-label">Angle °</span>
+              {editorRows.map(r => (
+                <MotionRow key={r.index} row={r} onChange={(key, v) => onLayerMotion?.(r.index, key, v)} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

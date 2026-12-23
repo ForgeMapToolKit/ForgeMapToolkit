@@ -89,6 +89,10 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   // Scroll motion only shapes the exported Speed/Angle pairs, never a pixel, so
   // it is export metadata and is solved live below.
   const [flowSpeed,  setFlowSpeed]  = usePersistentState(s, 'wn_flowSpeed',  DEFAULT_SEA.flowSpeed, onSharedChange);
+  // Speed/Angle per layer typed in or read from the map's .scmap; null = solve
+  // them from the wind. An entry left null keeps that layer's solved value.
+  const [motionOverride, setMotionOverride] = usePersistentState(s, 'wn_motionOverride', null, onSharedChange);
+  const [motionRead, setMotionRead] = useState(null);
   const [angleSpread,setAngleSpread]= usePersistentState(s, 'wn_angleSpread',DEFAULT_SEA.angleSpreadDeg, onSharedChange);
   // Which slots actually get written. Replacing only the layers that need it and
   // leaving the rest on stock textures is a legitimate — often better — result
@@ -197,10 +201,14 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       .reduce((acc, x, rank) => { acc[x.index] = rank; return acc; }, {});
 
     return rates.map((repeatRate, index) => {
-      const movement = deriveMovement(1 / repeatRate, sea.windDir, rankOf[index], {
-        flow: Number(flowSpeed) || 0,
-        angleSpread: ((Number(angleSpread) || 0) * Math.PI) / 180,
-      });
+      const own = motionOverride?.[index];
+      // water2.fx scrolls by Speed × (−sin θ, cos θ), θ in degrees
+      const movement = own && Number.isFinite(own.speed) && Number.isFinite(own.angle)
+        ? [-own.speed * Math.sin((own.angle * Math.PI) / 180), own.speed * Math.cos((own.angle * Math.PI) / 180)]
+        : deriveMovement(1 / repeatRate, sea.windDir, rankOf[index], {
+          flow: Number(flowSpeed) || 0,
+          angleSpread: ((Number(angleSpread) || 0) * Math.PI) / 180,
+        });
       return {
         index,
         repeatRate,
@@ -210,7 +218,41 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
         ...editorValues({ repeatRate, movement }),
       };
     });
-  }, [rates, sea.windDir, flowSpeed, angleSpread]);
+  }, [rates, sea.windDir, flowSpeed, angleSpread, motionOverride]);
+
+  // The map's own wave motion: its .scmap's four Speed/Angle pairs, taken as
+  // this tab's, to keep or to edit.
+  const readMotionFromMap = useCallback(async () => {
+    const folder = (settings?.mapsFolder || mapsFolderPath || '').trim();
+    const name = mapName.trim() ? finalizeMapName(mapName.trim()) : '';
+    if (!folder || !name) { setMotionRead({ error: 'Set the map first.' }); return; }
+    try {
+      const dir = `${folder}\\${name}`;
+      const listed = await electronAPI().invoke('list-dir', { dirPath: dir });
+      const file = (listed?.entries || []).find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+      if (!file) throw new Error(`No .scmap in ${name}`);
+      const res = await electronAPI().invoke('scmap-inspect', { scmapPath: `${dir}\\${file.name}` });
+      if (!res?.success) throw new Error(res?.error || 'Could not read the .scmap');
+      const waves = res.summary?.waves;
+      if (!waves?.length) throw new Error('This .scmap stores no wave layers.');
+      setMotionOverride(waves.slice(0, 4).map((w) => {
+        const v = editorValues({ repeatRate: w.repeat || 1, movement: w.movement });
+        return { speed: Number(v.speed.toFixed(4)), angle: Number(v.angle.toFixed(1)) };
+      }));
+      setMotionRead({ from: file.name, at: Date.now(), waterOff: !res.summary?.water });
+    } catch (err) {
+      setMotionRead({ error: err.message });
+    }
+  }, [settings?.mapsFolder, mapsFolderPath, mapName, setMotionOverride]);
+  const setLayerMotion = useCallback((index, key, value) => {
+    const base = motionOverride || editorRows.map(() => null);
+    setMotionOverride(base.map((m, i) => {
+      if (i !== index) return m;
+      const row = editorRows[i];
+      const cur = m || { speed: Number(row.speed.toFixed(4)), angle: Number(row.angle.toFixed(1)) };
+      return { ...cur, [key]: value };
+    }));
+  }, [motionOverride, editorRows, setMotionOverride]);
 
   /**
    * Everything the bake actually consumes. Compared against the signature of the
@@ -471,6 +513,8 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     mapName, setMapName, mapInfo, baseName, setBaseName, format, setFormat,
     flowSpeed, setFlowSpeed, angleSpread, setAngleSpread,
     recommended, editorRows, layers,
+    motionOverride, motionRead, onReadMotion: readMotionFromMap, onLayerMotion: setLayerMotion,
+    onClearMotion: () => { setMotionOverride(null); setMotionRead(null); },
     writeSlots, toggleWriteSlot,
     writeScmap, setWriteScmap, liftSun, setLiftSun,
     onWrite: writeFiles, writing, written,

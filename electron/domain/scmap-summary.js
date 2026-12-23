@@ -38,6 +38,13 @@ function summarizeScmap(d) {
     water: w.waterPresent
       ? { elevation: round(w.elevation), deep: round(w.elevationDeep), abyss: round(w.elevationAbyss) }
       : null,
+    // the four wave layers: texture, scroll movement (x, z) and repeat. Every
+    // .scmap stores them, with its water switched on or not.
+    waves: (w.waveTextures || []).map((t, i) => ({
+      path: t?.path || '',
+      movement: [round(Number(t?.movement?.[0]) || 0, 6), round(Number(t?.movement?.[1]) || 0, 6)],
+      repeat: round(Number(w.waveNormalRepeats?.[i]) || 0, 6),
+    })),
     waveGenerators: (d.waveGenerators || []).length,
     lighting: {
       multiplier: round(l.lightingMultiplier),
