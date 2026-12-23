@@ -147,13 +147,6 @@
 }
 .pi-warn-box strong { color: var(--status-warn); }
 
-.pi-warn-box--danger {
-  background:  color-mix(in srgb, var(--status-err) 7%, transparent);
-  border-left-color: var(--status-err);
-  color:       color-mix(in srgb, var(--status-err) 75%, var(--ink-100));
-}
-.pi-warn-box--danger strong { color: var(--status-err); }
-
 .pi-error-box {
   margin-top:  var(--space-lg);
   padding:     16px 20px;

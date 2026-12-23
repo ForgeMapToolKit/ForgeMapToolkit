@@ -102,11 +102,11 @@ function SectionResolution() {
           ['512 × 512',   'Fastest to render and convert. Good for quick checks.'],
           ['1024 × 1024', 'The default.'],
           ['2048 × 2048', 'Noticeably longer to render and convert.'],
-          ['4096 × 4096', <>Marked <Tag>⚠</Tag>. Causes a freeze and a RAM spike when the lobby loads it, and the memory may not be released cleanly.</>],
+          ['4096 × 4096', 'The largest and the slowest to render and convert.'],
         ]} />
         <p>
           The editor renders at exactly the chosen size and the DDS keeps those
-          dimensions. For a map you are releasing, stay at 1024 or 2048.
+          dimensions.
         </p>
       </Block>
     </Section>

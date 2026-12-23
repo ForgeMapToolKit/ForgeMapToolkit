@@ -14,7 +14,7 @@ const RESOLUTIONS = [
   { label: '512 × 512',   w: 512,  h: 512  },
   { label: '1024 × 1024', w: 1024, h: 1024 },
   { label: '2048 × 2048', w: 2048, h: 2048, warnYellow: true },
-  { label: '4096 × 4096', w: 4096, h: 4096, warnRed: true },
+  { label: '4096 × 4096', w: 4096, h: 4096 },
 ];
 
 const STEPS = [
@@ -139,7 +139,7 @@ const PreviewImageTab = ({ settings }) => {
                   onClick={() => setResolution(r)}
                   disabled={isRunning}
                 >
-                  {r.label}{r.warnRed ? ' ⚠' : ''}
+                  {r.label}
                 </button>
               ))}
             </div>
@@ -147,11 +147,6 @@ const PreviewImageTab = ({ settings }) => {
             {resolution.warnYellow && (
               <div className="pi-warn-box">
                 <strong>Performance notice:</strong> 2048 × 2048 previews take noticeably longer to render and convert.
-              </div>
-            )}
-            {resolution.warnRed && (
-              <div className="pi-warn-box pi-warn-box--danger">
-                <strong>Caution:</strong> 4096 × 4096 previews cause a freeze and RAM spike when loading in lobby. Memory may not deallocate cleanly.
               </div>
             )}
 
