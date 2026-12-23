@@ -44,6 +44,7 @@ const SectionOverview = () => (
         ['UniformScale', 'The blueprint field that shrinks the mesh. Every vanilla prop has one, median 0.05: the .scm is authored roughly twenty times oversized.'],
         ['Footprint', 'SizeX / SizeZ in the blueprint — what blocks pathing. Frequently left at the template 0.5 / 1 regardless of the object, so it is shown for information, not as a check.'],
         ['Pivot', 'Where (0,0,0) sits, marked by the accent cross. The mesh is not recentred: a wrong pivot is a defect worth seeing.'],
+        ['Grid', 'Squares of ¼, 1, 4, 16 … ogrids, chosen by how far the camera is — never by what is on the floor. Zooming in fades smaller squares in between; the readout under the object count names the current size.'],
       ]} />
     </div>
   </div>
@@ -67,7 +68,7 @@ const SectionWorkflow = () => (
       },
       {
         title: 'Switch to Shading to adjust one',
-        body: 'Pick the object from the dropdown; the viewport isolates it while its node graph opens below, seeded from its own albedo. Every edit paints the mesh above live — no export needed to see it, though the output node can still write a DDS.',
+        body: 'Pick the object from the dropdown; the viewport isolates it while its node graph opens below, seeded from its own albedo. Every edit paints the mesh above live — no export needed to see it, though the output node can still write a DDS. With a node selected, F freezes the mesh on that node, B bypasses it, C marks it for compare, as in the Texture Editor. The result stays on the object when you go back to Layout.',
       },
       {
         title: 'Read the numbers, then orbit',
@@ -82,20 +83,24 @@ const SectionLimits = () => (
     <div className="hc-block">
       <p>
         By default the lighting here is a neutral studio rig. <strong>Game
-        shaders</strong> in the Layout workspace switches the props to ports of
-        the game&rsquo;s own prop shaders from mesh.fx, chosen by the
-        blueprint&rsquo;s <span className="hc-tag">ShaderName</span>:
+        shaders</strong> in the Layout workspace switches the objects to ports of
+        the game&rsquo;s own shaders from mesh.fx, chosen by the
+        blueprint&rsquo;s <span className="hc-tag">ShaderName</span>: for props
         NormalMappedAlpha, UndulatingNormalMappedAlpha (without the sway),
-        NormalMappedGlow, VertexNormal and Clutter. They read the normal and
-        specular maps and the map&rsquo;s environment cube, under the sun of the
-        map named in the Map workspace, or of Seton&rsquo;s Clutch without one.
-        Any other shader name keeps the studio look.
+        NormalMappedGlow, VertexNormal and Clutter; for units FAF&rsquo;s
+        high-fidelity PBR shaders Unit, Aeon, Insect and Seraphim, each with its
+        faction&rsquo;s own reading of the SpecTeam texture and in the first
+        army colour. They read the normal and specular maps, the map&rsquo;s
+        environment cube and FAF&rsquo;s BRDF lookup, under the sun of the map
+        named in the Map workspace, or of Seton&rsquo;s Clutch without one. Any
+        other shader name keeps the studio look, which still puts each
+        faction&rsquo;s team colour in.
       </p>
     </div>
 
     <div className="hc-block">
       <KV rows={[
-        ['Not applied', 'Shadows, team colour, unit shaders, water colouring (the floor is not the map), LOD switching by distance.'],
+        ['Not applied', 'Shadows, bloom from the glow channel, water colouring (the floor is not the map), LOD switching by distance, the Czar’s scrolling glow.'],
         ['Approximated', 'Alpha cutout — enabled when the albedo has a meaningful alpha channel, so foliage cards read correctly.'],
         ['Exact', 'Geometry, UVs, UniformScale, the ogrid grid, the reference unit’s size.'],
         ['Rest pose', 'Units are drawn unskinned. Fine for a size reference; not a pose the game would show.'],

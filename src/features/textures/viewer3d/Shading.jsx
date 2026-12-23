@@ -54,7 +54,7 @@ function initialGraphFor(asset) {
   return g;
 }
 
-const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTexture }) => {
+const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTexture, visible = true }) => {
   const shadable = objects.filter(o => o.asset && !o.loading);
   const active = shadable.find(o => o.id === activeId) || null;
 
@@ -180,20 +180,30 @@ const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTex
     });
   }, [setGraph]);
 
-  // Delete key: same convenience as the full editor, minus undo/redo (no
-  // history stack here — the graph is small, hand-edits are cheap to redo).
+  // The full editor's keys, minus undo/redo (no history stack here — the
+  // graph is small, hand-edits are cheap to redo): Delete, F freeze, B bypass,
+  // C compare. Only while this pane is on screen: it stays mounted behind the
+  // other workspaces, and a Delete pressed in Layout must not reach it.
   useEffect(() => {
+    if (!visible) return undefined;
     const onKey = (e) => {
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedEdge) { onDisconnect(selectedEdge); setSelectedEdge(null); }
         else if (selectedIds.size > 0) { onRemoveNodes([...selectedIds]); }
+        return;
       }
+      if (!selectedId) return;
+      const k = e.key.toLowerCase();
+      if (k === 'f') { e.preventDefault(); toggleFreeze(selectedId); }
+      else if (k === 'b') { e.preventDefault(); toggleBypass(selectedId); }
+      else if (k === 'c') { e.preventDefault(); toggleCompare(selectedId); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedIds, selectedEdge, onDisconnect, onRemoveNodes]);
+  }, [visible, selectedIds, selectedId, selectedEdge, onDisconnect, onRemoveNodes, toggleFreeze, toggleBypass, toggleCompare]);
 
   const palette = useMemo(() => {
     const defs = allNodeDefs();

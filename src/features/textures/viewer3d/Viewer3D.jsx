@@ -387,6 +387,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
             graph={shadingGraphs[activeId] || null}
             onGraphChange={g => setShadingGraphs(all => ({ ...all, [activeId]: g }))}
             onApplyTexture={tex => engineRef.current?.setObjectTexture(activeId, tex)}
+            visible={workspace === 'shading'}
           />
         </div>
       </div>
