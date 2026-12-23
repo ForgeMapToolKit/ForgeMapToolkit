@@ -270,7 +270,12 @@ const tabProps = {
         {/* Suite chrome — banner + navbar retract as one body when a help
             overlay mounts (see .forgemaptoolkit-chrome rule), clearing the help rail. */}
         <div className="forgemaptoolkit-chrome">
-          <Banner activeSection={activeSection} previewSection={isHomepage ? homeHoverId : null} lastRealTool={lastRealTool} />
+          {/* The banner is the home screen's. In a tab it only repeated the
+              suite's name above the navbar, so every tab gets that height for
+              its own work, as the Texture Editor and 3D Viewer already did. */}
+          {isHomepage && (
+            <Banner activeSection={activeSection} previewSection={homeHoverId} lastRealTool={lastRealTool} />
+          )}
 
           {(scanning || scanCounts) && (
             <ScanProgressBanner counts={scanning ? null : scanCounts} />

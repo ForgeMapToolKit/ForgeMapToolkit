@@ -3,10 +3,9 @@
  *
  * Akzent aus der Registry (TAB_CONTRACT §5); niemals eine Tab-Farbe direkt.
  *
- * Escape the default .tab-content padding + centered 1400px max-width and the
- * vertical banner register — same :has() pattern the Texture Editor uses
- * (TextureEditor.css, ForgeMapToolkit.css): a 3D viewport wants the full
- * width and the full height above the fold, not a banner's worth of it lost.
+ * Escape the default .tab-content padding + centered 1400px max-width, the
+ * same :has() pattern the Texture Editor uses (TextureEditor.css): a 3D
+ * viewport wants the full width and the full height above the fold.
  */
 .tab-content:has(.viewer3d-tab) {
   padding: 0;
