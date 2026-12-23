@@ -148,10 +148,12 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   }, [showAfter, patch]);
   const canAfter = !!((patch?.textures?.length || 0) + (patch?.normals?.length || 0));
   const afterButton = useMemo(() => (canAfter ? (
-    <button type="button" className="mv3d-btn" aria-pressed={showAfter} onClick={() => setShowAfter((v) => !v)}
-      title="Before: the map as it is. After: the preset's terrain textures on it, nothing written">
-      {showAfter ? 'After' : 'Before'}
-    </button>
+    <div className="mp-viewbar-group" role="group" aria-label="Before or after">
+      <button type="button" className={`mp-viewbtn${showAfter ? '' : ' is-on'}`} aria-pressed={!showAfter} onClick={() => setShowAfter(false)}
+        title="The map as it is">Before</button>
+      <button type="button" className={`mp-viewbtn${showAfter ? ' is-on' : ''}`} aria-pressed={showAfter} onClick={() => setShowAfter(true)}
+        title="The preset's terrain textures on the map, nothing written">After</button>
+    </div>
   ) : null), [canAfter, showAfter]);
   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'biome', layerDefaults: BIOME_LAYERS, terrainOverride: afterOverride, extras: afterButton });
 

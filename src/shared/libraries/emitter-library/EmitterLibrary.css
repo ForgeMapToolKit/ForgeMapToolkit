@@ -205,49 +205,9 @@
   flex-shrink: 0; background: rgba(0,0,0,0.25);
 }
 
-.el-toolbar-search-row { display: flex; align-items: center; }
-.el-toolbar-filter-row { display: flex; align-items: center; }
-
-.el-search-wrap { position: relative; display: flex; align-items: center; flex: 1; }
-
-.el-search-icon {
-  position: absolute; left: 13px;
-  color: var(--ink-20); font-size: 0.95rem; pointer-events: none;
-}
-
 /* Text on a baseline (§5) — no box, border-bottom only. */
-.el-search {
-  width: 100%; padding: 8px 38px 8px 22px;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--line-ghost-border);
-  color: var(--ink-92); font-family: var(--font-mono);
-  font-size: 0.85rem; outline: none; transition: border-bottom-color 0.22s linear;
-}
-.el-search:focus {
-  border-bottom-color: color-mix(in srgb, var(--bc, var(--ink-70)) 70%, var(--ink-35));
-}
-.el-search::placeholder { color: var(--ink-18); font-size: 0.8rem; }
-
-.el-search-clear {
-  position: absolute; right: 11px; background: none; border: none;
-  color: var(--ink-28); font-size: 0.75rem; cursor: pointer;
-  padding: 4px; line-height: 1; transition: color 0.15s ease;
-}
-.el-search-clear:hover { color: var(--ink-72); }
 
 /* ── Filter toggle ────────────────────────────────────────────────────────── */
-.el-filter-toggle-btn {
-  display: flex; align-items: center; gap: 6px; padding: 7px 16px;
-  background: transparent; border: 1px solid var(--ink-09); color: var(--ink-40);
-  font-family: var(--font-display); font-size: 0.72rem; font-weight: 600;
-  letter-spacing: 0.1em; text-transform: uppercase;
-  cursor: pointer; border-radius: 0; transition: all 0.2s; white-space: nowrap; flex-shrink: 0;
-}
-.el-filter-toggle-btn:hover { background: var(--line-soft); color: var(--ink-72); border-color: var(--ink-20); }
-.el-filter-toggle-btn.active { background: var(--sheen-055); border-color: var(--ink-25); color: var(--ink-92); }
-.el-filter-toggle-btn.has-active { border-color: rgba(180,140,255,0.5); color: rgba(200,170,255,0.9); }
-.el-filter-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: rgba(180,140,255,0.9); box-shadow: 0 0 6px rgba(180,140,255,0.7); flex-shrink: 0; margin-left: 4px; }
 
 /* ── Filter Panel ─────────────────────────────────────────────────────────── */
 /* §5: one surface OR one edge, never both — background only, no border */
@@ -256,16 +216,7 @@
 .el-fp-row-section { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .el-fp-divider { height: 1px; background: var(--line-soft); }
 .el-fp-label { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-22); margin-bottom: 7px; }
-.el-fp-sort-row { display: flex; flex-wrap: wrap; gap: 5px; }
-.el-fp-sort-btn { padding: 4px 10px; background: transparent; border: 1px solid var(--line-ghost-border); color: var(--ink-35); font-family: var(--font-display); font-size: 0.68rem; font-weight: 600; cursor: pointer; border-radius: 0; transition: all 0.15s; }
-.el-fp-sort-btn:hover { background: var(--sheen-040); color: var(--ink-65); border-color: var(--ink-18); }
-.el-fp-sort-btn.active { background: var(--line-ghost-border); border-color: var(--ink-30); color: var(--ink-100); }
-.el-fp-type-row { display: flex; flex-wrap: wrap; gap: 5px; }
-.el-fp-type-btn { padding: 4px 10px; font-family: var(--font-display); font-size: 0.68rem; font-weight: 600; cursor: pointer; border-radius: 0; transition: all 0.15s; border: 1px solid transparent; }
-.el-fp-type-btn.on { background: var(--sheen-055); border-color: var(--ink-20); color: var(--ink-80); }
-.el-fp-type-btn.off { background: transparent; border-color: var(--line-soft); color: var(--ink-20); }
-.el-fp-type-btn.solo { background: rgba(180,140,255,0.15); border-color: rgba(180,140,255,0.5); color: rgba(210,190,255,0.95); }
-.el-fp-type-btn:hover { border-color: var(--ink-25); color: var(--ink-80); }
+
 .el-fp-result-count { font-size: 0.68rem; color: var(--ink-28); font-variant-numeric: tabular-nums; }
 /* Reset filters now uses the shared .ctrl-btn-danger. */
 

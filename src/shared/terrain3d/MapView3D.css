@@ -22,8 +22,9 @@
   pointer-events: none;
 }
 
-/* Bottom right: the bottom-left corner holds the map preview's coordinate
-   readout (EntityPanel .ec-canvas-readout). */
+/* The 3D view's groups and read-outs. In a map preview they go into the
+   toolbar under the canvas (--toolbar); a 3D view without one keeps them in
+   its bottom-right corner. */
 .mv3d-bar {
   position: absolute;
   left: 40%;
@@ -34,24 +35,19 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--space-xs);
+}
+.mv3d-bar--toolbar {
+  display: contents;
+}
+.mv3d-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
   font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
   color: var(--ink-50);
-  pointer-events: none;
 }
-
-
-.mv3d-btn {
-  pointer-events: auto;
-  background: var(--surface-deep);
-  border: 1px solid var(--ink-22);
-  color: var(--ink-80);
-  font: inherit;
-  padding: var(--space-3xs) var(--space-xs);
-  cursor: pointer;
-}
-
-.mv3d-btn:hover { border-color: var(--ink-50); }
 .mv3d-props { color: var(--ink-80); }
-
 .mv3d-tech { white-space: nowrap; }
-.mv3d-btn[aria-pressed="true"] { border-color: var(--tab-color); color: var(--ink-100); }

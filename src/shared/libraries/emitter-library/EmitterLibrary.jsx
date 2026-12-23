@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import '../../../design-system/index.css';
 import './EmitterLibrary.css';
+import '../library-toolbar.css';
 import { electronAPI } from '../../../ipc';
 
 const SORT_OPTIONS = [
@@ -304,20 +305,18 @@ export default function EmitterLibraryOverlay({
 
           {/* Toolbar */}
           <div className="el-toolbar">
-            <div className="el-toolbar-search-row">
-              <div className="el-search-wrap">
-                <span className="el-search-icon">⌕</span>
-                <input ref={searchRef} className="el-search" type="text"
+            <div className="lib-search-row">
+              <div className="lib-search-wrap">
+                <span className="lib-search-icon">⌕</span>
+                <input ref={searchRef} className="lib-search" type="text"
                   placeholder="Search emitters…"
                   value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
-                {searchQuery && <button className="el-search-clear" onClick={() => setSearchQuery('')}>✕</button>}
+                {searchQuery && <button className="lib-search-clear" onClick={() => setSearchQuery('')}>✕</button>}
               </div>
-            </div>
-            <div className="el-toolbar-filter-row">
               <button
-                className={`el-filter-toggle-btn ${filterOpen ? 'active' : ''} ${filtersActive ? 'has-active' : ''}`}
+                className={`lib-filter-btn${filterOpen ? ' active' : ''}${filtersActive ? ' has-active' : ''}`}
                 onClick={() => setFilterOpen(o => !o)}>
-                Filter{filtersActive && <span className="el-filter-dot" />}
+                Filter
               </button>
             </div>
 
@@ -325,10 +324,10 @@ export default function EmitterLibraryOverlay({
               <div className="el-filter-panel">
                 <div className="el-fp-section">
                   <div className="el-fp-label">Sort</div>
-                  <div className="el-fp-sort-row">
+                  <div className="lib-tag-row">
                     {SORT_OPTIONS.map(o => (
                       <button key={o.value}
-                        className={`el-fp-sort-btn ${sortKey === o.value ? 'active' : ''}`}
+                        className={`lib-tag${sortKey === o.value ? ' active' : ''}`}
                         onClick={() => setSortKey(o.value)}>{o.label}</button>
                     ))}
                   </div>
@@ -338,21 +337,21 @@ export default function EmitterLibraryOverlay({
                     <div className="el-fp-divider" />
                     <div className="el-fp-section">
                       <div className="el-fp-label">Categories — click to toggle off</div>
-                      <div className="el-fp-type-row">
+                      <div className="lib-tag-row">
                         {availableCats.map(cat => {
                           const on = activeCategories === null || activeCategories.has(cat);
                           return (
                             <button key={cat}
-                              className={`el-fp-type-btn ${on ? 'on' : 'off'}`}
+                              className={`lib-tag${on ? '' : ' off'}`}
                               onClick={() => toggleActiveCategory(cat)}>{cat}</button>
                           );
                         })}
                       </div>
                       <div className="el-fp-label" style={{marginTop: 10}}>Solo — select one or more</div>
-                      <div className="el-fp-type-row">
+                      <div className="lib-tag-row">
                         {availableCats.map(cat => (
                           <button key={cat}
-                            className={`el-fp-type-btn ${soloCategories.has(cat) ? 'solo' : 'off'}`}
+                            className={`lib-tag${soloCategories.has(cat) ? ' solo' : ''}`}
                             onClick={() => toggleSoloCategory(cat)}>{cat}</button>
                         ))}
                       </div>

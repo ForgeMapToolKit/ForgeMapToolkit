@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import './UnitLibrary.css';
+import '../library-toolbar.css';
 import { electronAPI } from '../../../ipc';
 
 // ─── Faction Config ───────────────────────────────────────────────────────────
@@ -471,32 +472,36 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
 
           {/* Toolbar */}
           <div className="ul-toolbar">
-            <div className="ul-search-wrap">
-              <span className="ul-search-icon">⌕</span>
-              <input
-                ref={searchRef} className="ul-search" type="text"
-                placeholder="Search units by name or ID…"
-                value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && <button className="ul-search-clear" onClick={() => setSearchQuery('')}>✕</button>}
+            <div className="lib-search-row">
+              <div className="lib-search-wrap">
+                <span className="lib-search-icon">⌕</span>
+                <input
+                  ref={searchRef} className="lib-search" type="text"
+                  placeholder="Search units by name or ID…"
+                  value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && <button className="lib-search-clear" onClick={() => setSearchQuery('')}>✕</button>}
+              </div>
             </div>
-            <div className="ul-filters" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-              <div>
+            <div className="ul-filters">
+              <div className="ul-filters-label">Types: click to switch one off</div>
+              <div className="lib-tag-row">
                 {TYPE_SUBCATEGORIES.map(sub => (
                   <button
                     key={sub}
-                    className={`ul-filter-btn ${soloFilters.size === 0 && activeFilters.has(sub) ? 'active' : soloFilters.size > 0 ? 'inactive' : ''}`}
+                    className={`lib-tag${soloFilters.size > 0 || !activeFilters.has(sub) ? ' off' : ''}`}
                     onClick={() => toggleFilter(sub)}
                   >
                     {sub}
                   </button>
                 ))}
               </div>
-              <div style={{ marginTop: '4px' }}>
+              <div className="ul-filters-label">Solo: show only these</div>
+              <div className="lib-tag-row">
                 {TYPE_SUBCATEGORIES.map(sub => (
                   <button
                     key={sub}
-                    className={`ul-filter-btn ${soloFilters.has(sub) ? 'active' : ''}`}
+                    className={`lib-tag${soloFilters.has(sub) ? ' solo' : ''}`}
                     onClick={() => toggleSoloFilter(sub)}
                   >
                     {sub}
@@ -504,9 +509,7 @@ export default function UnitLibraryOverlay({ unitLibrary, onSelect, onClose, onR
                 ))}
               </div>
               {soloFilters.size > 0 && (
-                <button onClick={resetFilters} style={{ marginTop: '4px', fontSize: '11px', opacity: 0.7 }}>
-                  ✕ Reset filters
-                </button>
+                <button className="ctrl-btn-meta" onClick={resetFilters}>✕ Reset filters</button>
               )}
             </div>
           </div>

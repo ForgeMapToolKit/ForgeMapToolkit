@@ -640,6 +640,8 @@ export const MapPreview = ({
   /* View: 2D with zoom and pan, or 3D. Zoom is a transform on the stage, so
      the hosts' click maths (canvas.getBoundingClientRect) stays right. */
   const [view, setView] = useState(() => (render3d && localStorage.getItem('fmt_mapPreviewView') === '3d' ? '3d' : '2d'));
+  // The 3D view draws its buttons and read-outs here, under the canvas.
+  const [toolbarEl, setToolbarEl] = useState(null);
   const pickView = (v) => { setView(v); try { localStorage.setItem('fmt_mapPreviewView', v); } catch { /* storage full */ } };
   useEffect(() => {
     if (viewRequest?.view === '3d' && render3d) setView('3d');
@@ -840,9 +842,14 @@ export const MapPreview = ({
           )}
 
           {view === '3d' && render3d && (
-            <div className="mp-view3d">{render3d({ pins, onPick: pick3d, onHover: hover3d })}</div>
+            <div className="mp-view3d">{render3d({ pins, onPick: pick3d, onHover: hover3d, toolbar: toolbarEl })}</div>
           )}
 
+          {showPlaceholder && (
+            <div className="ec-canvas-placeholder">{placeholder}</div>
+          )}
+        </div>
+        <div className="mp-toolbar">
           <div className="mp-viewbar">
             {render3d && (
               <div className="mp-viewbar-group" role="group" aria-label="Preview view">
@@ -865,10 +872,7 @@ export const MapPreview = ({
               </div>
             )}
           </div>
-
-          {showPlaceholder && (
-            <div className="ec-canvas-placeholder">{placeholder}</div>
-          )}
+          {view === '3d' && render3d && <div className="mp-toolbar-slot" ref={setToolbarEl} />}
         </div>
       </div>{/* mp-canvas-block */}
     </div>{/* ctrl-block */}

@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import './PropsLibrary.css';
+import '../library-toolbar.css';
 import buildtimeIcon from '../../../../public/assets/icons/Library/time.js';
 import TextureEditor from '../../prop-texture-editor/TextureEditor';
 import { electronAPI } from '../../../ipc';
@@ -487,15 +488,15 @@ return (
 
           {/* Toolbar */}
           <div className="pl-toolbar">
-            <div className="pl-toolbar-row">
-              <div className="pl-search-wrap">
-                <span className="pl-search-icon">⌕</span>
-                <input ref={searchRef} className="pl-search" type="text"
+            <div className="lib-search-row">
+              <div className="lib-search-wrap">
+                <span className="lib-search-icon">⌕</span>
+                <input ref={searchRef} className="lib-search" type="text"
                   placeholder="Search by name, ID or path…"
                   value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
-                {searchQuery && <button className="pl-search-clear" onClick={() => setSearchQuery('')}>✕</button>}
+                {searchQuery && <button className="lib-search-clear" onClick={() => setSearchQuery('')}>✕</button>}
               </div>
-              <button className={`pl-filter-toggle-btn ${filterOpen?'active':''} ${filtersActive?'has-active':''}`}
+              <button className={`lib-filter-btn${filterOpen ? ' active' : ''}${filtersActive ? ' has-active' : ''}`}
                 onClick={() => setFilterOpen(o => !o)}>
                 Filter
               </button>
@@ -506,9 +507,9 @@ return (
               <div className="pl-filter-panel">
                 <div className="pl-fp-section">
                   <div className="pl-fp-label">Sort</div>
-                  <div className="pl-fp-sort-row">
+                  <div className="lib-tag-row">
                     {SORT_OPTIONS.map(o => (
-                      <button key={o.value} className={`pl-fp-sort-btn ${sortKey===o.value?'active':''}`}
+                      <button key={o.value} className={`lib-tag${sortKey===o.value ? ' active' : ''}`}
                         onClick={() => setSortKey(o.value)}>{o.label}</button>
                     ))}
                   </div>

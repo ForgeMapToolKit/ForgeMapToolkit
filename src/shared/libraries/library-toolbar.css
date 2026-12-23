@@ -1,0 +1,110 @@
+/* Library toolbar — the one search row and tag set every library overlay
+   uses (Emitter, Props, Unit). A search field of fixed width with the Filter
+   button straight to its right; sort and category tags in the PresetBar's
+   look: a resting tag is a surface, hover and on draw an inset accent ring,
+   so a tag never changes size. */
+
+.lib-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.lib-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 var(--size-search-bar);
+  min-width: 0;
+}
+
+.lib-search {
+  width: 100%;
+  padding: var(--space-xs) var(--space-lg);
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line-ghost-border);
+  color: var(--ink-92);
+  font-family: var(--font-mono);
+  font-size: var(--text-input);
+  letter-spacing: 0.025em;
+  outline: none;
+  transition: border-bottom-color var(--dur-base) linear;
+}
+.lib-search::placeholder { color: var(--ink-30); }
+.lib-search:focus { border-bottom-color: var(--current-accent, var(--tab-color)); }
+
+.lib-search-icon {
+  position: absolute;
+  left: 0;
+  color: var(--ink-35);
+  pointer-events: none;
+}
+
+.lib-search-clear {
+  position: absolute;
+  right: 0;
+  background: none;
+  border: none;
+  color: var(--ink-40);
+  font: inherit;
+  cursor: pointer;
+}
+.lib-search-clear:hover { color: var(--ink-80); }
+
+.lib-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  flex-shrink: 0;
+  padding: var(--space-2xs) var(--space-sm);
+  background: none;
+  border: 1px solid var(--line-medium);
+  color: var(--ink-55);
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color var(--dur-base) linear, color var(--dur-base) linear;
+}
+.lib-filter-btn:hover { color: var(--ink-80); border-color: var(--ink-30); }
+.lib-filter-btn.active { color: var(--ink-100); border-color: var(--current-accent, var(--tab-color)); }
+.lib-filter-btn.has-active::after {
+  content: '';
+  width: var(--space-2xs);
+  height: var(--space-2xs);
+  background: var(--current-accent, var(--tab-color));
+}
+
+.lib-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.lib-tag {
+  background: var(--surface-ghost);
+  border: none;
+  color: var(--ink-55);
+  padding: var(--space-2xs) var(--space-sm);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: box-shadow var(--dur-base) linear, color var(--dur-base) linear, background var(--dur-base) linear;
+}
+.lib-tag:hover,
+.lib-tag.active {
+  box-shadow: inset 0 0 0 1px var(--current-accent, var(--tab-color));
+  color: var(--current-accent, var(--tab-color));
+}
+.lib-tag.active { background: color-mix(in srgb, var(--current-accent, var(--tab-color)) 10%, transparent); }
+/* A category switched off reads faded; a solo pick is filled. */
+.lib-tag.off { color: var(--ink-30); background: none; }
+.lib-tag.solo {
+  background: color-mix(in srgb, var(--current-accent, var(--tab-color)) 22%, transparent);
+  box-shadow: inset 0 0 0 1px var(--current-accent, var(--tab-color));
+  color: var(--ink-100);
+}

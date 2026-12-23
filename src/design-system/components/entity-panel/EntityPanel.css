@@ -1223,11 +1223,20 @@
   z-index: 2;
 }
 
+/* Under the canvas: the view and zoom groups, then the 3D view's own groups
+   and read-outs (MapView3D portals them into .mp-toolbar-slot). Nothing of it
+   sits on the map itself. */
+.mp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+.mp-toolbar-slot {
+  display: contents;
+}
 .mp-viewbar {
-  position: absolute;
-  top: var(--space-xs);
-  right: var(--space-xs);
-  z-index: 3;
   display: flex;
   gap: var(--space-xs);
 }

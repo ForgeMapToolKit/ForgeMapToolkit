@@ -27,6 +27,7 @@
  *   <MapPreview … render3d={render3d} />
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
 import './MapView3D.css';
 
@@ -59,7 +60,7 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, extras = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, extras = null, toolbar = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [layers, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   const models = useTerrainProps(t, mapName, props);
@@ -128,40 +129,52 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
       {!t.failed && !mapFolder && <div className="mv3d-note">Pick a map to see it in 3D</div>}
       {!t.failed && st?.loading && <div className="mv3d-note">Loading the terrain…</div>}
       {!t.failed && st?.error && <div className="mv3d-note" role="alert">{st.error}</div>}
-      <div className="mv3d-bar">
-        {st?.technique && <span className="mv3d-tech">{st.technique}{st.exact === false ? ' · approximated' : ''}</span>}
-        {st?.sky && <span className="mv3d-tech" title="The map's sky: sky.fx's dome, planets and cirrus clouds" data-sky-decals={st.sky.decals}>Sky · {st.sky.decals} planets{st.sky.cirrus ? ' · clouds' : ''}</span>}
-        {(props.length > 0 || (t.showProps && models.onMap > 0)) && (
-          <span className="mv3d-props" title={models.missing.length ? `Not found: ${models.missing.join(', ')}` : undefined}>
-            {models.loading ? 'Loading props…' : `${placed.toLocaleString()} props${models.missing.length ? ` · ${models.missing.length} blueprint${models.missing.length > 1 ? 's' : ''} not found` : ''}`}
-          </span>
-        )}
-        {extras}
-        {models.onMap > 0 && (
-          <button type="button" className="mv3d-btn" aria-pressed={t.showProps} onClick={() => t.setShowProps(!t.showProps)}
-            title={`The ${models.onMap.toLocaleString()} props already on the map`}>
-            {t.showProps ? 'Hide map props' : 'Show map props'}
-          </button>
-        )}
-        {markers.length > 0 && (
-          <button type="button" className="mv3d-btn" aria-pressed={layers.markers} onClick={() => toggleLayer('markers')}
-            title={`The map's ${markers.length} markers: mass green, hydrocarbon yellow, start positions blue`}>
-            Markers
-          </button>
-        )}
-        {st?.playable && (
-          <button type="button" className="mv3d-btn" aria-pressed={layers.playable} onClick={() => toggleLayer('playable')}
-            title="Darken what lies outside the playable area of _save.lua">
-            Playable area
-          </button>
-        )}
-        {st?.hasWater && (
-          <button type="button" className="mv3d-btn" aria-pressed={layers.water} onClick={() => toggleLayer('water')} title="The map's water">
-            Water
-          </button>
-        )}
-        <button type="button" className="mv3d-btn" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
-      </div>
+      {(() => {
+        // Buttons first, as one group like the 2D view's; the read-outs after
+        // them. Drawn into the preview's toolbar under the canvas when the
+        // preview has one, so nothing covers the map.
+        const bar = (
+          <div className={toolbar ? 'mv3d-bar mv3d-bar--toolbar' : 'mv3d-bar'}>
+            <div className="mp-viewbar-group" role="group" aria-label="3D layers">
+              {models.onMap > 0 && (
+                <button type="button" className={`mp-viewbtn${t.showProps ? ' is-on' : ''}`} aria-pressed={t.showProps} onClick={() => t.setShowProps(!t.showProps)}
+                  title={`The ${models.onMap.toLocaleString()} props already on the map`}>
+                  Map props
+                </button>
+              )}
+              {markers.length > 0 && (
+                <button type="button" className={`mp-viewbtn${layers.markers ? ' is-on' : ''}`} aria-pressed={layers.markers} onClick={() => toggleLayer('markers')}
+                  title={`The map's ${markers.length} markers: mass, hydrocarbon and start positions`}>
+                  Markers
+                </button>
+              )}
+              {st?.playable && (
+                <button type="button" className={`mp-viewbtn${layers.playable ? ' is-on' : ''}`} aria-pressed={layers.playable} onClick={() => toggleLayer('playable')}
+                  title="Darken what lies outside the playable area of _save.lua">
+                  Playable area
+                </button>
+              )}
+              {st?.hasWater && (
+                <button type="button" className={`mp-viewbtn${layers.water ? ' is-on' : ''}`} aria-pressed={layers.water} onClick={() => toggleLayer('water')} title="The map's water">
+                  Water
+                </button>
+              )}
+              <button type="button" className="mp-viewbtn" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
+            </div>
+            {extras}
+            <div className="mv3d-info">
+              {st?.technique && <span className="mv3d-tech">{st.technique}{st.exact === false ? ' · approximated' : ''}</span>}
+              {st?.sky && <span className="mv3d-tech" title="The map's sky: sky.fx's dome, planets and cirrus clouds" data-sky-decals={st.sky.decals}>Sky · {st.sky.decals} planets{st.sky.cirrus ? ' · clouds' : ''}</span>}
+              {(props.length > 0 || (t.showProps && models.onMap > 0)) && (
+                <span className="mv3d-props" title={models.missing.length ? `Not found: ${models.missing.join(', ')}` : undefined}>
+                  {models.loading ? 'Loading props…' : `${placed.toLocaleString()} props${models.missing.length ? ` · ${models.missing.length} blueprint${models.missing.length > 1 ? 's' : ''} not found` : ''}`}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+        return toolbar ? createPortal(bar, toolbar) : bar;
+      })()}
     </div>
   );
 }
