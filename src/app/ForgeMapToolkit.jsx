@@ -19,6 +19,7 @@ import Footer from './footer/Footer.jsx';
 import './ForgeMapToolkit.css';
 import { electronAPI } from '../ipc';
 import { startGrainClock } from '../shared/appActivity.js';
+import ShortcutOverlay from './shortcuts/ShortcutOverlay.jsx';
 
 startGrainClock();
 
@@ -282,6 +283,8 @@ const tabProps = {
     lastRealTool={lastRealTool}
   />
 )}
+
+        <ShortcutOverlay activeSection={activeSection} />
 
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
