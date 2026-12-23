@@ -176,7 +176,7 @@ Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `lo
 ├──────────────────────────────────────────────────────────┤
 │  IPC Bridge — electron/preload.js                        │
 │  invoke()  →  async response, gated by INVOKE_CHANNELS   │
-│  on()      →  events (library scan, CLI output, bridge)  │
+│  on()      →  events (library scan, CLI output)          │
 ├──────────────────────────────────────────────────────────┤
 │  Electron Renderer Process  (Chromium + React 18)        │
 │                                                          │

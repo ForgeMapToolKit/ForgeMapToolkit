@@ -43,7 +43,7 @@ cannot `require` a local file. Never edit them by hand.
 
 **② The handler.** Registered at module load — `electron/main.js` requires each service,
 some directly (`require('./services/file-ipc')`), some with an explicit `.register()`
-call (`map-resizer`, `map-rotator`, `biome`, `editor-bridge`, `dds`).
+call (`map-resizer`, `map-rotator`, `biome`, `dds`).
 
 **③ The path guard.** `withPathGuard(pathExtractor, handler)` from
 `electron/infra/security.js`. `isPathAllowed()` resolves the target with
@@ -66,7 +66,6 @@ payload only, not the IPC event. `on()` returns the function that removes that l
 |---|---|
 | `library-scan-started` / `library-scan-complete` | `main.js`, `services/settings.js` — `{ success, counts }` or `{ success: false, error }` |
 | `cli-output` | `services/cli-runner.js`, to the window that ran the command — `{ type: 'stdout'\|'stderr'\|'info'\|'error', text, ts }` |
-| `bridge-state-changed` | `services/editor-bridge.js` — `{ state, loadedMap, attempts }`, state one of `disconnected`, `connecting`, `waiting`, `mismatch`, `live` |
 | `app-error` | `main.js` |
 
 Services push through `infra/events.broadcast()`; a reply to the calling window uses
@@ -340,9 +339,8 @@ because `exportScmapData` splits props out of `data.lua` on unpack.
    write-dds
 ```
 
-### CLI & editor bridge — `cli-runner.js` (2) · `cli-session-store.js` (3) · `editor-bridge.js` (3)
+### CLI — `cli-runner.js` (2) · `cli-session-store.js` (3)
 ```
-   bridge-connect           bridge-disconnect        bridge-send-snapshot
    cli-abort                cli-exec                 cli-session-list
    cli-session-load         cli-session-save
 ```

@@ -50,7 +50,6 @@ require('./services/biome').register();
 require('./services/preview');
 require('./services/cli-runner');
 require('./services/cli-session-store');
-require('./services/editor-bridge').register();
 require('./services/dds').register();
 require('./services/game-shaders').register();
 require('./services/texture-scanner');

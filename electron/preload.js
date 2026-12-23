@@ -19,11 +19,6 @@ const INVOKE_CHANNELS = new Set([
   'autosave-run-now',
   'biome-apply',
   'biome-read-state',
-  'bridge-connect',
-  'bridge-disconnect',
-  'bridge-get-state',
-  'bridge-send-snapshot',
-  'bridge-send-water',
   'check-update',
   'cli-abort',
   'cli-exec',
@@ -138,7 +133,6 @@ const SEND_CHANNELS = new Set([
 
 const LISTEN_CHANNELS = new Set([
   'app-error',
-  'bridge-state-changed',
   'cli-output',
   'library-scan-complete',
   'library-scan-started',

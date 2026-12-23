@@ -42,12 +42,6 @@ module.exports = {
     'submit-contribution-pr',
     // dds
     'write-dds',
-    // editor-bridge
-    'bridge-connect',
-    'bridge-disconnect',
-    'bridge-get-state',
-    'bridge-send-snapshot',
-    'bridge-send-water',
     // game-shaders
     'game-shaders-check',
     'game-texture-rgba',
@@ -168,7 +162,6 @@ module.exports = {
 
   events: [
     'app-error',
-    'bridge-state-changed',
     'cli-output',
     'library-scan-complete',
     'library-scan-started',

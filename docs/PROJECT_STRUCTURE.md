@@ -21,8 +21,8 @@ electron/
 ├── domain/            pure formats: zip, png, image (BMP/GIF/TIFF), dds-decode,
 │                      scmap, scmap-version
 ├── infra/             archives, images, scmap-files, events, logger, security
-└── services/          26 feature services (file-ipc, scmap, props, scanner,
-                       map-resizer, editor-bridge, …)
+└── services/          28 feature services (file-ipc, scmap, props, scanner,
+                       map-resizer, …)
 
 src/
 ├── main.jsx  index.css

@@ -28,7 +28,7 @@ electron/
 |---|---|---|---|
 | `domain/` | file formats and algorithms: `zip`, `png`, `image` (BMP/GIF/TIFF), `dds-decode`, `scmap`, `scmap-version` | other domain modules, `zlib`, `path`, `crypto` | `fs`, `electron`, the network, child processes, `os`; anything in `infra/` or `services/` |
 | `infra/` | the outside world: `archives` (SCD/ZIP reading with a directory cache), `images` (picks a decoder; JPEG via Electron), `scmap-files` (maps on disk), `events` (push to the renderer), `logger`, `security` (path guard) | `domain/`, Node, Electron | `services/` |
-| `services/` | features: scanner, props, map resizer, rotator, editor bridge, … | `domain/`, `infra/`, each other | `webContents.send` — events go through `infra/events.broadcast` |
+| `services/` | features: scanner, props, map resizer, rotator, … | `domain/`, `infra/`, each other | `webContents.send` — events go through `infra/events.broadcast` |
 
 A service may still read and write files with `fs` directly. Routing all of
 twenty thousand lines of IO through ports, the way the Rust client does, would
