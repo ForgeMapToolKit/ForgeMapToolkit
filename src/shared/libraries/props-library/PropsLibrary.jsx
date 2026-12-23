@@ -378,6 +378,8 @@ return (
     {showTextureEditor && (
       <TextureEditor
         selectedProps={pendingProps}
+        mapName={mapName}
+        mapsFolder={mapsFolder}
         onConfirm={handleTextureEditorConfirm}
         onBack={handleTextureEditorBack}
         onClose={onClose}

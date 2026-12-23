@@ -160,6 +160,22 @@ function SectionEditor() {
           side. A prop with baked passes is written from that baked image.
         </p>
       </Block>
+      <Block title="On The Map">
+        <p>
+          {' '}<Tag>On the map</Tag> in the editor&apos;s header opens the tab&apos;s map in
+          3D beside the sliders, with the prop standing in the middle of the
+          playable area. It wears the adjusted texture as you move a slider,
+          drawn with the game&apos;s prop shaders under the map&apos;s sun, shadows and
+          fog, so you see how it will look in the game and whether it fits the
+          ground around it. Every copy the map already has wears the edit too;
+          click the ground to set the prop down somewhere else.
+        </p>
+        <p>
+          The map shows LOD0, the close-up texture; on a LOD tab it keeps LOD0&apos;s
+          look. The prop is the original blueprint, so the size and mesh are the
+          game&apos;s own.
+        </p>
+      </Block>
       <Block title="LODs">
         <p>
           When a prop has separate LOD textures, a LOD bar appears above the editor.

@@ -218,6 +218,11 @@ export function createTerrainScene(mount) {
   const propCam = new THREE.Vector3();
   let propStats = { drawn: 0, skipped: [] };
 
+  // Albedo overrides: a blueprint (lower case) drawn with a canvas instead of
+  // its own albedo, so an editor shows its edit on the map as it is made.
+  const albedoOverrides = new Map();
+  const overrideFor = (key) => albedoOverrides.get(String(key || '').toLowerCase()) || null;
+
   function dropProps() {
     propMeshes.forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); m.userData.shadowMaterial?.dispose(); });
     propMeshes = [];
@@ -278,7 +283,7 @@ export function createTerrainScene(mount) {
           ...sunShadow.uniforms,
           ...mapFog.uniforms,
           ShadowOffset: shadowOffset,
-          albedoSampler: { value: tex(g.texture) || white },
+          albedoSampler: { value: overrideFor(g.key) || tex(g.texture) || white },
           normalsSampler: { value: tex(g.normalTexture) || flatNormal },
           specularSampler: { value: tex(g.specTexture) || black },
           environmentSampler: { value: propEnv.cube },
@@ -320,6 +325,7 @@ export function createTerrainScene(mount) {
         inst.setMatrixAt(i, m);
       });
       inst.instanceMatrix.needsUpdate = true;
+      inst.userData.propKey = String(g.key || '').toLowerCase();
       propMeshes.push(inst);
       // mesh.fx's shadow pass: every prop but the NoShadow shaders
       if (!/NoShadow/i.test(g.shaderName || '')) {
@@ -825,9 +831,9 @@ export function createTerrainScene(mount) {
       touch();
     },
     /** Fly the camera to (x, z) in map units, close in, keeping its angles. */
-    focusAt(x, z) {
+    focusAt(x, z, radius = null) {
       if (!terrain || !Number.isFinite(x) || !Number.isFinite(z)) return;
-      const r = Math.max(24, Math.max(mapSize[0], mapSize[1]) * 0.05);
+      const r = radius > 0 ? radius : Math.max(24, Math.max(mapSize[0], mapSize[1]) * 0.05);
       orbit.frame(new THREE.Vector3(x, groundAt(x, z), -z), r);
       touch();
     },
@@ -841,6 +847,43 @@ export function createTerrainScene(mount) {
     },
     /** The props' sun shadows on or off. */
     setShadowsVisible(on) { showShadows = !!on; touch(); },
+    /** Draw `blueprint`'s props with `canvas` as their albedo (same layout as
+     *  the DDS: top row first); a new canvas for the same blueprint updates
+     *  it in place. No canvas gives the blueprint its own albedo back. */
+    setAlbedoOverride(blueprint, canvas) {
+      const key = String(blueprint || '').toLowerCase();
+      if (!key || disposed) return;
+      touch();
+      let t = albedoOverrides.get(key);
+      if (!canvas) {
+        if (!t) return;
+        albedoOverrides.delete(key);
+        t.dispose();
+        buildProps();
+        settle();
+        return;
+      }
+      if (t && t.image !== canvas) {
+        // A new canvas of another size needs a new texture.
+        if (t.image?.width !== canvas.width || t.image?.height !== canvas.height) { t.dispose(); t = null; albedoOverrides.delete(key); }
+        else { t.image = canvas; t.needsUpdate = true; }
+      }
+      if (!t) {
+        t = new THREE.CanvasTexture(canvas);
+        t.colorSpace = THREE.NoColorSpace;
+        t.flipY = false;
+        t.premultiplyAlpha = false;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        t.magFilter = THREE.LinearFilter;
+        t.generateMipmaps = true;
+        albedoOverrides.set(key, t);
+      }
+      for (const m of propMeshes) {
+        if (m.userData.propKey === key) m.material.uniforms.albedoSampler.value = t;
+      }
+      settle();
+    },
     /** The map's distance fog on or off. */
     setFogVisible(on) { mapFog.setOn(on); touch(); },
     /** The map's terrain decals on or off. */
@@ -867,6 +910,8 @@ export function createTerrainScene(mount) {
       refraction.dispose();
       bloom?.dispose();
       sunShadow.dispose();
+      albedoOverrides.forEach((t) => t.dispose());
+      albedoOverrides.clear();
       overlayTex?.dispose();
       markerTextures.forEach((t) => t.dispose());
       renderer.dispose();

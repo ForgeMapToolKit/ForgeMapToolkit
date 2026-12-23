@@ -19,6 +19,10 @@
  * playable area, its water and its props. `layerDefaults` says which a tab
  * starts with; what the user switches is kept per `layerKey`.
  *
+ * `albedoOverride` ({ blueprint, canvas }) draws that blueprint's props with
+ * the canvas as their albedo, updated whenever the canvas changes: an editor's
+ * texture on the map, lit as the game lights it.
+ *
  * `props` are props the tab is about to write ([{ x, z, heading, blueprint }]
  * in map units): they stand on the map as the game draws them, loaded only
  * once the 3D view is open (usePropModels.js).
@@ -59,10 +63,18 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, extras = null, toolbar = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [layers, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   const models = useTerrainProps(t, mapName, props);
+  const overrideBp = albedoOverride?.blueprint || null;
+  const overrideCanvas = albedoOverride?.canvas || null;
+  useEffect(() => {
+    if (!overrideBp) return undefined;
+    t.sceneRef.current?.setAlbedoOverride(overrideBp, overrideCanvas);
+    return undefined;
+  }, [overrideBp, overrideCanvas, t.status, t.sceneRef, models.drawn]);
+  useEffect(() => () => { if (overrideBp) t.sceneRef.current?.setAlbedoOverride(overrideBp, null); }, [overrideBp, t.sceneRef]);
   const { drawn, placed } = models;
   const down = useRef(null);
   const full = t.status?.size?.[0] || 0;
@@ -78,13 +90,13 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   }, [layers.markers, markers, t.status, t.sceneRef]);
   useEffect(() => {
     const own = pins.map((p) => ({ x: ox + p.u * size, z: oz + p.v * size, color: p.color, selected: p.selected, focus: p.focus }));
-    if (focusPoint) own.push({ x: focusPoint.x, z: focusPoint.z, color: '#ff4a4a', scale: 1.6 });
+    if (focusPoint && focusPin) own.push({ x: focusPoint.x, z: focusPoint.z, color: '#ff4a4a', scale: 1.6 });
     t.sceneRef.current?.setPins(own);
-  }, [pins, focusPoint, t.status, t.sceneRef, size, ox, oz]);
+  }, [pins, focusPoint, focusPin, t.status, t.sceneRef, size, ox, oz]);
   // a tab's "show me this spot": the camera flies there, a red pin marks it
   useEffect(() => {
-    if (focusPoint && t.status && !t.status.loading && !t.status.error) t.sceneRef.current?.focusAt(focusPoint.x, focusPoint.z);
-  }, [focusPoint, t.status, t.sceneRef]);
+    if (focusPoint && t.status && !t.status.loading && !t.status.error) t.sceneRef.current?.focusAt(focusPoint.x, focusPoint.z, focusRadius);
+  }, [focusPoint, focusRadius, t.status, t.sceneRef]);
   useEffect(() => { t.sceneRef.current?.setPlayable(layers.playable ? t.status?.playable : null); }, [layers.playable, t.status, t.sceneRef]);
   const { setWater } = t;
   useEffect(() => { setWater(layers.water); }, [layers.water, setWater]);

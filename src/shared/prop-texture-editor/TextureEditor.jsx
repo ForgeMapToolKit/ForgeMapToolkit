@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHand
 import './TextureEditor.css';
 import { DEFAULT_ADJUSTMENTS, adjHasChanges } from './adjustments';
 import { electronAPI } from '../../ipc';
+import PropOnMap from './PropOnMap.jsx';
 
 const MAX_PREVIEW_PX = 512; 
 
@@ -166,7 +167,7 @@ const SectionLabel = ({ children }) => (
 );
 
 // ── PropEditor ────────────────────────────────────────────────────────────────
-const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, activePreviewUrl, onPassClick }, ref) {
+const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, activePreviewUrl, onPassClick, onPreview }, ref) {
   // activePreviewUrl: overrides prop.previewUrl when a LOD sub-tab is active
   const resolvedPreviewUrl = activePreviewUrl ?? prop.previewUrl;
   // Session key for this specific prop's canvas history — include previewUrl so LOD tabs get separate caches
@@ -344,6 +345,9 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, activeP
     if (animFrame.current) cancelAnimationFrame(animFrame.current);
     animFrame.current = requestAnimationFrame(() => setPreviewCanvas(renderPreview(baseCanvas, adj)));
   }, [adj, baseCanvas]);
+
+  // The adjusted texture, for the prop on the map (PropOnMap)
+  useEffect(() => { onPreview?.(previewCanvas); }, [previewCanvas, onPreview]);
 
   // Paint split-preview original half — shows current base (original or last baked)
   useEffect(() => {
@@ -686,7 +690,12 @@ const PropEditor = forwardRef(function PropEditor({ prop, adj, onChange, activeP
 PropEditor.displayName = 'PropEditor';
 
 // ── Main ──────────────────────────────────────────────────────────────────────
-export default function PropTextureEditor({ selectedProps, onConfirm, onBack, onClose }) {
+export default function PropTextureEditor({ selectedProps, onConfirm, onBack, onClose, mapName = '', mapsFolder = '' }) {
+  // The prop on the map: off until asked for, since it loads the whole map.
+  const [onMap, setOnMap] = useState(false);
+  // LOD0's adjusted texture, with the prop tab it belongs to: a LOD tab or
+  // another prop never puts its texture on this prop.
+  const [live, setLive] = useState(null);
   const total = selectedProps?.length ?? 0;
 
   // Session key scoped to the set of selected prop IDs — survives tab switches
@@ -783,6 +792,10 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
   // ── LOD sub-tab state ────────────────────────────────────────────────────
   // activeLodKey: null = LOD0 (main), '2' = LOD2, '3' = LOD3, etc.
   const [activeLodKey, setActiveLodKey] = useState(null);
+  // Stable, so PropEditor's effect runs once per new canvas, not per render.
+  const onLodZeroPreview = useCallback((canvas) => {
+    setLive((prev) => (prev?.tab === activeTab && prev.canvas === canvas ? prev : { tab: activeTab, canvas }));
+  }, [activeTab]);
 
   // ── Pass-to-others overlay ───────────────────────────────────────────────
   // passOverlay: null = closed, { adj } = open with source adj (selection stripped)
@@ -1007,7 +1020,12 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
               </div>
             </div>
           </div>
-          <button className="ctrl-btn-close" title="Close" onClick={() => { clearSession(); onClose(); }}>×</button>
+          <div className="pte-header-right">
+            <button type="button" className="ctrl-btn-library" aria-pressed={onMap}
+              title="See the adjusted prop on the map's ground, drawn with the game's shaders"
+              onClick={() => setOnMap((v) => !v)}>{onMap ? 'Hide the map' : 'On the map'}</button>
+            <button className="ctrl-btn-close" title="Close" onClick={() => { clearSession(); onClose(); }}>×</button>
+          </div>
         </div>
 
 
@@ -1109,7 +1127,17 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
               totalProps={total}
               activePreviewUrl={effectivePreviewUrl}
               onPassClick={handlePassClick}
+              onPreview={activeLodKey === null ? onLodZeroPreview : undefined}
             />
+            {onMap && (
+              <PropOnMap
+                mapName={mapName}
+                mapsFolder={mapsFolder}
+                blueprint={selectedProps[activeTab]?.gamePath || ''}
+                canvas={live?.tab === activeTab ? live.canvas : null}
+                lodNote={activeLodKey === null ? null : `LOD${activeLodKey} is the far texture; the map shows LOD0, the one the prop wears up close, as last adjusted.`}
+              />
+            )}
             </div>
           </div>
         </div>

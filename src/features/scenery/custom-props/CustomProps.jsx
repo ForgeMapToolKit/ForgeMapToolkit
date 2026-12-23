@@ -509,6 +509,8 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
             lodTextureAdjustments: entry.lodTextureAdjustments ?? undefined,
           }))}
           onConfirm={handleTextureEditorConfirm}
+          mapName={mapName}
+          mapsFolder={mapsFolderPath || settings?.mapsFolder || ''}
           onBack={() => setShowTextureEditor(false)}
           onClose={() => setShowTextureEditor(false)}
         />
