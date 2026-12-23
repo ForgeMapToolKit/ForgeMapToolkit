@@ -130,7 +130,7 @@ const Help = ({ onClose }) => {
 
           <Block title="Best Practices">
             <Step index="①" title="Load a Library Preset First">
-              The Library (Configuration, Start From) ships complete skyboxes with working albedo +
+              The Library (Configuration, under Map Context) ships complete skyboxes with working albedo +
               glow DDS paths. Starting from a preset avoids the most common failure: a black sky
               caused by a broken texture path.
             </Step>

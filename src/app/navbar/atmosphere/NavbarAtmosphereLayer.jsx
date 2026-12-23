@@ -98,8 +98,12 @@ const NavbarAtmosphereLayer = ({
     if (!containerRef.current) return;
     // If the engine already exists but was mounted in a different DOM node
     // (e.g. HMR / dev), re-attach by appending its canvas here.
-    if (_engine && _mountEl !== containerRef.current && _engine._canvas) {
-      containerRef.current.appendChild(_engine._canvas);
+    // The navbar is mounted afresh each time a tab opens from the home
+    // screen: move the one engine's canvas into this container. (It looked
+    // for an _engine._canvas the engine never had, so after the first trip
+    // home the haze kept drawing into the old, detached container.)
+    if (_engine && _mountEl !== containerRef.current) {
+      _engine.attach(containerRef.current);
       _mountEl = containerRef.current;
     }
     engineRef.current = getOrCreateEngine(containerRef.current);

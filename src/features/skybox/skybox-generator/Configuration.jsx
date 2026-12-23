@@ -36,21 +36,15 @@ const Configuration = ({
               <span>Scale {scale.toFixed(0)}</span>
             </>)}
           </MapNameField>
-        </div>
-      </div>
-
-      {/* A finished sky from the library instead of generating one: its own
-          block, as every tab's Library sits with what it fills. */}
-      {onOpenLibrary && (
-        <div className="ctrl-block">
-          <div className="ctrl-subtitle">Start From</div>
-          <div className="ctrl-content">
+          {/* A finished sky from the library instead of generating one; it
+              sits in the action row like every tab's Library, no block of its own. */}
+          {onOpenLibrary && (
             <div className="ctrl-action-row">
               <button className="ctrl-btn-library" onClick={onOpenLibrary} title="A finished sky from the Skybox Library instead of generating one">Library</button>
             </div>
-          </div>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Geometry */}
       <div className="ctrl-block">

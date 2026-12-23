@@ -86,7 +86,8 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
   renderer.setClearColor(0x000000, 0);
   renderer.domElement.style.cssText =
     'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';
-  mount.appendChild(renderer.domElement);
+  let host = mount; // attach() moves the canvas to another element
+  host.appendChild(renderer.domElement);
 
   // Fullscreen quad: a 2×2 plane viewed through an ortho camera. Real 3D
   // bounds, so three's computeBoundingSphere is always valid (no NaN) and
@@ -133,18 +134,23 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
   // navbar haze is drawn once, at full size.
   const pixelRatio = () => (isStatic ? Math.min(window.devicePixelRatio || 1, 1) : HAZE_SCALE);
 
+  // setSize clears the canvas, so every resize paints a frame at once: the
+  // moving haze would otherwise stay empty until its clock runs again, which
+  // it does not while the window is unfocused or idle (a resize behind
+  // another window, or a start without focus, left the home screen bare).
+  let paint = () => renderer.render(scene, camera);
   const resize = () => {
-    const w = mount.clientWidth;
-    const h = mount.clientHeight;
+    const w = host.clientWidth;
+    const h = host.clientHeight;
     if (w === 0 || h === 0) return;
     renderer.setPixelRatio(pixelRatio());
     renderer.setSize(w, h, false);
     uniforms.uResolution.value.set(w, h);
-    if (isStatic) renderer.render(scene, camera); // re-paint the on-demand frame
+    paint();
   };
 
   const ro = new ResizeObserver(resize);
-  ro.observe(mount);
+  ro.observe(host);
   resize();
 
   // ── Render loop ───────────────────────────────────────────────────
@@ -161,18 +167,30 @@ export function createAtmosphereEngine(mount, { quality = 'fast', layer = 'back'
     renderer.render(scene, camera);
   };
 
+  paint = () => renderFrame(0);
   const hazeLayer = { draw: renderFrame };
-  if (isStatic) {
-    renderFrame(0); // single frame; no continuous loop
-  } else {
-    hazeClock.add(hazeLayer);
-  }
+  renderFrame(0); // the first frame now, focused or not; the clock moves it on
+  if (!isStatic) hazeClock.add(hazeLayer);
 
   // three rebuilds its state after a restored context; a static haze also
   // needs its one frame painted again.
   renderer.domElement.addEventListener('webglcontextrestored', () => { if (isStatic) renderFrame(0); });
 
   return {
+    /**
+     * Move the canvas into another element and size it to that one. The
+     * navbar's haze is one engine for the app's lifetime, but the navbar is
+     * mounted afresh every time a tab is opened from the home screen.
+     */
+    attach(el) {
+      if (!el || el === host) return;
+      ro.unobserve(host);
+      host = el;
+      host.appendChild(renderer.domElement);
+      ro.observe(host);
+      resize();
+    },
+
     /** True once the browser took the GL context away (too many open). */
     isContextLost: () => renderer.getContext().isContextLost(),
 
