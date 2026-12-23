@@ -69,7 +69,7 @@ export default function TreesCards({
                       {card.blueprintPaths.map((path, pi) => (
                         <div key={pi} className="ctrl-row">
                           <input
-                            className="ctrl-input field-input--mono"
+                            className="ctrl-input"
                             value={path}
                             onChange={(e) => updateBlueprintPath(idx, pi, e.target.value)}
                             placeholder="/env/Lava/props/Trees/Groups/Dead01_Group1_prop.bp"

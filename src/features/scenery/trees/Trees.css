@@ -76,9 +76,6 @@
 /* Number input paired with a range slider — needs top gap */
 .tm-slider-number { margin-top: var(--space-xs); }
 
-/* Mono font modifier for blueprint path inputs */
-.field-input--mono { font-family: var(--font-mono); font-size: var(--text-xs); }
-
 /* ── 6. Accessibility ─────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
