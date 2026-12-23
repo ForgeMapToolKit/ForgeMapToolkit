@@ -36,20 +36,14 @@
 .amh-tab .layout-w-top-bar,
 .amh-tab .layout-w-toolbar { border-bottom: none; }
 
-/* Map-name toolbar "+ Metadata" disclosure — a small floating card (needs an
-   opaque backing + one accent edge, same "content container" allowance as
-   the assignment popup) since the 44px toolbar band has no room to expand
-   the row itself without breaking the "one line" rule. */
-.amh-meta-wrap { position: relative; }
-.amh-meta-pop {
-  position:   absolute;
-  top:        calc(100% + var(--space-sm));
-  left:       0;
-  z-index:    50;
-  background: var(--surface-overlay);
-  border:     1px solid color-mix(in srgb, var(--tab-color) 25%, transparent);
-  box-shadow: var(--shadow-md);
-  padding:    var(--space-sm) var(--space-md);
+/* The map's metadata, on its own beside the map name. */
+.amh-meta { margin-left: var(--space-lg); }
+
+/* Replace Preview, on the preview's top-right corner (MapCanvas previewAction). */
+.amh-preview-action {
+  position:    absolute;
+  z-index:     5;
+  transform:   translate(-100%, -100%);
   white-space: nowrap;
 }
 

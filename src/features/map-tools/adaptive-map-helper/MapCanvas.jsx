@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { ICON_MASS, ICON_ENERGY, getAcuIcon, useIconsReady } from './luaGenerators';
 
 // ── Map Canvas ───────────────────────────────────────────────────────────────
-export default function MapCanvas({ parsed, mapSize, assignments, armyList, armyColors, onAssign, onRemove, previewDataUrl, mirrorMode, quickArmy }) {
+export default function MapCanvas({ parsed, mapSize, assignments, armyList, armyColors, onAssign, onRemove, previewDataUrl, mirrorMode, quickArmy, previewAction = null }) {
   useIconsReady(); // re-render once icon URLs are resolved
   const wrapRef        = useRef();
   const [camera, setCamera] = useState({ x:0, y:0, zoom:1 });
@@ -156,6 +156,10 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
   const iSz  = 16;
   const armR  = 12;
   const mapCorners = [w2s(0,0),w2s(mapSize,0),w2s(mapSize,mapSize),w2s(0,mapSize)];
+  // The preview's own controls ride on its top-right corner, kept inside the
+  // view when a zoom pushes that corner out.
+  const actionRight = Math.min(size.w - 8, Math.max(...mapCorners.map(c => c.cx)));
+  const actionTop   = Math.max(8, Math.min(...mapCorners.map(c => c.cy)) - 8);
 
   return (
     <div ref={wrapRef} className="amh-canvas-inner"
@@ -247,6 +251,12 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           </g>;
         })()}
       </svg>
+      {previewAction && (
+        <div className="amh-preview-action" style={{ left: actionRight, top: actionTop }}
+          onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
+          {previewAction}
+        </div>
+      )}
 
       {/* Assignment popup */}
       {popup&&(

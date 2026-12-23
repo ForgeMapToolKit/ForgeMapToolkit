@@ -51,7 +51,6 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   const [adaptiveMsg,    setAdaptiveMsg]    = useState('');
   const [tablesOnly,     setTablesOnly]     = useState(false);
   const [generateReadme, setGenerateReadme] = useState(settings?.generateReadme !== false);
-  const [metaOpen,       setMetaOpen]       = useState(false);
   const [showHelp,       setShowHelp]       = useState(false);
 
   // Check whether the current mapName already has the adaptive_ prefix
@@ -62,12 +61,6 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     return base.startsWith('adaptive_');
   })();
 
-
-  // Reset UI-only state when map changes — the preview itself is reset
-  // internally by useScmapPreview.
-  useEffect(() => {
-    setMetaOpen(false);
-  }, [mapName, settings?.mapsFolder]);
 
   const handleCustomPreviewUpload = (e) => {
     const file = e.target.files?.[0];
@@ -243,8 +236,9 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
 
   // ── Band content — Canvas ────────────────────────────────────────────────
   // Row 1 (topBar): identity only — map name + the mass/hydro/army/assigned
-  // legend. Row 2 (toolbar): everything else (preview, metadata, status
-  // feedback, mirror, quick-assign), left-aligned, per user layout request.
+  // legend, and the map's metadata on its own. Row 2 (toolbar): status
+  // feedback, the view switch, mirror and quick-assign. Replace Preview sits
+  // on the preview itself (MapCanvas previewAction).
   const canvasTopBar = (
     <>
       <input
@@ -254,6 +248,15 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
         onChange={e=>setMapName(e.target.value)}
         placeholder="Map name — e.g. Hades_Dust.v0002"
       />
+      {mapInfo?.ok&&(
+        <div className="ctrl-mapinfo amh-meta" title="Map metadata, from the .scmap and _save.lua">
+          <span>{mapInfo.mapSize}×{mapInfo.mapSize} px</span>
+          <span className="ctrl-mapinfo-sep">·</span>
+          <span>{mapInfo.km} km</span>
+          <span className="ctrl-mapinfo-sep">·</span>
+          <span>playable {mapInfo.playableSize} px</span>
+        </div>
+      )}
       <div className="amh-topbar-spacer" />
       {parsed&&(
         <div className="ctrl-mapinfo">
@@ -275,28 +278,6 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   const canvasToolbar = (
     <>
       <input ref={previewInputRef} type="file" accept="image/*,.dds" style={{display:'none'}} onChange={handleCustomPreviewUpload}/>
-      {mapInfo?.ok&&(
-        <div className="amh-meta-wrap">
-          <button className="ctrl-btn-meta" onClick={()=>setMetaOpen(o=>!o)}>
-            {metaOpen ? '− Metadata' : '+ Metadata'}
-          </button>
-          {metaOpen && (
-            <div className="amh-meta-pop">
-              <div className="ctrl-mapinfo">
-                <span>{mapInfo.mapSize}×{mapInfo.mapSize} px</span>
-                <span className="ctrl-mapinfo-sep">·</span>
-                <span>{mapInfo.km} km</span>
-                <span className="ctrl-mapinfo-sep">·</span>
-                <span>playable {mapInfo.playableSize} px</span>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-      {previewLoading
-        ? <span className="amh-toolbar-note">loading preview…</span>
-        : <button className="ctrl-btn-add" title="Load custom preview image (PNG/JPG/DDS)" onClick={()=>previewInputRef.current?.click()}>Replace Preview</button>
-      }
       {mapName&&!settings?.mapsFolder&&<span className="ctrl-badge ctrl-badge--err">Maps folder not set</span>}
       {mapInfo&&!mapInfo.ok&&(
         <span className="ctrl-badge ctrl-badge--err">Map not found — check name or Maps Folder in Settings</span>
@@ -404,6 +385,9 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
               previewDataUrl={previewDataUrl}
               mirrorMode={mirrorMode}
               quickArmy={quickArmy}
+              previewAction={previewLoading
+                ? <span className="amh-toolbar-note">loading preview…</span>
+                : <button className="ctrl-btn-add" title="Load custom preview image (PNG/JPG/DDS)" onClick={()=>previewInputRef.current?.click()}>Replace Preview</button>}
             />
           )
         )}
