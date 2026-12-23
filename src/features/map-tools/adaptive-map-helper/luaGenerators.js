@@ -1,29 +1,15 @@
 import { useState, useEffect } from 'react';
-import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
 
 // ── Asset paths ──────────────────────────────────────────────────────────────
-// Resolved once via IPC so they work in both dev (localhost) and prod (file://)
-export let ICON_MASS   = '';
-export let ICON_ENERGY = '';
-export let ICON_ACU    = '';  // ACU_Spawn.png — desaturated generic
-export const ICON_ACU_ARMY = Array(16).fill(''); // ARMY_1.png … ARMY_16.png
-
-electronAPI().invoke('get-asset-base-url').then(({ baseUrl }) => {
-  ICON_MASS   = baseUrl + '/assets/icons/Library/mass.png';
-  ICON_ENERGY = baseUrl + '/assets/icons/Library/energy.png';
-  ICON_ACU    = baseUrl + '/assets/ACU/ACU_Spawn.png';
-  for (let i = 0; i < 16; i++) {
-    ICON_ACU_ARMY[i] = baseUrl + `/assets/ACU/ARMY_${i+1}.png`;
-  }
-}).catch(() => {
-  ICON_MASS   = '/assets/icons/Library/mass.png';
-  ICON_ENERGY = '/assets/icons/Library/energy.png';
-  ICON_ACU    = '/assets/ACU/ACU_Spawn.png';
-  for (let i = 0; i < 16; i++) {
-    ICON_ACU_ARMY[i] = `/assets/ACU/ARMY_${i+1}.png`;
-  }
-});
+// Relative to the page, so they resolve in dev (the Vite server's root) and in
+// the packaged app (file://.../dist/index.html) alike. The absolute "/assets"
+// these were before pointed at the drive root under file:// and every marker
+// icon came up broken in the built app.
+export const ICON_MASS   = 'assets/icons/Library/mass.png';
+export const ICON_ENERGY = 'assets/icons/Library/energy.png';
+export const ICON_ACU    = 'assets/ACU/ACU_Spawn.png';  // desaturated generic
+export const ICON_ACU_ARMY = Array.from({ length: 16 }, (_, i) => `assets/ACU/ARMY_${i + 1}.png`);
 
 // Returns the per-army coloured icon, fallback to generic ACU_SPAWN
 export const getAcuIcon = idx => ICON_ACU_ARMY[idx] || ICON_ACU;

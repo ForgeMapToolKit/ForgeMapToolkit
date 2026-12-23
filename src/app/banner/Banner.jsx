@@ -104,7 +104,7 @@ const Banner = ({ activeSection, previewSection = null, lastRealTool = null }) =
         <div className="bnr-mark-aura" />
         <img
           className="bnr-logo"
-          src="/assets/icons/App/icon.png"
+          src="assets/icons/App/icon.png"
           alt=""
           draggable="false"
         />

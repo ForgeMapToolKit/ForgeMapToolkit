@@ -176,7 +176,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           const x=Math.min(tl.cx,bl.cx), y=Math.min(tl.cy,tr.cy);
           const w=Math.max(tr.cx,br.cx)-x, h=Math.max(bl.cy,br.cy)-y;
           return <image href={previewDataUrl} x={x} y={y} width={w} height={h}
-            preserveAspectRatio="none" style={{imageRendering:'pixelated'}} opacity={0.55}/>;
+            preserveAspectRatio="none" style={{imageRendering:'pixelated'}}/>;
         })()}
         {/* Grid */}
         {[0.25,0.5,0.75].map(f=>{

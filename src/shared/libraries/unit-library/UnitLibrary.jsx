@@ -643,18 +643,6 @@ const STRATEGIC_FACTION = {
   nomads: 'Nomads', operations: 'UEF', civilian: 'UEF', dev: 'UEF',
 };
 
-// Module-level asset base URL — set once on first load
-let _assetBaseUrl = '';
-(async () => {
-  try {
-    const ipc = getIpcRenderer();
-    if (ipc) {
-      const r = await ipc.invoke('get-asset-base-url');
-      if (r?.baseUrl) _assetBaseUrl = r.baseUrl;
-    }
-  } catch(_) {}
-})();
-
 function UnitCard({ unit, onSelect, showFaction, isNewTier }) {
   const [imgFailed, setImgFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -701,7 +689,7 @@ function UnitCard({ unit, onSelect, showFaction, isNewTier }) {
       </div>
       {unit.strategicIcon && STRATEGIC_FACTION[unit.factionId] && (
         <img
-          src={`${_assetBaseUrl}/assets/strategic/${STRATEGIC_FACTION[unit.factionId]}_${unit.strategicIcon}.png`}
+          src={`assets/strategic/${STRATEGIC_FACTION[unit.factionId]}_${unit.strategicIcon}.png`}
           alt={unit.strategicIcon}
           width={34} height={34}
           style={{

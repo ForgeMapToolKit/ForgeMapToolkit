@@ -8,6 +8,7 @@ import { OutputChecklist } from '../../../design-system/components/entity-panel/
 import { usePersistentState, useMapInfo, useScmapPreview } from '../../../shared/map-logic';
 import { generateReadme as buildReadme, writeReadme } from '../../../shared/readmeGenerator';
 import MapCanvas from './MapCanvas.jsx';
+import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 import {
   ICON_MASS, ICON_ENERGY, ICON_ACU, getAcuIcon,
   parseSaveLua, generateOptionsLua, generateScriptLua, generateTablesLua,
@@ -41,6 +42,10 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   } = useScmapPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings });
   const mapSize = mapInfo?.playableSize || 1024;
   const [mirrorMode,    setMirrorMode]    = useState(false);
+  // 2D assigns markers; 3D shows the map as the game draws it (terrain, props,
+  // the markers as icons), to look at, not to click in.
+  const [view3d, setView3d] = usePersistentState(shared, 'amh_view3d', false, onSharedChange);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings, mapSize, layerKey: 'amh' });
   const [quickArmy,     setQuickArmy]     = useState(null); // army key or null
   const [adaptiveStatus, setAdaptiveStatus] = useState(null); // null | 'running' | 'done' | 'error' | 'already'
   const [adaptiveMsg,    setAdaptiveMsg]    = useState('');
@@ -302,6 +307,11 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
       {adaptiveStatus === 'error' && (
         <span className="ctrl-badge ctrl-badge--err">{adaptiveMsg}</span>
       )}
+      <div className="amh-viewswitch" role="group" aria-label="Map view">
+        <button type="button" className="mp-viewbtn" aria-pressed={!view3d} onClick={() => setView3d(false)}>2D</button>
+        <button type="button" className="mp-viewbtn" aria-pressed={view3d} onClick={() => setView3d(true)}
+          title="The map in 3D, with the game's shaders. Assigning works in 2D.">3D</button>
+      </div>
       <button
         type="button" role="switch" aria-checked={mirrorMode}
         className={`ctrl-toggle-row amh-inline-toggle${mirrorMode?' on':''}`}
@@ -380,6 +390,8 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
               <div className="amh-empty-title">{mapName?'Loading save.lua…':'Enter a map name above to begin'}</div>
               <div className="amh-empty-sub">{mapName?`Searching in ${settings?.mapsFolder||'(no maps folder set)'}` :'The _save.lua will be read automatically'}</div>
             </div>
+          ) : view3d ? (
+            <div className="amh-3d">{render3d({ pins: [], onPick: null, onHover: null, toolbar: null })}</div>
           ) : (
             <MapCanvas
               parsed={parsed}
