@@ -142,6 +142,18 @@ if (count > 0 && count <= limit) {
 }
 
 
+// What exportScmapData above writes into a folder.
+const UNPACKED_FILE = /^(data|(waveGenerators|decals|props)\d*)\.lua$|^(previewImage|heightmap|textureMaskLow|textureMaskHigh|waterMap|waterFoamMask|waterFlatness|waterDepthBiasMask|terrainType|normalMap)\.\w+$/;
+const UNPACKED_DIRS = new Set(['arbitrary', 'utilityTextures']);
+
+/** True for a folder that holds an unpacked .scmap and nothing else. */
+function isUnpackedFolder(folderPath) {
+  const entries = fs.readdirSync(folderPath, { withFileTypes: true });
+  return entries.some(e => e.name === 'data.lua')
+    && entries.every(e => (e.isDirectory() ? UNPACKED_DIRS.has(e.name) : UNPACKED_FILE.test(e.name)));
+}
+
+
 function readFolderFiles(folderPath) {
   const files = {};
   const entries = fs.readdirSync(folderPath);
@@ -266,4 +278,4 @@ function writeDatastream(folderPath) {
 }
 
 // The whole format API plus the IO, so a service needs one require.
-module.exports = { ...scmap, readScmapSize, exportScmapData, readFolderFiles, writeDatastream };
+module.exports = { ...scmap, readScmapSize, exportScmapData, isUnpackedFolder, readFolderFiles, writeDatastream };

@@ -193,7 +193,7 @@ function SectionFiles() {
   return (
     <Section>
       <KV rows={[
-        ['unpack',  <>Writes to the toolkit&apos;s own <Tag>scmap/&lt;map-name&gt;</Tag> folder, or <Tag>--out</Tag>. <b>A folder that is already there is deleted first</b>, edits in it included.</>],
+        ['unpack',  <>Writes to the toolkit&apos;s own <Tag>scmap/&lt;map-name&gt;</Tag> folder, or <Tag>--out</Tag>. <b>An earlier unpack there is deleted first</b>, edits in it included. An <Tag>--out</Tag> folder that holds anything else is refused.</>],
         ['repack',  <>Overwrites the map&apos;s .scmap unless <Tag>--out</Tag> is given — directly, without the backup copy the SCMAP tab makes. Use <Tag>--out</Tag> or copy the map first if you want to keep the old file.</>],
         ['resize',  <>Writes a new version next to the map (<Tag>.v0005</Tag> after <Tag>.v0004</Tag>), unless <Tag>--no-new-version</Tag>.</>],
         ['preview', <>Replaces the preview image inside the map&apos;s .scmap.</>],

@@ -157,20 +157,29 @@ async function cmdUnpack(pos, flags) {
   const mapName = pos[0];
   if (!mapName) throw new Error('Usage: unpack <map-name> [--out <dir>]');
 
-  const { scmapPath, bareMapName } = resolveMap(mapName);
+  const { scmapPath, versionedName } = resolveMap(mapName);
 
   const outputDir = flags.out
     ? path.resolve(flags.out)
-    : path.join(SCMAP_DIR, bareMapName);
+    : path.join(SCMAP_DIR, versionedName);
 
   print(`[unpack] ${scmapPath}`);
   print(`[unpack] → ${outputDir}`);
 
-  if (fs.existsSync(outputDir)) fs.rmSync(outputDir, { recursive: true, force: true });
-  fs.mkdirSync(outputDir, { recursive: true });
+  // --out can name any folder, and what is there gets deleted: only an empty
+  // folder or an earlier unpack may go.
+  if (flags.out && fs.existsSync(outputDir)) {
+    if (!fs.statSync(outputDir).isDirectory()) throw new Error(`--out is a file, not a folder: ${outputDir}`);
+    if (fs.readdirSync(outputDir).length && !scmapUtils.isUnpackedFolder(outputDir)) {
+      throw new Error(`--out already holds other files, nothing was changed: ${outputDir}\nUse a new or empty folder.`);
+    }
+  }
 
   const buf  = fs.readFileSync(scmapPath);
   const data = scmapUtils.readDatastream(buf);
+
+  if (fs.existsSync(outputDir)) fs.rmSync(outputDir, { recursive: true, force: true });
+  fs.mkdirSync(outputDir, { recursive: true });
   scmapUtils.exportScmapData(data, outputDir, msg => process.stdout.write(`  ${msg}\n`));
 
   ok(`Unpacked → ${outputDir}`);
@@ -182,11 +191,11 @@ async function cmdRepack(pos, flags) {
   const mapName = pos[0];
   if (!mapName) throw new Error('Usage: repack <map-name> [--out <output.scmap>]');
 
-  const { scmapPath, bareMapName } = resolveMap(mapName);
+  const { scmapPath, versionedName } = resolveMap(mapName);
 
   const unpackDir = flags.from
     ? path.resolve(flags.from)
-    : path.join(SCMAP_DIR, bareMapName);
+    : path.join(SCMAP_DIR, versionedName);
 
   if (!fs.existsSync(unpackDir)) throw new Error(`Unpack dir not found: ${unpackDir}\nRun 'unpack ${mapName}' first.`);
 
