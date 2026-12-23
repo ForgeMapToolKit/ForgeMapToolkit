@@ -46,7 +46,7 @@ const { ipcMain } = require('electron');
 const { log } = require('../infra/logger');
 const { readSettings } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
-const { resolveGameFile, isAbsolute } = require('./gamefiles');
+const { resolveGameFile, findGameFile, isAbsolute } = require('./gamefiles');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -310,7 +310,8 @@ function boneClusters(buf) {
 // ── viewer3d-load-mesh ──────────────────────────────────────────────────────
 // Takes an in-game path (`/env/…/x_lod0.scm`) or an absolute path; the guard
 // only applies to the latter, exactly as node-editor-load-texture does it.
-// Typed arrays travel as base64 — same convention as that handler's `rgba`.
+// `stock`: the mesh came out of the game's archives and cannot change while
+// the app runs, so the renderer may keep it (scene3d/load.js).
 // `meshBytes` covers the drag-and-drop case. A file dropped from the Desktop
 // sits outside every allowlisted root, so asking the guard to open it by path
 // would — correctly — be refused; the renderer reads it and sends the bytes
@@ -320,7 +321,7 @@ ipcMain.handle('viewer3d-load-mesh', withPathGuard(
     (!meshBytes && isAbsolute(String(meshPath || '').replace(/\\/g, '/')) ? [meshPath] : []),
   async (event, { meshPath, meshBytes = null, mapName = null, prefer = [] } = {}) => {
     try {
-      let buf;
+      let buf, stock = false;
       if (meshBytes) {
         buf = Buffer.from(meshBytes, 'base64');
       } else {
@@ -328,25 +329,27 @@ ipcMain.handle('viewer3d-load-mesh', withPathGuard(
           return { success: false, error: 'only .scm meshes are supported' };
         }
         const settings = readSettings();
-        buf = await resolveGameFile(meshPath, settings, mapName, { prefer });
-        if (!buf) return { success: false, error: `mesh not found: ${meshPath}` };
+        const found = await findGameFile(meshPath, settings, mapName, { prefer });
+        if (!found) return { success: false, error: `mesh not found: ${meshPath}` };
+        buf = found.bytes; stock = found.stock;
       }
 
       const m = parseScm(buf);
       return {
         success:   true,
+        stock,
         version:   m.version,
         vertCount: m.vertCount,
         triCount:  m.triCount,
         bounds:    m.bounds,
         boneNames: m.boneNames,
-        positions: Buffer.from(m.positions.buffer).toString('base64'),
-        normals:   Buffer.from(m.normals.buffer).toString('base64'),
-        uvs:       Buffer.from(m.uvs.buffer).toString('base64'),
-        uvs1:      Buffer.from(m.uvs1.buffer).toString('base64'),
-        tangents:  Buffer.from(m.tangents.buffer).toString('base64'),
-        binormals: Buffer.from(m.binormals.buffer).toString('base64'),
-        indices:   Buffer.from(m.indices.buffer).toString('base64'),
+        positions: m.positions,
+        normals:   m.normals,
+        uvs:       m.uvs,
+        uvs1:      m.uvs1,
+        tangents:  m.tangents,
+        binormals: m.binormals,
+        indices:   m.indices,
       };
     } catch (err) {
       log.warn('[viewer3d] load-mesh failed:', err.message);

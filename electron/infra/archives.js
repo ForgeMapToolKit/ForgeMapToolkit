@@ -57,6 +57,8 @@ async function loadDirectory(handle, size) {
   return zip.readCentralDirectory(dir, eocd.entries);
 }
 
+const lookupName = (name) => String(name).replace(/\\/g, '/').toLowerCase();
+
 class Archive {
   constructor(path, directory, handle = null) {
     this.path = path;
@@ -69,8 +71,8 @@ class Archive {
   /** The entry stored under exactly `name`, or undefined. */
   get(name) { return this._byName.get(name); }
 
-  /** The entry under `name` in any letter case (FA paths are case-blind). */
-  find(name) { return this._byName.get(name) ?? this._byLower.get(String(name).toLowerCase()); }
+  /** The entry under `name` in any letter case and with either slash, as FA reads paths. */
+  find(name) { return this._byName.get(name) ?? this._byLower.get(lookupName(name)); }
 
   async read(entryOrName) {
     const entry = typeof entryOrName === 'string' ? this.get(entryOrName) : entryOrName;
@@ -81,7 +83,9 @@ class Archive {
       const raw = entry.compressedSize === 0
         ? Buffer.alloc(0)
         : await readAt(handle, zip.dataOffset(entry, header), entry.compressedSize);
-      return entry.method === zip.METHOD_STORE ? raw : inflateRaw(raw);
+      // The directory says how large the entry is; more than that is a damaged
+      // or crafted archive and must not fill the memory.
+      return entry.method === zip.METHOD_STORE ? raw : inflateRaw(raw, { maxOutputLength: Math.max(1, entry.size) });
     };
     if (this._handle) return run(this._handle);
     const handle = await fsp.open(this.path, 'r');
@@ -104,7 +108,7 @@ async function directoryOf(path, handle) {
     const byLower = new Map();
     for (const e of entries) {
       if (!byName.has(e.name)) byName.set(e.name, e);
-      const lower = e.name.toLowerCase();
+      const lower = lookupName(e.name);
       if (!byLower.has(lower)) byLower.set(lower, e);
     }
     const value = { size: stat.size, mtimeMs: stat.mtimeMs, entries, byName, byLower };

@@ -15,7 +15,7 @@
  *   -save-graph, -delete-graph.
  *
  * Reuses existing infrastructure rather than reimplementing it:
- * utils/scmap.parseLuaDataFile, dds-decode.decodeDDSToRGBA and
+ * utils/scmap.parseLuaDataFile, infra/decode-pool.js and
  * settings.getGamedataPaths (the same .scd search props.js does).
  */
 
@@ -26,8 +26,9 @@ const { openArchive } = require('../infra/archives');
 const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR, USER_DATA, getGamedataPaths } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
+const { resolveGameFile } = require('./gamefiles');
+const { decode } = require('../infra/decode-pool');
 const { parseLuaDataFile } = require('../domain/scmap');
-const { decodeDDSToRGBA, decodeDDSCube } = require('../domain/dds-decode');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -225,54 +226,8 @@ ipcMain.handle('node-editor-read-skybox', async (event, { mapName } = {}) => {
 // Game paths look like "/textures/environment/foo.dds" (inside a gamedata .scd)
 // or "/maps/<map>/env/skybox/bar.dds" (next to the map). Absolute paths are
 // allowed too, gated by the standard path guard.
-// Directories only: the old cache held every archive opened this session in
-// memory whole (textures.scd alone is several hundred MB).
-const loadZip = (file) => openArchive(file);
-
-async function resolveTexture(texturePath, settings, mapName) {
-  const p = String(texturePath || '').replace(/\\/g, '/').trim();
-  if (!p) return null;
-
-  if (isAbsolute(p)) return fs.existsSync(p) ? fs.readFileSync(p) : null;
-
-  const rel = p.replace(/^\/+/, '');
-  const candidates = [];
-
-  const mapsMatch = /^maps\/([^/]+)\/(.+)$/i.exec(rel);
-  if (mapsMatch) {
-    const [, mName, rest] = mapsMatch;
-    candidates.push(path.join(SCMAP_DIR, mName, rest));
-    if (settings.mapsFolder) candidates.push(path.join(settings.mapsFolder, mName, rest));
-  }
-  if (mapName) {
-    candidates.push(path.join(SCMAP_DIR, mapName, rel));
-    if (settings.mapsFolder) candidates.push(path.join(settings.mapsFolder, mapName, rel));
-  }
-  for (const c of candidates) {
-    try { if (fs.existsSync(c)) return fs.readFileSync(c); } catch (_) {}
-  }
-
-  // Fall back to the gamedata archives (env.scd / textures.scd first).
-  for (const gd of getGamedataPaths(settings)) {
-    const gdDir = fs.existsSync(path.join(gd, 'gamedata')) ? path.join(gd, 'gamedata') : gd;
-    let files = [];
-    try {
-      files = fs.readdirSync(gdDir).filter(f => /\.(scd|zip|nx2)$/i.test(f));
-    } catch (_) { continue; }
-    const ordered = [
-      ...files.filter(f => /^(env|textures)\./i.test(f)),
-      ...files.filter(f => !/^(env|textures)\./i.test(f)),
-    ];
-    for (const f of ordered) {
-      try {
-        const zip = await loadZip(path.join(gdDir, f));
-        const entry = zip.entries.find(e => e.name.toLowerCase() === rel.toLowerCase());
-        if (entry) return await zip.read(entry);
-      } catch (_) { /* try the next archive */ }
-    }
-  }
-  return null;
-}
+const resolveTexture = (texturePath, settings, mapName) =>
+  resolveGameFile(texturePath, settings, mapName, { prefer: ['env.', 'textures.'] });
 
 // Non-DDS formats a texture picked off the web arrives in — decoded by
 // infra/images rather than the DDS decoder. TGA and WebP are not read.
@@ -300,11 +255,11 @@ const isCubeDds = (buf) => buf.length >= 128 && buf.toString('ascii', 0, 4) === 
 async function decodeTextureBuffer(buf, texturePath, maxSize = 0, { cubeAsStrip = false } = {}) {
   if (/\.dds$/i.test(String(texturePath))) {
     if (cubeAsStrip && isCubeDds(buf)) {
-      const cube = decodeDDSCube(buf);
+      const cube = await decode('cube', { bytes: buf });
       if (!cube) throw new Error('unsupported cube map DDS');
       return cubeStrip(cube);
     }
-    const img = decodeDDSToRGBA(buf, { maxSize });
+    const img = await decode('rgba', { bytes: buf, maxSize });
     if (!img?.data) throw new Error('unsupported DDS format (decode returned null)');
     return { width: img.width, height: img.height, data: img.data };
   }
@@ -350,8 +305,7 @@ ipcMain.handle('node-editor-load-texture', withPathGuard(
         sourceWidth: cube ? img.width : dds ? buf.readUInt32LE(16) : img.width,
         sourceHeight: cube ? img.height : dds ? buf.readUInt32LE(12) : img.height,
         cube,
-        // base64 keeps the IPC payload compact and structured-clone friendly.
-        rgba: Buffer.from(img.data).toString('base64'),
+        rgba: img.data,
       };
     } catch (err) {
       log.warn('[node-editor] load-texture failed:', err.message);
@@ -408,7 +362,7 @@ async function indexGamedata(gdDir) {
   } catch (_) { _assetIndex.set(gdDir, out); return out; }
   for (const f of files) {
     try {
-      const zip = await loadZip(path.join(gdDir, f));
+      const zip = await openArchive(path.join(gdDir, f));
       for (const e of zip.entries) {
         if (/\.dds$/i.test(e.name) && !e.dir) out.push('/' + e.name.replace(/^\/+/, ''));
       }

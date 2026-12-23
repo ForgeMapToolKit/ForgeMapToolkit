@@ -15,13 +15,6 @@ import { electronAPI } from '../../../ipc';
 
 const keyOf = (texturePath, mapName, cubeAsStrip = false) => `${mapName || ''}|${texturePath || ''}${cubeAsStrip ? '|strip' : ''}`;
 
-function base64ToBytes(b64) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 export function createTextureStore(ctx, onChange) {
   const cache = new Map(); // key -> { state, tex?, w?, h?, error? }
 
@@ -47,8 +40,7 @@ export function createTextureStore(ctx, onChange) {
         const res = await api.invoke('node-editor-load-texture', { texturePath, mapName, cubeAsStrip });
         if (!res?.success) throw new Error(res?.error || 'load failed');
 
-        const bytes = base64ToBytes(res.rgba);
-        const imgData = new ImageData(new Uint8ClampedArray(bytes), res.width, res.height);
+        const imgData = new ImageData(new Uint8ClampedArray(res.rgba), res.width, res.height);
         // 'none' twice: a premultiplied bitmap loses the colour wherever the
         // alpha is low — and in a unit albedo the alpha is a mask, not coverage.
         const bitmap = await createImageBitmap(imgData, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

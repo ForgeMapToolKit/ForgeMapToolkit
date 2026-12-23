@@ -219,7 +219,7 @@ G  node-editor-load-texture            node-editor-read-skybox             node-
 G  viewer3d-load-mesh          G  viewer3d-resolve-blueprint
 ```
 `viewer3d-load-mesh` parses a `.scm` (SupCom Mesh, `MODL`, 68-byte vertex stride) into
-flat position/normal/uv/index arrays, base64-encoded. `viewer3d-resolve-blueprint` reads
+flat position/normal/uv/index arrays, as typed arrays. `viewer3d-resolve-blueprint` reads
 a `_prop.bp` / `_unit.bp` for its `UniformScale`, declared footprint and per-LOD asset
 paths — without the scale the mesh renders about twenty times oversized.
 

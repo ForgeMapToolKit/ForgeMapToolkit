@@ -38,13 +38,6 @@ const SKY_TURN = 0.05;       // radians a second: a full turn in about two minut
 const TERRAIN_TURN = 0.06;
 const ANIMATION_FPS = 30;
 
-function fromBase64(b64) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 /** One texture by game path, or null; re-read only when the path changes. */
 function useSkyTexture(path, mapName) {
   const [state, setState] = useState({ path: null, image: null });
@@ -54,7 +47,7 @@ function useSkyTexture(path, mapName) {
     electronAPI().invoke('node-editor-load-texture', { texturePath: path, mapName: mapName || null })
       .then((res) => {
         if (!alive) return;
-        setState({ path, image: res?.success ? { width: res.width, height: res.height, data: fromBase64(res.rgba) } : null });
+        setState({ path, image: res?.success ? { width: res.width, height: res.height, data: res.rgba } : null });
       })
       .catch(() => { if (alive) setState({ path, image: null }); });
     return () => { alive = false; };

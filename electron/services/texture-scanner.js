@@ -30,8 +30,7 @@ const path  = require('path');
 const fs    = require('fs');
 const { app, ipcMain } = require('electron');
 const { openArchive } = require('../infra/archives');
-const { decodeDDSToRGBA } = require('../domain/dds-decode');
-const pngCodec = require('../domain/png');
+const { decode } = require('../infra/decode-pool');
 const { log, yieldTick } = require('../infra/logger');
 const { readSettings, getGamedataPaths } = require('./settings');
 
@@ -139,7 +138,7 @@ ipcMain.handle('texture-library-scan', async () => {
 
 // A gamedata texture as a PNG data URL. It lives inside a .scd archive, not
 // as a loose file, so 'dds-to-dataurl' cannot reach it: the entry is read
-// into a Buffer and decoded there (domain/dds-decode.js), at most 1024 px.
+// into a Buffer and decoded there (infra/decode-pool.js), at most 1024 px.
 ipcMain.handle('texture-extract', async (event, { source, gamePath }) => {
   try {
     const settings = readSettings();
@@ -152,9 +151,8 @@ ipcMain.handle('texture-extract', async (event, { source, gamePath }) => {
       const entry = zip.get(entryPath);
       if (!entry) continue;
       const ddsBuf = await zip.read(entry);
-      const img = decodeDDSToRGBA(ddsBuf, { maxSize: 1024 });
-      if (!img) return { success: false, error: `unsupported DDS format: ${source}${gamePath}` };
-      const png = await pngCodec.encode(img.data, img.width, img.height);
+      const png = await decode('png', { bytes: ddsBuf, maxSize: 1024 });
+      if (!png) return { success: false, error: `unsupported DDS format: ${source}${gamePath}` };
       return { success: true, dataUrl: 'data:image/png;base64,' + Buffer.from(png).toString('base64') };
     }
     return { success: false, error: `texture not found: ${source}${gamePath}` };

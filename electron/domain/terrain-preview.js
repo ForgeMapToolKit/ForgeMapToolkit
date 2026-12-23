@@ -65,17 +65,15 @@ function resampleRGBA(src, w, h, size) {
 const EMPTY_ALBEDO = [0, 0, 0, 0];
 const EMPTY_NORMAL = [128, 128, 255, 128];
 
-function fill(size, rgba) {
-  const out = new Uint8Array(size * size * 4);
-  for (let i = 0; i < out.length; i += 4) out.set(rgba, i);
-  return out;
-}
-
-/** One array texture's layers, each slot resampled or filled. */
-function packLayers(images, size, empty) {
-  const out = new Uint8Array(size * size * 4 * images.length);
-  images.forEach((img, i) => {
-    out.set(img ? resampleRGBA(img.data, img.width, img.height, size) : fill(size, empty), i * size * size * 4);
+/** One array texture's layers: `layers` holds each slot's size × size pixels, null for an empty slot. */
+function packLayers(layers, size, empty) {
+  const pixels = size * size;
+  const out = new Uint8Array(pixels * 4 * layers.length);
+  const words = new Uint32Array(out.buffer);
+  const [filler] = new Uint32Array(Uint8Array.from(empty).buffer);
+  layers.forEach((data, i) => {
+    if (data) out.set(data, i * pixels * 4);
+    else words.fill(filler, i * pixels, (i + 1) * pixels);
   });
   return out;
 }

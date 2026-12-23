@@ -15,10 +15,7 @@
  * scan of every archive into a single hit. It is a hint, never a filter — an
  * asset that has been moved is still found, just later.
  *
- * This duplicates logic that already exists twice in this folder
- * (`file-ipc.js` getScdZip / `node-editor.js` resolveTexture), each with its own
- * ZIP cache. Those two are left alone here because they work; new callers use
- * this module so the count stops at three and can come down later.
+ * Every service that reads game assets goes through here.
  */
 
 const path  = require('path');
@@ -33,6 +30,17 @@ const isAbsolute = (p) => /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith('\\\\');
 // re-scan after the user patches their install picks the new file up
 // without a restart.
 const loadZip = (file) => openArchive(file);
+
+/**
+ * A game path without its leading slash and with '..' resolved: grouped props
+ * name '/env/x/Groups/../y.dds'. Null when it points above the root: joined
+ * onto a folder, it would leave that folder.
+ */
+function relativeGamePath(p) {
+  const rel = path.posix.normalize(String(p || '').replace(/\\/g, '/').replace(/^\/+/, ''));
+  return !rel || rel === '.' || rel === '..' || rel.startsWith('../') || rel.includes(':') ? null : rel;
+}
+const isFolderName = (name) => !!name && name !== '.' && name !== '..' && !/[\\/:]/.test(name);
 
 /** The gamedata archives of one install root, likely candidates first. */
 function archivesIn(installRoot, prefer) {
@@ -51,6 +59,8 @@ function archivesIn(installRoot, prefer) {
   ].map(f => path.join(dir, f));
 }
 
+const loose = (file) => ({ bytes: fs.readFileSync(file), stock: false });
+
 /**
  * Read a game asset by its in-game path.
  *
@@ -58,18 +68,21 @@ function archivesIn(installRoot, prefer) {
  * @param {object} settings   the settings object (for mapsFolder + install roots)
  * @param {string|null} mapName  when set, that map's folder is searched first
  * @param {{prefer?: string[]}} opts  archive-name prefixes to try first
- * @returns {Promise<Buffer|null>}  null when the asset is nowhere to be found
+ * @returns {Promise<{bytes: Buffer, stock: boolean}|null>}  null when the asset is
+ *   nowhere to be found; stock: read from the game's archives, so it stays the
+ *   same for the session, unlike a file of the map being worked on
  */
-async function resolveGameFile(filePath, settings, mapName = null, opts = {}) {
+async function findGameFile(filePath, settings, mapName = null, opts = {}) {
   const prefer = opts.prefer || [];
   const p = String(filePath || '').replace(/\\/g, '/').trim();
   if (!p) return null;
 
   if (isAbsolute(p)) {
-    try { return fs.existsSync(p) ? fs.readFileSync(p) : null; } catch (_) { return null; }
+    try { return fs.existsSync(p) ? loose(p) : null; } catch (_) { return null; }
   }
 
-  const rel = p.replace(/^\/+/, '');
+  const rel = relativeGamePath(p);
+  if (!rel) return null;
 
   // 1. Loose on disk, next to a map. `/maps/<name>/…` names its own map;
   //    otherwise the caller's current map is the one that may shadow.
@@ -80,18 +93,18 @@ async function resolveGameFile(filePath, settings, mapName = null, opts = {}) {
     candidates.push(path.join(SCMAP_DIR, mName, rest));
     if (settings.mapsFolder) candidates.push(path.join(settings.mapsFolder, mName, rest));
   }
-  if (mapName) {
+  if (isFolderName(mapName)) {
     candidates.push(path.join(SCMAP_DIR, mapName, rel));
     if (settings.mapsFolder) candidates.push(path.join(settings.mapsFolder, mapName, rel));
   }
   for (const c of candidates) {
-    try { if (fs.existsSync(c)) return fs.readFileSync(c); } catch (_) {}
+    try { if (fs.existsSync(c)) return loose(c); } catch (_) {}
   }
 
   // 2. Loose on disk inside the install (modded/unpacked installs).
   for (const root of getGamedataPaths(settings)) {
-    const loose = path.join(root, rel.replace(/\//g, path.sep));
-    try { if (fs.existsSync(loose)) return fs.readFileSync(loose); } catch (_) {}
+    const file = path.join(root, rel);
+    try { if (fs.existsSync(file)) return loose(file); } catch (_) {}
   }
 
   // 3. The gamedata archives.
@@ -99,9 +112,8 @@ async function resolveGameFile(filePath, settings, mapName = null, opts = {}) {
     for (const archive of archivesIn(root, prefer)) {
       try {
         const zip = await loadZip(archive);
-        const entry = zip.entries.find(e =>
-          e.name.replace(/\\/g, '/').toLowerCase() === rel.toLowerCase());
-        if (entry && !entry.dir) return await zip.read(entry);
+        const entry = zip.find(rel);
+        if (entry && !entry.dir) return { bytes: await zip.read(entry), stock: true };
       } catch (e) {
         log.warn(`[gamefiles] unreadable archive ${path.basename(archive)}: ${e.message}`);
       }
@@ -111,4 +123,7 @@ async function resolveGameFile(filePath, settings, mapName = null, opts = {}) {
   return null;
 }
 
-module.exports = { resolveGameFile, isAbsolute };
+/** findGameFile's bytes alone: Buffer, or null. */
+const resolveGameFile = async (...args) => (await findGameFile(...args))?.bytes ?? null;
+
+module.exports = { resolveGameFile, findGameFile, isAbsolute, relativeGamePath, isFolderName };

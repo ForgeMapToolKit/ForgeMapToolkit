@@ -35,14 +35,6 @@ export function shaderCutsAlpha(shaderName) {
   return /alpha|clutter|tree/i.test(String(shaderName || ''));
 }
 
-/** Typed arrays cross IPC as base64; unpack without a round trip through atob's string. */
-function fromBase64(b64, Ctor) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Ctor(bytes.buffer);
-}
-
 function toBase64(bytes) {
   let s = '';
   // Chunked — spreading a multi-megabyte array into String.fromCharCode blows
@@ -63,22 +55,29 @@ export function fileToBase64(file) {
   });
 }
 
-async function loadMesh(args) {
+// One load per mesh, however many blueprints name it: a map's emitter props all
+// point at the same marker mesh, which was read some 650 times for one view.
+// The game's own meshes are kept, oldest first out; one of the map's own files
+// is shared only while it loads, as a generator may be about to replace it.
+const meshCache = new Map();   // key → Promise
+const MESH_CACHE_MAX = 200;
+
+function loadMesh(args) {
+  if (args.meshBytes) return readMesh(args);
+  const key = `${args.mapName || ''}|${String(args.meshPath).toLowerCase()}`;
+  if (meshCache.has(key)) return meshCache.get(key);
+  const p = readMesh(args);
+  meshCache.set(key, p);
+  if (meshCache.size > MESH_CACHE_MAX) meshCache.delete(meshCache.keys().next().value);
+  const drop = () => { if (meshCache.get(key) === p) meshCache.delete(key); };
+  p.then((mesh) => { if (!mesh.stock) drop(); }, drop);
+  return p;
+}
+
+async function readMesh(args) {
   const res = await ipc().invoke('viewer3d-load-mesh', args);
   if (!res?.success) throw new Error(res?.error || 'mesh load failed');
-  return {
-    positions: fromBase64(res.positions, Float32Array),
-    normals:   fromBase64(res.normals, Float32Array),
-    uvs:       fromBase64(res.uvs, Float32Array),
-    uvs1:      res.uvs1 ? fromBase64(res.uvs1, Float32Array) : null,
-    tangents:  res.tangents ? fromBase64(res.tangents, Float32Array) : null,
-    binormals: res.binormals ? fromBase64(res.binormals, Float32Array) : null,
-    indices:   fromBase64(res.indices, Uint16Array),
-    bounds:    res.bounds,
-    triCount:  res.triCount,
-    vertCount: res.vertCount,
-    boneNames: res.boneNames || [],
-  };
+  return res;
 }
 
 /**
@@ -111,7 +110,7 @@ async function loadTexture(args) {
       const res = await ipc().invoke('node-editor-load-texture', args);
       if (!res?.success) return null;
       return {
-        data: fromBase64(res.rgba, Uint8Array), width: res.width, height: res.height,
+        data: res.rgba, width: res.width, height: res.height,
         sourceWidth: res.sourceWidth || res.width, sourceHeight: res.sourceHeight || res.height,
       };
     } catch { return null; }

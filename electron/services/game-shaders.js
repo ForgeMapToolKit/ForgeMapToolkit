@@ -25,7 +25,7 @@ const { openArchive } = require('../infra/archives');
 const { withPathGuard: guardBase } = require('../infra/security');
 const { readSettings } = require('./settings');
 const { resolveGameFile } = require('./gamefiles');
-const { decodeDDSToRGBA, decodeDDSCube } = require('../domain/dds-decode');
+const { decode } = require('../infra/decode-pool');
 const { SHADER_PORTS, compareShader } = require('../domain/game-shaders');
 const terrainPreview = require('../domain/terrain-preview');
 const scmapUtils = require('../infra/scmap-files');
@@ -118,14 +118,48 @@ async function loadTexture(gamePath, settings, mapName, mapFolder = null) {
  * shrunk to that size anyway (an 8192² map-wide albedo took 6 s in full).
  */
 async function loadSlot(slot, settings, mapName, mapFolder, missing, maxSize = 0) {
-  if (!slot?.path) return null;
-  const buf = await loadTexture(slot.path, settings, mapName, mapFolder).catch(() => null);
-  const img = buf && decodeDDSToRGBA(buf, { maxSize });
-  if (!img) { missing.push(slot.path); return null; }
+  const [img] = await loadSlots([slot], settings, mapName, mapFolder, missing, maxSize);
   return img;
 }
 
-const blobImage = (blob) => (blob?.data?.length ? decodeDDSToRGBA(blob.data) : null);
+/** Several slots at once. A texture that more than one of them names is decoded once. */
+async function loadSlots(slots, settings, mapName, mapFolder, missing, maxSize = 0) {
+  const read = async (gamePath) => {
+    const buf = await loadTexture(gamePath, settings, mapName, mapFolder).catch(() => null);
+    return buf && decode('rgba', { bytes: buf, maxSize });
+  };
+  const byPath = new Map();
+  const images = await Promise.all(slots.map((slot) => {
+    if (!slot?.path) return null;
+    const key = slot.path.toLowerCase();
+    if (!byPath.has(key)) byPath.set(key, read(slot.path));
+    return byPath.get(key);
+  }));
+  images.forEach((image, i) => { if (!image && slots[i]?.path) missing.push(slots[i].path); });
+  return images;
+}
+
+/** The slots' images as one array texture's layers of size × size. */
+async function packLayers(images, size, empty) {
+  const fitted = new Map();
+  const layers = await Promise.all(images.map((image) => {
+    if (!image) return null;
+    if (image.width === size && image.height === size) return image.data;
+    if (!fitted.has(image)) {
+      fitted.set(image, decode('fit', { bytes: image.data, width: image.width, height: image.height, size }));
+    }
+    return fitted.get(image);
+  }));
+  return terrainPreview.packLayers(layers, size, empty);
+}
+
+/** The texture under a game path, decoded by `task` ('rgba' or 'cube'), or null. */
+async function loadImage(task, gamePath, settings, mapName, mapFolder) {
+  const buf = gamePath ? await loadTexture(gamePath, settings, mapName, mapFolder).catch(() => null) : null;
+  return buf ? decode(task, { bytes: buf }) : null;
+}
+
+const blobImage = async (blob) => (blob?.data?.length ? decode('rgba', { bytes: blob.data }) : null);
 const img = (i) => i && { width: i.width, height: i.height, data: i.data };
 
 // The map layers the 3D views share (MapView3D.jsx): the resource markers and
@@ -175,12 +209,11 @@ async function loadDecals(list, settings, mapName, mapFolder, missing) {
     });
   }
   if (!picked.length) return null;
-  const images = [];
-  for (const p of paths) images.push(await loadSlot({ path: p }, settings, mapName, mapFolder, missing, DECAL_LAYER_CAP));
+  const images = await loadSlots(paths.map((p) => ({ path: p })), settings, mapName, mapFolder, missing, DECAL_LAYER_CAP);
   const found = picked.filter((d) => images[d.tex]).map((d) => (d.spec >= 0 && !images[d.spec] ? { ...d, spec: -1 } : d));
   if (!found.length) return null;
   const size = terrainPreview.layerSize(images, DECAL_LAYER_CAP);
-  return { list: found, array: { size, layers: images.length, data: terrainPreview.packLayers(images, size, terrainPreview.EMPTY_ALBEDO) } };
+  return { list: found, array: { size, layers: images.length, data: await packLayers(images, size, terrainPreview.EMPTY_ALBEDO) } };
 }
 
 /** Everything the terrain shaders read, from the .scmap and the textures it names. */
@@ -211,36 +244,29 @@ async function loadTerrain(mapFolder, mapName, override = null) {
   // slot order: albedo 0 Lower, 1-8 Stratum0-7, 9 Upper; normal 0 Lower, 1-8 Stratum0-7
   const albedoSlots = Array.from({ length: 10 }, (_, i) => data.textures[i] || null);
   const normalSlots = Array.from({ length: 9 }, (_, i) => data.normals[i] || null);
-  const albedoImgs = [];
-  for (const s of albedoSlots) albedoImgs.push(await loadSlot(s, settings, mapName, mapFolder, missing, terrainPreview.LAYER_CAP));
-  const normalImgs = [];
-  for (const s of normalSlots) normalImgs.push(await loadSlot(s, settings, mapName, mapFolder, missing, terrainPreview.LAYER_CAP));
+  const albedoImgs = await loadSlots(albedoSlots, settings, mapName, mapFolder, missing, terrainPreview.LAYER_CAP);
+  const normalImgs = await loadSlots(normalSlots, settings, mapName, mapFolder, missing, terrainPreview.LAYER_CAP);
   const albedoSize = terrainPreview.layerSize(albedoImgs);
   const normalSize = terrainPreview.layerSize(normalImgs);
 
-  const maskA = blobImage(data.textureMaskLow);
-  const maskB = blobImage(data.textureMaskHigh) || maskA;   // pre-56: the engine uses the low mask twice
-  const waterImg = blobImage(data.waterMap);
+  const [maskA, maskHigh, waterImg] = await Promise.all([data.textureMaskLow, data.textureMaskHigh, data.waterMap].map(blobImage));
+  const maskB = maskHigh || maskA;   // pre-56: the engine uses the low mask twice
 
   const water = data.waterSettings;
-  let cube = null, ramp = null;
-  const cubeBuf = await loadTexture(water.texPathCubeMap, settings, mapName, mapFolder).catch(() => null);
-  if (cubeBuf) cube = decodeDDSCube(cubeBuf);
-  if (!cube) missing.push(water.texPathCubeMap);
-  const rampBuf = await loadTexture(water.texPathWaterRamp, settings, mapName, mapFolder).catch(() => null);
-  if (rampBuf) ramp = decodeDDSToRGBA(rampBuf);
-  if (!ramp) missing.push(water.texPathWaterRamp);
   // The props' and units' environmentSampler is the map's own environment
   // cube (its <default> entry), not the water's; and their BRDF lookup.
   const envPath = (data.cubeMaps || []).find((c) => c.name === '<default>')?.path || data.cubeMaps?.[0]?.path || null;
-  const envBuf = envPath && envPath !== water.texPathCubeMap ? await loadTexture(envPath, settings, mapName, mapFolder).catch(() => null) : null;
-  const envCube = envBuf ? decodeDDSCube(envBuf) : null;
-  const brdfBuf = await loadTexture(BRDF_LOOKUP, settings, mapName, mapFolder).catch(() => null);
-  const brdf = brdfBuf ? decodeDDSToRGBA(brdfBuf) : null;
+  const [cube, ramp, envCube, brdf] = await Promise.all([
+    loadImage('cube', water.texPathCubeMap, settings, mapName, mapFolder),
+    loadImage('rgba', water.texPathWaterRamp, settings, mapName, mapFolder),
+    loadImage('cube', envPath !== water.texPathCubeMap ? envPath : null, settings, mapName, mapFolder),
+    loadImage('rgba', BRDF_LOOKUP, settings, mapName, mapFolder),
+  ]);
+  if (!cube) missing.push(water.texPathCubeMap);
+  if (!ramp) missing.push(water.texPathWaterRamp);
 
   // the four wave normal maps the map names
-  const waves = [];
-  for (const t of water.waveTextures || []) waves.push(await loadSlot(t, settings, mapName, mapFolder, missing));
+  const waves = await loadSlots(water.waveTextures || [], settings, mapName, mapFolder, missing);
 
   // the sky (v60 maps): the dome's numbers, the planet atlas and the cirrus texture
   let sky = null;
@@ -266,8 +292,8 @@ async function loadTerrain(mapFolder, mapName, override = null) {
     size: [w, h],
     heightmapScale: data.heightmapScale,
     heightmap: data.heightmap.data,
-    albedo: { size: albedoSize, layers: 10, data: terrainPreview.packLayers(albedoImgs, albedoSize, terrainPreview.EMPTY_ALBEDO) },
-    normal: { size: normalSize, layers: 9, data: terrainPreview.packLayers(normalImgs, normalSize, terrainPreview.EMPTY_NORMAL) },
+    albedo: { size: albedoSize, layers: 10, data: await packLayers(albedoImgs, albedoSize, terrainPreview.EMPTY_ALBEDO) },
+    normal: { size: normalSize, layers: 9, data: await packLayers(normalImgs, normalSize, terrainPreview.EMPTY_NORMAL) },
     albedoTile: terrainPreview.tiles(albedoSlots, w),
     normalTile: terrainPreview.tiles(normalSlots, w),
     slots: { albedo: albedoSlots.map((s) => s?.path || ''), normal: normalSlots.map((s) => s?.path || '') },
@@ -373,7 +399,7 @@ function register() {
     try {
       const buf = await loadTexture(gamePath, readSettings(), mapName);
       if (!buf) return { success: false, error: `not found: ${gamePath}` };
-      const img = decodeDDSToRGBA(buf);
+      const img = await decode('rgba', { bytes: buf });
       if (!img) return { success: false, error: `not a readable DDS: ${gamePath}` };
       return { success: true, width: img.width, height: img.height, data: img.data };
     } catch (e) {
@@ -398,15 +424,14 @@ function register() {
             rampPath = data.waterSettings.texPathWaterRamp;
           }
         }
-        const cubeBuf = await loadTexture(cubePath, settings, mapName, mapFolder).catch(() => null);
-        const cube = cubeBuf ? decodeDDSCube(cubeBuf) : null;
-        const rampBuf = rampPath ? await loadTexture(rampPath, settings, mapName, mapFolder).catch(() => null) : null;
-        const ramp = rampBuf ? decodeDDSToRGBA(rampBuf) : null;
         // FAF binds its BRDF response as anisotropicTexture (mesh.fx PBR());
         // vanilla's file of that name is the old insect ramp, so the FAF
         // archives must win here, which the resolver's order sees to.
-        const brdfBuf = await loadTexture(BRDF_LOOKUP, settings, mapName, mapFolder).catch(() => null);
-        const brdf = brdfBuf ? decodeDDSToRGBA(brdfBuf) : null;
+        const [cube, ramp, brdf] = await Promise.all([
+          loadImage('cube', cubePath, settings, mapName, mapFolder),
+          loadImage('rgba', rampPath, settings, mapName, mapFolder),
+          loadImage('rgba', BRDF_LOOKUP, settings, mapName, mapFolder),
+        ]);
         const [shader] = await checkShaders(['mesh.fx']);
         return {
           success: true, scmap, lighting, water, shader,
@@ -453,18 +478,13 @@ function register() {
           lowerScale = data.textures?.[lower]?.scale || 0;
         }
 
-        let cube = null;
-        const cubeBuf = await loadTexture(water.texPathCubeMap, settings, mapName);
-        if (cubeBuf) cube = decodeDDSCube(cubeBuf);
-        let ramp = null;
-        const rampBuf = await loadTexture(water.texPathWaterRamp, settings, mapName);
-        if (rampBuf) ramp = decodeDDSToRGBA(rampBuf);
-
         // The sea floor's texture: the map's lowest stratum (LowerAlbedo).
-        let lowerAlbedo = null;
-        const lowerBuf = lowerPath && lowerScale > 0 ? await loadTexture(lowerPath, settings, mapName) : null;
-        const lowerImg = lowerBuf && decodeDDSToRGBA(lowerBuf);
-        if (lowerImg) lowerAlbedo = { width: lowerImg.width, height: lowerImg.height, data: lowerImg.data, scale: lowerScale, path: lowerPath };
+        const [cube, ramp, lowerImg] = await Promise.all([
+          loadImage('cube', water.texPathCubeMap, settings, mapName),
+          loadImage('rgba', water.texPathWaterRamp, settings, mapName),
+          loadImage('rgba', lowerScale > 0 ? lowerPath : null, settings, mapName),
+        ]);
+        const lowerAlbedo = lowerImg && { width: lowerImg.width, height: lowerImg.height, data: lowerImg.data, scale: lowerScale, path: lowerPath };
 
         const shaders = await checkShaders(['water2.fx', 'terrain.fx']);
         log.info(`[game-shaders] water preview for ${scmap || 'no map'}: cube ${cube ? cube.size : 'missing'}, ramp ${ramp ? ramp.width : 'missing'}, ` +
