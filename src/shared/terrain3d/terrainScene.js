@@ -19,7 +19,7 @@ import { createOrbit } from '../scene3d/orbit.js';
 import { WATER_VERTEX, WATER_FRAGMENT } from '../water3d/water2.glsl.js';
 import { SHADER_DEFAULTS } from '../water3d/waterScene.js';
 import { TERRAIN_VERTEX, terrainFragment, techniqueFor } from './terrain.glsl.js';
-import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR } from '../scene3d/mesh.glsl.js';
+import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR, envLodBias, brdfFallback } from '../scene3d/mesh.glsl.js';
 import { createSky } from './sky.js';
 import { createBloom, COVER_MATERIAL } from './bloom.js';
 import { buildDecals } from './decals.js';
@@ -61,7 +61,7 @@ function arrayTexture({ size, layers, data }) {
   return tex;
 }
 
-function cubeTexture(cube) {
+function cubeTexture(cube, { mips = false } = {}) {
   const faces = cube.faces.map((data) => {
     const t = new THREE.DataTexture(new Uint8Array(data), cube.size, cube.size, THREE.RGBAFormat);
     t.flipY = false;
@@ -70,9 +70,11 @@ function cubeTexture(cube) {
   const tex = new THREE.CubeTexture(faces);
   tex.colorSpace = THREE.NoColorSpace;
   tex.flipY = false;
-  tex.minFilter = THREE.LinearFilter;
+  // The unit shaders read the props' cube at a roughness LOD; the water's
+  // and the sky's stay as they were.
+  tex.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
+  tex.generateMipmaps = mips;
   tex.needsUpdate = true;
   return tex;
 }
@@ -270,6 +272,8 @@ export function createTerrainScene(mount) {
           specularSampler: { value: tex(g.specTexture) || black },
           environmentSampler: { value: propEnv.cube },
           WaterRampSampler: { value: propEnv.ramp || black },
+          anisotropicSampler: { value: propEnv.brdf },
+          envLodBias: { value: propEnv.envLodBias },
           sunDirection: { value: v3(l.sunDirection ?? [0, 1, 0]) },
           sunDiffuse: { value: v3(l.sunColor ?? [1, 1, 1]) },
           sunAmbient: { value: v3(l.sunAmbience ?? [0.2, 0.2, 0.2]) },
@@ -594,10 +598,15 @@ export function createTerrainScene(mount) {
       terrain = new THREE.Mesh(geometry, terrainMat);
       scene.add(terrain);
 
-      const envCube = res.cube ? cubeTexture(res.cube) : new THREE.CubeTexture();
+      const envSrc = res.envCube || res.cube;
+      const envCube = envSrc ? cubeTexture(envSrc, { mips: true }) : new THREE.CubeTexture();
       owned.push(envCube);
+      const lut = res.brdf || brdfFallback();
+      const brdf = dataTexture(new Uint8Array(lut.data), lut.width, lut.height, { mips: false });
+      brdf.wrapS = brdf.wrapT = THREE.ClampToEdgeWrapping;
+      owned.push(brdf);
       propEnv = {
-        lighting: l, cube: envCube, ramp,
+        lighting: l, cube: envCube, ramp, brdf, envLodBias: envLodBias(envSrc?.size || 0),
         surface: hasWater ? elevation : 0,
         abyss: hasWater ? (ws.elevationAbyss ?? 0) : 0,
       };

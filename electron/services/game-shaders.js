@@ -33,6 +33,9 @@ const { parseSaveLua, extractMarkers, extractPlayable } = require('./symmetry');
 
 const guard = (extract, handler) => guardBase(extract, handler, readSettings, log);
 
+/** The BRDF lookup FAF's unit shaders read (mesh.fx anisotropicSampler). */
+const BRDF_LOOKUP = '/textures/engine/anisotropiclookup.dds';
+
 /** Without a map: the engine's stock textures; the values are water2.fx's own (renderer side). */
 const NO_MAP_WATER = {
   texPathCubeMap: '/textures/environment/DefaultSkyCube.dds',
@@ -227,6 +230,13 @@ async function loadTerrain(mapFolder, mapName, override = null) {
   const rampBuf = await loadTexture(water.texPathWaterRamp, settings, mapName, mapFolder).catch(() => null);
   if (rampBuf) ramp = decodeDDSToRGBA(rampBuf);
   if (!ramp) missing.push(water.texPathWaterRamp);
+  // The props' and units' environmentSampler is the map's own environment
+  // cube (its <default> entry), not the water's; and their BRDF lookup.
+  const envPath = (data.cubeMaps || []).find((c) => c.name === '<default>')?.path || data.cubeMaps?.[0]?.path || null;
+  const envBuf = envPath && envPath !== water.texPathCubeMap ? await loadTexture(envPath, settings, mapName, mapFolder).catch(() => null) : null;
+  const envCube = envBuf ? decodeDDSCube(envBuf) : null;
+  const brdfBuf = await loadTexture(BRDF_LOOKUP, settings, mapName, mapFolder).catch(() => null);
+  const brdf = brdfBuf ? decodeDDSToRGBA(brdfBuf) : null;
 
   // the four wave normal maps the map names
   const waves = [];
@@ -266,6 +276,8 @@ async function loadTerrain(mapFolder, mapName, override = null) {
     lighting: data.lightingSettings,
     water,
     cube: cube && { size: cube.size, faces: cube.faces },
+    envCube: envCube && { size: envCube.size, faces: envCube.faces },
+    brdf: brdf && { width: brdf.width, height: brdf.height, data: brdf.data },
     ramp: ramp && { width: ramp.width, height: ramp.height, data: ramp.data },
     waves: waves.map(img),
     sky,
@@ -374,11 +386,17 @@ function register() {
         const cube = cubeBuf ? decodeDDSCube(cubeBuf) : null;
         const rampBuf = rampPath ? await loadTexture(rampPath, settings, mapName, mapFolder).catch(() => null) : null;
         const ramp = rampBuf ? decodeDDSToRGBA(rampBuf) : null;
+        // FAF binds its BRDF response as anisotropicTexture (mesh.fx PBR());
+        // vanilla's file of that name is the old insect ramp, so the FAF
+        // archives must win here, which the resolver's order sees to.
+        const brdfBuf = await loadTexture(BRDF_LOOKUP, settings, mapName, mapFolder).catch(() => null);
+        const brdf = brdfBuf ? decodeDDSToRGBA(brdfBuf) : null;
         const [shader] = await checkShaders(['mesh.fx']);
         return {
           success: true, scmap, lighting, water, shader,
           cubePath, cube: cube && { size: cube.size, faces: cube.faces },
           ramp: ramp && { width: ramp.width, height: ramp.height, data: ramp.data },
+          brdf: brdf && { width: brdf.width, height: brdf.height, data: brdf.data },
         };
       } catch (e) {
         log.error('[game-shaders] mesh-environment-load failed:', e.message);

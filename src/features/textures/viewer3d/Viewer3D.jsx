@@ -59,15 +59,15 @@ const toSlot = (asset) => ({
 });
 
 /** The viewport's footnote: which lighting the objects are drawn with. */
-function shadingText(shading, workspace, studio = false) {
-  if (workspace === 'shading' || shading.status === 'off') return 'Neutral lighting — not the in-game shader';
+function shadingText(shading, studio = false) {
+  if (shading.status === 'off') return 'Studio look — not the in-game shader';
   if (shading.status === 'loading') return 'Game shaders · loading the lighting…';
   if (shading.status === 'failed') return `Game shaders failed: ${shading.error}`;
   const light = studio ? 'studio light (follows the view)' : shading.source ? `${shading.source}'s lighting` : "Seton's Clutch lighting";
   const st = shading.shader?.state;
   const state = st === 'match' || st === 'compatible' ? 'mesh.fx matches FAF'
     : st === 'missing' ? 'mesh.fx not found in the game files' : 'FAF ships a different mesh.fx';
-  return `Game shaders · ${light} · ${state} · no shadows`;
+  return `Game shaders (FAF high fidelity) · ${light} · ${state} · no shadows`;
 }
 
 const WORKSPACES = [
@@ -332,7 +332,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
             </div>
           ) : null}
 
-          <div className="v3-disclaimer">{shadingText(shading, workspace, studioLight)}</div>
+          <div className="v3-disclaimer">{shadingText(shading, studioLight)}</div>
 
           <MapTerrainStage terrain={terrain} props={terrainProps} hidden={workspace !== 'map'} />
         </div>

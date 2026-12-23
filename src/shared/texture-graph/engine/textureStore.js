@@ -48,7 +48,9 @@ export function createTextureStore(ctx, onChange) {
 
         const bytes = base64ToBytes(res.rgba);
         const imgData = new ImageData(new Uint8ClampedArray(bytes), res.width, res.height);
-        const bitmap = await createImageBitmap(imgData);
+        // 'none' twice: a premultiplied bitmap loses the colour wherever the
+        // alpha is low — and in a unit albedo the alpha is a mask, not coverage.
+        const bitmap = await createImageBitmap(imgData, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         const t = ctx.uploadImageTexture(bitmap);
         bitmap.close?.();
 

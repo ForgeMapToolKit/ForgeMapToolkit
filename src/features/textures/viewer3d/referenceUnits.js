@@ -6,9 +6,10 @@
  * reads the install for props, textures and unit blueprints. Without a
  * configured `faInstallPath` the reference section is simply unavailable.
  *
- * Four objects spanning the range a mapper actually needs to judge against —
+ * Objects spanning the range a mapper actually needs to judge against —
  * a tank for "is this rock knee-high or house-high", the ACU for the largest
- * thing that walks, a factory for a built footprint. Sizes below are the
+ * thing that walks, a factory for a built footprint — plus the other three
+ * factions' commanders. Sizes below are the
  * measured .scm bounding box × the blueprint's UniformScale, in ogrids, and are
  * documentation only: the real numbers are read from the blueprint at load
  * time, so a modded install shows its own.
@@ -19,6 +20,11 @@ export const REFERENCE_UNITS = [
   { id: 'UEL0105', label: 'Engineer',  note: 'UEF T1 engineer — ~0.54 ogrids wide' },
   { id: 'UEL0001', label: 'Commander', note: 'UEF ACU — ~2.1 ogrids wide' },
   { id: 'UEB0101', label: 'Factory',   note: 'UEF T1 land factory — ~5 ogrids wide' },
+  // One commander per other faction: each faction's shader reads its
+  // textures differently, so these are the check that all four look right.
+  { id: 'UAL0001', label: 'Aeon Commander',     note: 'Aeon ACU — the Aeon shader' },
+  { id: 'URL0001', label: 'Cybran Commander',   note: 'Cybran ACU — the Insect shader' },
+  { id: 'XSL0001', label: 'Seraphim Commander', note: 'Seraphim ACU — the Seraphim shader' },
 ];
 
 /** Units keep their blueprint beside their mesh, both named after the unit id. */

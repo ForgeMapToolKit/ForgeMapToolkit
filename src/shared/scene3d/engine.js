@@ -38,7 +38,7 @@
 import * as THREE from 'three';
 import { createOrbit } from './orbit.js';
 import { createGrid, AXIS_COLORS } from './grid.js';
-import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR, teamTintedAlbedo } from './mesh.glsl.js';
+import { MESH_VERTEX, MESH_FRAGMENT, meshTechniqueFor, TEAM_COLOR, teamTintedAlbedo, envLodBias, brdfFallback } from './mesh.glsl.js';
 
 /** Gap between objects laid out in a row, as a fraction of the widest one. */
 const ROW_GAP = 0.22;
@@ -161,6 +161,8 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
         specularSampler: { value: raw(data.specTexture, g.black) },
         environmentSampler: { value: g.cube },
         WaterRampSampler: { value: g.ramp },
+        anisotropicSampler: { value: g.brdf },
+        envLodBias: { value: g.envLodBias },
         sunDirection: { value: new THREE.Vector3(...l.sunDirection) },
         sunDiffuse: { value: new THREE.Vector3(...l.sunColor) },
         sunAmbient: { value: new THREE.Vector3(...l.sunAmbience) },
@@ -329,7 +331,13 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
    *   `alphaCutout` null means "no blueprint said" — fall back to guessing.
    */
   function setObject(id, data) {
-    const wasVisible = slots.get(id)?.group.visible ?? true;
+    const prev = slots.get(id);
+    const wasVisible = prev?.group.visible ?? true;
+    // The Shading workspace's texture belongs to the object, not to this
+    // slot: re-pushing the same mesh (another object loading, a remount)
+    // must not drop it, or the viewer shows one look until something else
+    // is loaded and another after.
+    const keptOverride = prev && data && prev.data.positions === data.positions ? prev.overrideData : null;
     disposeSlot(id);
     if (data) {
       const geo = new THREE.BufferGeometry();
@@ -360,6 +368,7 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
       group.add(mesh, marker);
       content.add(group);
       slots.set(id, { group, mesh, marker, ownTexture: map, overrideTexture: null, overrideData: null, alphaCutout: cutout, data });
+      if (keptOverride) setObjectTexture(id, keptOverride);
     }
     layout();
     sizeOriginMarkers();
@@ -375,7 +384,10 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
     const slot = slots.get(id);
     if (!slot) return;
     slot.overrideTexture?.dispose();
-    slot.overrideTexture = texture ? makeTexture(texture) : null;
+    // The studio look has no shader to put the team colour in, so the
+    // override gets the same fill the asset's own albedo got (setObject).
+    const tinted = texture ? teamTintedAlbedo(texture, slot.data.specTexture, slot.data.shaderName) : null;
+    slot.overrideTexture = texture ? makeTexture(tinted || texture) : null;
     slot.overrideData = texture || null;
     const map = slot.overrideTexture || slot.ownTexture;
     if (slot.mesh.material.userData.game) {
@@ -473,7 +485,7 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
     setGameShading(env) {
       if (gameEnv) {
         gameEnv.cube.dispose(); gameEnv.ramp.dispose(); gameEnv.white.dispose();
-        gameEnv.black.dispose(); gameEnv.flatNormal.dispose();
+        gameEnv.black.dispose(); gameEnv.flatNormal.dispose(); gameEnv.brdf.dispose();
       }
       gameEnv = null;
       if (env) {
@@ -488,8 +500,10 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
             t.flipY = false; return t;
           }));
           cube.colorSpace = THREE.NoColorSpace;
-          cube.minFilter = THREE.LinearFilter;
-          cube.generateMipmaps = false;
+          // FAF's unit shaders read the cube at a roughness LOD
+          cube.minFilter = THREE.LinearMipmapLinearFilter;
+          cube.magFilter = THREE.LinearFilter;
+          cube.generateMipmaps = true;
           cube.needsUpdate = true;
         } else {
           cube = new THREE.CubeTexture();
@@ -498,8 +512,13 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
           ? new THREE.DataTexture(new Uint8Array(env.ramp.data.slice(0, env.ramp.width * 4)), env.ramp.width, 1, THREE.RGBAFormat)
           : new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
         ramp.colorSpace = THREE.NoColorSpace; ramp.magFilter = ramp.minFilter = THREE.LinearFilter; ramp.needsUpdate = true;
+        const lut = env.brdf || brdfFallback();
+        const brdf = new THREE.DataTexture(new Uint8Array(lut.data), lut.width, lut.height, THREE.RGBAFormat);
+        brdf.colorSpace = THREE.NoColorSpace; brdf.magFilter = brdf.minFilter = THREE.LinearFilter;
+        brdf.wrapS = brdf.wrapT = THREE.ClampToEdgeWrapping; brdf.needsUpdate = true;
         gameEnv = {
-          lighting: env.lighting, water: env.water, cube, ramp,
+          lighting: env.lighting, water: env.water, cube, ramp, brdf,
+          envLodBias: envLodBias(env.cube?.size || 0),
           white: px([255, 255, 255, 255]), black: px([0, 0, 0, 0]),
           // a normal map's flat value as ComputeNormal reads it (.gaa)
           flatNormal: px([128, 128, 128, 128]),
