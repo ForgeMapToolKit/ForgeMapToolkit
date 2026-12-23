@@ -858,24 +858,20 @@ export const MapPreview = ({
         <div className="mp-toolbar">
           <div className="mp-viewbar">
             {render3d && (
-              <div className="mp-viewbar-group" role="group" aria-label="Preview view">
-                <button type="button" className={`mp-viewbtn${view === '2d' ? ' is-on' : ''}`} aria-pressed={view === '2d'} onClick={() => pickView('2d')}>2D</button>
-                <button type="button" className={`mp-viewbtn${view === '3d' ? ' is-on' : ''}`} aria-pressed={view === '3d'} onClick={() => pickView('3d')}>3D</button>
-              </div>
+              <Switch value={view === '3d'} onChange={(on) => pickView(on ? '3d' : '2d')} label="3D"
+                title="The map in 3D, with the game's shaders" />
             )}
             {view === '2d' && (
-              <div className="mp-viewbar-group" role="group" aria-label="Zoom">
-                <button type="button" className="mp-viewbtn" onClick={() => zoomBy(0.8)} disabled={zoom.k <= 1} title="Zoom out (mouse wheel)">−</button>
+              <div className="mp-zoom" role="group" aria-label="Zoom">
+                <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(0.8)} disabled={zoom.k <= 1} title="Zoom out (mouse wheel)">−</button>
                 <span className="mp-zoom-read">{Math.round(zoom.k * 100)}%</span>
-                <button type="button" className="mp-viewbtn" onClick={() => zoomBy(1.25)} disabled={zoom.k >= 16} title="Zoom in (mouse wheel); pan with the middle or right mouse button">+</button>
-                <button type="button" className="mp-viewbtn" onClick={() => setZoom({ k: 1, x: 0, y: 0 })} disabled={zoom.k === 1} title="Show the whole map">Fit</button>
+                <button type="button" className="ctrl-btn-meta" onClick={() => zoomBy(1.25)} disabled={zoom.k >= 16} title="Zoom in (mouse wheel); pan with the middle or right mouse button">+</button>
+                <button type="button" className="ctrl-btn-meta" onClick={() => setZoom({ k: 1, x: 0, y: 0 })} disabled={zoom.k === 1} title="Show the whole map">Fit</button>
               </div>
             )}
             {view === '2d' && canMove && units && (
-              <div className="mp-viewbar-group" role="group" aria-label="Grid">
-                <button type="button" className={`mp-viewbtn${snapOn ? ' is-on' : ''}`} aria-pressed={snapOn} onClick={toggleSnap}
-                  title="Snap to the o-grid: clicks land on cell centres, drags move whole units. Arrow keys move picked markers 1 unit, Shift 10; Shift+drag picks a box">Snap</button>
-              </div>
+              <Switch value={snapOn} onChange={toggleSnap} label="Snap"
+                title="Snap to the o-grid: clicks land on cell centres, drags move whole units. Arrow keys move picked markers 1 unit, Shift 10; Shift+drag picks a box" />
             )}
           </div>
           {view === '3d' && render3d && <div className="mp-toolbar-slot" ref={setToolbarEl} />}

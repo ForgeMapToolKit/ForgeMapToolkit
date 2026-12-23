@@ -3,8 +3,9 @@
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: var(--surface-deep);
-  border: 1px solid var(--ink-22);
+  /* The viewport frame (§12), as the 3D Viewer draws it: one outline, no fill. */
+  border: var(--line-sm) solid var(--ink-12);
+  border-radius: var(--radius-sm);
 }
 
 .sky3d-overlay {
@@ -60,37 +61,23 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-3xs);
+  align-items: center;
+  gap: var(--space-lg);
   font-size: var(--text-2xs);
   pointer-events: none;
 }
 
 .sky3d-info {
   padding: var(--space-3xs) var(--space-xs);
-  background: color-mix(in srgb, var(--surface-deep) 75%, transparent);
-  color: var(--ink-80);
+  color: var(--ink-72);
 }
 
-.sky3d-btn {
+/* Over the viewport the controls are labels (§12): on/off options are the
+   shared Switch, actions Leise buttons; neither carries a surface. */
+.sky3d-tools .ctrl-toggle-row {
   pointer-events: auto;
-  background: var(--surface-deep);
-  border: 1px solid var(--ink-22);
-  color: var(--ink-80);
-  font: inherit;
-  padding: var(--space-3xs) var(--space-xs);
-  cursor: pointer;
+  width: auto;
+  padding: 0;
+  gap: var(--space-xs);
 }
-
-.sky3d-btn:hover { border-color: var(--ink-50); }
-
-.sky3d-btn[aria-pressed="true"] {
-  border-color: var(--ink-50);
-  color: var(--ink-100);
-}
-
-.sky3d-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.sky3d-btn:disabled:hover { border-color: var(--ink-22); }
+.sky3d-tools .ctrl-btn-meta { pointer-events: auto; }

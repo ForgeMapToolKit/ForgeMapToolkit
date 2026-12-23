@@ -582,14 +582,15 @@
   width: 44%; flex-shrink: 0;
   display: flex; flex-direction: column;
   border-left: 1px solid var(--line-faint);
-  padding: 32px;
+  padding: var(--space-xl);
   min-height: 0;
 }
 .pte-onmap-note { font-size: var(--text-sm); color: var(--ink-38); margin-bottom: var(--space-md); }
 .pte-onmap-view {
-  position: relative; flex: 1; min-height: 240px;
-  border-radius: var(--radius-md); overflow: hidden;
-  background: var(--surface-sunk);
+  position: relative; flex: 1; min-height: 0;
+  /* The viewport frame (§12), as the 3D Viewer draws it: one outline, no fill. */
+  border: var(--line-sm) solid var(--ink-12);
+  border-radius: var(--radius-sm); overflow: hidden;
 }
 
 .pte-lod-bar {

@@ -33,6 +33,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
+import Switch from '../../design-system/components/switch/Switch.jsx';
 import './MapView3D.css';
 
 const NO_PROPS = [];
@@ -147,32 +148,22 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
         // preview has one, so nothing covers the map.
         const bar = (
           <div className={toolbar ? 'mv3d-bar mv3d-bar--toolbar' : 'mv3d-bar'}>
-            <div className="mp-viewbar-group" role="group" aria-label="3D layers">
-              {models.onMap > 0 && (
-                <button type="button" className={`mp-viewbtn${t.showProps ? ' is-on' : ''}`} aria-pressed={t.showProps} onClick={() => t.setShowProps(!t.showProps)}
-                  title={`The ${models.onMap.toLocaleString()} props already on the map`}>
-                  Map props
-                </button>
-              )}
-              {markers.length > 0 && (
-                <button type="button" className={`mp-viewbtn${layers.markers ? ' is-on' : ''}`} aria-pressed={layers.markers} onClick={() => toggleLayer('markers')}
-                  title={`The map's ${markers.length} markers: mass, hydrocarbon and start positions`}>
-                  Markers
-                </button>
-              )}
-              {st?.playable && (
-                <button type="button" className={`mp-viewbtn${layers.playable ? ' is-on' : ''}`} aria-pressed={layers.playable} onClick={() => toggleLayer('playable')}
-                  title="Darken what lies outside the playable area of _save.lua">
-                  Playable area
-                </button>
-              )}
-              {st?.hasWater && (
-                <button type="button" className={`mp-viewbtn${layers.water ? ' is-on' : ''}`} aria-pressed={layers.water} onClick={() => toggleLayer('water')} title="The map's water">
-                  Water
-                </button>
-              )}
-              <button type="button" className="mp-viewbtn" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
-            </div>
+            {models.onMap > 0 && (
+              <Switch value={t.showProps} onChange={t.setShowProps} label="Map props"
+                title={`The ${models.onMap.toLocaleString()} props already on the map`} />
+            )}
+            {markers.length > 0 && (
+              <Switch value={layers.markers} onChange={() => toggleLayer('markers')} label="Markers"
+                title={`The map's ${markers.length} markers: mass, hydrocarbon and start positions`} />
+            )}
+            {st?.playable && (
+              <Switch value={layers.playable} onChange={() => toggleLayer('playable')} label="Playable area"
+                title="Darken what lies outside the playable area of _save.lua" />
+            )}
+            {st?.hasWater && (
+              <Switch value={layers.water} onChange={() => toggleLayer('water')} label="Water" title="The map's water" />
+            )}
+            <button type="button" className="ctrl-btn-meta" onClick={() => t.frame()} title="Frame the whole map">Frame</button>
             {extras}
             <div className="mv3d-info">
               {st?.technique && <span className="mv3d-tech">{st.technique}{st.exact === false ? ' · approximated' : ''}</span>}

@@ -5,6 +5,10 @@ import { ICON_MASS, ICON_ENERGY, getAcuIcon, useIconsReady } from './luaGenerato
 export default function MapCanvas({ parsed, mapSize, assignments, armyList, armyColors, onAssign, onRemove, previewDataUrl, mirrorMode, quickArmy, previewAction = null }) {
   useIconsReady(); // re-render once icon URLs are resolved
   const wrapRef        = useRef();
+  const [iconPx]       = useState(() => {
+    const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--size-icon-sm'));
+    return Number.isFinite(v) && v > 0 ? v : 14;
+  });
   const [camera, setCamera] = useState({ x:0, y:0, zoom:1 });
   const cameraRef      = useRef({ x:0, y:0, zoom:1 });
   const dragRef        = useRef(null);
@@ -152,13 +156,16 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
     return a.army ? armyColors[(parseInt(a.army.replace('ARMY_',''))-1)%armyColors.length] : '#888';
   };
 
-  // Fixed icon size — always 16px screen pixels, no sub-pixel scaling
-  const iSz  = 16;
+  // Resource icons at the design system's small icon size (--size-icon-sm),
+  // fixed in screen pixels whatever the zoom; the ring sits RING px outside.
+  const iSz  = iconPx;
+  const RING = 2;
   const armR  = 12;
   const mapCorners = [w2s(0,0),w2s(mapSize,0),w2s(mapSize,mapSize),w2s(0,mapSize)];
-  // The preview's own controls ride on its top-right corner, kept inside the
-  // view when a zoom pushes that corner out.
-  const actionRight = Math.min(size.w - 8, Math.max(...mapCorners.map(c => c.cx)));
+  // The preview's own controls sit above its top-left corner, where every
+  // other map preview has Replace Preview, kept inside the view when a zoom
+  // pushes that corner out.
+  const actionLeft  = Math.max(8, Math.min(...mapCorners.map(c => c.cx)));
   const actionTop   = Math.max(8, Math.min(...mapCorners.map(c => c.cy)) - 8);
 
   return (
@@ -198,8 +205,8 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           const isPop=popup?.key===key;
           const h=iSz/2;
           return <g key={key} opacity={0.95}>
-            {col&&<circle cx={cx} cy={cy} r={h+4} fill={col} opacity={0.3}/>}
-            <circle cx={cx} cy={cy} r={h+3} fill="none"
+            {col&&<circle cx={cx} cy={cy} r={h+RING} fill={col} opacity={0.3}/>}
+            <circle cx={cx} cy={cy} r={h+RING} fill="none"
               style={{stroke:isPop?'var(--tab-color)':isHov?'#ffffff':col||'rgba(100,181,246,0.5)'}}
               strokeWidth={isPop||isHov?2:1}/>
             <image href={ICON_MASS} x={cx-h} y={cy-h} width={iSz} height={iSz} style={{imageRendering:'pixelated'}}/>
@@ -214,8 +221,8 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
           const isPop=popup?.key===key;
           const h=iSz/2;
           return <g key={key} opacity={0.95}>
-            {col&&<circle cx={cx} cy={cy} r={h+4} fill={col} opacity={0.3}/>}
-            <rect x={cx-h-3} y={cy-h-3} width={iSz+6} height={iSz+6} rx={2} fill="none"
+            {col&&<circle cx={cx} cy={cy} r={h+RING} fill={col} opacity={0.3}/>}
+            <rect x={cx-h-RING} y={cy-h-RING} width={iSz+2*RING} height={iSz+2*RING} rx={2} fill="none"
               style={{stroke:isPop?'var(--tab-color)':isHov?'#ffffff':col||'rgba(129,199,132,0.5)'}}
               strokeWidth={isPop||isHov?2:1}/>
             <image href={ICON_ENERGY} x={cx-h} y={cy-h} width={iSz} height={iSz} style={{imageRendering:'pixelated'}}/>
@@ -252,7 +259,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
         })()}
       </svg>
       {previewAction && (
-        <div className="amh-preview-action" style={{ left: actionRight, top: actionTop }}
+        <div className="amh-preview-action" style={{ left: actionLeft, top: actionTop }}
           onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
           {previewAction}
         </div>

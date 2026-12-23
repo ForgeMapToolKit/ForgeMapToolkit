@@ -10,7 +10,7 @@
 .adv-summary {
   color: var(--ink-30);
   font-weight: var(--weight-regular);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-snug);
   text-transform: none;
 }
 

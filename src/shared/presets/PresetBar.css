@@ -8,7 +8,7 @@
 .preset-bar-summary {
   color: var(--ink-30);
   font-weight: var(--weight-regular);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-snug);
   text-transform: none;
 }
 .preset-bar-body {
@@ -32,7 +32,7 @@
   padding: var(--space-xs) var(--space-sm);
   font-family: var(--font-display);
   font-size: var(--text-xs);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-snug);
   cursor: pointer;
   transition: box-shadow var(--dur-base) linear, color var(--dur-base) linear, background var(--dur-base) linear;
 }

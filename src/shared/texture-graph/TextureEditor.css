@@ -596,9 +596,9 @@
 /* right-click menu on a node */
 .ne-ctx {
   position: absolute; z-index: 20;
-  min-width: 160px;
+  min-width: 12em;
   background: var(--surface-overlay);
-  border: 1px solid var(--ink-22);
+  border-left: 1px solid color-mix(in srgb, var(--tab-color) 25%, transparent);
   padding: var(--space-3xs) 0;
 }
 .ne-ctx-item {

@@ -1147,9 +1147,9 @@
   padding: var(--space-xs);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--ink-80);
-  background: var(--surface-deep);
-  border: 1px solid var(--ink-22);
+  color: var(--ink-72);
+  background: var(--surface-code);
+  border: none;
   white-space: pre-wrap;
   word-break: break-all;
   user-select: text;

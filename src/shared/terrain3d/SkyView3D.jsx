@@ -30,6 +30,7 @@ import { createBloom } from './bloom.js';
 import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
 import { isAppActive, onAppActivity, createFrameScheduler } from '../appActivity.js';
 import { electronAPI } from '../../ipc';
+import Switch from '../../design-system/components/switch/Switch.jsx';
 import './SkyView3D.css';
 
 const RATES = [1, 4, 16];
@@ -116,19 +117,17 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
         <span className="sky3d-info" role={info?.error ? 'alert' : undefined}>{text}</span>
       </div>
       <div className="sky3d-tools">
-        <button type="button" className="sky3d-btn" aria-pressed={!playing} onClick={() => setPlaying(!playing)}
+        <button type="button" className="ctrl-btn-meta" onClick={() => setPlaying(!playing)}
           title={playing ? 'Stop the clouds' : 'Let the clouds move again'}>{playing ? 'Pause' : 'Play'}</button>
-        <button type="button" className="sky3d-btn" onClick={() => setRate(nextRate)}
+        <button type="button" className="ctrl-btn-meta" onClick={() => setRate(nextRate)}
           title={`The clouds at ${rate}× the game's speed; click for ${nextRate}×`}>{rate}×</button>
-        <button type="button" className="sky3d-btn" aria-pressed={turning} onClick={() => setTurning(!turning)}
-          title="Turn the view slowly on its own">Turn</button>
-        <button type="button" className="sky3d-btn" aria-pressed={withTerrain} disabled={!mapFolder}
-          onClick={() => setTerrainOn(!terrainOn)}
-          title={mapFolder ? (withTerrain ? "Hide the map's terrain" : "Show the map's terrain under the sky") : 'Name a map to see its terrain under the sky'}>
-          {withTerrain ? 'Hide terrain' : 'Show terrain'}
-        </button>
+        <Switch value={turning} onChange={setTurning} label="Turn" title="Turn the view slowly on its own" />
+        {mapFolder && (
+          <Switch value={withTerrain} onChange={() => setTerrainOn(!terrainOn)} label="Terrain"
+            title="The map's terrain under the sky" />
+        )}
         {onToggleExpand && (
-          <button type="button" className="sky3d-btn" onClick={onToggleExpand}>{expanded ? 'Close' : '⤢ Expand'}</button>
+          <button type="button" className="ctrl-btn-meta" onClick={onToggleExpand}>{expanded ? 'Close' : '⤢ Expand'}</button>
         )}
       </div>
     </div>

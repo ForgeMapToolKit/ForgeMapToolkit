@@ -32,6 +32,7 @@ import BiomeProps from './Props.jsx';
 import BiomeExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
+import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 // Own presets (Capture), kept in localStorage beside the built-in ones.
 const USER_PRESETS_KEY = 'fmtk_biome_presets';
@@ -149,12 +150,8 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   }, [showAfter, patch]);
   const canAfter = !!((patch?.textures?.length || 0) + (patch?.normals?.length || 0));
   const afterButton = useMemo(() => (canAfter ? (
-    <div className="mp-viewbar-group" role="group" aria-label="Before or after">
-      <button type="button" className={`mp-viewbtn${showAfter ? '' : ' is-on'}`} aria-pressed={!showAfter} onClick={() => setShowAfter(false)}
-        title="The map as it is">Before</button>
-      <button type="button" className={`mp-viewbtn${showAfter ? ' is-on' : ''}`} aria-pressed={showAfter} onClick={() => setShowAfter(true)}
-        title="The preset's terrain textures on the map, nothing written">After</button>
-    </div>
+    <Switch value={showAfter} onChange={setShowAfter} label="After"
+      title="On: the preset's terrain textures on the map, nothing written. Off: the map as it is." />
   ) : null), [canAfter, showAfter]);
   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'biome', layerDefaults: BIOME_LAYERS, terrainOverride: afterOverride, extras: afterButton });
 

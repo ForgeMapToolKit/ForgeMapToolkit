@@ -115,7 +115,7 @@ export default function ShortcutOverlay({ activeSection }) {
       <div className="sc-panel" role="dialog" aria-label="Keyboard and mouse shortcuts" onClick={(e) => e.stopPropagation()}>
         <div className="sc-head">
           <span className="sc-title">Shortcuts</span>
-          <button type="button" className="sc-close" onClick={() => setOpen(false)} aria-label="Close">Esc</button>
+          <button type="button" className="ctrl-btn-close" onClick={() => setOpen(false)} aria-label="Close" title="Close (Esc)">×</button>
         </div>
         <div className="sc-groups">
           {groups.map((g) => (

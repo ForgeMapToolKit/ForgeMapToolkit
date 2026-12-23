@@ -34,10 +34,17 @@
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: var(--space-xs);
+  gap: var(--space-lg);
 }
 .mv3d-bar--toolbar {
   display: contents;
+}
+/* The layer switches (§5c Switch) take their own width in the bar, and sit
+   closer to their own label than to the next control. */
+.mv3d-bar .ctrl-toggle-row {
+  width: auto;
+  padding: 0;
+  gap: var(--space-xs);
 }
 .mv3d-info {
   display: flex;
@@ -46,8 +53,8 @@
   gap: var(--space-sm);
   margin-left: auto;
   font-size: var(--text-2xs);
-  letter-spacing: 0.04em;
-  color: var(--ink-50);
+  letter-spacing: var(--track-snug);
+  color: var(--ink-40);
 }
-.mv3d-props { color: var(--ink-80); }
+.mv3d-props { color: var(--ink-72); }
 .mv3d-tech { white-space: nowrap; }

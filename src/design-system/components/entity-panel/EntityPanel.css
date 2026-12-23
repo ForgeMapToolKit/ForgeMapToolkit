@@ -1230,7 +1230,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-lg);
   margin-top: var(--space-xs);
 }
 .mp-toolbar-slot {
@@ -1238,36 +1238,32 @@
 }
 .mp-viewbar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+/* On/off options are the shared Switch (§5c); in a toolbar row it takes its
+   own width instead of the full column's, closer to its label than to the
+   next control. */
+.mp-toolbar .ctrl-toggle-row {
+  width: auto;
+  padding: 0;
   gap: var(--space-xs);
 }
 
-.mp-viewbar-group {
+/* Zoom: actions, so Leise buttons (§5 level 4) around a read-out. */
+.mp-zoom {
   display: flex;
   align-items: center;
-  background: var(--surface-deep);
-  border: 1px solid var(--ink-22);
+  gap: var(--space-xs);
 }
-
-.mp-viewbtn {
-  background: none;
-  border: none;
-  color: var(--ink-50);
-  font: inherit;
-  font-size: var(--text-2xs);
-  letter-spacing: 0.08em;
-  padding: var(--space-3xs) var(--space-xs);
-  cursor: pointer;
-}
-
-.mp-viewbtn:hover:not(:disabled) { color: var(--ink-80); }
-.mp-viewbtn.is-on { color: var(--ink-100); background: var(--surface-ghost); }
-.mp-viewbtn:disabled { opacity: 0.35; cursor: default; }
-
+.mp-zoom .ctrl-btn-meta:disabled { color: var(--ink-16); cursor: default; }
 .mp-zoom-read {
   min-width: 3.2em;
   text-align: center;
-  font-size: var(--text-2xs);
-  color: var(--ink-50);
+  font-size: var(--text-xs);
+  color: var(--ink-40);
   font-variant-numeric: tabular-nums;
 }
 

@@ -128,14 +128,14 @@ function SectionCanvas() {
       <Block title="Preview Image">
         <p>
           The map&apos;s own preview is read out of the .scmap automatically and laid
-          under the markers at 55% opacity, so terrain gives you context while
-          clicking. <Tag>Replace Preview</Tag> on the preview&apos;s top-right corner swaps in an image
+          under the markers, so terrain gives you context while
+          clicking. <Tag>Replace Preview</Tag> above the preview swaps in an image
           file of your own — use a PNG or JPG. It only changes what you see here;
           nothing is written to the map.
         </p>
         <p>
-          The map size, its size in km and the playable area stand beside the
-          map name in the top row.
+          <Tag>+ Metadata</Tag> folds out the map size, its size in km and the
+          playable area.
         </p>
       </Block>
     </Section>
