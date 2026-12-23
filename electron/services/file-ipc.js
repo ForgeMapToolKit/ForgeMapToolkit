@@ -287,9 +287,11 @@ ipcMain.handle('read-guide', async (event, mdFile) => {
 });
 
 // ── read-footer-article ───────────────────────────────────────────────────────
-// Reads a pre-rendered HTML article from src/components/core/Footer/content/.
-// Mirrors the security model of 'read-guide': only bare filenames allowed,
-// no path separators, must end in .html.
+// Reads a pre-rendered HTML article from public/footer/content/, which Vite
+// copies to dist/footer/content/: the packaged app reads dist, the dev
+// server public (dist may be a stale build there). It read from
+// src/components/core/Footer/content/ until that folder was gone, so no
+// footer article opened. Only bare filenames, no path separators, .html.
 //
 // Args:    htmlFile  — bare filename, e.g. 'about-fmt.html'
 // Returns: string (file contents) | null (not found or blocked)
@@ -300,10 +302,10 @@ ipcMain.handle('read-footer-article', async (event, htmlFile) => {
     return null;
   }
 
-  const contentDir = path.join(
-    app.getAppPath(),
-    'src', 'components', 'core', 'Footer', 'content'
-  );
+  const root = path.join(__dirname, '..', '..');   // the app's root, also inside app.asar
+  const dirs = [path.join(root, 'dist', 'footer', 'content'), path.join(root, 'public', 'footer', 'content')];
+  if (!app.isPackaged) dirs.reverse();
+  const contentDir = dirs.find((d) => fs.existsSync(path.join(d, htmlFile))) || dirs[0];
   const filePath = path.join(contentDir, htmlFile);
 
   // Double-check resolved path is still inside contentDir

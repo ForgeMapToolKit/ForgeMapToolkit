@@ -14,7 +14,7 @@ import { TroubleshootSection, CodeSection } from '../../../design-system/compone
 
 const HELP_LINKS = [
   { id: 'overview', label: 'Overview',        hint: 'What the terminal runs and what it reads from Settings.' },
-  { id: 'commands', label: 'Map Commands',    hint: 'unpack, repack, resize and preview, with their options.' },
+  { id: 'commands', label: 'Map Commands',    hint: 'unpack, repack, resize, preview, symmetry, rotate, convert, stars and biome.' },
   { id: 'terminal', label: 'Terminal Commands', hint: '/help, /clear, /session-list and the keys.' },
   { id: 'files',    label: 'Where It Writes', hint: 'Which folders each command writes, and what it replaces.' },
   { id: 'problems', label: 'Known Problems',  hint: 'What the error messages mean.' },
@@ -22,7 +22,7 @@ const HELP_LINKS = [
 
 const HELP_CATEGORIES = [
   { id: 'orient', label: 'Getting oriented', hint: 'What does this tab do?',       sectionIds: ['overview', 'terminal'] },
-  { id: 'using',  label: 'Commands',         hint: 'The four map commands.',       sectionIds: ['commands'] },
+  { id: 'using',  label: 'Commands',         hint: 'The map commands.',       sectionIds: ['commands'] },
   { id: 'safety', label: 'Files & failures', hint: 'What changes, what goes wrong.', sectionIds: ['files', 'problems'] },
 ];
 
@@ -51,9 +51,11 @@ function SectionOverview() {
       <Block title="What This Tab Does">
         <p>
           The terminal runs the toolkit&apos;s map commands by name instead of through a tab:
-          unpack a <Tag>.scmap</Tag>, pack it again, resize a map, or render its lobby preview.
-          It runs the same code as the Map Resizer, SCMAP and Preview Image tabs — a command
-          here gives the same result as the tab.
+          unpack a <Tag>.scmap</Tag> and pack it again, resize, rotate or convert a map, render its
+          lobby preview, check its symmetry, add stars to its sky or restyle it with a biome. It
+          runs the same code as the Map Resizer, Map Rotator, Version Converter, SCMAP, Preview
+          Image, Symmetry Checker, Stars and Biome Changer tabs — a command here gives the same
+          result as the tab.
         </p>
       </Block>
       <Block title="What It Reads From Settings">
@@ -106,10 +108,55 @@ function SectionCommands() {
           waits for it.
         </p>
       </Block>
+      <Block title="symmetry">
+        <Code>{'symmetry <map-name> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]'}</Code>
+        <p>Read-only: scores every mirror mode on the heightmap, the terrain types and the props, as the Symmetry Checker does, and names the best fit. <Tag>--tolerance</Tag> is the height still counted as equal, in game units.</p>
+      </Block>
+      <Block title="rotate">
+        <Code>{'rotate <map-name> <angle> [options]'}</Code>
+        <p>Turns the map clockwise as the Map Rotator does: terrain, props, decals, water, markers, units and areas. A map that is not square turns only by 180°; an angle that is no quarter turn loses the corners outside the frame.</p>
+        <KV rows={[
+          ['--no-new-version', 'Rotate the map itself instead of a new .v000N'],
+          ['--sun',            'Turn the sun with the map'],
+          ['--no-props · --no-decals · --no-water · --no-terrain · --no-scripts', 'Leave that part as it is'],
+          ['--no-markers · --no-units · --no-areas', 'Leave the save.lua part as it is'],
+        ]} />
+      </Block>
+      <Block title="convert">
+        <Code>{'convert <map-name> [53|56|60] [--plan] [--no-new-version]'}</Code>
+        <p>Without a version it says which one the map is. With one it converts, as the Version Converter does: 53 the campaign format, 56 Forged Alliance, 60 current FAF (adds the standard FAF skybox). <Tag>--plan</Tag> only says what would be added or dropped.</p>
+      </Block>
+      <Block title="stars">
+        <Code>{'stars <map-name> [options]'}</Code>
+        <p>Draws stars with the Stars tab&apos;s generator and adds them to the map&apos;s sky. The map needs a skybox (version 60).</p>
+        <KV rows={[
+          ['--count · --clusters · --spread · --stddev · --background', 'As in the tab (50, 10, 14000, 1800, 0.45)'],
+          ['--scale-min · --scale-max', 'Star size range (10, 30)'],
+          ['--y-mode · --y-max', 'flat, gaussian, disk_halo or curve; the highest star (1500)'],
+          ['--replace',          'Remove the sky\'s planets first'],
+          ['--json',             'Write planets.json into the map folder instead of the .scmap'],
+          ['--no-new-version',   'Write into the map itself'],
+        ]} />
+      </Block>
+      <Block title="biome">
+        <Code>{'biome <map-name> <preset> [options]'}</Code>
+        <p>Restyles the map with a Biome Changer preset, with the layer roles the tab would guess. <Tag>biome &lt;map-name&gt;</Tag> alone lists the presets.</p>
+        <KV rows={[
+          ['--plan',             'List per layer what would change, write nothing'],
+          ['--channels <list>',  'textures, water, lighting, skybox, minimap, env, props (default: all but env and props)'],
+          ['--props <policy>',   'keep, any-type or drop; turns the props channel on (needs a scanned library)'],
+          ['--adopt-scales',     'Take the preset\'s texture scales too'],
+          ['--no-new-version',   'Write into the map itself'],
+        ]} />
+      </Block>
       <Block title="Examples">
         <Code>{`unpack blackstar.v0004
 resize blackstar.v0004 1024 --no-props
-preview blackstar.v0004 1024 --no-decals`}</Code>
+preview blackstar.v0004 1024 --no-decals
+rotate blackstar.v0004 180
+convert blackstar.v0004 60
+stars blackstar.v0005 --count 300
+biome blackstar.v0005 tropical --plan`}</Code>
       </Block>
     </Section>
   );
@@ -150,6 +197,8 @@ function SectionFiles() {
         ['repack',  <>Overwrites the map&apos;s .scmap unless <Tag>--out</Tag> is given — directly, without the backup copy the SCMAP tab makes. Use <Tag>--out</Tag> or copy the map first if you want to keep the old file.</>],
         ['resize',  <>Writes a new version next to the map (<Tag>.v0005</Tag> after <Tag>.v0004</Tag>), unless <Tag>--no-new-version</Tag>.</>],
         ['preview', <>Replaces the preview image inside the map&apos;s .scmap.</>],
+        ['rotate · convert · stars · biome', <>Write a new version next to the map, unless <Tag>--no-new-version</Tag>. <Tag>convert</Tag> in place keeps the old file as <Tag>.v&lt;old&gt;.bak</Tag>.</>],
+        ['symmetry', <>Writes nothing.</>],
       ]} />
     </Section>
   );

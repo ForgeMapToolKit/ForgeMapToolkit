@@ -24,7 +24,6 @@ const PLACEMENT = {
     ['Esc', 'let the picked markers go'],
     ['Ctrl + Z', 'undo'],
     ['Ctrl + Y · Ctrl + Shift + Z', 'redo'],
-    ['Snap', 'o-grid snap: clicks on cell centres, drags in whole units'],
   ],
 };
 

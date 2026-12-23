@@ -254,8 +254,8 @@ function SectionExport() {
           .scmap water settings</em> on (default), the export also unpacks the map, rewrites the
           four wave-texture paths, movement vectors and repeat rates in its <Tag>data.lua</Tag>,
           and repacks — so nothing has to be assembled by hand. Slots left on their stock
-          texture (deselected above) keep their vanilla path. The Scale/Speed/Angle block is
-          still printed as a record and a manual fallback.
+          texture (deselected above) keep their vanilla path. The Water Settings under the
+          preview are the record and the manual fallback: Copy puts them on the clipboard.
         </p>
         <p>
           Scroll speeds are derived from each band's deep-water phase speed c = √(g/k), so long
@@ -263,37 +263,30 @@ function SectionExport() {
         </p>
       </Block>
 
-      <Block title="3D Water preview">
+      <Block title="3D preview">
         <p>
-          The <em>3D Water</em> view runs the bake through Forged Alliance's own water shader:
-          the Water_HighFidelity technique of FAF's <Tag>water2.fx</Tag>, ported line for line,
-          with the map's water colour, sun, sky cube and water ramp. The four layers move at the
-          speeds and angles this tab exports. Slots left on a stock texture show that texture.
-          Drag to orbit, Shift-drag to pan, the wheel zooms.
+          The <em>3D</em> view shows the whole map, terrain, sky and props, with the bake on its
+          water: Forged Alliance's own water shader (the Water_HighFidelity technique of FAF's
+          <Tag>water2.fx</Tag>, ported line for line) with the map's water colour, sun, sky cube and
+          water ramp. The four layers move at the speeds and angles this tab exports; slots left on
+          a stock texture show that texture. Drag to orbit, Shift-drag to pan, the wheel zooms.
         </p>
         <p>
-          The game's own inputs the toolkit does not have are stand-ins: the sea floor is flat and
-          carries the map's lowest terrain layer, there are no units to reflect, and the water
-          depth is one value for the whole surface (the Depth control). Under the view, the line
-          says whether FAF still ships the shader this port was made from; when FAF changes it,
-          the view says so until a toolkit release carries the new port.
+          A map without water shows its terrain and a note: the waves appear once its water is
+          switched on in the Editor. Without a map, the view falls back to open water
+          over a flat sea floor, with one depth for the whole surface (the Depth control). Under
+          the view, the line says whether FAF still ships the shader this port was made from.
         </p>
       </Block>
 
-      <Block title="Show in Editor — Live Bridge">
+      <Block title="Water Settings">
         <p>
-          Connect links the tab to a running FAF Map Editor that has the same map open. Every
-          bake then appears on the Editor's water, and a change of flow speed, angle spread or
-          the slot selection follows within a moment — motion alone sends no new textures. Only
-          the Editor's water material changes: nothing is written to the map, and saving there
-          keeps the map's own water. Write Set is what puts the set in the map.
-        </p>
-        <p>
-          The layers travel as files under the toolkit's data folder (four layers are far too
-          big for a bridge message); they are replaced on every bake and removed on Disconnect,
-          and the Editor goes back to the map's own wave textures when the toolkit disconnects.
-          It needs an Editor build with the ForgeMapToolkit bridge; the same bridge serves the
-          Skybox Generator, so one Connect covers both tabs.
+          Under the preview, one row per layer: its texture, Scale, Speed and Angle, and the crest
+          threshold below. The fields are the layers' own settings, not a printout: type a value and
+          press Enter (or leave the field) and the layer, the preview and the next export follow.
+          Scale is the tile size in game units (the map stores its inverse, the repeat rate); Speed
+          and Angle are the scroll vector. Copy puts the block on the clipboard, in the form the
+          Editor's water panel takes.
         </p>
       </Block>
 

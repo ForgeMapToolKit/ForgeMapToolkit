@@ -122,15 +122,17 @@ const Help = ({ onClose }) => {
             </Step>
             <Step index="06" title="Output & Generate"
               notes={['All other data.lua content (lighting, water) is preserved', 'Re-generate is safe — same block overwritten each time', 'Back up data.lua before the first generate, just in case']}>
-              The Lua Preview shows the full skyBox table. Inject unpacks the .scmap, replaces only
-              the skyBox block in data.lua, and repacks — all in one step.
+              The aside sums up what Generate writes: the target file, the dome and the content
+              (planets, stars, cirrus). Inject unpacks the .scmap, replaces only the skyBox block
+              in data.lua, and repacks — all in one step.
             </Step>
           </Block>
 
           <Block title="Best Practices">
             <Step index="①" title="Load a Library Preset First">
-              The Library ships complete skyboxes with working albedo + glow DDS paths. Starting from
-              a preset avoids the most common failure: a black sky caused by a broken texture path.
+              The Library (Configuration, Start From) ships complete skyboxes with working albedo +
+              glow DDS paths. Starting from a preset avoids the most common failure: a black sky
+              caused by a broken texture path.
             </Step>
             <Step index="②" title="Set Map Context Before Anything Else">
               Map Name and Map Size affect output paths and star world coordinates. Getting these
@@ -141,7 +143,7 @@ const Help = ({ onClose }) => {
               overwrites — so a second run without a fixed seed gives a completely different sky.
             </Step>
             <Step index="④" title="Look at the Sky in 3D"
-              notes={['Drag to look around, the wheel zooms', 'Expand fills the window, Escape closes it', 'Pause stops the clouds; 4× and 16× speed them up', 'Turn turns the view on its own', 'Hide terrain shows the bare sky']}>
+              notes={['Drag to look around, the wheel zooms', 'Expand fills the window with every option beside the sky (Atmosphere, Cirrus, Planets, Stars), Escape closes it', 'Pause stops the clouds; 4× and 16× speed them up', 'Turn turns the view on its own', 'Hide terrain shows the bare sky']}>
               The aside draws the sky the inject would write with the game's own sky shader
               (sky.fx): the dome, the planets and stars from the albedo atlas and the moving
               cirrus, over the named map's own terrain. A sky that looks wrong there will

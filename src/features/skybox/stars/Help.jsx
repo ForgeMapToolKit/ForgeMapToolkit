@@ -101,6 +101,16 @@ function SectionOverview() {
           identical settings never produce the same stars.
         </p>
       </Block>
+
+      <Block title="Stars in the Sky (aside)">
+        <p>
+          The aside of Configuration and Export shows the named map in 3D under its
+          own sky, with the current settings drawn into it: drag to look up and around,
+          the wheel zooms, Expand fills the window. Exclusion zones show as gaps. The
+          preview is a draw of its own, so it shows how the stars spread, not the exact
+          stars Generate will write.
+        </p>
+      </Block>
     </Section>
   );
 }
@@ -259,11 +269,18 @@ function SectionExclusion() {
           The canvas in the aside is the whole field seen from above: its centre
           is the origin, its edges are ±Spread (the corner labels show the values
           in thousands). Zones are stored as fractions of the canvas, so they
-          stretch with Spread.
+          stretch with Spread. The top of the canvas is north, as on the minimap.
         </p>
         <p>
           Zones work on X and Z only — a zone blocks the full height above it. A
           star exactly on a zone border counts as inside.
+        </p>
+        <p>
+          Cluster stars scatter a little past ±Spread, so a zone edge drawn on the
+          canvas border runs on past it: the zone readout shows that side as ∞.
+          A zone up to the right edge therefore keeps the whole east free, not just
+          the part the canvas shows. With zones over most of the field the count may
+          not fit; the tab then writes fewer stars, never one inside a zone.
         </p>
       </Block>
 

@@ -161,12 +161,15 @@ function SectionMcp() {
   return (
     <Section>
       <Block title="What it is">
-        <p>An AI assistant that speaks MCP (Claude Code, Claude Desktop and others) can use the toolkit while it runs: list your maps, read a map&apos;s size, start positions, mass points, props and terrain, and, if you allow it, make a new map version, run the CLI&apos;s unpack, repack, resize and preview, or set Rock Erosion up with its rules. A tab the assistant sets up opens here with a note; it writes nothing until you press Generate yourself.</p>
+        <p>An AI assistant that speaks MCP (Claude Code, Claude Desktop and others) can use the toolkit while it runs: list your maps, read a map&apos;s size, start positions, mass points, props and terrain, and, if you allow it, make a new map version, run the CLI&apos;s commands (unpack, repack, resize, preview, rotate, convert, stars, biome; symmetry always), or set Rock Erosion up with its rules. A tab the assistant sets up opens here with a note; it writes nothing until you press Generate yourself.</p>
+      </Block>
+      <Block title="Working the window">
+        <p>The assistant can also work this window as you would, every tab included: open a tab and a section, read the fields, buttons and dialogs it shows, and take a screenshot of the window. With Allow Changes on it can fill fields, press buttons and answer dialogs too, so a Generate or Inject it presses writes to the map exactly as your click would. You see each step happen here. A button that opens the system&apos;s file dialog waits for you.</p>
       </Block>
       <KV rows={[
         ['MCP Server',     'Off by default. On, the toolkit listens at http://127.0.0.1:<port>/mcp while it is open.'],
         ['Port',           '39517 unless another program needs it.'],
-        ['Allow Changes',  'Off: the assistant can only read. On: it also gets the tools that write files in your maps folder.'],
+        ['Allow Changes',  'Off: the assistant can only read and look at the window. On: it also gets the tools that write files in your maps folder and the ones that press buttons and fill fields here.'],
         ['Token',          'The password of the server. Every client sends it; New Token locks out every client that has the old one.'],
         ['Connect',        'Copy the Claude Code line into a terminal once, or the JSON into another client\'s MCP settings.'],
       ]} />

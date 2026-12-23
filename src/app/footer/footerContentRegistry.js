@@ -6,8 +6,7 @@
  *
  * Each entry's `id` matches the `action` string used in Footer.jsx's NAV_COLS
  * (e.g. NAV_COLS[...].items[...].action) and doubles as the article slug --
- * i.e. content-src/footer/<id>.html, public/footer/content/<id>.html and
- * ForgeMapToolkit-Assets/footer/content/<id>.html all share this same name.
+ * i.e. public/footer/content/<id>.html, read by the read-footer-article handler.
  *
  * Consumed by:
  *  - Footer.jsx          (handleNavAction -> getFooterContent(action))
@@ -17,7 +16,7 @@
  * Adding a new footer article:
  *  1. Add the nav entry's `action` id to NAV_COLS in Footer.jsx
  *  2. Add one entry below with the same id
- *  3. Create content-src/footer/<id>.html (Phase 3) and run the sync script (Phase 5)
+ *  3. Create public/footer/content/<id>.html
  *
  * Field reference:
  *  - id:          action id from NAV_COLS, also used as the article slug
@@ -27,10 +26,9 @@
  *                 tool accent color (--tab-color), e.g. 'ForgeMapToolkit' or
  *                 just 'ForgeMap'. Omit to leave the title unaccented.
  *
- * Note: 'shortcuts' still carries a placeholder teaser. The article body
- * itself is still demo content proving out the fcv-* markup, not the real
- * keybinding list, so a final teaser doesn't have anything real to summarize
- * yet either.
+ * The 'shortcuts' article is written from the lists in
+ * src/app/shortcuts/ShortcutOverlay.jsx (the "?" overview); a key added there
+ * belongs in both.
  */
 
 export const FOOTER_CONTENT = [
@@ -61,7 +59,7 @@ export const FOOTER_CONTENT = [
   {
     id: 'changelog',
     title: 'Changelog',
-    teaser: 'There is no changelog yet. Why that is, and when entries here will start.',
+    teaser: 'Version 1.0.0 is the first numbered version. What came before it, and what this page will list from the first release on.',
     accentWord: 'Changelog',
   },
   {
@@ -79,7 +77,7 @@ export const FOOTER_CONTENT = [
   {
     id: 'shortcuts',
     title: 'Keyboard Shortcuts',
-    teaser: 'A reference list of keyboard shortcuts available across the toolkit. Placeholder teaser -- final copy lands once the real shortcut list replaces the current demo content.',
+    teaser: 'Every key and mouse move the toolkit knows: the ones that work everywhere, the map previews in 2D and 3D, placing points, the sky views and the Texture Editor.',
     accentWord: 'Shortcuts',
   },
   {

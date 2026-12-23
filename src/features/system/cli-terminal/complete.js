@@ -10,6 +10,8 @@
  * Pure: the map names come in through `ctx.maps`.
  */
 
+import { BIOME_PRESETS } from '../../../shared/map-logic/biomePresets.js';
+
 export const COMMANDS = {
   unpack: { second: null, flags: ['--out'] },
   repack: { second: null, flags: ['--out'] },
@@ -19,6 +21,19 @@ export const COMMANDS = {
   },
   preview: { second: ['512', '1024', '2048', '4096'], flags: ['--no-props', '--no-decals'] },
   symmetry: { second: null, flags: ['--mode', '--tolerance'] },
+  rotate: {
+    second: ['90', '180', '270'],
+    flags: ['--no-new-version', '--sun', '--no-props', '--no-decals', '--no-water', '--no-terrain', '--no-scripts', '--no-markers', '--no-units', '--no-areas'],
+  },
+  convert: { second: ['53', '56', '60'], flags: ['--plan', '--no-new-version'] },
+  stars: {
+    second: null,
+    flags: ['--count', '--clusters', '--spread', '--stddev', '--background', '--scale-min', '--scale-max', '--y-mode', '--y-max', '--replace', '--json', '--no-new-version'],
+  },
+  biome: {
+    second: BIOME_PRESETS.map(p => p.id),
+    flags: ['--plan', '--channels', '--props', '--adopt-scales', '--no-new-version'],
+  },
 };
 const SLASH = ['/help', '/clear', '/session-list', '/exit'];
 
