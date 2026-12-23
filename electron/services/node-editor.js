@@ -279,9 +279,9 @@ async function resolveTexture(texturePath, settings, mapName) {
 const PLAIN_IMAGE_EXT_RE = /\.(png|jpe?g|webp|bmp|gif|tiff?)$/i;
 const { decodeImageBuffer } = require('../infra/images');
 
-async function decodeTextureBuffer(buf, texturePath) {
+async function decodeTextureBuffer(buf, texturePath, maxSize = 0) {
   if (/\.dds$/i.test(String(texturePath))) {
-    const img = decodeDDSToRGBA(buf);
+    const img = decodeDDSToRGBA(buf, { maxSize });
     if (!img?.data) throw new Error('unsupported DDS format (decode returned null)');
     return { width: img.width, height: img.height, data: img.data };
   }
@@ -301,8 +301,12 @@ async function decodeTextureBuffer(buf, texturePath) {
 ipcMain.handle('node-editor-load-texture', withPathGuard(
   ({ texturePath, textureBytes }) =>
     (!textureBytes && isAbsolute(String(texturePath || '').replace(/\\/g, '/')) ? [texturePath] : []),
-  async (event, { texturePath, textureBytes = null, mapName } = {}) => {
+  async (event, { texturePath, textureBytes = null, mapName, maxSize = 0 } = {}) => {
     try {
+      // maxSize: the 3D views ask for at most a size they can show; a DDS
+      // then starts at its own mip level of that size instead of decoding a
+      // 4096² albedo and sending 64 MB of it over IPC.
+      const cap = Number.isFinite(maxSize) && maxSize >= 16 ? Math.min(8192, Math.floor(maxSize)) : 0;
       let buf;
       if (textureBytes) {
         buf = Buffer.from(textureBytes, 'base64');
@@ -311,11 +315,16 @@ ipcMain.handle('node-editor-load-texture', withPathGuard(
         buf = await resolveTexture(texturePath, settings, mapName);
         if (!buf) return { success: false, error: `texture not found: ${texturePath}` };
       }
-      const img = await decodeTextureBuffer(buf, texturePath);
+      const img = await decodeTextureBuffer(buf, texturePath, cap);
+      // The file's own size, when a smaller mip level was sent: what an
+      // editor seeded from this texture should still export at.
+      const dds = buf.length >= 128 && buf.toString('ascii', 0, 4) === 'DDS ';
       return {
         success: true,
         width: img.width,
         height: img.height,
+        sourceWidth: dds ? buf.readUInt32LE(16) : img.width,
+        sourceHeight: dds ? buf.readUInt32LE(12) : img.height,
         // base64 keeps the IPC payload compact and structured-clone friendly.
         rgba: Buffer.from(img.data).toString('base64'),
       };

@@ -194,6 +194,13 @@ export function createTerrainScene(mount) {
   let heightAt = () => 0;
   let pins = [];
   let pinMesh = null;
+  // The map's own markers (setMarkers): mass, hydrocarbon and start
+  // positions, drawn with the icons the flat previews use, at one size on
+  // screen however far the camera is, and over the hills like the game's
+  // strategic view.
+  let markers = [];
+  let markerGroup = null;
+  const markerTextures = new Map();
   const ray = new THREE.Raycaster();
   // Props a tab is about to write (setProps), drawn with the game's prop
   // shaders (scene3d/mesh.glsl.js) in the map's light, one instanced mesh
@@ -363,7 +370,59 @@ export function createTerrainScene(mount) {
     scene.add(inst);
   }
 
+  /** The icon a marker kind is drawn with: the files the 2D previews use. */
+  function markerIcon(m) {
+    if (m.kind === 'mass') return { url: 'assets/icons/Library/mass.png', size: 0.032, pixel: false };
+    if (m.kind === 'hydro') return { url: 'assets/icons/Library/energy.png', size: 0.04, pixel: false };
+    const n = /^ARMY_(\d+)$/i.exec(m.name || '')?.[1];
+    const url = n && Number(n) <= 16 ? `assets/ACU/ARMY_${n}.png` : 'assets/ACU/ACU_Spawn.png';
+    return { url, size: 0.045, pixel: true };
+  }
+
+  function markerTexture(url, pixel) {
+    let tex = markerTextures.get(url);
+    if (tex) return tex;
+    // The frame is written linear, untouched (outputColorSpace): the icon's
+    // bytes go through as they are, like the pins' CSS colours.
+    tex = new THREE.TextureLoader().load(url, () => touch());
+    tex.colorSpace = THREE.NoColorSpace;
+    // The army icons are 12-pixel art: blown up, not smeared.
+    if (pixel) { tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; }
+    markerTextures.set(url, tex);
+    return tex;
+  }
+
+  function dropMarkers() {
+    if (!markerGroup) return;
+    scene.remove(markerGroup);
+    markerGroup.children.forEach((sp) => sp.material.dispose());
+    markerGroup = null;
+  }
+
+  function buildMarkers() {
+    dropMarkers();
+    if (!markers.length || !terrain) return;
+    markerGroup = new THREE.Group();
+    markerGroup.renderOrder = 10;
+    const materials = new Map();
+    for (const m of markers) {
+      const icon = markerIcon(m);
+      let mat = materials.get(icon.url);
+      if (!mat) {
+        mat = new THREE.SpriteMaterial({ map: markerTexture(icon.url, icon.pixel), sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true });
+        materials.set(icon.url, mat);
+      }
+      const sp = new THREE.Sprite(mat);
+      sp.renderOrder = m.kind === 'spawn' ? 12 : 11;
+      sp.scale.set(icon.size, icon.size, 1);
+      sp.position.set(m.x, groundAt(m.x, m.z) + 0.5, -m.z);
+      markerGroup.add(sp);
+    }
+    scene.add(markerGroup);
+  }
+
   function clearMap() {
+    dropMarkers();
     dropPins();
     dropProps();
     propEnv = null;
@@ -427,6 +486,7 @@ export function createTerrainScene(mount) {
       waterMat.uniforms.Time.value = time;
       // 1. the refraction map: the terrain, alpha 0 under the water line
       water.visible = false;
+      if (markerGroup) markerGroup.visible = false;
       terrainMat.uniforms.refractionPass.value = true;
       renderer.setRenderTarget(refraction);
       renderer.setClearColor(0x000000, 0);
@@ -437,6 +497,7 @@ export function createTerrainScene(mount) {
     // 2. the frame: terrain, then the water over it
     terrainMat.uniforms.refractionPass.value = false;
     if (water) water.visible = !!withWater;
+    if (markerGroup) markerGroup.visible = true;
     if (sky && sky.stats.glow) {
       // The game's bloom (bloom.js): the frame into a target, the decals'
       // glow into the mask with the terrain over it in black (what covers
@@ -670,6 +731,7 @@ export function createTerrainScene(mount) {
       mapSky = res.sky || null;
       sky = createSky(skyOverride || mapSky);
       buildPins();
+      buildMarkers();
       buildProps();
       settle();
       if (terrainMat.uniforms.DecalsOn) terrainMat.uniforms.DecalsOn.value = showDecals;
@@ -686,6 +748,9 @@ export function createTerrainScene(mount) {
 
     /** Pins on the ground: [{ x, z, color, selected, focus }] in map units. */
     setPins(list) { touch(); pins = Array.isArray(list) ? list : []; buildPins(); },
+
+    /** The map's markers, [{ kind: 'mass' | 'hydro' | 'spawn', name, x, z }] in map units. */
+    setMarkers(list) { touch(); markers = Array.isArray(list) ? list : []; buildMarkers(); },
 
     /** The map point under a screen point, { x, z } in map units, or null. */
     pick(clientX, clientY) {
@@ -775,6 +840,7 @@ export function createTerrainScene(mount) {
       bloom?.dispose();
       sunShadow.dispose();
       overlayTex?.dispose();
+      markerTextures.forEach((t) => t.dispose());
       renderer.dispose();
       // Give the GL context back now: Chromium keeps ~16 and drops the
       // oldest (the navbar haze) when a new one would pass the limit.

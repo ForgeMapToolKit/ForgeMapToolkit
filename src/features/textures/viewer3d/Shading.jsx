@@ -44,8 +44,10 @@ import { electronAPI } from '../../../ipc';
  *  in and canvas sized to the object's own albedo when known. */
 function initialGraphFor(asset) {
   const g = MODES.propalbedo.makeGraph();
-  const w = asset?.texture?.width || g.canvas.w;
-  const h = asset?.texture?.height || g.canvas.h;
+  // The albedo file's own size: the viewport shows a smaller mip level, but
+  // what this graph exports should be as large as what it started from.
+  const w = asset?.texture?.sourceWidth || asset?.texture?.width || g.canvas.w;
+  const h = asset?.texture?.sourceHeight || asset?.texture?.height || g.canvas.h;
   g.canvas = { w, h };
   g.nodes[SOURCE_NODE_ID] = {
     ...g.nodes[SOURCE_NODE_ID],

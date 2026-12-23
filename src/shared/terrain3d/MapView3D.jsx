@@ -26,7 +26,7 @@
  *   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
  *   <MapPreview … render3d={render3d} />
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
 import './MapView3D.css';
@@ -37,7 +37,6 @@ const NO_PROPS = [];
 // what the user switches is kept per tab (layerKey) across sessions.
 const LAYERS_KEY = 'fmtk_map3d_layers';
 const LAYER_DEFAULTS = { markers: true, playable: true, water: true };
-const MARKER_COLORS = { mass: '#5fd35a', hydro: '#e8c547', spawn: '#4aa3ff' };
 
 function readLayers(key, defaults) {
   try {
@@ -71,16 +70,17 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   const ox = Number(frame?.offsetX) || 0;
   const oz = Number(frame?.offsetY) || 0;
 
-  // the map's own markers (mass, hydrocarbon, start positions) under the tab's pins
+  // the map's own markers (mass, hydrocarbon, start positions), drawn with
+  // the icons of the flat previews; the tab's pins stay spheres on the ground
   const markers = t.status?.markers || NO_PROPS;
-  const markerPins = useMemo(() => (layers.markers
-    ? markers.map((m) => ({ x: m.x, z: m.z, color: MARKER_COLORS[m.kind], scale: m.kind === 'spawn' ? 1.3 : 0.75 }))
-    : NO_PROPS), [layers.markers, markers]);
+  useEffect(() => {
+    t.sceneRef.current?.setMarkers(layers.markers ? markers : NO_PROPS);
+  }, [layers.markers, markers, t.status, t.sceneRef]);
   useEffect(() => {
     const own = pins.map((p) => ({ x: ox + p.u * size, z: oz + p.v * size, color: p.color, selected: p.selected, focus: p.focus }));
     if (focusPoint) own.push({ x: focusPoint.x, z: focusPoint.z, color: '#ff4a4a', scale: 1.6 });
-    t.sceneRef.current?.setPins(markerPins.length ? [...markerPins, ...own] : own);
-  }, [pins, markerPins, focusPoint, t.status, t.sceneRef, size, ox, oz]);
+    t.sceneRef.current?.setPins(own);
+  }, [pins, focusPoint, t.status, t.sceneRef, size, ox, oz]);
   // a tab's "show me this spot": the camera flies there, a red pin marks it
   useEffect(() => {
     if (focusPoint && t.status && !t.status.loading && !t.status.error) t.sceneRef.current?.focusAt(focusPoint.x, focusPoint.z);

@@ -47,6 +47,9 @@ import { loadAsset, loadLooseMesh } from '../../../shared/scene3d/load.js';
 import { useGameShading } from './useGameShading.js';
 import { REFERENCE_UNITS, unitBlueprintPath, UNIT_PREFER, PROP_PREFER } from './referenceUnits.js';
 
+/** The viewer looks at one object up close: twice the map views' texture size. */
+const VIEWER_TEXTURE_PX = 2048;
+
 /** The engine takes flat geometry plus its scale and material hints. */
 const toSlot = (asset) => ({
   ...asset.mesh,
@@ -133,8 +136,8 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   const loadSpec = useCallback((spec) => {
     setAssets(a => ({ ...a, [spec.id]: { loading: true, asset: null, error: null } }));
     const p = spec.kind === 'reference'
-      ? loadAsset(unitBlueprintPath(spec.unitId), { prefer: UNIT_PREFER })
-      : loadAsset(spec.bpPath, { prefer: PROP_PREFER });
+      ? loadAsset(unitBlueprintPath(spec.unitId), { prefer: UNIT_PREFER, maxTexture: VIEWER_TEXTURE_PX })
+      : loadAsset(spec.bpPath, { prefer: PROP_PREFER, maxTexture: VIEWER_TEXTURE_PX });
     p.then(asset => setAssets(a => ({ ...a, [spec.id]: { loading: false, asset, error: null } })))
      .catch(err => setAssets(a => ({ ...a, [spec.id]: { loading: false, asset: null, error: err.message } })));
   }, []);
@@ -160,7 +163,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
     const spec = { id: newId(), kind: 'reference', unitId, visible: true };
     setSpecs(list => [...list, spec]);
     setAssets(a => ({ ...a, [spec.id]: { loading: true, asset: null, error: null } }));
-    loadAsset(unitBlueprintPath(unitId), { prefer: UNIT_PREFER })
+    loadAsset(unitBlueprintPath(unitId), { prefer: UNIT_PREFER, maxTexture: VIEWER_TEXTURE_PX })
       .then(asset => setAssets(a => ({ ...a, [spec.id]: { loading: false, asset, error: null } })))
       .catch(err => {
         setAssets(a => ({ ...a, [spec.id]: { loading: false, asset: null, error: err.message } }));

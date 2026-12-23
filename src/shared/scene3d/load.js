@@ -81,23 +81,50 @@ async function loadMesh(args) {
   };
 }
 
+/**
+ * The largest texture a 3D view asks for. A prop's albedo can be 4096²
+ * (FMT-made maps share one across a dozen rocks); the views never show it
+ * larger than this on screen, and the DDS's own mip level of this size is
+ * what the game samples at that distance anyway.
+ */
+export const VIEW_TEXTURE_PX = 1024;
+
+// One decode per texture, however many blueprints name it: path → Promise.
+// Bounded, oldest first out, so a long session does not keep every map's.
+const textureCache = new Map();
+const TEXTURE_CACHE_MAX = 48;
+
 /** Returns null rather than throwing — a missing albedo is a grey mesh, not a failure. */
 async function loadTexture(args) {
-  try {
-    const res = await ipc().invoke('node-editor-load-texture', args);
-    if (!res?.success) return null;
-    return { data: fromBase64(res.rgba, Uint8Array), width: res.width, height: res.height };
-  } catch { return null; }
+  const cacheable = !args.textureBytes && args.texturePath;
+  const key = cacheable ? `${args.mapName || ''}|${String(args.texturePath).toLowerCase()}|${args.maxSize || 0}` : null;
+  if (key && textureCache.has(key)) return textureCache.get(key);
+  const p = (async () => {
+    try {
+      const res = await ipc().invoke('node-editor-load-texture', args);
+      if (!res?.success) return null;
+      return {
+        data: fromBase64(res.rgba, Uint8Array), width: res.width, height: res.height,
+        sourceWidth: res.sourceWidth || res.width, sourceHeight: res.sourceHeight || res.height,
+      };
+    } catch { return null; }
+  })();
+  if (key) {
+    textureCache.set(key, p);
+    if (textureCache.size > TEXTURE_CACHE_MAX) textureCache.delete(textureCache.keys().next().value);
+  }
+  return p;
 }
 
 /**
  * Load a prop or unit from its blueprint.
  *
  * @param {string} bpPath  in-game path to a `_prop.bp` / `_unit.bp`
- * @param {{prefer?: string[], mapName?: string, lod?: number}} opts
+ * @param {{prefer?: string[], mapName?: string, lod?: number, maxTexture?: number}} opts
+ *   maxTexture: the largest texture side to decode (0 = the file's own)
  * @returns {Promise<{mesh, texture, scale, blueprint, lod}>}
  */
-export async function loadAsset(bpPath, { prefer = [], mapName = null, lod = 0 } = {}) {
+export async function loadAsset(bpPath, { prefer = [], mapName = null, lod = 0, maxTexture = VIEW_TEXTURE_PX } = {}) {
   const bp = await ipc().invoke('viewer3d-resolve-blueprint', { bpPath, mapName, prefer });
   if (!bp?.success) throw new Error(bp?.error || 'blueprint not found');
 
@@ -111,7 +138,7 @@ export async function loadAsset(bpPath, { prefer = [], mapName = null, lod = 0 }
   let texture = null;
   let albedoPath = null;
   for (const candidate of entry.albedoCandidates || []) {
-    texture = await loadTexture({ texturePath: candidate, mapName });
+    texture = await loadTexture({ texturePath: candidate, mapName, maxSize: maxTexture });
     if (texture) { albedoPath = candidate; break; }
   }
 
@@ -121,7 +148,7 @@ export async function loadAsset(bpPath, { prefer = [], mapName = null, lod = 0 }
     ? albedoPath.replace(/_albedo\.dds$/i, suffix) : null);
   const firstTexture = async (paths) => {
     for (const p of paths.filter(Boolean)) {
-      const t = await loadTexture({ texturePath: p, mapName });
+      const t = await loadTexture({ texturePath: p, mapName, maxSize: maxTexture });
       if (t) return t;
     }
     return null;
