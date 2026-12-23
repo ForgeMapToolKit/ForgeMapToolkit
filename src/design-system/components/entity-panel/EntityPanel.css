@@ -1252,13 +1252,6 @@
 .mp-toolbar-slot {
   display: contents;
 }
-/* The 3D view's read-outs, a quiet line under the field. */
-.mp-caption {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--space-xs);
-}
-
 .mp-view-tools .ctrl-btn-meta { align-self: center; }
 
 /* Zoom: actions, so Leise buttons (§5 level 4) around a read-out. */

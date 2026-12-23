@@ -405,6 +405,28 @@ export function createTerrainScene(mount) {
     }
   }
 
+  // The 2D canvas's assignment ring (MapCanvas.jsx): a circle round a mass
+  // marker, a rounded square round a hydrocarbon, filled faintly with the
+  // army's colour and outlined in it. White here, tinted by the material.
+  const ringTextures = new Map();
+  function ringTexture(kind) {
+    let tex = ringTextures.get(kind);
+    if (tex) return tex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(255,255,255,0.3)';
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 5;
+    g.beginPath();
+    if (kind === 'hydro') g.roundRect(4, 4, 56, 56, 8); else g.arc(32, 32, 28, 0, Math.PI * 2);
+    g.fill(); g.stroke();
+    tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.NoColorSpace;
+    ringTextures.set(kind, tex);
+    return tex;
+  }
+
   function markerTexture(url, pixel) {
     let tex = markerTextures.get(url);
     if (tex) return tex;
@@ -443,6 +465,16 @@ export function createTerrainScene(mount) {
       sp.userData.px = icon.px;
       sp.position.set(m.x, groundAt(m.x, m.z) + 0.5, -m.z);
       markerGroup.add(sp);
+      if (m.ring && m.kind !== 'spawn') {
+        const rm = new THREE.SpriteMaterial({ map: ringTexture(m.kind), sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true });
+        try { rm.color.setStyle(m.ring, THREE.LinearSRGBColorSpace); } catch { rm.color.set(0xffffff); }
+        const ring = new THREE.Sprite(rm);
+        ring.renderOrder = 10;
+        // the 2D ring: RING (2 px) outside the icon on every side
+        ring.userData.px = icon.px + 4;
+        ring.position.copy(sp.position);
+        markerGroup.add(ring);
+      }
     }
     fitMarkers();
     scene.add(markerGroup);
@@ -801,6 +833,22 @@ export function createTerrainScene(mount) {
     /** The map's markers, [{ kind: 'mass' | 'hydro' | 'spawn', name, x, z }] in map units. */
     setMarkers(list) { touch(); markers = Array.isArray(list) ? list : []; buildMarkers(); },
 
+    /** The marker whose icon is nearest a screen point, within `px` pixels, or null. */
+    markerAt(clientX, clientY, px = 10) {
+      if (!markerGroup || !markers.length) return null;
+      const r = renderer.domElement.getBoundingClientRect();
+      camera.updateMatrixWorld();
+      const v = new THREE.Vector3();
+      let best = null, bestD = px;
+      for (const m of markers) {
+        v.set(m.x, groundAt(m.x, m.z) + 0.5, -m.z).project(camera);
+        if (v.z > 1) continue;
+        const d = Math.hypot(r.left + ((v.x + 1) / 2) * r.width - clientX, r.top + ((1 - v.y) / 2) * r.height - clientY);
+        if (d <= bestD) { bestD = d; best = m; }
+      }
+      return best;
+    },
+
     /** The map point under a screen point, { x, z } in map units, or null. */
     pick(clientX, clientY) {
       if (!terrain) return null;
@@ -932,6 +980,7 @@ export function createTerrainScene(mount) {
       albedoOverrides.clear();
       overlayTex?.dispose();
       markerTextures.forEach((t) => t.dispose());
+      ringTextures.forEach((t) => t.dispose());
       renderer.dispose();
       // Give the GL context back now: Chromium keeps ~16 and drops the
       // oldest (the navbar haze) when a new one would pass the limit.

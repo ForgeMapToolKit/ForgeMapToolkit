@@ -12,7 +12,7 @@ export default function useMap3dPreview({ mapName, mapsFolderPath, settings, map
   const folderName = name ? finalizeMapName(name) : '';
   const mapFolder = folderName && root ? `${root}\\${folderName}` : '';
   const frame = useMemo(() => ({ size: mapSize, offsetX: mapOffsetX, offsetY: mapOffsetY }), [mapSize, mapOffsetX, mapOffsetY]);
-  return useCallback(({ pins, onPick, onHover, toolbar, caption }) => (
-    <MapView3D mapFolder={mapFolder} mapName={folderName} frame={frame} pins={pins} props={props} overlay={overlay} layerKey={layerKey} layerDefaults={layerDefaults} terrainOverride={terrainOverride} extras={extras} focusPoint={focusPoint} onPick={onPick} onHover={onHover} toolbar={toolbar} caption={caption} />
+  return useCallback(({ pins, onPick, onHover, onMarker, markerRings, toolbar }) => (
+    <MapView3D mapFolder={mapFolder} mapName={folderName} frame={frame} pins={pins} props={props} overlay={overlay} layerKey={layerKey} layerDefaults={layerDefaults} terrainOverride={terrainOverride} extras={extras} focusPoint={focusPoint} onPick={onPick} onHover={onHover} onMarker={onMarker} markerRings={markerRings} toolbar={toolbar} />
   ), [mapFolder, folderName, frame, props, overlay, layerKey, layerDefaults, terrainOverride, extras, focusPoint]);
 }

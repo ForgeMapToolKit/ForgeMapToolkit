@@ -43,7 +43,7 @@ export function MapTerrainStage({ terrain, props, hidden }) {
           : status?.scmap ? (
             <div className="v3-readout-name">
               {status.scmap}
-              <span className="v3-fact-aside">{status.size?.[0]} × {status.size?.[1]} · {status.technique}</span>
+              <span className="v3-fact-aside">{status.size?.[0]} × {status.size?.[1]}</span>
             </div>
           ) : <div className="v3-readout-empty">Name a map on the right</div>}
       </div>

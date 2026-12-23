@@ -309,13 +309,27 @@ function mapProps(props) {
   return out;
 }
 
-// The last terrain loaded, kept for a minute. The 3D view loads it again on
-// every 2D/3D switch and every tab that shows it; the map and its textures
-// rarely change in between. The fingerprint is the .scmap's and every
-// map-local texture's size and time, plus the archives read, so a save from
-// the editor or a repainted stratum loads afresh.
-const TERRAIN_KEEP_MS = 60_000;
-let lastTerrain = null;   // { folder, mapName, fp, result, timer }
+// The last terrain loaded. The renderer keeps the reply itself (about
+// 150 MB for a 10 km map) and sends back the fingerprint it was given; while
+// the files still match it, the answer is only { unchanged }, so a 2D/3D
+// switch or another tab on the same map neither decodes nor copies anything.
+// Here only the paths the fingerprint reads are kept. The fingerprint is the
+// .scmap's, the _save.lua's and every map-local texture's size and time, plus
+// the archives read, so a save from the editor, a marker the Adaptive Map
+// Helper wrote or a repainted stratum loads afresh.
+let lastTerrain = null;   // { folder, mapName, fp, paths }
+
+function fingerprintPaths(result) {
+  return {
+    scmap: result.scmap,
+    slots: { albedo: [...(result.slots?.albedo || [])], normal: [...(result.slots?.normal || [])] },
+    water: {
+      texPathCubeMap: result.water?.texPathCubeMap, texPathWaterRamp: result.water?.texPathWaterRamp,
+      waveTextures: (result.water?.waveTextures || []).map((t) => ({ path: t?.path })),
+    },
+    sky: { albedo: result.sky?.albedo, cirrusTexture: result.sky?.cirrusTexture },
+  };
+}
 
 function terrainFingerprint(mapFolder, result) {
   const stamp = (p) => { try { const st = fs.statSync(p); return `${st.size}:${st.mtimeMs}`; } catch { return '-'; } };
@@ -329,22 +343,24 @@ function terrainFingerprint(mapFolder, result) {
   const local = paths.map((p) => /^\/maps\/([^/]+)\/(.+)$/i.exec(String(p || '').replace(/\\/g, '/')))
     .filter((m) => m && m[1].toLowerCase() === folder)
     .map((m) => stamp(path.join(mapFolder, ...m[2].split('/'))));
-  return [stamp(path.join(mapFolder, result.scmap)), ...local, JSON.stringify(effectsArchives(readSettings()))].join('|');
+  let lua = [];
+  try { lua = fs.readdirSync(mapFolder).filter((f) => /_(save|scenario)\.lua$/i.test(f)).sort().map((f) => stamp(path.join(mapFolder, f))); } catch { /* folder gone: the stamps differ */ }
+  return [stamp(path.join(mapFolder, result.scmap)), ...lua, ...local, JSON.stringify(effectsArchives(readSettings()))].join('|');
 }
 
-async function loadTerrainCached(mapFolder, mapName, override = null) {
+async function loadTerrainCached(mapFolder, mapName, override = null, known = null) {
   // an overridden preview is a one-off: not cached, and the cache stays the file's
   if (override && ((override.textures?.length || 0) + (override.normals?.length || 0)) > 0) return loadTerrain(mapFolder, mapName, override);
   const hit = lastTerrain;
-  if (hit && hit.folder === mapFolder && hit.mapName === mapName && terrainFingerprint(mapFolder, hit.result) === hit.fp) return hit.result;
+  if (known && hit && hit.folder === mapFolder && hit.mapName === mapName && hit.fp === known
+    && terrainFingerprint(mapFolder, hit.paths) === known) return { success: true, unchanged: true, fp: known };
   const result = await loadTerrain(mapFolder, mapName);
-  if (lastTerrain) clearTimeout(lastTerrain.timer);
   lastTerrain = null;
   if (!result.success) return result;
-  const timer = setTimeout(() => { lastTerrain = null; }, TERRAIN_KEEP_MS);
-  timer.unref?.();
-  lastTerrain = { folder: mapFolder, mapName, fp: terrainFingerprint(mapFolder, result), result, timer };
-  return result;
+  const paths = fingerprintPaths(result);
+  const fp = terrainFingerprint(mapFolder, paths);
+  lastTerrain = { folder: mapFolder, mapName, fp, paths };
+  return { ...result, fp };
 }
 
 function register() {
@@ -407,8 +423,8 @@ function register() {
 
   ipcMain.handle('terrain-preview-load', guard(
     ({ mapFolder }) => [mapFolder],
-    async (_event, { mapFolder, mapName = null, override = null } = {}) => {
-      try { return await loadTerrainCached(mapFolder, mapName, override); }
+    async (_event, { mapFolder, mapName = null, override = null, known = null } = {}) => {
+      try { return await loadTerrainCached(mapFolder, mapName, override, known); }
       catch (e) {
         log.error('[game-shaders] terrain-preview-load failed:', e.message);
         return { success: false, error: e.message };

@@ -15,9 +15,10 @@
  * cliffs a rule finds, the terrain types it would write): it lies on the
  * terrain over the same part of the map, its alpha as its cover.
  *
- * The bar switches the layers every map view shares: the map's markers, its
- * playable area, its water and its props. `layerDefaults` says which a tab
- * starts with; what the user switches is kept per `layerKey`.
+ * Every map view draws the map's props, its markers and its playable area;
+ * `layerDefaults` turns markers or playable area off for a tab whose own
+ * drawing they would cover. Water is the one layer the user switches, kept
+ * per `layerKey`.
  *
  * `albedoOverride` ({ blueprint, canvas }) draws that blueprint's props with
  * the canvas as their albedo, updated whenever the canvas changes: an editor's
@@ -30,12 +31,15 @@
  *   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
  *   <MapPreview … render3d={render3d} />
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMapTerrain, useTerrainProps } from './useMapTerrain.js';
 import Switch from '../../design-system/components/switch/Switch.jsx';
 import './MapView3D.css';
 
+// How close to a marker icon's centre a click counts as on it, in pixels:
+// the 2D canvas's hit radius (adaptive-map-helper/MapCanvas.jsx).
+const MARKER_HIT_PX = 10;
 const NO_PROPS = [];
 
 // The layers every map view shares; each tab says which it starts with, and
@@ -64,9 +68,11 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, extras = null, toolbar = null, caption = null, albedoOverride = null, focusPin = true, focusRadius = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
-  const [layers, toggleLayer] = useLayers(layerKey, layerDefaults || {});
+  const [stored, toggleLayer] = useLayers(layerKey, layerDefaults || {});
+  // markers and playable area are the tab's choice, not a switch
+  const layers = { ...stored, markers: layerDefaults?.markers ?? true, playable: layerDefaults?.playable ?? true };
   const models = useTerrainProps(t, mapName, props);
   const overrideBp = albedoOverride?.blueprint || null;
   const overrideCanvas = albedoOverride?.canvas || null;
@@ -76,7 +82,7 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
     return undefined;
   }, [overrideBp, overrideCanvas, t.status, t.sceneRef, models.drawn]);
   useEffect(() => () => { if (overrideBp) t.sceneRef.current?.setAlbedoOverride(overrideBp, null); }, [overrideBp, t.sceneRef]);
-  const { drawn, placed } = models;
+  const { drawn } = models;
   const down = useRef(null);
   const full = t.status?.size?.[0] || 0;
   const size = Number(frame?.size) || full || 1;
@@ -86,9 +92,12 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   // the map's own markers (mass, hydrocarbon, start positions), drawn with
   // the icons of the flat previews; the tab's pins stay spheres on the ground
   const markers = t.status?.markers || NO_PROPS;
+  const ringed = useMemo(() => (markerRings
+    ? markers.map((m) => (markerRings[m.name] ? { ...m, ring: markerRings[m.name] } : m))
+    : markers), [markers, markerRings]);
   useEffect(() => {
-    t.sceneRef.current?.setMarkers(layers.markers ? markers : NO_PROPS);
-  }, [layers.markers, markers, t.status, t.sceneRef]);
+    t.sceneRef.current?.setMarkers(layers.markers ? ringed : NO_PROPS);
+  }, [layers.markers, ringed, t.status, t.sceneRef]);
   useEffect(() => {
     const own = pins.map((p) => ({ x: ox + p.u * size, z: oz + p.v * size, color: p.color, selected: p.selected, focus: p.focus }));
     if (focusPoint && focusPin) own.push({ x: focusPoint.x, z: focusPoint.z, color: '#ff4a4a', scale: 1.6 });
@@ -107,11 +116,18 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
     t.sceneRef.current?.setOverlay(overlay || null, { x: ox, z: oz, size });
   }, [overlay, t.status, t.sceneRef, size, ox, oz]);
 
-  const onPointerDown = (e) => { down.current = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; };
+  // A click that does not move the camera: on a marker it goes to onMarker
+  // (left or right button), anywhere else a left click goes to onPick.
+  const onPointerDown = (e) => { down.current = e.button === 0 || e.button === 2 ? { x: e.clientX, y: e.clientY, button: e.button } : null; };
   const onPointerUp = (e) => {
     const d = down.current;
     down.current = null;
-    if (!d || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+    if (!d || e.button !== d.button || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+    if (onMarker && layers.markers) {
+      const marker = t.sceneRef.current?.markerAt(e.clientX, e.clientY, MARKER_HIT_PX);
+      if (marker) { onMarker({ marker, button: e.button, clientX: e.clientX, clientY: e.clientY }); return; }
+    }
+    if (e.button !== 0) return;
     const hit = t.sceneRef.current?.pick(e.clientX, e.clientY);
     if (hit) onPick?.({ u: (hit.x - ox) / size, v: (hit.z - oz) / size, x: hit.x, z: hit.z }, e);
   };
@@ -137,29 +153,17 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   const st = t.status;
   return (
     <div className="mv3d">
-      <div ref={t.mountRef} className="mv3d-mount" data-props-drawn={drawn?.drawn ?? ''} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} />
+      <div ref={t.mountRef} className="mv3d-mount" data-props-drawn={drawn?.drawn ?? ''} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave}
+        onContextMenu={onMarker ? (e) => e.preventDefault() : undefined} />
       {t.failed && <div className="mv3d-note">3D view unavailable: no WebGL context</div>}
       {!t.failed && !mapFolder && <div className="mv3d-note">Pick a map to see it in 3D</div>}
       {!t.failed && st?.loading && <div className="mv3d-note">Loading the terrain…</div>}
       {!t.failed && st?.error && <div className="mv3d-note" role="alert">{st.error}</div>}
       {(() => {
-        // The layer switches join the preview's view tools above its top-right
-        // corner when the preview has a place for them (toolbar); the
-        // read-outs go under the view (caption) or stay a label inside it.
+        // The view's own tools join the preview's view tools above its
+        // top-right corner when the preview has a place for them (toolbar).
         const controls = (
           <>
-            {models.onMap > 0 && (
-              <Switch inline value={t.showProps} onChange={t.setShowProps} label="Map props"
-                title={`The ${models.onMap.toLocaleString()} props already on the map`} />
-            )}
-            {markers.length > 0 && (
-              <Switch inline value={layers.markers} onChange={() => toggleLayer('markers')} label="Markers"
-                title={`The map's ${markers.length} markers: mass, hydrocarbon and start positions`} />
-            )}
-            {st?.playable && (
-              <Switch inline value={layers.playable} onChange={() => toggleLayer('playable')} label="Playable area"
-                title="Darken what lies outside the playable area of _save.lua" />
-            )}
             {st?.hasWater && (
               <Switch inline value={layers.water} onChange={() => toggleLayer('water')} label="Water" title="The map's water" />
             )}
@@ -167,24 +171,8 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
             {extras}
           </>
         );
-        const info = (
-            <div className="mv3d-info">
-              {st?.technique && <span className="mv3d-tech">{st.technique}{st.exact === false ? ' · approximated' : ''}</span>}
-              {st?.sky && <span className="mv3d-tech" title="The map's sky: sky.fx's dome, planets and cirrus clouds" data-sky-decals={st.sky.decals}>Sky · {st.sky.decals} planets{st.sky.cirrus ? ' · clouds' : ''}</span>}
-              {(props.length > 0 || (t.showProps && models.onMap > 0)) && (
-                <span className="mv3d-props" title={models.missing.length ? `Not found: ${models.missing.join(', ')}` : undefined}>
-                  {models.loading ? 'Loading props…' : `${placed.toLocaleString()} props${models.missing.length ? ` · ${models.missing.length} blueprint${models.missing.length > 1 ? 's' : ''} not found` : ''}`}
-                </span>
-              )}
-            </div>
-        );
-        if (!toolbar) return <div className="mv3d-bar">{controls}{info}</div>;
-        return (
-          <>
-            {createPortal(<div className="mv3d-bar mv3d-bar--toolbar">{controls}</div>, toolbar)}
-            {caption ? createPortal(info, caption) : <div className="mv3d-caption">{info}</div>}
-          </>
-        );
+        if (!toolbar) return <div className="mv3d-bar">{controls}</div>;
+        return createPortal(<div className="mv3d-bar mv3d-bar--toolbar">{controls}</div>, toolbar);
       })()}
     </div>
   );

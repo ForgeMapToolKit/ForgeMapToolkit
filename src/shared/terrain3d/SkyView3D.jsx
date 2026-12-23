@@ -104,18 +104,19 @@ function SkyCanvas({ sky, mapName = null, mapFolder = null, expanded = false, on
   }, [expanded, onToggleExpand]);
 
   const nextRate = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
-  const text = info?.error ? info.error
-    : info?.loading ? 'Loading the terrain…'
-    : `${info?.decals ?? 0} decals · ${info?.cirrus ? (speed ? 'clouds moving' : 'clouds stopped') : 'no cirrus'}${info?.glow ? ' · glow' : ''}${withTerrain && info?.map ? ` · ${info.map}` : ''}`;
+  // Only what needs saying: the terrain still loading, or an error.
+  const text = info?.error ? info.error : info?.loading ? 'Loading the terrain…' : '';
 
   return (
     <div className={`sky3d${expanded ? ' sky3d--expanded' : ''}`} data-sky-mode={withTerrain ? 'terrain' : 'sky'}>
       {withTerrain
         ? <TerrainSky key={mapFolder} sky={full} mapFolder={mapFolder} mapName={mapName} speed={speed} turn={turning ? TERRAIN_TURN : 0} onInfo={setInfo} />
         : <BareSky sky={full} speed={speed} turn={turning ? SKY_TURN : 0} onInfo={setInfo} planetMoveRef={planetMoveRef} planetCountRef={planetCountRef} />}
-      <div className="sky3d-bar">
-        <span className="sky3d-info" role={info?.error ? 'alert' : undefined}>{text}</span>
-      </div>
+      {text && (
+        <div className="sky3d-bar">
+          <span className="sky3d-info" role={info?.error ? 'alert' : undefined}>{text}</span>
+        </div>
+      )}
       <div className="sky3d-tools">
         <button type="button" className="ctrl-btn-meta" onClick={() => setPlaying(!playing)}
           title={playing ? 'Stop the clouds' : 'Let the clouds move again'}>{playing ? 'Pause' : 'Play'}</button>

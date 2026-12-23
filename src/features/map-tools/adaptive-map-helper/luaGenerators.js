@@ -367,9 +367,11 @@ export function generateTablesLua(armyList, assignments, maxPlayers) {
   const spwnMex = {}, spwnHydro = {};
   armies.forEach(a => { spwnMex[a]=[]; spwnHydro[a]=[]; });
 
+  // keys are 'mass:00' / 'hydro:00' (assign.js); the tables want the number
   Object.entries(assignments).forEach(([key, { type, army }]) => {
-    if      (type==='spawnMex'   && army && army!=='ARMY_17') spwnMex[army].push(key);
-    else if (type==='spawnHydro' && army && army!=='ARMY_17') spwnHydro[army].push(key);
+    const id = String(key).split(':').pop();
+    if      (type==='spawnMex'   && army && army!=='ARMY_17') spwnMex[army].push(id);
+    else if (type==='spawnHydro' && army && army!=='ARMY_17') spwnHydro[army].push(id);
   });
 
   const fmtNum  = n => String(parseInt(n, 10));

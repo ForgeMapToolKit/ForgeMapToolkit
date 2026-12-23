@@ -8,6 +8,8 @@ import { OutputChecklist } from '../../../design-system/components/entity-panel/
 import { usePersistentState, useMapInfo, useScmapPreview } from '../../../shared/map-logic';
 import { generateReadme as buildReadme, writeReadme } from '../../../shared/readmeGenerator';
 import MapCanvas from './MapCanvas.jsx';
+import Assign3D from './Assign3D.jsx';
+import { markerId } from './assign.js';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
 import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
@@ -44,8 +46,8 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   } = useScmapPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings });
   const mapSize = mapInfo?.playableSize || 1024;
   const [mirrorMode,    setMirrorMode]    = useState(false);
-  // 2D assigns markers; 3D shows the map as the game draws it (terrain, props,
-  // the markers as icons), to look at, not to click in.
+  // Both views assign: 2D on the flat preview, 3D on the map as the game
+  // draws it (Assign3D.jsx), with the same popup, quick-assign and mirror.
   const [view3d, setView3d] = usePersistentState(shared, 'amh_view3d', false, onSharedChange);
   // Where the 3D view's layer switches go: the toolbar's right end.
   const [layersEl, setLayersEl] = useState(null);
@@ -105,7 +107,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     Object.entries(assignments).forEach(([key, a]) => {
       if (!a?.army) return;
       const bucket = a.type === 'spawnHydro' ? spwnHydro : spwnMex;
-      (bucket[a.army] ||= []).push(key);
+      (bucket[a.army] ||= []).push(markerId(key));
     });
 
     const armyLines = [];
@@ -357,7 +359,19 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
               <div className="amh-empty-sub">{mapName?`Searching in ${settings?.mapsFolder||'(no maps folder set)'}` :'The _save.lua will be read automatically'}</div>
             </div>
           ) : view3d ? (
-            <div className="amh-3d">{render3d({ pins: [], onPick: null, onHover: null, toolbar: layersEl })}</div>
+            <Assign3D
+              render3d={render3d}
+              toolbar={layersEl}
+              parsed={parsed}
+              mapSize={mapSize}
+              assignments={assignments}
+              armyList={armyList}
+              armyColors={ARMY_COLORS}
+              onAssign={(key,asgn)=>setAssignments(prev=>({...prev,[key]:asgn}))}
+              onRemove={removeAssignment}
+              mirrorMode={mirrorMode}
+              quickArmy={quickArmy}
+            />
           ) : (
             <MapCanvas
               parsed={parsed}

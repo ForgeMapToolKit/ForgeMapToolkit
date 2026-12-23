@@ -607,10 +607,8 @@ export const MapPreview = ({
     if (preferred !== 'last') return preferred;
     return localStorage.getItem('fmt_mapPreviewView') === '3d' ? '3d' : '2d';
   });
-  // The 3D view draws its layer switches into row 2 above the field and its
-  // read-outs into the caption line under it.
+  // The 3D view draws its own tools into row 2 above the field.
   const [toolbarEl, setToolbarEl] = useState(null);
-  const [captionEl, setCaptionEl] = useState(null);
   const pickView = (v) => { setView(v); try { localStorage.setItem('fmt_mapPreviewView', v); } catch { /* storage full */ } };
   useEffect(() => {
     if (viewRequest?.view === '3d' && render3d) setView('3d');
@@ -836,14 +834,13 @@ export const MapPreview = ({
           )}
 
           {view === '3d' && render3d && (
-            <div className="mp-view3d">{render3d({ pins, onPick: pick3d, onHover: hover3d, toolbar: toolbarEl, caption: captionEl })}</div>
+            <div className="mp-view3d">{render3d({ pins, onPick: pick3d, onHover: hover3d, toolbar: toolbarEl })}</div>
           )}
 
           {showPlaceholder && (
             <div className="ec-canvas-placeholder">{placeholder}</div>
           )}
         </div>
-        {view === '3d' && render3d && <div className="mp-caption" ref={setCaptionEl} />}
       </div>{/* mp-canvas-block */}
     </div>{/* ctrl-block */}
 

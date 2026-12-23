@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { ICON_MASS, ICON_ENERGY, getAcuIcon, useIconsReady } from './luaGenerators';
+import { assignKey, findMirror, assignmentColor } from './assign.js';
 
 // ── Map Canvas ───────────────────────────────────────────────────────────────
 export default function MapCanvas({ parsed, mapSize, assignments, armyList, armyColors, onAssign, onRemove, previewDataUrl, mirrorMode, quickArmy, previewAction = null }) {
@@ -87,31 +88,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
     setHover(null);
   };
 
-  // Find mirror marker: tests X-axis, Y-axis, and XY (point) mirror candidates,
-  // picks whichever is closest. Threshold 8% of map size to handle imprecise maps.
-  const findMirror = (hitKey, hitKind) => {
-    const src = hitKind==='mass' ? parsed.mass[hitKey] : parsed.hydro[hitKey];
-    if (!src) return null;
-    const pool = hitKind==='mass' ? parsed.mass : parsed.hydro;
-
-    // Three possible mirror positions depending on map symmetry axis
-    const candidates = [
-      { tx: src.x,           ty: mapSize - src.y }, // X-axis  (flip Y)
-      { tx: mapSize - src.x, ty: src.y           }, // Y-axis  (flip X)
-      { tx: mapSize - src.x, ty: mapSize - src.y }, // XY / point (flip both)
-    ];
-
-    let best = null, bestD = Infinity;
-    for (const [k, {x,y}] of Object.entries(pool)) {
-      if (k === hitKey) continue;
-      for (const { tx, ty } of candidates) {
-        const d = Math.hypot(x - tx, y - ty);
-        if (d < bestD) { bestD = d; best = k; }
-      }
-    }
-    // Accept if within 8% of map size (looser than before to handle imprecise placement)
-    return bestD < mapSize * 0.08 ? best : null;
-  };
+  const mirrorOf = (id, kind) => findMirror(parsed, mapSize, id, kind);
 
   const handleClick = e => {
     if (e.button!==0) return;
@@ -131,10 +108,10 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
       // Quick-assign mode: assign immediately, no popup
       const spawnType = hit.kind==='mass' ? 'spawnMex' : 'spawnHydro';
       const asgn = { type:spawnType, army:quickArmy };
-      onAssign(hit.k, asgn);
+      onAssign(assignKey(hit.kind, hit.k), asgn);
       if (mirrorMode) {
-        const mirrorKey = findMirror(hit.k, hit.kind);
-        if (mirrorKey) onAssign(mirrorKey, asgn);
+        const mirror = mirrorOf(hit.k, hit.kind);
+        if (mirror) onAssign(assignKey(hit.kind, mirror), asgn);
       }
     } else {
       // Normal mode: open popup (mirror applies after popup confirms)
@@ -147,14 +124,11 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
     const rect = wrapRef.current.getBoundingClientRect();
     const {wx,wy} = s2w(e.clientX-rect.left, e.clientY-rect.top);
     const thr = 11/camera.zoom;
-    for (const [k,{x,y}] of Object.entries(parsed.mass))  { if(hitTest(wx,wy,x,y,thr)){onRemove(k);return;} }
-    for (const [k,{x,y}] of Object.entries(parsed.hydro)) { if(hitTest(wx,wy,x,y,thr)){onRemove(k);return;} }
+    for (const [k,{x,y}] of Object.entries(parsed.mass))  { if(hitTest(wx,wy,x,y,thr)){onRemove(assignKey('mass',k));return;} }
+    for (const [k,{x,y}] of Object.entries(parsed.hydro)) { if(hitTest(wx,wy,x,y,thr)){onRemove(assignKey('hydro',k));return;} }
   };
 
-  const getColor = key => {
-    const a = assignments[key]; if (!a) return null;
-    return a.army ? armyColors[(parseInt(a.army.replace('ARMY_',''))-1)%armyColors.length] : '#888';
-  };
+  const getColor = (kind, key) => assignmentColor(assignments[assignKey(kind, key)], armyColors);
 
   // Resource icons at the design system's small icon size (--size-icon-sm),
   // fixed in screen pixels whatever the zoom; the ring sits RING px outside.
@@ -200,9 +174,9 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
 
         {/* Mass markers */}
         {Object.entries(parsed.mass).map(([key,{x,y}])=>{
-          const {cx,cy}=w2s(x,y); const col=getColor(key);
+          const {cx,cy}=w2s(x,y); const col=getColor('mass',key);
           const isHov=hover?.key===key&&hover?.kind==='mass';
-          const isPop=popup?.key===key;
+          const isPop=popup?.key===key&&popup?.kind==='mass';
           const h=iSz/2;
           return <g key={key} opacity={0.95}>
             {col&&<circle cx={cx} cy={cy} r={h+RING} fill={col} opacity={0.3}/>}
@@ -216,9 +190,9 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
 
         {/* Hydro markers */}
         {Object.entries(parsed.hydro).map(([key,{x,y}])=>{
-          const {cx,cy}=w2s(x,y); const col=getColor(key);
+          const {cx,cy}=w2s(x,y); const col=getColor('hydro',key);
           const isHov=hover?.key===key&&hover?.kind==='hydro';
-          const isPop=popup?.key===key;
+          const isPop=popup?.key===key&&popup?.kind==='hydro';
           const h=iSz/2;
           return <g key={key} opacity={0.95}>
             {col&&<circle cx={cx} cy={cy} r={h+RING} fill={col} opacity={0.3}/>}
@@ -248,7 +222,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
         {/* Hover tooltip */}
         {hover&&!popup&&(()=>{
           const {cx,cy}=w2s(hover.x,hover.y);
-          const a=assignments[hover.key];
+          const a=assignments[assignKey(hover.kind, hover.key)];
           const label=hover.kind==='mass'?`Mass ${hover.key}`:`Hydro ${hover.key}`;
           const sub=a?(a.army||a.type||'assigned'):'click to assign';
           return <g>
@@ -269,20 +243,20 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
       {popup&&(
         <AssignPopup
           popup={popup}
-          current={assignments[popup.key]}
+          current={assignments[assignKey(popup.kind, popup.key)]}
           armyList={armyList}
           armyColors={armyColors}
           containerSize={size}
           onAssign={(type,army,group)=>{
             const asgn = army ? {type,army} : {type,group};
-            onAssign(popup.key, asgn);
+            onAssign(assignKey(popup.kind, popup.key), asgn);
             if (popup.mirrorMode && army) {
-              const mirrorKey = findMirror(popup.key, popup.kind);
-              if (mirrorKey) onAssign(mirrorKey, asgn);
+              const mirror = mirrorOf(popup.key, popup.kind);
+              if (mirror) onAssign(assignKey(popup.kind, mirror), asgn);
             }
             setPopup(null);
           }}
-          onRemove={()=>{ onRemove(popup.key); setPopup(null); }}
+          onRemove={()=>{ onRemove(assignKey(popup.kind, popup.key)); setPopup(null); }}
           onClose={()=>setPopup(null)}
         />
       )}
@@ -302,7 +276,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
 }
 
 // ── Assignment Popup ─────────────────────────────────────────────────────────
-function AssignPopup({ popup, current, armyList, armyColors, containerSize, onAssign, onRemove, onClose }) {
+export function AssignPopup({ popup, current, armyList, armyColors, containerSize, onAssign, onRemove, onClose }) {
   useIconsReady();
   const spawnType = popup.kind === 'mass' ? 'spawnMex' : 'spawnHydro';
   const spawnableArmies = armyList.filter(a => a !== 'ARMY_17');

@@ -4,10 +4,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-const NO_PROPS = [];
 import { createTerrainScene } from './terrainScene.js';
 import { usePropModels } from './usePropModels.js';
 import { electronAPI } from '../../ipc';
+
+const NO_PROPS = [];
+
+// The last map loaded, shared by every 3D view: a 2D/3D switch or another
+// tab on the same map asks the main process only whether its files changed
+// (services/game-shaders.js) and draws this again. Another map replaces it.
+let held = null;   // { key, fp, res }
 
 export function useMapTerrain({ active, mapFolder, mapName, override = null }) {
   // textures to lay over the .scmap's own (Biome Changer's after view); by value
@@ -39,9 +45,14 @@ export function useMapTerrain({ active, mapFolder, mapName, override = null }) {
     if (!started || !mapFolder) { setStatus(null); setMapProps(NO_PROPS); return undefined; }
     let live = true;
     setStatus({ loading: true });
-    electronAPI().invoke('terrain-preview-load', { mapFolder, mapName, override: overrideKey ? JSON.parse(overrideKey) : null })
-      .then((res) => {
+    const key = `${mapFolder}|${mapName || ''}`;
+    const mine = !overrideKey && held?.key === key ? held : null;
+    electronAPI().invoke('terrain-preview-load', { mapFolder, mapName, override: overrideKey ? JSON.parse(overrideKey) : null, known: mine?.fp || null })
+      .then((reply) => {
         if (!live) return;
+        let res = reply;
+        if (reply?.unchanged && mine) res = mine.res;
+        else if (reply?.success && !overrideKey && reply.fp) held = { key, fp: reply.fp, res: reply };
         if (!res?.success) { setStatus({ error: res?.error || 'could not load' }); return; }
         const shown = sceneRef.current?.setMap(res);
         setMapProps(Array.isArray(res.props) ? res.props : NO_PROPS);

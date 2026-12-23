@@ -36,14 +36,7 @@
   flex-wrap: wrap;
   gap: var(--space-lg);
 }
-/* The read-outs as a label inside the view (§12: no surface) when the
-   preview has no caption line under it. */
-.mv3d-caption {
-  position: absolute;
-  right: var(--space-xs);
-  bottom: var(--space-xs);
-  pointer-events: none;
-}
+
 .mv3d-bar--toolbar {
   display: contents;
 }
@@ -51,15 +44,4 @@
 /* Frame sits on the switches' centre line, not at the top (.ctrl-btn-meta's
    align-self is meant for a button under an input). */
 .mv3d-bar .ctrl-btn-meta { align-self: center; }
-.mv3d-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-left: auto;
-  font-size: var(--text-2xs);
-  letter-spacing: var(--track-snug);
-  color: var(--ink-40);
-}
-.mv3d-props { color: var(--ink-72); }
-.mv3d-tech { white-space: nowrap; }
+
