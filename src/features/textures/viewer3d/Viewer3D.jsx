@@ -58,6 +58,13 @@ const toSlot = (asset) => ({
   alphaCutout: asset.alphaCutout,
 });
 
+/** One floor square, as the readout says it: ¼ ogrid, 1 ogrid, 16 ogrids. */
+function formatGridStep(step) {
+  const frac = { 0.25: '¼', 0.0625: '1/16', 0.015625: '1/64' }[step];
+  if (frac) return `${frac} ogrid`;
+  return `${step} ogrid${step === 1 ? '' : 's'}`;
+}
+
 /** The viewport's footnote: which lighting the objects are drawn with. */
 function shadingText(shading, studio = false) {
   if (shading.status === 'off') return 'Studio look — not the in-game shader';
@@ -86,6 +93,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   const [activeId, setActiveId]     = usePersistentState(s, 'v3_activeId', null, onSharedChange);
   const [shadingGraphs, setShadingGraphs] = usePersistentState(s, 'v3_shadingGraphs', {}, onSharedChange);
   const [wireframe, setWireframe]   = usePersistentState(s, 'v3_wireframe', false, onSharedChange);
+  const [gridStep, setGridStep]     = useState(1);
   const [mapName, setMapName]       = usePersistentState(s, 'v3_mapName', '', onSharedChange);
   const [gameShaders, setGameShaders] = usePersistentState(s, 'v3_gameShaders', false, onSharedChange);
   // the game shader lit by a light that follows the view instead of the map's sun
@@ -284,7 +292,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
 
       <div className={`v3-body v3-body--${workspace === 'map' ? 'layout' : workspace}`}>
         <div className="v3-viewport">
-          <Scene3D onEngine={onEngine} className="v3-canvas" />
+          <Scene3D onEngine={onEngine} onGridStep={setGridStep} className="v3-canvas" />
 
           {workspace === 'layout' ? (
             <>
@@ -292,6 +300,9 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
                 {visibleCount === 0
                   ? <div className="v3-readout-empty">Pick a prop, or drop a .scm</div>
                   : <div className="v3-readout-name">{visibleCount} object{visibleCount === 1 ? '' : 's'} on the floor</div>}
+                <div className="v3-readout-grid" title="The floor's small squares; zooming in brings in quarter squares, zooming out squares four times larger">
+                  Grid {formatGridStep(gridStep)}
+                </div>
               </div>
               <div className="v3-viewport-actions">
                 <button className="ctrl-btn-meta" onClick={() => engineRef.current?.frame(null, { reset: true })} title="Fit the view to everything on the floor">

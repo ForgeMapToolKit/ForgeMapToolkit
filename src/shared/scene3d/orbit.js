@@ -43,6 +43,7 @@ export function createOrbit(element, camera, onChange) {
   let distance  = 10;
   let minDistance = 0.05;
   let maxDistance = 500;
+  let framedDistance = 10;   // what the last frame() chose: the zoom's slowest pace
 
   let dragging = null;      // 'orbit' | 'pan' | null
   let lastX = 0, lastY = 0;
@@ -104,11 +105,15 @@ export function createOrbit(element, camera, onChange) {
     try { element.releasePointerCapture(e.pointerId); } catch (_) {}
   }
 
-  // Exponential so a wheel click covers the same *proportion* of the distance
-  // whether you are inspecting a fence post or a factory.
+  // Exponential far out, so a wheel click covers the same proportion of the
+  // distance whether you look at a fence post or a factory; but never slower
+  // than at half the framed distance, so closing in on a detail keeps its
+  // pace instead of crawling to a stop in front of it.
   function onWheel(e) {
     e.preventDefault();
-    distance = Math.min(maxDistance, Math.max(minDistance, distance * Math.exp(e.deltaY * ZOOM_STEP)));
+    const pace = Math.max(distance, framedDistance * 0.5);
+    const next = distance + pace * (Math.exp(e.deltaY * ZOOM_STEP) - 1);
+    distance = Math.min(maxDistance, Math.max(minDistance, next));
     apply();
   }
 
@@ -134,6 +139,7 @@ export function createOrbit(element, camera, onChange) {
       const r = Math.max(radius, 0.01);
       target.copy(center);
       distance    = r * far;
+      framedDistance = distance;
       // Floored at a multiple of the near plane: a small object's `r * 0.05`
       // can fall below `camera.near`, which puts the orbit target — and every
       // bit of floor grid around it — inside the near-clip volume, so both the

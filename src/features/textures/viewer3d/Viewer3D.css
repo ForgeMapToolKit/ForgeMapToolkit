@@ -158,6 +158,14 @@
   color: var(--ink-95);
 }
 
+.v3-readout-grid {
+  margin-top: var(--space-2xs);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  color: var(--ink-50);
+  font-variant-numeric: tabular-nums;
+}
+
 .v3-readout-empty {
   font-size: var(--text-xs);
   letter-spacing: 0.1em;

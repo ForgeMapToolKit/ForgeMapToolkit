@@ -99,7 +99,7 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
   function onCameraChange() {
     const changed = grid.update(orbit.target, orbit.distance);
     if (changed && onGridStep) onGridStep(grid.step);
-    // Origin crosses are sized in grid squares, so a decade change resizes them.
+    // Origin crosses are sized in grid squares, so a level change resizes them.
     if (changed) sizeOriginMarkers();
     requestRender();
   }

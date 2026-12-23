@@ -17,11 +17,14 @@
  *
  * So the grid is now anchored to the **world**, exactly like Blender's:
  *
- *  - The step is a power of ten of an ogrid and depends only on how far the
- *    camera is, never on what is in the scene. Two objects in one scene are
- *    therefore always measured against the same squares.
- *  - Two decades are drawn at once and cross-faded, so zooming in reveals the
- *    finer level instead of snapping to it.
+ *  - The step is a power of four of an ogrid (¼, 1, 4, 16, 64 …) and depends
+ *    only on how far the camera is, never on what is in the scene. Two objects
+ *    in one scene are therefore always measured against the same squares, and
+ *    at the distance a unit is framed at, one square is one ogrid.
+ *  - Two levels are drawn at once and cross-faded: zooming in, the ogrid
+ *    squares stay and quarter squares fade in between them; zooming out, the
+ *    small level fades and the next one takes over. Nothing ever vanishes
+ *    without a finer or coarser grid already in its place.
  *  - Each level snaps to its own multiples around the camera target and fades
  *    out radially, which is what makes it read as an infinite plane rather than
  *    a square rug.
@@ -47,34 +50,48 @@ import * as THREE from 'three';
 export const AXIS_COLORS = { x: 0xf04a5c, y: 0x88d92c, z: 0x2f83f5 };
 
 /** Half-width of the shared unit grid, in steps. Sets how far a level reaches. */
-const HALF_LINES = 64;
+const HALF_LINES = 96;
+
+/** Each level is this many times the one below it. */
+const LEVEL_FACTOR = 4;
+
+/**
+ * Camera distance (in ogrids) at which the 1-ogrid level is the coarse one
+ * and the ¼ level has fully faded in: a unit framed at four to sixteen
+ * ogrids away — an ACU is framed at about six — reads against ogrid squares.
+ */
+const LEVEL_DISTANCE = 4;
 
 /**
  * Distance fade, as a multiple of the camera's distance to its target. The grid
  * is opaque near what you are looking at and gone well before its own edge, so
  * the edge is never visible.
  */
-const FADE_START = 0.9;
-const FADE_END   = 2.6;
+const FADE_START = 2.5;
+const FADE_END   = 7;
 
+// The fade is worked out per pixel: a grid line runs from one edge of its
+// level to the other, so a per-vertex fade had both ends past the fade
+// distance and blanked the whole line, which is how the floor used to vanish
+// whenever the camera pulled back far enough for the larger squares.
 const FADE_VERT = `
-uniform vec2 uCenter;
-uniform float uFadeStart;
-uniform float uFadeEnd;
-varying float vFade;
+varying vec2 vWorldXZ;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
-  float d = distance(world.xz, uCenter);
-  vFade = 1.0 - smoothstep(uFadeStart, uFadeEnd, d);
+  vWorldXZ = world.xz;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
 const FADE_FRAG = `
 uniform vec3 uColor;
 uniform float uOpacity;
-varying float vFade;
+uniform vec2 uCenter;
+uniform float uFadeStart;
+uniform float uFadeEnd;
+varying vec2 vWorldXZ;
 void main() {
-  float a = uOpacity * vFade;
+  float d = distance(vWorldXZ, uCenter);
+  float a = uOpacity * (1.0 - smoothstep(uFadeStart, uFadeEnd, d));
   if (a <= 0.002) discard;
   gl_FragColor = vec4(uColor, a);
   #include <colorspace_fragment>
@@ -133,7 +150,7 @@ export function createGrid() {
 
   const geo = unitGridGeometry();
 
-  // Two decades, cross-faded. `fine` is the smaller step and fades out as the
+  // Two levels, cross-faded. `fine` is the smaller step and fades out as the
   // camera pulls back; `coarse` carries the picture on its own from there.
   //
   // Opacities are well above what the flat maths would suggest is "enough" —
@@ -155,22 +172,22 @@ export function createGrid() {
   function update(target, distance) {
     const d = Math.max(distance, 1e-4);
 
-    // Which decade the camera is in. The -1 puts roughly ten to a hundred fine
-    // squares across the view, which is where a grid stops being noise and
-    // starts being readable.
-    const level = Math.log10(d) - 1;
-    const decade = Math.floor(level);
-    const t = level - decade;                    // 0…1 through this decade
+    // Which level the camera is in, in powers of four of an ogrid.
+    const level = Math.log(d / LEVEL_DISTANCE) / Math.log(LEVEL_FACTOR);
+    const n = Math.floor(level);
+    const t = level - n;                         // 0…1 through this level
 
-    const fineStep   = Math.pow(10, decade);
-    const coarseStep = fineStep * 10;
+    const fineStep   = Math.pow(LEVEL_FACTOR, n);
+    const coarseStep = fineStep * LEVEL_FACTOR;
     const changed = fineStep !== step;
     step = fineStep;
 
-    // The fine level is at full strength at the start of a decade and gone by
-    // its end, where the coarse level has become the new fine one.
-    fine.material.uniforms.uOpacity.value = 0.40 * (1 - t);
-    coarse.material.uniforms.uOpacity.value = 0.65;
+    // The fine level holds full strength through most of its range
+    // and is gone by its end, where the coarse level has become the new fine
+    // one and a new coarse level is already there at full strength.
+    const fade = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+    fine.material.uniforms.uOpacity.value = 0.42 * fade * fade * (3 - 2 * fade);
+    coarse.material.uniforms.uOpacity.value = 0.62;
 
     fine.scale.setScalar(fineStep);
     coarse.scale.setScalar(coarseStep);
