@@ -7,20 +7,20 @@ import './PreviewImage.css';
 import { PreviewImageHelp, PreviewImageHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
 import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import { previewDataUrl, renderMapPreview, writeMapPreview } from '../../../shared/terrain3d/mapPreview.js';
 import { useMapInfo } from '../../../shared/map-logic';
 import MapNameField from '../../../design-system/components/map-name-field/MapNameField.jsx';
 
 const RESOLUTIONS = [
   { label: '512 × 512',   w: 512,  h: 512  },
   { label: '1024 × 1024', w: 1024, h: 1024 },
-  { label: '2048 × 2048', w: 2048, h: 2048, warnYellow: true },
+  { label: '2048 × 2048', w: 2048, h: 2048 },
   { label: '4096 × 4096', w: 4096, h: 4096 },
 ];
 
 const STEPS = [
   { id: 'unpack',  label: 'Unpacking .scmap'                 },
-  { id: 'render',  label: 'Rendering preview via Map Editor' },
-  { id: 'convert', label: 'Converting PNG → DDS'             },
+  { id: 'render',  label: 'Rendering the map from above'     },
   { id: 'replace', label: 'Replacing previewImage.dds'       },
   { id: 'pack',    label: 'Repacking .scmap'                 },
 ];
@@ -38,61 +38,47 @@ const PreviewImageTab = ({ settings }) => {
 
   const mapsFolder = settings?.mapsFolder ?? '';
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath: mapsFolder, settings });
-  const editorPath = settings?.editorPath ?? '';
 
   const setStep = (id, state) =>
     setStepStates(prev => ({ ...prev, [id]: state }));
 
   const handleGenerate = async () => {
     const name = mapName.trim();
-    if (!name || !mapsFolder || !editorPath) return;
+    if (!name || !mapsFolder) return;
 
     const finalName     = finalizeMapName(name);
     const mapFolderPath = `${mapsFolder}\\${finalName}`;
-    const bareMapName   = finalName.replace(/\.v\d+$/, '');
-    const scmapPath     = `${mapFolderPath}\\${bareMapName}.scmap`;
-    const scenarioPath  = `${mapFolderPath}\\${bareMapName}_scenario.lua`;
 
     setStatus('running');
     setStepStates({});
     setPreviewSrc(null);
     setErrorMsg('');
 
-    let tmpUnpackFolder, tmpPng;
-
     try {
       setStep('unpack', 'running');
+      const found = await electronAPI().invoke('mr-find-scmap', { mapFolder: mapFolderPath });
+      if (!found?.success) throw new Error(found?.error || 'No .scmap in the map folder.');
+      const { scmapPath } = found;
       const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath });
       if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
-      tmpUnpackFolder = unpackRes.outputFolder;
+      const unpackFolder = unpackRes.outputFolder;
       setStep('unpack', 'done');
 
       setStep('render', 'running');
-      const renderRes = await electronAPI().invoke('preview-render', {
-        editorPath, width: resolution.w, height: resolution.h, scenarioPath, outputFolder: tmpUnpackFolder,
-      });
-      if (!renderRes.success) throw new Error(`Render failed: ${renderRes.error}`);
-      tmpPng = renderRes.pngPath;
+      const image = await renderMapPreview({ mapFolder: mapFolderPath, mapName: finalName, size: resolution.w })
+        .catch((e) => { throw new Error(`Render failed: ${e.message}`); });
       setStep('render', 'done');
 
-      if (renderRes.isDds) {
-        setStep('convert', 'done');
-        setStep('replace', 'done');
-      } else {
-        setStep('convert', 'running');
-        const tmpDds = `${tmpUnpackFolder}\\previewImage.dds`;
-        const ddsRes = await electronAPI().invoke('png-to-preview-dds', { pngPath: tmpPng, destPath: tmpDds });
-        if (!ddsRes.success) throw new Error(`DDS conversion failed: ${ddsRes.error}`);
-        setStep('convert', 'done');
-        setStep('replace', 'done');
-      }
+      setStep('replace', 'running');
+      await writeMapPreview(unpackFolder, image);
+      setStep('replace', 'done');
 
       setStep('pack', 'running');
-      const packRes = await electronAPI().invoke('scmap-pack', { unpackFolder: tmpUnpackFolder, scmapPath });
+      const packRes = await electronAPI().invoke('scmap-pack', { unpackFolder, scmapPath });
       if (!packRes.success) throw new Error(`Pack failed: ${packRes.error}`);
       setStep('pack', 'done');
 
-      setPreviewSrc(`file:///${tmpPng.replace(/\\/g, '/')}?t=${Date.now()}`);
+      setPreviewSrc(previewDataUrl(image));
       setStatus('done');
 
     } catch (err) {
@@ -105,7 +91,7 @@ const PreviewImageTab = ({ settings }) => {
   };
 
   const isRunning   = status === 'running';
-  const canGenerate = !isRunning && !!mapName.trim() && !!editorPath && !!mapsFolder;
+  const canGenerate = !isRunning && !!mapName.trim() && !!mapsFolder;
 
   // ── Sections ──────────────────────────────────────────────────────────────────
 
@@ -145,16 +131,15 @@ const PreviewImageTab = ({ settings }) => {
               ))}
             </div>
 
-            {resolution.warnYellow && (
+            {resolution.w > 1024 && (
               <div className="pi-warn-box">
-                <strong>Performance notice:</strong> 2048 × 2048 previews take noticeably longer to render and convert.
+                <strong>File size:</strong> the image is stored uncompressed and adds {(resolution.w * resolution.h * 4) / 1048576} MB to the .scmap.
               </div>
             )}
 
-            {(!editorPath || !mapsFolder) && (
+            {!mapsFolder && (
               <div className="ctrl-field" style={{ marginTop: 'var(--space-lg)' }}>
-                {!editorPath && <p className="field-hint">Map Editor path is not configured. Set it under <strong>Settings → Game Paths</strong>.</p>}
-                {!mapsFolder && <p className="field-hint" style={!editorPath ? { marginTop: 'var(--space-xs)' } : {}}>Maps folder is not configured. Set it under <strong>Settings → Game Paths</strong>.</p>}
+                <p className="field-hint">Maps folder is not configured. Set it under <strong>Settings → Game Paths</strong>.</p>
               </div>
             )}
           </div>

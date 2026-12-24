@@ -10,6 +10,7 @@ import { OutputChecklist } from '../../../design-system/components/entity-panel/
 export default function BiomeExport({
   rows, ready, applying, applyMsg,
   newVersion, onNewVersion,
+  newPreview, onNewPreview,
   onApply, error, presetLabel, problems, skyboxLeftOut,
 }) {
   return (
@@ -49,7 +50,7 @@ export default function BiomeExport({
         commitLabel={applying ? (applyMsg || 'Applying…') : `Rebuild as ${presetLabel || 'preset'}`}
         commitAriaLabel="Apply the selected biome preset to the map"
         notReadyText={applying ? '●' : 'Not Ready'}
-        optionsLabel="Version"
+        optionsLabel="Options"
         filesLabel="Apply"
         items={[
           {
@@ -59,6 +60,14 @@ export default function BiomeExport({
               : 'The existing map folder is overwritten in place. Back up first.',
             checked: newVersion,
             onToggle: () => !applying && onNewVersion(!newVersion),
+          },
+          {
+            label: 'Update map preview',
+            sub: newPreview
+              ? 'The image the lobby shows is rendered again in the new look.'
+              : 'The .scmap keeps the preview it has.',
+            checked: newPreview,
+            onToggle: () => !applying && onNewPreview(!newPreview),
           },
         ]}
       />

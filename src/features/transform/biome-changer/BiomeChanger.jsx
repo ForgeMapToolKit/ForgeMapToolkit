@@ -32,6 +32,7 @@ import BiomeProps from './Props.jsx';
 import BiomeExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
+import { PREVIEW_SIZE, renderMapPreview, writeMapPreview } from '../../../shared/terrain3d/mapPreview.js';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
 
 // Own presets (Capture), kept in localStorage beside the built-in ones.
@@ -76,6 +77,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   const [propPolicy,     setPropPolicy]     = usePersistentState(s, 'bc_propPolicy', 'keep', onSharedChange);
   const [matchReclaim,   setMatchReclaim]   = usePersistentState(s, 'bc_matchReclaim', false, onSharedChange);
   const [newVersion,     setNewVersion]     = usePersistentState(s, 'bc_newVersion', true, onSharedChange);
+  const [newPreview,     setNewPreview]     = usePersistentState(s, 'bc_newPreview', true, onSharedChange);
   const [legendCollapsed, setLegendCollapsed] = usePersistentState(s, 'bc_legendCollapsed', false, onSharedChange);
 
   useEffect(() => { if (settings?.mapsFolder) setMapsFolderPath(settings.mapsFolder); }, [settings]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,7 +97,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   const canvasRef    = useRef(null);
   const containerRef = useRef(null);
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath, settings, onMapSize: v => onSharedChange('bc_mapSize', v) });
-  const { previewImage, previewLoading } =
+  const { previewImage, previewLoading, reloadPreview } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
   // MapPreview supplies the canvas well but never draws — the host owns the
@@ -289,18 +291,32 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
       const snapAfter = (await api().invoke('scmap-snapshot-folder', { folderPath: up.outputFolder }))?.snapshot;
       if (snapBefore && snapAfter) onRecordSnapshot('biomechanger', up.outputFolder.split(/[\\/]/).pop(), snapBefore, snapAfter);
 
+      // Drawn from the map with the patch laid over it, so it goes into the
+      // same pack. A preview that fails does not take the biome with it.
+      let previewError = null;
+      if (newPreview) {
+        setApplyMsg('Rendering preview…');
+        try {
+          const size = Math.max(PREVIEW_SIZE, previewImage?.naturalWidth || 0);
+          const image = await renderMapPreview({ mapFolder: activeFolder, mapName: activeFolder.split(/[\\/]/).pop(), size, patch });
+          await writeMapPreview(up.outputFolder, image);
+        } catch (e) { previewError = e.message; }
+      }
+
       setApplyMsg('Packing…');
       const pk = await api().invoke('scmap-pack', { unpackFolder: up.outputFolder, scmapPath: find.scmapPath });
       if (!pk?.success) throw new Error(pk.error || 'pack failed');
 
       if (createdName) setMapName(createdName);
+      else reloadPreview();
       await luxuryAlert({
         title:   'Biome Applied',
         // What the main process did, not the plan: with the Props channel
         // off the plan still counts instances it would remap.
         message: `${createdName || mapName} is now ${preset.label} — ${res.touched} field group(s) rewritten.`
                + (res.report?.props?.remapped ? `\n${res.report.props.remapped} prop instance(s) remapped.` : '')
-               + (res.report?.props?.dropped ? `\n${res.report.props.dropped} prop instance(s) removed.` : ''),
+               + (res.report?.props?.dropped ? `\n${res.report.props.dropped} prop instance(s) removed.` : '')
+               + (previewError ? `\nThe map preview was kept as it was: ${previewError}` : ''),
         type: 'success',
       });
       await readBiome();
@@ -310,7 +326,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     } finally {
       setApplying(false); setApplyMsg('');
     }
-  }, [ready, newVersion, mapName, preset, patch, resolveMap, readBiome, onRecordSnapshot, setMapName]);
+  }, [ready, newVersion, newPreview, previewImage, reloadPreview, mapName, preset, patch, resolveMap, readBiome, onRecordSnapshot, setMapName]);
 
   // ── Capture the current map as a preset ───────────────────────────────────
   const capture = useCallback(async () => {
@@ -422,6 +438,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
       <BiomeExport
         rows={patchRows} ready={ready} applying={applying} applyMsg={applyMsg}
         newVersion={newVersion} onNewVersion={setNewVersion}
+        newPreview={newPreview} onNewPreview={setNewPreview}
         onApply={apply} error={error}
         presetLabel={preset?.label} problems={problems}
         skyboxLeftOut={channels.skybox && skyboxUnavailable}

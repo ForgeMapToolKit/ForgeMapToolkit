@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { finalizeMapName } from './mapGeometry';
 import { loadScmapPreview } from './scmapIO';
 
@@ -10,12 +10,15 @@ import { loadScmapPreview } from './scmapIO';
  * Replaces the duplicated `loadPreviewFromScmap` + preview effects in the tabs.
  *
  * @returns {{ previewImage:HTMLImageElement|null, previewImageData:string|null,
- *             setPreviewImageData:Function, previewLoading:boolean }}
+ *             setPreviewImageData:Function, previewLoading:boolean,
+ *             reloadPreview:Function }}  reloadPreview after the .scmap was rewritten
  */
 export function useScmapPreview({ mapName, mapsFolderPath, settings }) {
   const [previewImage, setPreviewImage]         = useState(null);
   const [previewImageData, setPreviewImageData] = useState(null);
   const [previewLoading, setPreviewLoading]     = useState(false);
+  const [reads, setReads]                       = useState(0);
+  const reloadPreview = useCallback(() => setReads((n) => n + 1), []);
 
   // Reset + auto-load from the map's .scmap.
   useEffect(() => {
@@ -31,7 +34,7 @@ export function useScmapPreview({ mapName, mapsFolderPath, settings }) {
       .finally(() => { if (!cancelled) setPreviewLoading(false); });
     return () => { cancelled = true; };
      
-  }, [mapName, mapsFolderPath, settings?.mapsFolder]);
+  }, [mapName, mapsFolderPath, settings?.mapsFolder, reads]);
 
   // Decode data URL → Image for canvas drawing.
   useEffect(() => {
@@ -44,5 +47,5 @@ export function useScmapPreview({ mapName, mapsFolderPath, settings }) {
     }
   }, [previewImageData]);
 
-  return { previewImage, previewImageData, setPreviewImageData, previewLoading };
+  return { previewImage, previewImageData, setPreviewImageData, previewLoading, reloadPreview };
 }

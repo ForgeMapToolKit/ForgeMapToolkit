@@ -105,7 +105,6 @@ module.exports = {
     // preview
     'make-map-adaptive',
     'mr-duplicate-map-version',
-    'preview-render',
     // props
     'dds-to-dataurl',
     'generate-prop-files',
@@ -122,7 +121,6 @@ module.exports = {
     'get-asset-base-url',
     'history-load',
     'history-save',
-    'png-to-preview-dds',
     'read-data-file', // was missing from the allowlist: the call failed silently
     'scmap-list',
     'scmap-pack',
@@ -130,6 +128,7 @@ module.exports = {
     'scmap-read-terrain',
     'scmap-select-file',
     'scmap-snapshot-folder',
+    'scmap-write-preview',
     'scmap-unpack',
     // scmap-convert
     'scmapv-convert',
@@ -186,9 +185,6 @@ module.exports = {
     'save-generated-file',
     // node-editor
     'node-editor-delete-graph',
-    // preview
-    'preview-image-step',
-    'preview-replace-dds',
     // props
     'dds-url-to-dataurl',
     // scanner

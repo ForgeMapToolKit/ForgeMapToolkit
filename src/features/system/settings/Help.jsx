@@ -54,7 +54,7 @@ function SectionPaths() {
           ['Supreme Commander Install', <>The game folder. Its <Tag>gamedata</Tag> holds the stock emitters, props and units the libraries are built from.</>],
           ['FAForever Data',            <>Usually <Tag>C:\ProgramData\FAForever</Tag>. FAF&apos;s own gamedata, scanned on top of the stock one.</>],
           ['Maps Folder',               'Where your maps are. Every tab looks a map up here by its folder name.'],
-          ['FAF Map Editor',            <>Only needed for Preview Image and the CLI <Tag>preview</Tag> command.</>],
+          ['FAF Map Editor',            <>Only needed for the CLI <Tag>preview</Tag> command.</>],
         ]} />
         <p>
           Saving a changed install path re-scans the libraries on its own; a banner shows the

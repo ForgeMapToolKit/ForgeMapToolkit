@@ -84,7 +84,7 @@ function SectionWorkflow() {
           { title: 'Pick a preset and channels', body: 'Choose the target biome. Each card shows how complete that preset is. Then switch off any channel you want to keep your own — most people keep their water level and take everything else.' },
           { title: 'Confirm the layer roles', body: 'The tool guesses which role each layer plays from its texture file name. Check the Layers section and correct any guess before applying — this is the one step worth reading carefully.' },
           { title: 'Check the props', body: 'If the Props channel is on, look at the reclaim delta. A tree-for-rock swap changes the map economy, which matters more than the look on a competitive map.' },
-          { title: 'Apply', body: 'Output lists exactly what will be written. Apply duplicates the map to a new version by default, then unpacks, patches and repacks it.' },
+          { title: 'Apply', body: 'Output lists exactly what will be written. Apply duplicates the map to a new version by default, then unpacks, patches and repacks it. Update map preview renders the image the lobby shows in the new look; undoing a biome in History does not bring the old image back, Preview Image renders a fresh one.' },
         ]}
       />
     </Section>

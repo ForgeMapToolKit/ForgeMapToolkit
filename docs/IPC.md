@@ -139,11 +139,16 @@ use.
 ### Binary `.scmap` — `scmap.js` (14, 8 guarded)
 ```
    get-asset-base-url        history-load              history-save
-G  png-to-preview-dds        read-data-file         G  scmap-inspect
+G  scmap-write-preview       read-data-file         G  scmap-inspect
    scmap-list             G  scmap-pack             Gi scmap-pack-folder
 G  scmap-patch-water      G  scmap-read-terrain        scmap-select-file
 G  scmap-snapshot-folder  G  scmap-unpack
 ```
+
+`scmap-write-preview` takes the pixels `src/shared/terrain3d/mapPreview.js` rendered
+(RGBA, top row first) and writes them as `previewImage.dds` into an unpacked map; Preview
+Image and the Biome Changer pack it afterwards. The CLI's `preview` has no window to draw
+in and still uses the FAF Map Editor.
 
 `scmap-unpack` takes `needsSkybox`: Stars and the Skybox Generator set it, because only a
 v60 file has a place for a skybox. A v53 or v56 map is then converted as the Version
@@ -266,12 +271,11 @@ file. Its map tools go through the same handlers as the window (`callIpc`), so t
 guard applies to an assistant as it does to the user; tools that change something need
 "Allow changes" as well. The two channels here are only its page in Settings.
 
-### Map resizer — `map-resizer.js` (7, all guarded) · Preview — `preview.js` (5, 3 guarded)
+### Map resizer — `map-resizer.js` (7, all guarded) · Map versions — `preview.js` (2, both guarded)
 ```
 G  make-map-adaptive          G  mr-copy-map-folder         G  mr-duplicate-map-version
 G  mr-find-scmap              G  mr-refresh-checksums       G  mr-scale-save-lua
 G  mr-scale-scmap             G  mr-swap-placeholder-scmap  G  mr-update-scenario-lua
- i preview-image-step         G  preview-render              i preview-replace-dds
 ```
 
 `mr-find-scmap` resolves *and validates*: it reads the first 64 bytes and fails with the

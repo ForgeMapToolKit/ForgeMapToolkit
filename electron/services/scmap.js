@@ -3,7 +3,7 @@
  * scmap.js — SCMAP pack/unpack IPC handlers, history, data files.
  *
  * Covers: scmap-unpack, scmap-pack, scmap-pack-folder, scmap-list,
- *         scmap-select-file, png-to-preview-dds, scmap-snapshot-folder,
+ *         scmap-select-file, scmap-write-preview, scmap-snapshot-folder,
  *         history-load/save, read-data-file, get-asset-base-url.
  *
  * Exports:
@@ -21,7 +21,6 @@ const { ensureSkyboxVersion } = require('../domain/scmap-version');
 const { backupPathFor } = require('./scmap-convert');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 
-const { decodeImageBuffer } = require('../infra/images');
 
 // ── Helper: RGBA Buffer → uncompressed A8R8G8B8 DDS ─────────────────────────
 function encodeToDDS(rgbaData, width, height) {
@@ -470,37 +469,22 @@ ipcMain.handle('scmap-select-file', async () => {
   return { canceled: false, path: result.filePaths[0], filePath: result.filePaths[0] };
 });
 
-ipcMain.handle('png-to-preview-dds', withPathGuard(({ pngPath, destPath }) => [pngPath, destPath], async (event, { pngPath, destPath }) => {
+// The image the renderer drew (src/shared/terrain3d/mapPreview.js) → previewImage.dds
+// in an unpacked map. { unpackFolder, width, height, rgba } → { success }
+ipcMain.handle('scmap-write-preview', withPathGuard(({ unpackFolder }) => [unpackFolder], async (event, { unpackFolder, width, height, rgba }) => {
   try {
-    // Guard: both paths must be absolute and within safe locations.
-    // pngPath must exist; destPath must share the same parent directory
-    // to prevent writing outside temp/app-controlled folders.
-    const resolvedPng  = path.resolve(pngPath);
-    const resolvedDest = path.resolve(destPath);
-    const pngDir  = path.dirname(resolvedPng);
-    const destDir = path.dirname(resolvedDest);
-    if (pngDir !== destDir) {
-      log.warn(`[png-to-preview-dds] Rejected: pngPath and destPath must be in the same directory. png="${resolvedPng}" dest="${resolvedDest}"`);
-      return { success: false, error: 'pngPath and destPath must be in the same directory' };
+    if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 4096)) throw new Error(`Not an image size: ${width} × ${height}`);
+    if (!ArrayBuffer.isView(rgba) || rgba.byteLength !== width * height * 4) throw new Error('The image does not have the size it names.');
+    if (!fs.existsSync(path.join(unpackFolder, 'data.lua'))) throw new Error(`Not an unpacked map: ${unpackFolder}`);
+    const dds = encodeToDDS(Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength), width, height);
+    for (const f of fs.readdirSync(unpackFolder)) {
+      if (/^previewimage\.\w+$/i.test(f)) fs.unlinkSync(path.join(unpackFolder, f));
     }
-    if (!fs.existsSync(resolvedPng)) {
-      return { success: false, error: `Source PNG not found: ${resolvedPng}` };
-    }
-
-    // Read PNG and extract raw RGBA pixels
-    const pngBuffer = fs.readFileSync(resolvedPng);
-    const { data, ...info } = await decodeImageBuffer(pngBuffer);
-
-    // Reuse the existing encodeToDDS helper already defined in main.js
-    const ddsBuffer = encodeToDDS(data, info.width, info.height);
-
-    fs.mkdirSync(require('path').dirname(resolvedDest), { recursive: true });
-    fs.writeFileSync(resolvedDest, ddsBuffer);
-
-    log.info(`png-to-preview-dds: wrote ${info.width}x${info.height} DDS → ${resolvedDest}`);
-    return { success: true, width: info.width, height: info.height };
+    fs.writeFileSync(path.join(unpackFolder, 'previewImage.dds'), dds);
+    log.info(`[scmap] preview image ${width}x${height} → ${unpackFolder}`);
+    return { success: true };
   } catch (e) {
-    log.error('png-to-preview-dds failed:', e.message);
+    log.error('[scmap] scmap-write-preview failed:', e.message);
     return { success: false, error: e.message };
   }
 }));

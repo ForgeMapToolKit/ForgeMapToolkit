@@ -513,7 +513,7 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
       <Divider />
       <FileField
         label="FAForever Map Editor"
-        sublabel="Path to FAForeverMapEditor.exe — required for Preview Image generation"
+        sublabel="Path to FAForeverMapEditor.exe — only for the CLI's preview command"
         value={settings.editorPath}
         onChange={v => set('editorPath', v)}
         pickerTitle="Select FAForeverMapEditor.exe"

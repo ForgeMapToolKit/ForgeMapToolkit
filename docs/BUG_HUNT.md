@@ -55,7 +55,7 @@ Write actions read back with the app's own .scmap reader
 
 Not run by the sweep, because they need content first (an emitter, a prop,
 a card): Emitter, Wreckages, Props, Terrain Type, Custom Props, TreeMap,
-Rock Erosion generate. Preview Image needs the map editor's path. These are
+Rock Erosion generate. The CLI's preview needs the map editor's path. These are
 covered by the end-to-end flows e1–e15.
 
 ## Findings

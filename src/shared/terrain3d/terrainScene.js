@@ -659,29 +659,23 @@ export function createTerrainScene(mount) {
   io.observe(mount);
   const offActivity = onAppActivity(() => kick());
 
-  function draw(now) {
-    // The game clocks water in sim ticks, ten a second (FAF editor
-    // FaWaterShader: _Time.y * 10); in seconds the waves crawl ten times slow.
-    if (last != null) time += ((now - last) / 1000) * 10 * speed;
-    if (last != null && turnRate) orbit.turn(((now - last) / 1000) * turnRate);
-    last = now;
-    lastDraw = now;
-    renderer.setClearColor(0x0b0e12, 1);
-    if (!terrain) { renderer.setRenderTarget(null); renderer.clear(); return; }
-    camera.updateMatrixWorld();
-    const p = camera.position;
+  // What a frame through `cam` needs before it is drawn: the camera's place in
+  // every shader, the props' shadow map around `focus`, the refraction map.
+  function prepare(cam, focus, distance) {
+    cam.updateMatrixWorld();
+    const p = cam.position;
     const fa = new THREE.Vector3(p.x, p.y, -p.z);
     terrainMat.uniforms.CameraPosition.value.copy(fa);
     propCam.copy(fa);
-    mapFog.update(camera, orbit.distance);
+    mapFog.update(cam, distance);
     // the props' shadow map, around the point the camera turns about
     if (showShadows && casters.length) {
       const [w, h] = mapSize;
       // The game's shadow volume reaches 3 × zoom into the view (ren_ShadowCoeff);
       // a box of 1.5 × the distance each side around the focus covers about that.
-      const radius = Math.min(Math.max(orbit.distance * 1.5, 24), Math.max(w, h) * 0.75);
+      const radius = Math.min(Math.max(distance * 1.5, 24), Math.max(w, h) * 0.75);
       sunShadow.update(renderer, scene, casters, {
-        center: orbit.target,
+        center: focus,
         radius,
         span: (mapHeightSpan || 100) + propSpan + 50,
         sun: terrainMat.uniforms.SunDirection.value.toArray(),
@@ -701,13 +695,25 @@ export function createTerrainScene(mount) {
       renderer.setRenderTarget(refraction);
       renderer.setClearColor(0x000000, 0);
       renderer.clear();
-      renderer.render(scene, camera);
-      renderer.setClearColor(0x0b0e12, 1);
+      renderer.render(scene, cam);
     }
     // 2. the frame: terrain, then the water over it
     terrainMat.uniforms.refractionPass.value = false;
     if (water) water.visible = !!withWater;
     if (markerGroup) markerGroup.visible = true;
+  }
+
+  function draw(now) {
+    // The game clocks water in sim ticks, ten a second (FAF editor
+    // FaWaterShader: _Time.y * 10); in seconds the waves crawl ten times slow.
+    if (last != null) time += ((now - last) / 1000) * 10 * speed;
+    if (last != null && turnRate) orbit.turn(((now - last) / 1000) * turnRate);
+    last = now;
+    lastDraw = now;
+    renderer.setClearColor(0x0b0e12, 1);
+    if (!terrain) { renderer.setRenderTarget(null); renderer.clear(); return; }
+    prepare(camera, orbit.target, orbit.distance);
+    renderer.setClearColor(0x0b0e12, 1);
     if (sky && sky.stats.glow) {
       // The game's bloom (bloom.js): the frame into a target, the decals'
       // glow into the mask with the terrain over it in black (what covers
@@ -1005,6 +1011,47 @@ export function createTerrainScene(mount) {
       sky = terrain ? createSky(skyOverride || mapSky) : null;
       settle();
       return sky?.stats || null;
+    },
+    /**
+     * The whole map from straight above, `size` pixels square, as RGBA with
+     * the top row first; the short side of a rectangular map ends in black.
+     * No fog, sky, markers or pins. A camera far off with a narrow lens, so
+     * hills do not lean and the shaders see the view they always get.
+     */
+    snapshot(size) {
+      if (!terrain) return null;
+      const half = Math.max(mapSize[0], mapSize[1]) / 2;
+      const away = half * 40;
+      const cam = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(1 / 40)), 1, away * 0.9, away * 1.1);
+      cam.up.set(0, 0, -1);
+      cam.position.set(center.x, center.y + away, center.z);
+      cam.lookAt(center);
+      const target = new THREE.WebGLRenderTarget(size, size, { samples: size > 2048 ? 0 : 4 });
+      const kept = [refraction.width, refraction.height];
+      const shown = [markerGroup, pinGroup].filter(Boolean).map((g) => [g, g.visible]);
+      const rgba = new Uint8Array(size * size * 4);
+      try {
+        refraction.setSize(size, size);
+        shown.forEach(([g]) => { g.visible = false; });
+        mapFog.setOn(false);
+        prepare(cam, center, half * 2);
+        shown.forEach(([g]) => { g.visible = false; });
+        renderer.setRenderTarget(target);
+        renderer.setClearColor(0x000000, 1);
+        renderer.clear();
+        renderer.render(scene, cam);
+        renderer.readRenderTargetPixels(target, 0, 0, size, size, rgba);
+        // the shaders keep other things in alpha; a preview is opaque
+        for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
+      } finally {
+        mapFog.setOn(true);
+        shown.forEach(([g, on]) => { g.visible = on; });
+        renderer.setRenderTarget(null);
+        refraction.setSize(...kept);
+        target.dispose();
+        touch();
+      }
+      return rgba;
     },
     setWaterVisible(on) { touch(); showWater = !!on; applyTerrainWater(); },
     /**
