@@ -324,7 +324,7 @@ for (const file of zip.entries) {
         if (inProps && !inPropEmitters && lower.endsWith('.bp') && !lower.endsWith('_emit.bp')) {
           const propId   = path.basename(filePath, '.bp');
           const propName = propId.replace(/_prop$/i, '');
-          let albedo = null, reclaimEnergy = null, reclaimMass = null, reclaimTime = null, helpText = null;
+          let albedo = null, reclaimEnergy = null, reclaimMass = null, helpText = null;
           let lodPreviewUrls = {};
 
           // Category + type from normPath (always /env/<cat>/props/<type>/file.bp)
@@ -377,14 +377,12 @@ for (const file of zip.entries) {
 
             const energyMatch = bpContent.match(/ReclaimEnergyMax\s*=\s*([\d.]+)/);
             const massMatch   = bpContent.match(/ReclaimMassMax\s*=\s*([\d.]+)/);
-            const timeMatch   = bpContent.match(/ReclaimTime\s*=\s*([\d.]+)/);
             if (energyMatch) reclaimEnergy = parseFloat(energyMatch[1]);
             if (massMatch)   reclaimMass   = parseFloat(massMatch[1]);
-            if (timeMatch)   reclaimTime   = parseFloat(timeMatch[1]);
             const helpMatch = bpContent.match(/HelpText\s*=\s*'([^']+)'/);
             if (helpMatch) helpText = helpMatch[1].trim();
 
-            log.debug(`  [PROP] ${normPath} | cat=${categoryFolder} type=${typeFolder} albedo=${albedo} mass=${reclaimMass} energy=${reclaimEnergy} time=${reclaimTime}`);
+            log.debug(`  [PROP] ${normPath} | cat=${categoryFolder} type=${typeFolder} albedo=${albedo} mass=${reclaimMass} energy=${reclaimEnergy}`);
           } catch (e) {
             log.warn(`  [PROP] ${propId}: parse error: ${e.message}`);
             albedo = (propName + '_albedo.png').toLowerCase();
@@ -419,7 +417,7 @@ for (const file of zip.entries) {
             biome: categoryFolder, propType: typeFolder,
             albedo, previewUrl,
             lodPreviewUrls: Object.keys(lodPreviewUrls).length > 0 ? lodPreviewUrls : undefined,
-            reclaimMass, reclaimEnergy, reclaimTime,
+            reclaimMass, reclaimEnergy,
             isGroup: normPath.toLowerCase().includes('/groups/'),
             tags: tagProp(propId),
           });

@@ -199,16 +199,14 @@ ipcMain.handle('scan-map-props', withPathGuard(
           const typeFolder = propsIdx !== -1 && parts[propsIdx + 1] && !parts[propsIdx + 1].endsWith('.bp')
             ? parts[propsIdx + 1].toLowerCase() : 'misc';
 
-          let reclaimMass = null, reclaimEnergy = null, reclaimTime = null, matchedDds = null;
+          let reclaimMass = null, reclaimEnergy = null, matchedDds = null;
           const lodPreviewUrls = {};
           try {
             const bpContent = fs.readFileSync(bpPath, 'utf8');
             const massMatch   = bpContent.match(/ReclaimMassMax\s*=\s*([\d.]+)/);
             const energyMatch = bpContent.match(/ReclaimEnergyMax\s*=\s*([\d.]+)/);
-            const timeMatch   = bpContent.match(/ReclaimTime\s*=\s*([\d.]+)/);
             if (massMatch)   reclaimMass   = parseFloat(massMatch[1]);
             if (energyMatch) reclaimEnergy = parseFloat(energyMatch[1]);
-            if (timeMatch)   reclaimTime   = parseFloat(timeMatch[1]);
 
             const albedoMatch = bpContent.match(/AlbedoName\s*=\s*['"]([^'"]+\.dds)['"]/i);
             if (albedoMatch) {
@@ -274,7 +272,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
             source: 'map-custom', biome: 'custom', propType: typeFolder,
             previewUrl,
             lodPreviewUrls: Object.keys(lodPreviewUrls).length > 0 ? lodPreviewUrls : undefined,
-            reclaimMass: reclaimMass || null, reclaimEnergy: reclaimEnergy || null, reclaimTime: reclaimTime || null,
+            reclaimMass: reclaimMass || null, reclaimEnergy: reclaimEnergy || null,
             isGroup: relPath.toLowerCase().includes('/groups/'),
             isCustom: true,
           });
@@ -309,15 +307,13 @@ ipcMain.handle('scan-map-props', withPathGuard(
           const propName = bpName.replace(/_prop$/i, '');
           const bpDir    = path.dirname(bpPath);
 
-          let reclaimMass = null, reclaimEnergy = null, reclaimTime = null, matchedDds = null;
+          let reclaimMass = null, reclaimEnergy = null, matchedDds = null;
           try {
             const bpContent = fs.readFileSync(bpPath, 'utf8');
             const massMatch   = bpContent.match(/ReclaimMassMax\s*=\s*([\d.]+)/);
             const energyMatch = bpContent.match(/ReclaimEnergyMax\s*=\s*([\d.]+)/);
-            const timeMatch   = bpContent.match(/ReclaimTime\s*=\s*([\d.]+)/);
             if (massMatch)   reclaimMass   = parseFloat(massMatch[1]);
             if (energyMatch) reclaimEnergy = parseFloat(energyMatch[1]);
-            if (timeMatch)   reclaimTime   = parseFloat(timeMatch[1]);
 
             const albedoMatch = bpContent.match(/AlbedoName\s*=\s*['"]([^'"]+\.dds)['"]/i);
             if (albedoMatch) {
@@ -344,7 +340,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
             id: `toolkit__${biome}__${bpName}`, name: propName, gamePath: bpName + '.bp',
             source: 'toolkit', biome, propType: biome,
             previewUrl,
-            reclaimMass: reclaimMass || null, reclaimEnergy: reclaimEnergy || null, reclaimTime: reclaimTime || null,
+            reclaimMass: reclaimMass || null, reclaimEnergy: reclaimEnergy || null,
             isGroup: bpName.toLowerCase().includes('group'),
             isCustom: true,
           });
@@ -1404,7 +1400,7 @@ ipcMain.handle('scan-global-props', async () => {
         const propName = bpName.replace(/_prop$/i, '');
         const bpDir    = path.dirname(bpPath);
 
-        let reclaimMass = null, reclaimEnergy = null, reclaimTime = null;
+        let reclaimMass = null, reclaimEnergy = null;
         let propType = 'misc';
         let matchedDds = null;
         const lodPreviewUrls = {};
@@ -1414,10 +1410,8 @@ ipcMain.handle('scan-global-props', async () => {
 
           const massMatch   = bpContent.match(/ReclaimMassMax\s*=\s*([\d.eE+-]+)/);
           const energyMatch = bpContent.match(/ReclaimEnergyMax\s*=\s*([\d.eE+-]+)/);
-          const timeMatch   = bpContent.match(/ReclaimTime\s*=\s*([\d.eE+-]+)/);
           if (massMatch)   reclaimMass   = parseFloat(massMatch[1]);
           if (energyMatch) reclaimEnergy = parseFloat(energyMatch[1]);
-          if (timeMatch)   reclaimTime   = parseFloat(timeMatch[1]);
 
           // Detect type from ScriptModule
           if (bpContent.includes('proptree.lua')) propType = 'trees';
@@ -1481,7 +1475,6 @@ ipcMain.handle('scan-global-props', async () => {
           lodPreviewUrls: Object.keys(lodPreviewUrls).length > 0 ? lodPreviewUrls : undefined,
           reclaimMass:   reclaimMass  || null,
           reclaimEnergy: reclaimEnergy || null,
-          reclaimTime:   reclaimTime  || null,
           isCustom:      true,
           isGroup:       false,
         });

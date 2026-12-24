@@ -5,6 +5,10 @@ import buildtimeIcon from '../../../../public/assets/icons/Library/time.js';
 import TextureEditor from '../../prop-texture-editor/TextureEditor';
 import { electronAPI } from '../../../ipc';
 import useDdsPreview from '../../dds/useDdsPreview';
+import { RECLAIM_PER_BUILD_POWER, formatSeconds, reclaimSeconds } from './reclaimTime';
+
+const withReclaimTime = (props) => props.map((p) => ({ ...p, reclaimTime: reclaimSeconds(p) }));
+const TIME_HINT = `Reclaim time at build power 1: the larger of mass and energy / ${RECLAIM_PER_BUILD_POWER}`;
 
 
 
@@ -72,9 +76,11 @@ export default function PropsLibraryOverlay({ onConfirm, onClose, mapName, mapsF
   accentColor = 'var(--ink-100)',
   accentGlow  = 'var(--ink-20)',
 }) {
-  const [rawProps, setRawProps]             = useState([]);
+  const [scannedProps, setRawProps]         = useState([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
-  const [customProps, setCustomProps]       = useState([]);
+  const [scannedCustom, setCustomProps]     = useState([]);
+  const rawProps    = useMemo(() => withReclaimTime(scannedProps),  [scannedProps]);
+  const customProps = useMemo(() => withReclaimTime(scannedCustom), [scannedCustom]);
   const [customLoading, setCustomLoading]   = useState(false);
   // '__all__' | '__custom__' | '<biome>' | '<biome>/<type>'
   const [selectedCategory, setSelectedCategory] = useState('__all__');
@@ -687,13 +693,13 @@ function PropCard({ prop, isSelected, onToggle, showCategory }) {
             <span className={`pl-econ-val pl-econ-energy-val ${!hasEnergy?'pl-econ-empty':''}`}>{hasEnergy ? prop.reclaimEnergy : '—'}</span>
           </span>
           <span className="pl-econ-divider" />
-          <span className="pl-econ-col" title="Time">
+          <span className="pl-econ-col" title={TIME_HINT}>
             <span className="pl-econ-icon">
               <svg viewBox={buildtimeIcon.viewBox} fill={buildtimeIcon.fill}
                 className="pl-econ-img-time" style={{display:'block'}}
                 dangerouslySetInnerHTML={{__html: buildtimeIcon.content}} />
             </span>
-            <span className={`pl-econ-val pl-econ-time-val ${!hasTime?'pl-econ-empty':''}`}>{hasTime ? prop.reclaimTime : '—'}</span>
+            <span className={`pl-econ-val pl-econ-time-val ${!hasTime?'pl-econ-empty':''}`}>{hasTime ? formatSeconds(prop.reclaimTime) : '—'}</span>
           </span>
         </div>
         {showCategory && prop.biome && (
