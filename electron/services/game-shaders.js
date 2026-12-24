@@ -218,10 +218,19 @@ async function loadDecals(list, settings, mapName, mapFolder, missing) {
 }
 
 /** Everything the terrain shaders read, from the .scmap and the textures it names. */
-/** Lay { textures, normals: [{ index, path?, scale? }] } over the .scmap's
- *  slots, as the Biome Changer's patch would write them: a preview of the
- *  result without touching the file. */
+/** Lay a Biome Changer patch over the .scmap: { textures, normals: [{ index,
+ *  path?, scale? }], water, lighting, skybox }, as biome.js would write them: a
+ *  preview of the result without touching the file. */
 function applyOverride(data, override) {
+  const lay = (target, values) => {
+    if (!target || !values || typeof values !== 'object') return target;
+    const out = { ...target };
+    for (const [k, v] of Object.entries(values)) if (v !== null && v !== undefined && k in target) out[k] = v;
+    return out;
+  };
+  data.lightingSettings = lay(data.lightingSettings, override?.lighting);
+  data.waterSettings = lay(data.waterSettings, override?.water);
+  data.skyBox = lay(data.skyBox, override?.skybox);
   for (const [key, list] of [['textures', override?.textures], ['normals', override?.normals]]) {
     for (const o of Array.isArray(list) ? list : []) {
       if (!Number.isInteger(o?.index) || !data[key]?.[o.index]) continue;
@@ -377,7 +386,7 @@ function terrainFingerprint(mapFolder, result) {
 
 async function loadTerrainCached(mapFolder, mapName, override = null, known = null) {
   // an overridden preview is a one-off: not cached, and the cache stays the file's
-  if (override && ((override.textures?.length || 0) + (override.normals?.length || 0)) > 0) return loadTerrain(mapFolder, mapName, override);
+  if (override && Object.keys(override).length) return loadTerrain(mapFolder, mapName, override);
   const hit = lastTerrain;
   if (known && hit && hit.folder === mapFolder && hit.mapName === mapName && hit.fp === known
     && terrainFingerprint(mapFolder, hit.paths) === known) return { success: true, unchanged: true, fp: known };

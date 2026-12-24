@@ -345,6 +345,9 @@ not its own — the tab reuses `mr-find-scmap`, `mr-duplicate-map-version` and
 ```
 G  biome-apply       G  biome-read-state
 ```
+`terrain-preview-load` (game-shaders.js) takes the same patch as `override` and shows it
+without writing: textures, normals, lighting, water and skybox.
+
 `biome-read-state` reads a **packed** `.scmap` (guard on `scmapPath`), so analysing a map
 needs no unpack. `biome-apply` patches an **unpacked** folder (guard on `unpackFolder`) and
 is the only writer; the caller runs `scmap-unpack` before and `scmap-pack` after, the same

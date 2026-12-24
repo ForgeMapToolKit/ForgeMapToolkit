@@ -108,7 +108,8 @@ function SectionRoles() {
       <Block title="How The Guess Works">
         <KV rows={[
           ['Source',      'The albedo file name, then the normal map name as a second opinion. FA names its layers descriptively (evgrass010a, trrock007, eg_dirt002), so this is right on most stock-textured maps.'],
-          ['No guess',    'When nothing matches, the row stays unassigned rather than picking something — a wrong role is worse than no role, so you decide.'],
+          ['No guess',    'When nothing matches, the row stays unassigned rather than picking something — a wrong role is worse than no role, so you decide. Left like that, a ground layer becomes the preset\'s base ground (Fill missing roles).'],
+          ['After a preset', 'A map that already wears a built-in preset keeps its roles: they are read back from the preset, so one biome after the other gives the same map as applying the last one alone.'],
           ['Unused layers', 'A layer with scale 0 is unused in FA and is left alone.'],
           ['Overriding',  'Set any row by hand. Re-guess from file names resets the whole set.'],
           ['Own texture', 'The second picker under a row takes any ground texture the game ships (env/<family>/layers) for that one layer, whatever the preset and the role say. Its normal comes along when the game has one; "From the preset" goes back. Reading a map clears these picks.'],
@@ -147,7 +148,7 @@ function SectionChannels() {
         <KV rows={[
           ['Textures & Normals', 'Albedo and normal per layer, by role.'],
           ['Water',              'Look only. Water level is never included — see the last help section.'],
-          ['Lighting & Fog',     'Sun, ambience, shadow, specular, bloom, fog colour.'],
+          ['Lighting & Fog',     'Sun, ambience, shadow, specular, bloom, fog colour. On FAF\'s own terrain shaders (Terrain2xx and up) the specular field holds how the layers blend, so it is left alone there.'],
           ['Skybox',             'Sky colours and decals. Needs a v60 map; on v56 the row says so and the apply is refused rather than half-written.'],
           ['Environment Cube',   'Background and sky-cube textures the terrain reflects. Off by default — it is the most map-specific of the set.'],
           ['Minimap Colours',    'So the tactical view matches the new ground.'],
@@ -159,7 +160,9 @@ function SectionChannels() {
           Adopting the preset&apos;s tile scales is a separate switch, off by default.
           Scale is authored for a specific map size — a 5 km map and a 40 km map want
           different tiling of the same texture, so keeping your own scale is usually
-          right.
+          right. It stays within half and double of what the new texture is made for:
+          a ground of your own laid once per 100 units would leave a small game
+          texture blurred over the same 100.
         </p>
       </Block>
       <Block title="Fill Missing Roles">

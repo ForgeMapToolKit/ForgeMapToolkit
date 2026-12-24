@@ -164,7 +164,7 @@ function coerceValue(kind, value, where) {
     }
     case 'hex4': {
       if (typeof value !== 'string' || !/^[0-9a-fA-F]{8}$/.test(value)) {
-        throw new Error(`${where}: expected 8 hex digits (rrggbbaa), got ${JSON.stringify(value)}`);
+        throw new Error(`${where}: expected 8 hex digits (bbggrraa), got ${JSON.stringify(value)}`);
       }
       return value.toLowerCase();
     }

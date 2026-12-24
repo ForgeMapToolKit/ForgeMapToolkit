@@ -140,16 +140,18 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   );
   const patchRows = useMemo(() => describePatch(patch, propPlan), [patch, propPlan]);
 
-  // 3D: the map as it is, or with the preset's textures laid over it (After)
+  // 3D: the map as it is, or with everything the 3D view draws of the preset
+  // laid over it (After): ground, light, fog, water and sky
   const [showAfter, setShowAfter] = useState(false);
   const afterOverride = useMemo(() => {
-    const t = patch?.textures || [], n = patch?.normals || [];
-    return showAfter && (t.length || n.length) ? { textures: t, normals: n } : null;
+    if (!showAfter || !patch) return null;
+    const seen = Object.fromEntries(['textures', 'normals', 'lighting', 'water', 'skybox'].filter((k) => patch[k]).map((k) => [k, patch[k]]));
+    return Object.keys(seen).length ? seen : null;
   }, [showAfter, patch]);
-  const canAfter = !!((patch?.textures?.length || 0) + (patch?.normals?.length || 0));
+  const canAfter = ['textures', 'normals', 'lighting', 'water', 'skybox'].some((k) => patch?.[k]);
   const afterButton = useMemo(() => (canAfter ? (
     <Switch inline value={showAfter} onChange={setShowAfter} label="After"
-      title="On: the preset's terrain textures on the map, nothing written. Off: the map as it is." />
+      title="On: the map as the preset would make it, nothing written. Off: the map as it is." />
   ) : null), [canAfter, showAfter]);
   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, layerKey: 'biome', layerDefaults: BIOME_LAYERS, terrainOverride: afterOverride, extras: afterButton });
 

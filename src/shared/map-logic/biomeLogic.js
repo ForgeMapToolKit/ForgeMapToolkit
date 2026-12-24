@@ -30,6 +30,8 @@
  *    layer of that role gets the nth entry, the last entry repeating).
  */
 
+import { BIOME_PRESETS } from './biomePresets.js';
+
 // ─── Roles ────────────────────────────────────────────────────────────────────
 
 /**
@@ -45,12 +47,12 @@ export const BIOME_ROLES = [
   { id: 'macro',  label: 'Macro',   hint: 'Map-wide overlay texture (textures[9]).', patterns: [/macrotexture/, /\bmacro/] },
   { id: 'snow',   label: 'Snow',    hint: 'Snow, ice, frost.',                       patterns: [/snow/, at('ice'), /frost/, /glacier/] },
   { id: 'cliff',  label: 'Cliff',   hint: 'Steep faces and mountain sides.',         patterns: [/cliff/, at('crag'), /mountain/] },
-  { id: 'rock',   label: 'Rock',    hint: 'Flat stone, slabs, bedrock.',             patterns: [/rock/, /stone/, /slate/, /basalt/, /granite/] },
-  { id: 'gravel', label: 'Gravel',  hint: 'Loose stone, scree, pebbles.',            patterns: [/gravel/, /pebble/, /scree/, /shingle/, /rubble/, /regolith/] },
-  { id: 'sand',   label: 'Sand',    hint: 'Sand, dunes, beaches.',                   patterns: [/sand/, at('dune'), /beach/, /desert/, at('drift')] },
-  { id: 'dirt',   label: 'Dirt',    hint: 'Bare earth, mud, clay.',                  patterns: [/dirt/, at('mud'), /soil/, /earth/, /clay/, /loam/, /cracked/, /ground/, at('trans')] },
-  { id: 'grass',  label: 'Grass',   hint: 'Grass, moss, meadow.',                    patterns: [/grass/, /moss/, /meadow/, /turf/] },
-  { id: 'accent', label: 'Accent',  hint: 'A distinctive detail layer — coral, ash, crystal, undergrowth.', patterns: [/coral/, /reef/, /flower/, /leaf|leaves/, at('ash', '(?:[^a-z]|$)'), /lava/, /crystal/, /bush|fern/, /algae/, /swamp/, /creeper/] },
+  { id: 'rock',   label: 'Rock',    hint: 'Flat stone, slabs, bedrock.',             patterns: [/rock/, /stone/, /slate/, /basalt/, /granite/, /marble/, /ribbon/] },
+  { id: 'gravel', label: 'Gravel',  hint: 'Loose stone, scree, pebbles.',            patterns: [/gravel/, /pebble/, /scree/, /shingle/, /rubble/, /regolith/, /geo_lava/, /melt/] },
+  { id: 'sand',   label: 'Sand',    hint: 'Sand, dunes, beaches.',                   patterns: [/sand/, at('dune'), /beach/, /desert/, at('drift'), /seafloor/] },
+  { id: 'dirt',   label: 'Dirt',    hint: 'Bare earth, mud, clay.',                  patterns: [/dirt/, at('mud'), /soil/, /earth/, /clay/, /loam/, /cracked/, /ground/, /crystalwerk/, at('trans')] },
+  { id: 'grass',  label: 'Grass',   hint: 'Grass, moss, meadow.',                    patterns: [/grass/, /moss/, /meadow/, /turf/, /hosta/, /sphagnum/, /(?:ev|tr)trans/] },
+  { id: 'accent', label: 'Accent',  hint: 'A distinctive detail layer — coral, ash, crystal, undergrowth.', patterns: [/coral/, /reef/, /flower/, /leaf|leaves/, at('ash', '(?:[^a-z]|$)'), /lava/, /crystal(?!werk)/, /bush|fern/, /algae/, /swamp/, /creeper/] },
   { id: 'base',   label: 'Base',    hint: 'The lower layer everything else is painted over.', patterns: [] },
   { id: 'none',   label: '— skip —', hint: 'Leave this layer exactly as it is.',      patterns: [] },
 ];
@@ -92,22 +94,65 @@ export function guessRole({ albedoPath, normalPath, isBase = false, isMacro = fa
   const names = [baseName(albedoPath), baseName(normalPath)].filter(Boolean);
   for (const name of names) {
     for (const role of BIOME_ROLES) {
-      // The lower layer shows everywhere; even a lava map's macro-looking
-      // lower albedo plays the base there, never the overlay.
-      if (isBase && role.id === 'macro') continue;
+      // Only the top slot is an overlay. A macro texture painted as a ground
+      // layer is ground there, and on a stratum the main one: given the
+      // preset's overlay, that layer turned the same olive in every biome.
+      if (role.id === 'macro') {
+        if (role.patterns.some(rx => rx.test(name))) return isBase ? 'base' : 'grass';
+        continue;
+      }
       if (role.patterns.some(rx => rx.test(name))) return role.id;
     }
   }
   return isBase ? 'base' : null;
 }
 
+/**
+ * The roles of a map one of `presets` was applied to, read back from the preset.
+ * The file names no longer tell them there: after Arctic every layer is called
+ * snow or ice, and the next biome would have painted them all alike. A layer
+ * counts as the nth of a role when it holds that role's nth texture and normal.
+ * → { [slot]: roleId } for the layers found, or null when no preset fits.
+ */
+function rolesOfAppliedPreset(state, presets, reserved) {
+  const lower = (p) => String(p || '').toLowerCase();
+  const layers = BIOME_LAYER_SLOTS
+    .filter(sl => sl.normalIndex != null && !reserved[sl.slot] && state.textures?.[sl.texIndex]?.path)
+    .map(sl => ({ slot: sl.slot, albedo: lower(state.textures[sl.texIndex].path), normal: lower(state.normals?.[sl.normalIndex]?.path) }));
+  let best = null;
+  for (const preset of presets) {
+    const entries = Object.entries(preset.textures || {}).filter(([role]) => role !== 'macro')
+      .flatMap(([role, value]) => (Array.isArray(value) ? value : [value])
+        .map((e, i, all) => ({ role, i, last: i === all.length - 1, albedo: lower(e.albedo), normal: lower(e.normal) })));
+    const found = layers.map(l => ({ slot: l.slot, fits: entries.filter(e => e.albedo === l.albedo && e.normal === l.normal) })).filter(l => l.fits.length);
+    // One layer may carry a texture picked by hand.
+    if (found.length < 2 || found.length < layers.length - 1 || found.length <= (best?.length || 0)) continue;
+    const seen = {}, roles = [];
+    const place = (k) => {
+      if (k === found.length) return true;
+      for (const e of found[k].fits) {
+        const n = seen[e.role] || 0;
+        if (e.i !== n && !(e.last && n > e.i)) continue;
+        seen[e.role] = n + 1; roles[k] = e.role;
+        if (place(k + 1)) return true;
+        seen[e.role] = n;
+      }
+      return false;
+    };
+    if (place(0)) best = found.map((l, k) => [l.slot, roles[k]]);
+  }
+  return best && Object.fromEntries(best);
+}
+
 /** Guess every layer's role from a biome state. → { [slot]: roleId|null } */
-export function guessRoles(state) {
+export function guessRoles(state, presets = BIOME_PRESETS) {
   const out = {};
   if (!state) return out;
-  const reserved = mapDataSlots(state.shaderPath);
+  const reserved = mapDataSlots(state);
+  const applied = rolesOfAppliedPreset(state, presets, reserved);
   for (const sl of BIOME_LAYER_SLOTS) {
     if (reserved[sl.slot]) { out[sl.slot] = 'none'; continue; }
+    if (applied?.[sl.slot]) { out[sl.slot] = applied[sl.slot]; continue; }
     const albedoPath = state.textures?.[sl.texIndex]?.path || '';
     const normalPath = sl.normalIndex != null ? (state.normals?.[sl.normalIndex]?.path || '') : '';
     // A layer with scale 0 is unused in FA — don't guess a role for it.
@@ -239,7 +284,7 @@ export function validatePreset(preset) {
     }
   }
   for (const [k, v] of Object.entries(preset?.minimap || {})) {
-    if (typeof v !== 'string' || !/^[0-9a-fA-F]{8}$/.test(v)) push(`minimap.${k}`, 'must be 8 hex digits (rrggbbaa)');
+    if (typeof v !== 'string' || !/^[0-9a-fA-F]{8}$/.test(v)) push(`minimap.${k}`, 'must be 8 hex digits (bbggrraa)');
   }
   return problems;
 }
@@ -279,14 +324,28 @@ export const ROLE_FALLBACK = {
  * whole map, so these slots are never touched on such a map — with one
  * exception, `stockMacroInLower`.
  */
-export function mapDataSlots(shaderPath) {
-  const m = /^Terrain(\d)(\d\d)/.exec(String(shaderPath || ''));
-  if (!m || Number(m[1] + m[2]) < 200) return {};
-  return {
-    0: `map-wide albedo on ${shaderPath}`,
-    8: `map data on ${shaderPath} (water depth, terrain normal)`,
-    9: `map data on ${shaderPath} (height, roughness, shadow)`,
-  };
+export function mapDataSlots(state) {
+  const { shaderPath = '', textures = [], size = [] } = state || {};
+  const out = {};
+  // Whatever the shader: a texture from the map's own folder stretched once
+  // over the whole map is painted for this map, not a material.
+  const span = Math.max(...size.map(Number), 0);
+  textures.forEach((t, i) => {
+    if (span && /^\/maps\//i.test(t?.path || '') && t.scale >= span * 0.9) out[i] = 'painted for this map';
+  });
+  const code = terrainShaderCode(shaderPath);
+  if (code < 200) return out;
+  // The macro variants (…1, …2) blend the lower albedo over the whole map. In
+  // the plain ones (200, 250, 301, 400) it is the ground under the strata.
+  if (code !== 301 && code % 10 > 0) out[0] = `map-wide albedo on ${shaderPath}`;
+  out[8] = `map data on ${shaderPath} (water depth, terrain normal)`;
+  out[9] = `map data on ${shaderPath} (height, roughness, shadow)`;
+  return out;
+}
+
+/** The number of one of FAF's own terrain shaders (Terrain200 → 200), else 0. */
+function terrainShaderCode(shaderPath) {
+  return Number(/^Terrain(\d\d\d)/.exec(String(shaderPath || ''))?.[1] || 0);
 }
 
 /**
@@ -298,6 +357,18 @@ export function mapDataSlots(shaderPath) {
  */
 export function stockMacroInLower(slot, albedoPath) {
   return slot === 0 && /^\/env\/[^/]+\/layers\/[^/]*macro[^/]*\.dds$/i.test(String(albedoPath || ''));
+}
+
+/**
+ * The map's tiling, kept within half and double of what the texture is made
+ * for. The tiling is the map's to choose, but it was chosen for the texture that
+ * leaves: a map's own 2k ground laid once per 100 units left a stock 512 px
+ * texture smeared over the same 100. null: already in range.
+ */
+function withinTiling(from, want) {
+  if (!(from > 0) || !(want > 0)) return null;
+  if (from > want * 2) return want * 2;
+  return from < want / 2 ? want / 2 : null;
 }
 
 // textureBySlot: { [slot]: { albedo, normal } } — a texture the user picked
@@ -316,7 +387,10 @@ export function planTextureSwap({ state, preset, roleBySlot, textureBySlot = {},
     seen[role] = occurrenceOf[sl.slot] + 1;
   }
 
-  const reserved = mapDataSlots(state.shaderPath);
+  const reserved = mapDataSlots(state);
+  // On these shaders a normal's scale is the far tiling of the height blend,
+  // not the normal's own (terrain.glsl.js, sampleHeight): it stays the map's.
+  const normalScaleIsFar = terrainShaderCode(state.shaderPath) >= 200;
   return BIOME_LAYER_SLOTS.map((sl) => {
     const lowerMacro = !!reserved[sl.slot] && stockMacroInLower(sl.slot, state.textures?.[sl.texIndex]?.path)
       && isFilled(preset?.textures?.macro) && !!roleEntry(preset.textures.macro, 0)?.albedo;
@@ -333,6 +407,12 @@ export function planTextureSwap({ state, preset, roleBySlot, textureBySlot = {},
       fallbackRole = (ROLE_FALLBACK[role] || []).find(r => isFilled(preset?.textures?.[r])) || null;
       if (fallbackRole) entry = roleEntry(preset.textures[fallbackRole], occurrenceOf[sl.slot] || 0);
     }
+    // A ground layer whose name says nothing ("bleak_09") still belongs to the
+    // old biome: it becomes the preset's plain ground rather than a leftover.
+    if (!entry && fillMissing && !role && sl.key !== 'macro' && state.textures?.[sl.texIndex]?.path) {
+      fallbackRole = ['base', ...ROLE_FALLBACK.base].find(r => isFilled(preset?.textures?.[r])) || null;
+      if (fallbackRole) entry = roleEntry(preset.textures[fallbackRole], 0);
+    }
 
     const fromAlbedo = state.textures?.[sl.texIndex]?.path || '';
     const fromScale  = state.textures?.[sl.texIndex]?.scale;
@@ -341,13 +421,18 @@ export function planTextureSwap({ state, preset, roleBySlot, textureBySlot = {},
 
     const toAlbedo = entry?.albedo || null;
     const toNormal = sl.normalIndex != null ? (entry?.normal || null) : null;
-    const toScale  = adoptScales && entry?.scale != null ? entry.scale : null;
-    const toNormalScale = adoptScales && sl.normalIndex != null && entry?.normalScale != null ? entry.normalScale : null;
+    const tiling = (from, want, swapped) => {
+      if (want == null || role === 'macro' || lowerMacro) return adoptScales && !lowerMacro && want != null ? want : null;
+      return adoptScales ? want : swapped ? withinTiling(from, want) : null;
+    };
+    const toScale  = tiling(fromScale, entry?.scale, !!toAlbedo && toAlbedo !== fromAlbedo);
+    const toNormalScale = sl.normalIndex != null && !normalScaleIsFar
+      ? tiling(normalScale, entry?.normalScale, !!toNormal && toNormal !== fromNormal) : null;
 
     let skip = null;
     if (reserved[sl.slot] && !lowerMacro) skip = reserved[sl.slot];
     else if (own)                    skip = null;
-    else if (!role)                  skip = 'no role assigned';
+    else if (!role && !entry)        skip = 'no role assigned';
     else if (role === 'none')        skip = 'skipped';
     else if (!entry)                 skip = `preset has no "${role}" texture`;
     else if (!toAlbedo && !toNormal) skip = `preset "${role}" has no albedo or normal`;
@@ -590,7 +675,7 @@ export function buildBiomePatch({ state, preset, roleBySlot, textureBySlot = {},
     if (Object.keys(water).length) patch.water = water;
   }
   if (channels.lighting && isFilled(preset.lighting)) {
-    const d = diffBlock(preset.lighting, state.lighting);
+    const d = diffBlock(lightingFor(preset.lighting, state), state.lighting);
     if (d) patch.lighting = d;
   }
   if (channels.skybox && isFilled(preset.skybox) && state.skybox) {
@@ -619,6 +704,41 @@ export function buildBiomePatch({ state, preset, roleBySlot, textureBySlot = {},
   }
 
   return patch;
+}
+
+/**
+ * specularColor of the built-in presets up to 2026-12, as r,g,b,a. On FAF's
+ * terrain shaders those four numbers are no colour: r is the blend softness of
+ * the layers, g the height contrast, b and a the 30° turn of every other layer.
+ * The presets wrote over them there, which smeared the ground; a map carrying
+ * one of these exact sets gets a working one back.
+ */
+const OLD_PRESET_SPECULAR = [
+  [0.39, 0.39, 0.39, 0], [0.04, 0.04, 0.04, 0], [0.3, 0, 0, 0], [0.6, 2, 0, 0], [0.22, 0, 0, 0], [0.17, 0, 0, 0],
+  [0, 0, 0, 0], [0.1858, 0, 0, 0], [0, 0, 0.19, 0], [0, 2, 0, 0], [0.18, 1.14, 2, 0],
+];
+const TERRAIN2_BLEND = [0.5, 0.6, 0.866, 0.5];
+
+/** The preset's lighting as this map's shader reads it. */
+function lightingFor(lighting, state) {
+  const code = terrainShaderCode(state?.shaderPath);
+  if (code < 200) return lighting;
+  const { specularColor: _colour, ...out } = lighting;
+  const now = state.lighting?.specularColor;
+  if (code < 400 && Array.isArray(now) && OLD_PRESET_SPECULAR.some(o => o.every((v, i) => Math.abs(v - now[i]) < 1e-3))) {
+    out.specularColor = [...TERRAIN2_BLEND];
+  }
+  // Above 2.1 the multiplier also switches the water to depth absorption: the
+  // map stays on its side, and the light keeps its strength.
+  const mult = state.lighting?.lightingMultiplier;
+  if (mult > 2.1 && out.lightingMultiplier > 0 && out.lightingMultiplier <= 2.1) {
+    const k = out.lightingMultiplier / mult;
+    for (const key of ['sunColor', 'sunAmbience']) {
+      if (Array.isArray(out[key])) out[key] = out[key].map(v => Math.round(v * k * 1e4) / 1e4);
+    }
+    out.lightingMultiplier = mult;
+  }
+  return out;
 }
 
 /** Human-readable "what will change" rows for the Output section. */
@@ -688,7 +808,7 @@ export function presetFromState({ state, roleBySlot, id = 'my-preset', label = '
   // produces a preset that skips the lower layer of every map where it reads as
   // plain "base" — and the base layer is the one that shows everywhere.
   const lower = state.textures?.[0];
-  if (lower?.path && !textures.base && !mapDataSlots(state.shaderPath)[0]) {
+  if (lower?.path && !textures.base && !mapDataSlots(state)[0]) {
     textures.base = { albedo: lower.path, scale: lower.scale };
     const nrm = state.normals?.[0];
     if (nrm?.path) { textures.base.normal = nrm.path; textures.base.normalScale = nrm.scale; }
@@ -700,6 +820,10 @@ export function presetFromState({ state, roleBySlot, id = 'my-preset', label = '
     vecToHex(state.lighting?.fogColor),
   ].filter(Boolean);
 
+  // Not a colour on FAF's terrain shaders (see lightingFor).
+  const lighting = { ...(state.lighting || {}) };
+  if (terrainShaderCode(state.shaderPath) >= 200) delete lighting.specularColor;
+
   const water = { ...(state.water || {}) };
   if (state.waveTextures?.length) {
     water.waveTextures = state.waveTextures.map(wt => ({ path: wt.path, movement: wt.movement }));
@@ -709,7 +833,7 @@ export function presetFromState({ state, roleBySlot, id = 'my-preset', label = '
     id, label, blurb, swatch,
     textures,
     water,
-    lighting: { ...(state.lighting || {}) },
+    lighting,
     skybox:   state.skybox ? { ...state.skybox } : null,
     env: {
       backgroundPath: state.backgroundPath || undefined,

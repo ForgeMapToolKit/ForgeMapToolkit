@@ -91,9 +91,9 @@ export default function BiomeSelection({
           })}
 
           <Switch value={!!adoptScales} onChange={onAdoptScales} className="bc-channel" label="Adopt preset tile scales"
-            title="Off keeps this map's own tiling; on takes the preset's scales with the textures." />
+            title="Off keeps this map's own tiling, within half and double of what the new texture is made for. On takes the preset's scales as they are." />
           <Switch value={!!fillMissing} onChange={onFillMissing} className="bc-channel" label="Fill missing roles"
-            title="A layer whose role the preset lacks takes the closest role it has." />
+            title="A layer whose role the preset lacks takes the closest role it has; one without a role becomes the preset's base ground." />
         </div>
       </div>
     </div>
