@@ -248,6 +248,45 @@ function isIncompleteUnit(unitId, parsed) {
 // SCAN — CORE
 // ═══════════════════════════════════════════════════════════════════════════════
 
+/** What a prop blueprint is worth; null where it names nothing. */
+function reclaimValues(bpContent) {
+  const read = (key) => {
+    const m = bpContent.match(new RegExp(`${key}\\s*=\\s*([\\d.]+)`));
+    return m ? parseFloat(m[1]) : null;
+  };
+  return { reclaimMass: read('ReclaimMassMax'), reclaimEnergy: read('ReclaimEnergyMax') };
+}
+
+/**
+ * FAF ships its own version of the stock prop blueprints and changes what nearly
+ * half of them are worth. Those are the values in game, so they replace the
+ * ones read from the retail env.scd.
+ */
+async function applyFafReclaim(props, fafPath) {
+  if (!fafPath) return;
+  const archive = [path.join(fafPath, 'gamedata'), fafPath]
+    .map((dir) => path.join(dir, 'env.nx2')).find((f) => fs.existsSync(f));
+  if (!archive) { log.warn(`No env.nx2 under ${fafPath}: reclaim values are the retail game's`); return; }
+  try {
+    const zip = await openArchive(archive);
+    let changed = 0;
+    for (const prop of props) {
+      await yieldTick(100);
+      const file = zip.find(prop.gamePath.replace(/^\//, ''));
+      if (!file) continue;
+      const values = reclaimValues(await zip.readText(file));
+      if (values.reclaimMass !== prop.reclaimMass || values.reclaimEnergy !== prop.reclaimEnergy) changed++;
+      Object.assign(prop, values);
+    }
+    log.info(`Reclaim values from ${archive}: ${changed} of ${props.length} props differ from the retail game`);
+  } catch (e) {
+    log.warn(`Could not read FAF's prop values from ${archive}: ${e.message}`);
+  }
+}
+
+// Raised when a scan stores something new, so that main.js replaces older ones.
+const LIBRARY_FORMAT = 2;
+
 async function scanGamedataFolder(gamedataFolder) {
   const result = { emitters: [], props: [], units: [] };
   if (!gamedataFolder || !fs.existsSync(gamedataFolder)) {
@@ -375,10 +414,7 @@ for (const file of zip.entries) {
               }
             }
 
-            const energyMatch = bpContent.match(/ReclaimEnergyMax\s*=\s*([\d.]+)/);
-            const massMatch   = bpContent.match(/ReclaimMassMax\s*=\s*([\d.]+)/);
-            if (energyMatch) reclaimEnergy = parseFloat(energyMatch[1]);
-            if (massMatch)   reclaimMass   = parseFloat(massMatch[1]);
+            ({ reclaimMass, reclaimEnergy } = reclaimValues(bpContent));
             const helpMatch = bpContent.match(/HelpText\s*=\s*'([^']+)'/);
             if (helpMatch) helpText = helpMatch[1].trim();
 
@@ -718,6 +754,8 @@ async function runFullScan(settings, existingCustomTags = {}) {
     }
   }
 
+  await applyFafReclaim(combined.props, settings.fafPath);
+
   const customEmitters = await scanCustomEmitterFolder(settings.emitterBpFolder, existingCustomTags);
   for (const e of customEmitters) {
     if (!seen.emitters.has(e.id)) { seen.emitters.add(e.id); combined.emitters.push(e); }
@@ -742,6 +780,7 @@ for (const u of nomadsResult.units) {
 
   const libraries = {
     scannedAt: new Date().toISOString(),
+    format: LIBRARY_FORMAT,
     customEmitterTags: existingCustomTags,
     emitters: combined.emitters,
     props:    combined.props,
@@ -844,6 +883,7 @@ module.exports = {
   readLibraries,
   writeLibraries,
   runFullScan,
+  LIBRARY_FORMAT,
   notifyRenderer,
   register,
 };

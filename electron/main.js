@@ -38,7 +38,7 @@ const {
   register: registerSettingsIpc,
 } = require('./services/settings');
 
-const { readLibraries, runFullScan, notifyRenderer } = require('./services/scanner');
+const { readLibraries, runFullScan, LIBRARY_FORMAT, notifyRenderer } = require('./services/scanner');
 require('./services/skybox');   // registers its IPC handlers on load
 
 // Side-effect modules — registrieren IPC-Handler beim require()
@@ -329,6 +329,8 @@ app.whenReady().then(() => {
     let reason = null;
     if (!fs.existsSync(LIBRARIES_FILE)) {
       reason = 'No libraries.json found';
+    } else if ((readLibraries()?.format ?? 1) < LIBRARY_FORMAT) {
+      reason = 'Library was scanned by an older version';
     } else if (settings.scanOnStartup) {
       const maxAgeDays = Number(settings.cacheMaxAgeDays) || 0;
       const ageDays = (Date.now() - fs.statSync(LIBRARIES_FILE).mtimeMs) / 86_400_000;

@@ -5,10 +5,10 @@ import buildtimeIcon from '../../../../public/assets/icons/Library/time.js';
 import TextureEditor from '../../prop-texture-editor/TextureEditor';
 import { electronAPI } from '../../../ipc';
 import useDdsPreview from '../../dds/useDdsPreview';
-import { RECLAIM_PER_BUILD_POWER, formatSeconds, reclaimSeconds } from './reclaimTime';
+import { formatSeconds, reclaimSeconds } from './reclaimTime';
 
 const withReclaimTime = (props) => props.map((p) => ({ ...p, reclaimTime: reclaimSeconds(p) }));
-const TIME_HINT = `Reclaim time at build power 1: the larger of mass and energy / ${RECLAIM_PER_BUILD_POWER}`;
+const TIME_HINT = 'Reclaim time for one T1 engineer (build power 5)';
 
 
 
