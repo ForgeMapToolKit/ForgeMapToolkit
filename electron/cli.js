@@ -8,7 +8,7 @@
  *
  * Commands:
  *   unpack  <map-name> [--out <dir>]
- *   repack  <map-name> [--out <output.scmap>]
+ *   repack  <map-name> [--from <dir>] [--out <output.scmap>]
  *   resize  <map-name> <target-size> [options]
  *   preview <map-name> <resolution> [options]
  *   symmetry <map-name> [--mode auto|vertical|horizontal|point|diag-main|diag-anti|quad] [--tolerance 0.25]
@@ -197,7 +197,7 @@ async function cmdUnpack(pos, flags) {
 
 async function cmdRepack(pos, flags) {
   const mapName = pos[0];
-  if (!mapName) throw new Error('Usage: repack <map-name> [--out <output.scmap>]');
+  if (!mapName) throw new Error('Usage: repack <map-name> [--from <dir>] [--out <output.scmap>]');
 
   const { scmapPath, versionedName } = resolveMap(mapName);
 
@@ -354,6 +354,7 @@ async function cmdPreview(pos, flags) {
   print(`[preview] Launching Map Editor (${resolution}×${resolution})…`);
   print('[preview] This may take 10–60 seconds…');
 
+  let stopped = false;
   const finalPng = await new Promise(resolve => {
     const child = execFile(
       s.editorPath,
@@ -381,6 +382,8 @@ async function cmdPreview(pos, flags) {
     child.on('close', code => {
       print(`[preview] Editor closed — code: ${code}`);
       if (resolved) return;
+      // The host stopped it (cli-abort): no image will come.
+      if (getActiveChild() !== child) { stopped = true; done(null); return; }
       postExit = setTimeout(() => { if (!resolved) { warn('[preview] PNG did not appear within 10 s after editor exit'); done(null); } }, 10_000);
     });
     child.on('error', e => { warn(`[preview] spawn error: ${e.message}`); done(null); });
@@ -389,6 +392,7 @@ async function cmdPreview(pos, flags) {
 
   if (!finalPng) {
     fs.rmSync(unpackDir, { recursive: true, force: true });
+    if (stopped) throw new Error('Stopped. The map was not changed.');
     throw new Error(`Editor ran but PNG was not written.\nCheck editorPath / faInstallPath / fafPath in FMT Settings.`);
   }
 
@@ -600,7 +604,7 @@ async function cmdConvert(pos, flags) {
 // skyBox.planets the way the tab's Inject does.
 async function cmdStars(pos, flags) {
   const [mapName] = pos;
-  if (!mapName) throw new Error('Usage: stars <map-name> [--count 50 --clusters 10 --spread 14000 --stddev 1800 --background 0.45 --scale-min 10 --scale-max 30 --y-mode flat|gaussian|disk_halo --y-max 1500 --replace --json --no-new-version]');
+  if (!mapName) throw new Error('Usage: stars <map-name> [--count 50 --clusters 10 --spread 14000 --stddev 1800 --background 0.45 --scale-min 10 --scale-max 30 --y-mode flat|gaussian|disk_halo|curve --y-max 1500 --replace --json --no-new-version]');
   const L = await mapLogic('starsLogic.js');
   const D = L.DEFAULTS;
   const pick = (key, def) => (flags[key] !== undefined && flags[key] !== true ? String(flags[key]) : def);
@@ -708,28 +712,40 @@ async function cmdBiome(pos, flags) {
 // HELP
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function printHelp() {
+/** `inApp`: the terminal tab has a session list and nothing to exit. */
+function printHelp({ inApp = false } = {}) {
   const h = s => col(C.cyan + C.bold, s);
   const f = s => col(C.yellow, s);
   const d = s => col(C.gray, s);
 
   console.log(`
+${h('MAP NAMES')}
+
+  <map-name> is the folder's name in your maps folder: blackstar.v0004.
+  "blackstar" alone means blackstar.v0001, unless a folder has exactly that
+  name. A full path to a map folder or its .scmap works as well. Put names
+  with spaces in quotes, and options after the names.
+
 ${h('COMMANDS')}
 
   ${f('unpack')} <map-name> [--out <dir>]
       Extract a map's .scmap file into its components.
-      Map name: "blackstar.v0004" or just "blackstar" (assumes .v0001).
-      Default output: FMT userData/scmap/<mapname>/
+      Default output: FMT userData/scmap/<mapname>/; an earlier unpack there
+      is deleted first.
 
-  ${f('repack')} <map-name> [--out <output.scmap>]
+  ${f('repack')} <map-name> [--from <dir>] [--out <output.scmap>]
       Pack extracted components back into the map's .scmap.
       Default: overwrites the original .scmap in the map folder.
+      ${d('Options:')}
+        --from <dir>        Folder unpacked with --out
+        --out <file>        Write another .scmap instead
 
   ${f('resize')} <map-name> <size> [options]
       Scale a map to a new size (128 / 256 / 512 / 1024 / 2048 / 4096).
-      On a rectangular map that is the longer side; the other keeps its share.
+      On a rectangular map that is the longer side; the other keeps its share
+      and cannot get shorter than 128.
       ${d('Options (all enabled by default):')}
-        --no-new-version    Overwrite original (no v000N backup)
+        --no-new-version    Overwrite the map instead of a new version
         --no-props          Skip prop scaling
         --no-decals         Skip decal scaling
         --no-markers        Skip marker scaling
@@ -739,7 +755,8 @@ ${h('COMMANDS')}
         --no-fog            Skip fog-of-war scaling
 
   ${f('preview')} <map-name> <resolution> [options]
-      Render a preview image and embed it into the map's .scmap.
+      Have the FAF Map Editor render a preview image and write it into the
+      map's own .scmap; no new version is made.
       Resolutions: 512 / 1024 / 2048 / 4096
       ${d('Options:')}
         --no-props          Render without props
@@ -777,6 +794,7 @@ ${h('COMMANDS')}
         --stddev <u> (1800)  --background <0..1> (0.45)
         --scale-min <n> (10)  --scale-max <n> (30)
         --y-mode flat|gaussian|disk_halo|curve  --y-max <u> (1500)
+        --y-center <u> (750)  --y-stddev <u> (300)   for gaussian
         --replace           Remove the sky's planets first
         --json              Write planets.json into the map folder instead
         --no-new-version    Write in place
@@ -785,10 +803,11 @@ ${h('COMMANDS')}
       Restyle a map with a Biome Changer preset: layer textures by the roles
       the tab guesses, water, lighting, sky, minimap; props on request.
       Presets: tropical, autumn, desert, paradise, tundra, arctic, evergreen,
-      lava, swamp, redrocks, geothermal, …  (no preset lists them all)
+      lava, swamp, redrocks, geothermal, crystalline
       ${d('Options:')}
         --plan              Only list what would change
         --channels <list>   textures,water,lighting,skybox,minimap,env,props
+                            (all but env and props)
         --props <policy>    keep | any-type | drop (turns the props channel on)
         --adopt-scales      Take the preset's texture scales too
         --no-new-version    Write in place
@@ -799,15 +818,17 @@ ${h('MCP')}
   commands through run_cli and works every tab of the window, generators
   included, through window_open, window_read, window_set and window_click.
 
-${h('REPL COMMANDS')}
+${h('TERMINAL')}
 
   ${f('/help')}              Show this help
-  ${f('/clear')}             Clear the terminal
-  ${f('/exit')}  ${f('/quit')}      Exit the REPL
+${inApp ? `  ${f('/clear')}             Clear the screen and start a new session
+  ${f('/session-list')}      Open an earlier session
+  Tab completes commands, map names, sizes and options.` : `  ${f('/clear')}             Clear the terminal
+  ${f('/exit')}  ${f('/quit')}      Exit
 
 ${h('ENVIRONMENT')}
 
-  FMT_USER_DATA   Override the userData path (default: platform-specific)
+  FMT_USER_DATA   Override the userData path (default: platform-specific)`}
 
 ${h('NOTES')}
 
@@ -905,7 +926,7 @@ async function main() {
 
 // Only auto-run the REPL/one-shot entry point when invoked directly
 // (`node cli.js ...`) — not when required as a module by the in-app
-// terminal (electron/modules/cli-runner.js), which drives dispatch() itself.
+// terminal (electron/services/cli-runner.js), which drives dispatch() itself.
 if (require.main === module) {
   main();
 }

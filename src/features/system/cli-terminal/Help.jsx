@@ -66,9 +66,13 @@ function SectionOverview() {
       </Block>
       <Block title="Map Names">
         <p>
-          Write the map folder&apos;s name: <Tag>blackstar.v0004</Tag>. Without a version suffix
-          the command assumes <Tag>.v0001</Tag>, so <Tag>blackstar</Tag> means
-          {' '}<Tag>blackstar.v0001</Tag>.
+          Write the map folder&apos;s name: <Tag>blackstar.v0004</Tag>. <Tag>blackstar</Tag> alone
+          means <Tag>blackstar.v0001</Tag>, unless a folder has exactly that name, as old vault maps
+          do. A full path to a map folder or its .scmap works as well.
+        </p>
+        <p>
+          Put a name with spaces in quotes, <Tag>&quot;10 Seton.v0001&quot;</Tag>, and the options after
+          the names.
         </p>
       </Block>
     </Section>
@@ -83,12 +87,12 @@ function SectionCommands() {
         <p>Splits the map&apos;s .scmap into its parts: heightmap, textures, masks, water, lighting as files you can edit.</p>
       </Block>
       <Block title="repack">
-        <Code>{'repack <map-name> [--out <output.scmap>]'}</Code>
-        <p>Packs the parts from <Tag>unpack</Tag> back into a .scmap. Without <Tag>--out</Tag> it overwrites the map&apos;s own .scmap.</p>
+        <Code>{'repack <map-name> [--from <dir>] [--out <output.scmap>]'}</Code>
+        <p>Packs the parts from <Tag>unpack</Tag> back into a .scmap. Without <Tag>--out</Tag> it overwrites the map&apos;s own .scmap. <Tag>--from</Tag> names the folder if you unpacked with <Tag>--out</Tag>.</p>
       </Block>
       <Block title="resize">
         <Code>{'resize <map-name> <size> [options]'}</Code>
-        <p>Scales the map to 128, 256, 512, 1024, 2048 or 4096, and with it everything placed on it. Each part can be left out:</p>
+        <p>Scales the map to 128, 256, 512, 1024, 2048 or 4096, and with it everything placed on it. On a rectangular map the size is the longer side; the other keeps its proportion and cannot get shorter than 128. Each part can be left out:</p>
         <KV rows={[
           ['--no-new-version', 'Overwrite the map instead of writing a new .v000N next to it'],
           ['--no-props',       'Leave props where they are'],
@@ -114,7 +118,7 @@ function SectionCommands() {
       </Block>
       <Block title="rotate">
         <Code>{'rotate <map-name> <angle> [options]'}</Code>
-        <p>Turns the map clockwise as the Map Rotator does: terrain, props, decals, water, markers, units and areas. A map that is not square turns only by 180°; an angle that is no quarter turn loses the corners outside the frame.</p>
+        <p>Turns the map clockwise as the Map Rotator does: terrain, props, decals, water, markers, units and areas. Only square maps can be rotated; an angle that is no quarter turn loses the corners outside the frame.</p>
         <KV rows={[
           ['--no-new-version', 'Rotate the map itself instead of a new .v000N'],
           ['--sun',            'Turn the sun with the map'],
@@ -133,6 +137,7 @@ function SectionCommands() {
           ['--count · --clusters · --spread · --stddev · --background', 'As in the tab (50, 10, 14000, 1800, 0.45)'],
           ['--scale-min · --scale-max', 'Star size range (10, 30)'],
           ['--y-mode · --y-max', 'flat, gaussian, disk_halo or curve; the highest star (1500)'],
+          ['--y-center · --y-stddev', 'Middle and spread of the height, for gaussian (750, 300)'],
           ['--replace',          'Remove the sky\'s planets first'],
           ['--json',             'Write planets.json into the map folder instead of the .scmap'],
           ['--no-new-version',   'Write into the map itself'],
@@ -140,7 +145,7 @@ function SectionCommands() {
       </Block>
       <Block title="biome">
         <Code>{'biome <map-name> <preset> [options]'}</Code>
-        <p>Restyles the map with a Biome Changer preset, with the layer roles the tab would guess. <Tag>biome &lt;map-name&gt;</Tag> alone lists the presets.</p>
+        <p>Restyles the map with a Biome Changer preset, with the layer roles the tab would guess. <Tag>biome &lt;map-name&gt;</Tag> alone lists the presets. The sky is changed only on a v60 map; convert an older one first.</p>
         <KV rows={[
           ['--plan',             'List per layer what would change, write nothing'],
           ['--channels <list>',  'textures, water, lighting, skybox, minimap, env, props (default: all but env and props)'],
@@ -176,7 +181,7 @@ function SectionTerminal() {
         <KV rows={[
           ['↑ / ↓',   'Earlier and later commands of this session'],
           ['Tab',     'Completes the command, the map name (the folders in your maps folder), the size or a flag; with several matches it lists them'],
-          ['Ctrl+C',  'Stops the running command'],
+          ['Ctrl+C',  'Stops the map editor while preview is rendering; the other commands run to their end'],
         ]} />
       </Block>
       <Block title="Sessions">
@@ -197,7 +202,8 @@ function SectionFiles() {
         ['repack',  <>Overwrites the map&apos;s .scmap unless <Tag>--out</Tag> is given — directly, without the backup copy the SCMAP tab makes. Use <Tag>--out</Tag> or copy the map first if you want to keep the old file.</>],
         ['resize',  <>Writes a new version next to the map (<Tag>.v0005</Tag> after <Tag>.v0004</Tag>), unless <Tag>--no-new-version</Tag>.</>],
         ['preview', <>Replaces the preview image inside the map&apos;s .scmap.</>],
-        ['rotate · convert · stars · biome', <>Write a new version next to the map, unless <Tag>--no-new-version</Tag>. <Tag>convert</Tag> in place keeps the old file as <Tag>.v&lt;old&gt;.bak</Tag>.</>],
+        ['rotate · convert · stars · biome', <>Write a new version next to the map, unless <Tag>--no-new-version</Tag>. In place, <Tag>convert</Tag> keeps the old file as <Tag>&lt;name&gt;.scmap.v&lt;old&gt;.bak</Tag>, and so does <Tag>stars</Tag> when it has to convert the map; the others keep no copy.</>],
+        ['Unpack folder', <>resize, rotate, stars and biome unpack the map they write into <Tag>scmap/&lt;map-name&gt;</Tag> as well. With <Tag>--no-new-version</Tag> that <b>replaces an unpack of yours</b> for the same map: repack your edits first.</>],
         ['symmetry', <>Writes nothing.</>],
       ]} />
     </Section>
@@ -211,8 +217,11 @@ function SectionProblems() {
         ['editorPath not configured', 'Set the FAF Map Editor under Settings → Game Paths.'],
         ['Editor not found',          'The path in Settings no longer points to FAForeverMapEditor.exe.'],
         ['Invalid resolution',        'preview takes 512, 1024, 2048 or 4096.'],
-        ['Map not found',             'The name has to match the map folder in the Maps Folder, version suffix included.'],
-        ['Nothing happens',           'A command is still running — the input is greyed out until it ends. Ctrl+C stops it.'],
+        ['Map folder not found',      'The name has to match the map folder in the Maps Folder, version suffix included.'],
+        ['Unpack dir not found',      'repack needs an unpack first, or --from with the folder it is in.'],
+        ['The map editor does not know this map\'s terrain shader', 'The editor build is older than the shader. The map is unchanged; use an editor that supports it.'],
+        ['PNG was not written',       'The editor ran but gave no image within two minutes. Check the paths under Settings → Game Paths.'],
+        ['Nothing happens',           'A command is still running; the input is greyed out until it ends.'],
       ]} />
     </Section>
   );

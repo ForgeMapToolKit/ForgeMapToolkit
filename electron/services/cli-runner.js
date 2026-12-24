@@ -9,7 +9,7 @@
  * Pushes events on 'cli-output': { type: 'stdout'|'stderr'|'info'|'error', text, ts }
  *
  * Doesn't reimplement any command logic — cli.js already has a complete,
- * correct implementation (unpack/repack/resize/preview + /help), used
+ * correct implementation (its printHelp lists them), used
  * identically by the standalone `fmt` script and this in-app terminal.
  * We just tokenize the typed line the same way the real REPL does, dispatch
  * into cli.js, and forward whatever it would have printed to the renderer
@@ -84,7 +84,7 @@ ipcMain.handle('cli-exec', async (event, { input }) => {
 
   try {
     if (trimmed === '/help') {
-      await withStreamedConsole(wc, async () => cli.printHelp());
+      await withStreamedConsole(wc, async () => cli.printHelp({ inApp: true }));
       return { success: true };
     }
 

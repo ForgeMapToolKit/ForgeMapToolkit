@@ -19,7 +19,7 @@ import { complete } from './complete.js';
  * CLI Terminal — an actual terminal, not a form.
  *
  * Mirrors electron/cli.js's own REPL: same banner, same `fmt ›` commands
- * (unpack/repack/resize/preview + /help), dispatched through the exact same
+ * (its printHelp lists them), dispatched through the exact same
  * code via the 'cli-exec' IPC bridge (electron/modules/cli-runner.js) — this
  * tab owns no command logic of its own.
  *
@@ -293,7 +293,7 @@ const CliTerminalTab = ({ settings }) => {
       return;
     }
 
-    setRunning(true);
+    setRunning(trimmed);
     try {
       // Failures are already streamed as an 'error' line via 'cli-output'
       // before the invoke resolves — nothing further to render here.
@@ -304,6 +304,22 @@ const CliTerminalTab = ({ settings }) => {
       setRunning(false);
     }
   };
+
+  // The prompt is disabled while a command runs and gets no keys then, so
+  // Ctrl+C is heard on the window. Only preview has a process to stop; the
+  // prompt comes back when the command itself has ended.
+  useEffect(() => {
+    if (!running) return undefined;
+    const onKey = async (e) => {
+      if (!e.ctrlKey || e.key.toLowerCase() !== 'c' || e.repeat) return;
+      if (!inputRef.current?.offsetParent || String(window.getSelection())) return;
+      e.preventDefault();
+      const res = await electronAPI().invoke('cli-abort');
+      addLine(res?.success ? 'error' : 'info', res?.success ? '^C' : '  This command cannot be stopped; it runs to its end.');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [running]);
 
   const handleKeyDown = (e) => {
     // Session picker takes over ↑/↓/Enter/Esc while open.
@@ -365,13 +381,6 @@ const CliTerminalTab = ({ settings }) => {
       else { setHistoryIndex(next); setInput(history[next]); }
       return;
     }
-
-    if (e.ctrlKey && (e.key === 'c' || e.key === 'C') && running) {
-      e.preventDefault();
-      electronAPI().invoke('cli-abort');
-      addLine('error', '^C');
-      setRunning(false);
-    }
   };
 
   return (
@@ -419,13 +428,13 @@ style={{
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={running}
+            disabled={!!running}
             placeholder={running ? '' : '/help'}
             autoFocus
             spellCheck={false}
             autoComplete="off"
           />
-          {running && <span className="cli-term-busy">running… (Ctrl+C to abort)</span>}
+          {running && <span className="cli-term-busy">running…{/^preview\b/.test(running) ? ' (Ctrl+C to stop)' : ''}</span>}
         </div>
       </div>
 
