@@ -285,6 +285,8 @@ ipcMain.handle('read-guide', async (event, mdFile) => {
 // server public (dist may be a stale build there). It read from
 // src/components/core/Footer/content/ until that folder was gone, so no
 // footer article opened. Only bare filenames, no path separators, .html.
+// The article is set into index.html, so its images are named from there:
+// ./assets/…, which holds for the dev server and the packaged app alike.
 //
 // Args:    htmlFile  — bare filename, e.g. 'about-fmt.html'
 // Returns: string (file contents) | null (not found or blocked)

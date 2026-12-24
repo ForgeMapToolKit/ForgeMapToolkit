@@ -42,6 +42,9 @@
     "appId": "com.ForgeMapToolkit.app",
     "productName": "ForgeMapToolkit",
     "forceCodeSigning": false,
+    "directories": {
+      "output": "release"
+    },
     "files": [
       "dist/**/*",
       "electron/**/*",
