@@ -47,6 +47,7 @@ const {
   findScmap,
   duplicateMapVersion,
   refreshChecksums,
+  resizeError,
   scaleScmap,
   scaleSaveLua,
   updateScenarioLua,
@@ -248,17 +249,13 @@ async function cmdResize(pos, flags) {
   print(`[resize] ${mapFolder}`);
   print(`[resize] target: ${targetSize}`);
 
-  const scenarioFile = fs.readdirSync(mapFolder).find(f => f.toLowerCase().endsWith('_scenario.lua'));
-  if (!scenarioFile) throw new Error('_scenario.lua not found in map folder');
-
-  const scenSrc   = fs.readFileSync(path.join(mapFolder, scenarioFile), 'utf8');
-  const sizeMatch = scenSrc.match(/size\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*\}/);
-  if (!sizeMatch) throw new Error('Could not read current map size from _scenario.lua');
-
-  const fromSize = parseInt(sizeMatch[1], 10);
+  // The size is the longer side; a rectangular map keeps its proportions.
   const real = scmapUtils.readScmapSize(resolveMap(mapName).scmapPath);
-  if (!real.error && !real.square) throw new Error(`This map is ${real.width}×${real.height}. Only square maps can be resized.`);
+  if (real.error) throw new Error(real.error);
+  const fromSize = Math.max(real.width, real.height);
   if (fromSize === targetSize) throw new Error(`Map is already ${targetSize} — nothing to do.`);
+  const sizeError = resizeError(real.width, real.height, targetSize);
+  if (sizeError) throw new Error(sizeError);
 
   const factor = targetSize / fromSize;
   print(`[resize] ${fromSize} → ${targetSize} (×${factor})`);
@@ -304,7 +301,7 @@ async function cmdResize(pos, flags) {
   if (!saveRes.success) throw new Error(`scaleSaveLua failed: ${saveRes.error}`);
 
   print('[resize] Updating scenario.lua…');
-  const scenRes = await updateScenarioLua({ mapFolder: activeFolder, toSize: targetSize, factor });
+  const scenRes = await updateScenarioLua({ mapFolder: activeFolder, width: scaleRes.width, height: scaleRes.height, factor });
   if (!scenRes.success) throw new Error(`updateScenarioLua failed: ${scenRes.error}`);
 
   ok(`Done — ${activeFolder}`);
@@ -730,6 +727,7 @@ ${h('COMMANDS')}
 
   ${f('resize')} <map-name> <size> [options]
       Scale a map to a new size (128 / 256 / 512 / 1024 / 2048 / 4096).
+      On a rectangular map that is the longer side; the other keeps its share.
       ${d('Options (all enabled by default):')}
         --no-new-version    Overwrite original (no v000N backup)
         --no-props          Skip prop scaling
@@ -757,7 +755,7 @@ ${h('COMMANDS')}
 
   ${f('rotate')} <map-name> <angle> [options]
       Turn a map clockwise, as the Map Rotator does: terrain, props, decals,
-      water, markers, units and areas. Non-square maps only by 180°.
+      water, markers, units and areas. Square maps only.
       ${d('Options:')}
         --no-new-version    Rotate in place instead of a new version
         --sun               Turn the sun with the map

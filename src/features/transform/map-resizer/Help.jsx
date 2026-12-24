@@ -14,7 +14,7 @@ import { WorkflowSection, TroubleshootSection } from '../../../design-system/com
 const HELP_LINKS = [
   { id: 'overview', label: 'Overview',             hint: 'One factor for everything — what scales on its own and what the switches control.' },
   { id: 'workflow', label: 'Workflow',             hint: 'Map → target size → switches → version → resize.' },
-  { id: 'size',     label: 'Map & Size',           hint: 'How the current size is read, the six targets, and why non-square maps are refused.' },
+  { id: 'size',     label: 'Map & Size',           hint: 'How the current size is read, the six targets, and how rectangular maps scale.' },
   { id: 'scmap',    label: 'Inside The .scmap',    hint: 'Terrain rasters, water, wave generators, props and decals.' },
   { id: 'lua',      label: 'Lua Files',            hint: 'Markers and areas in _save.lua, size and no-rush radius in _scenario.lua.' },
   { id: 'look',     label: 'Textures, Sky & Fog',  hint: 'The data.lua parameters that keep the map looking the same at the new size.' },
@@ -128,10 +128,10 @@ function SectionSize() {
       </Block>
       <Block title="Non-Square Maps">
         <p>
-          A few shipped maps are rectangular — Balmy is 512 × 256. Every pass scales
-          both axes by one factor and every target is square, so such a map would be
-          squashed rather than resized. The tab says so under the size grid and keeps
-          Resize disabled; the resize itself refuses it as well.
+          A few shipped maps are rectangular — Balmy is 512 × 256. The target is
+          their longer side and the other follows by the same factor, so Balmy at
+          1024 becomes 1024 × 512. With Scale Areas on, the playable area grows
+          with it. A size that would leave a side under 128 cannot be picked.
         </p>
       </Block>
     </Section>
@@ -290,7 +290,7 @@ function SectionProblems() {
         <KV rows={[
           ['Current shows —',        <>The folder was not found under the Maps Folder, or it holds no <Tag>_save.lua</Tag>. A name without a version suffix is looked up as <Tag>name.v0001</Tag>, so a folder with no suffix is never found.</>],
           ['Source size mismatch',   'The size the tab read disagrees with the unpacked heightmap. Re-enter the map name to read it again. Nothing was changed.'],
-          ['… not square',           'A rectangular map — see Map & Size. Nothing was changed.'],
+          ['… shorter than 128',     'A rectangular map whose shorter side would become too small — see Map & Size. Nothing was changed.'],
           ['Not a map: … placeholder','The folder holds a co-op stand-in .scmap with no terrain in it.'],
         ]} />
       </Block>

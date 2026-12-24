@@ -122,7 +122,8 @@ handler now logs a warning and believes the terrain.
 
 Four installed maps are **not square** (`Balmy` and `ocil_wetlands` 512×256,
 `ozone islands v3 2v2` 1024×512, `adaptive_islet` 2048×1024). `square: false` reports
-this so a caller that scales both axes by one factor can refuse rather than distort;
+this for callers that only handle square maps, such as the rotator. The resizer takes the
+longer side as the size and scales the other by the same factor;
 `mapSize` is the width.
 
 The playable rectangle is the first `RECTANGLE` with an extent that lies on the terrain

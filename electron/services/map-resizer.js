@@ -11,7 +11,7 @@
  *   duplicateMapVersion(mapFolder)
  *   scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, scaleDecals, scaleTextures, scaleSkybox, scaleFog })
  *   scaleSaveLua({ mapFolder, factor, toSize, scaleMarkers, scaleAreas })
- *   updateScenarioLua({ mapFolder, toSize, factor })
+ *   updateScenarioLua({ mapFolder, width, height, factor })
  *
  *   register() — registriert alle IPC-Handler (nur im Electron-Kontext)
  */
@@ -379,7 +379,17 @@ async function duplicateMapVersion(mapFolder) {
   }
 }
 
+// Why a map cannot take this size, or null. No shipped map has a side under 128.
+const MIN_SIDE = 128;
+function resizeError(width, height, toSize) {
+  const factor = toSize / Math.max(width, height);
+  if (Math.min(width, height) * factor >= MIN_SIDE) return null;
+  return `At ${toSize} this ${width}×${height} map would be ${width * factor}×${height * factor}, and a side cannot be shorter than ${MIN_SIDE}. Nothing was changed.`;
+}
+
 // ── scaleScmap ───────────────────────────────────────────────────────────────
+// fromSize and toSize are the longer side. The shorter one follows by the same
+// factor, so a rectangular map keeps its proportions.
 async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, scaleDecals, scaleTextures, scaleSkybox, scaleFog }) {
   try {
     log.info(`[mr] Scaling scmap data ×${factor} in ${unpackFolder}`);
@@ -414,8 +424,9 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
 
     const hmPathCheck = path.join(unpackFolder, 'heightmap.raw');
     if (fs.existsSync(hmPathCheck)) {
-      const measured = Math.sqrt(fs.statSync(hmPathCheck).size / 2) - 1;
-      if (Number.isInteger(measured) && measured > 0) {
+      const samples  = fs.statSync(hmPathCheck).size / 2;
+      const measured = Math.sqrt(samples) - 1;
+      if ((srcW + 1) * (srcH + 1) !== samples && Number.isInteger(measured) && measured > 0) {
         if (srcW !== measured || srcH !== measured) {
           // A square heightmap outranks data.size: it is the buffer being indexed.
           if (srcW !== srcH) {
@@ -433,19 +444,10 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
       );
     }
 
-    if (srcW !== srcH) {
-      // Every pass here is written for one number, and SIZE_OPTIONS only offers
-      // square targets, so a rectangular map would be squashed rather than resized.
+    if (Math.max(srcW, srcH) !== fromSize) {
       throw new Error(
-        `This map is ${srcW}×${srcH}, not square. The resizer scales both axes by one ` +
-        `factor, so it would distort the terrain rather than resize it. Nothing was changed.`
-      );
-    }
-
-    if (srcW !== fromSize) {
-      throw new Error(
-        `Source size mismatch: the resize was set up for a ${fromSize}×${fromSize} map, but ` +
-        `this .scmap is ${srcW}×${srcW}. Re-read the map info and try again — resizing on the ` +
+        `Source size mismatch: the resize was set up for a map of size ${fromSize}, but ` +
+        `this .scmap is ${srcW}×${srcH}. Re-read the map info and try again — resizing on the ` +
         `wrong source size corrupts the terrain. Nothing was changed.`
       );
     }
@@ -461,9 +463,13 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
       );
     }
 
-    log.info(`[mr] source verified: ${srcW}×${srcH} → ${toSize}×${toSize} (×${factor})`);
+    const sizeError = resizeError(srcW, srcH, toSize);
+    if (sizeError) throw new Error(sizeError);
+    const dstW = srcW * factor, dstH = srcH * factor;
 
-    data.size = [toSize, toSize];
+    log.info(`[mr] source verified: ${srcW}×${srcH} → ${dstW}×${dstH} (×${factor})`);
+
+    data.size = [dstW, dstH];
 
     let propsScaled  = 0;
     let decalsScaled = 0;
@@ -701,7 +707,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
     // ── Skybox ────────────────────────────────────────────────────────────────
     if (scaleSkybox && data.skyBox) {
       const sb = data.skyBox;
-      sb.position = [toSize / 2, 0, toSize / 2];
+      sb.position = [dstW / 2, 0, dstH / 2];
       sb.scale    = toSize * 2.288245;
 
       if (sb.horizonHeight != null) sb.horizonHeight = parseFloat((sb.horizonHeight * factor).toFixed(4));
@@ -731,7 +737,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
 
         src = src.replace(
           /(skyBox\s*=\s*\{[\s\S]*)\bposition\s*=\s*\{[^}]*\}([\s\S]*?\n\s*\},?\s*\n\s*skyCubePath)/,
-          (m, before, after) => `${before}position = { ${toSize / 2}, 0, ${toSize / 2} }${after}`
+          (m, before, after) => `${before}position = { ${dstW / 2}, 0, ${dstH / 2} }${after}`
         );
         src = src.replace(
           /(skyBox\s*=\s*\{[\s\S]*?\n)([ \t]*scale\s*=\s*)([\d.eE+-]+)(\s*,?\s*\n[\s\S]*?skyCubePath)/,
@@ -816,11 +822,11 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
     const hmPath = path.join(unpackFolder, 'heightmap.raw');
     if (fs.existsSync(hmPath)) {
       const hmBuf = fs.readFileSync(hmPath);
-      const srcHM = fromSize + 1, dstHM = toSize + 1;
-      const resampled = resampleRaw(hmBuf, srcHM, srcHM, dstHM, dstHM, 2, false);
+      const dstCount = (dstW + 1) * (dstH + 1);
+      const resampled = resampleRaw(hmBuf, srcW + 1, srcH + 1, dstW + 1, dstH + 1, 2, false);
       if (factor !== 1) {
         let clipped = 0;
-        for (let i = 0; i < dstHM * dstHM; i++) {
+        for (let i = 0; i < dstCount; i++) {
           const off    = i * 2;
           const scaled = resampled.readUInt16LE(off) * factor;
           if (scaled > 65535) clipped++;
@@ -830,38 +836,32 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
         else log.info(`[mr] heightmap height values scaled ×${factor} — no clipping`);
       }
       fs.writeFileSync(hmPath, resampled);
-      log.info(`[mr] heightmap resampled: ${srcHM}×${srcHM} → ${dstHM}×${dstHM}`);
+      log.info(`[mr] heightmap resampled: ${srcW + 1}×${srcH + 1} → ${dstW + 1}×${dstH + 1}`);
     } else {
       log.warn('[mr] heightmap.raw not found — skipping');
     }
 
     // ── uint8 Masks (halbe Auflösung) ─────────────────────────────────────────
-    const halfSrc = fromSize / 2, halfDst = toSize / 2;
     for (const name of ['waterFoamMask.raw', 'waterFlatness.raw', 'waterDepthBiasMask.raw']) {
       const p = path.join(unpackFolder, name);
       if (!fs.existsSync(p)) { log.warn(`[mr] ${name} not found — skipping`); continue; }
       const buf = fs.readFileSync(p);
-      fs.writeFileSync(p, resampleRaw(buf, halfSrc, halfSrc, halfDst, halfDst, 1, false));
-      log.info(`[mr] ${name} resampled: ${halfSrc}² → ${halfDst}²`);
+      fs.writeFileSync(p, resampleRaw(buf, srcW / 2, srcH / 2, dstW / 2, dstH / 2, 1, false));
+      log.info(`[mr] ${name} resampled: ${srcW / 2}×${srcH / 2} → ${dstW / 2}×${dstH / 2}`);
     }
 
     // ── terrainType.raw (nearest neighbour) ───────────────────────────────────
     const ttPath = path.join(unpackFolder, 'terrainType.raw');
     if (fs.existsSync(ttPath)) {
       const buf = fs.readFileSync(ttPath);
-      fs.writeFileSync(ttPath, resampleRaw(buf, fromSize, fromSize, toSize, toSize, 1, true));
-      log.info(`[mr] terrainType.raw resampled: ${fromSize}² → ${toSize}²`);
+      fs.writeFileSync(ttPath, resampleRaw(buf, srcW, srcH, dstW, dstH, 1, true));
+      log.info(`[mr] terrainType.raw resampled: ${srcW}×${srcH} → ${dstW}×${dstH}`);
     }
 
     // ── DDS-Files ─────────────────────────────────────────────────────────────
-    const ddsFiles = [
-      { name: 'textureMaskLow.dds',  srcW: fromSize,   srcH: fromSize,   dstW: toSize,   dstH: toSize   },
-      { name: 'textureMaskHigh.dds', srcW: fromSize,   srcH: fromSize,   dstW: toSize,   dstH: toSize   },
-      { name: 'normalMap.dds',       srcW: fromSize/2, srcH: fromSize/2, dstW: toSize/2, dstH: toSize/2 },
-      { name: 'waterMap.dds',        srcW: fromSize/2, srcH: fromSize/2, dstW: toSize/2, dstH: toSize/2 },
-    ];
-
-    for (const { name, dstW, dstH } of ddsFiles) {
+    // Maps store these at a quarter to four times their own size, so each one
+    // grows from what it is: a fixed size would halve most normal maps.
+    for (const name of ['textureMaskLow.dds', 'textureMaskHigh.dds', 'normalMap.dds', 'waterMap.dds']) {
       const ddsp = path.join(unpackFolder, name);
       if (!fs.existsSync(ddsp)) { log.debug(`[mr] ${name} not found — skipping`); continue; }
 
@@ -871,7 +871,8 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
       const actualH = buf.readUInt32LE(12);
       const actualW = buf.readUInt32LE(16);
 
-      _ddsJsFallback(ddsp, buf, actualW, actualH, dstW, dstH, name, resampleRaw);
+      const scaled = (n) => Math.max(1, Math.round(n * factor));
+      _ddsJsFallback(ddsp, buf, actualW, actualH, scaled(actualW), scaled(actualH), name, resampleRaw);
     }
 
     // ── Fog of War ────────────────────────────────────────────────────────────
@@ -908,7 +909,7 @@ async function scaleScmap({ unpackFolder, fromSize, toSize, factor, scaleProps, 
     }
 
     log.info('[mr] Scale-scmap complete');
-    return { success: true, propsScaled, decalsScaled, normalsScaled, texturesScaled, fogScaled, waterScaled, wavesScaled };
+    return { success: true, width: dstW, height: dstH, propsScaled, decalsScaled, normalsScaled, texturesScaled, fogScaled, waterScaled, wavesScaled };
 
   } catch (err) {
     log.error('[mr] scaleScmap failed:', err);
@@ -1031,7 +1032,7 @@ async function scaleSaveLua({ mapFolder, factor, scaleMarkers, scaleAreas }) {
 }
 
 // ── updateScenarioLua ─────────────────────────────────────────────────────────
-async function updateScenarioLua({ mapFolder, toSize, factor }) {
+async function updateScenarioLua({ mapFolder, width, height, factor }) {
   try {
     const files        = fs.readdirSync(mapFolder);
     const scenarioName = files.find(f => f.toLowerCase().endsWith('_scenario.lua'));
@@ -1042,7 +1043,7 @@ async function updateScenarioLua({ mapFolder, toSize, factor }) {
 
     src = src.replace(
       /size\s*=\s*\{\s*\d+\s*,\s*\d+\s*\}/,
-      `size = { ${toSize}, ${toSize} }`
+      `size = { ${width}, ${height} }`
     );
     src = src.replace(
       /norushradius\s*=\s*([\d.eE+-]+)/g,
@@ -1050,7 +1051,7 @@ async function updateScenarioLua({ mapFolder, toSize, factor }) {
     );
 
     fs.writeFileSync(scenarioPath, src, 'utf8');
-    log.info(`[mr] scenario.lua updated — size: ${toSize}, factor: ${factor}`);
+    log.info(`[mr] scenario.lua updated — size: ${width}×${height}, factor: ${factor}`);
     return { success: true };
 
   } catch (err) {
@@ -1119,6 +1120,7 @@ module.exports = {
   refreshChecksums,
   swapPlaceholderScmap,
   duplicateMapVersion,
+  resizeError,
   scaleScmap,
   scaleSaveLua,
   updateScenarioLua,

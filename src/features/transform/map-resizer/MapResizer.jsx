@@ -43,6 +43,10 @@ const SizeButton = ({ option, selected, disabled, isCurrent, onClick }) => (
   </button>
 );
 
+// "512", or "512 × 256" for a rectangular map.
+const sizeText = (w, h) => (w === h ? String(w) : `${w} × ${h}`);
+const kmText = (w, h) => (w === h ? '' : `${+(w / 51.2).toFixed(1)} × ${+(h / 51.2).toFixed(1)} km`);
+
 // ── ScaleArrow ─────────────────────────────────────────────────────────────────
 
 const ScaleArrow = ({ fromSize, toSize }) => {
@@ -108,19 +112,25 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   const [resizedTo, setResizedTo] = useState(null);
   useEffect(() => { setResizedTo(null); }, [mapName, mapsFolderPath, settings?.mapsFolder]);
   const mapInfo = fetchedMapInfo?.ok && resizedTo != null
-    ? { ...fetchedMapInfo, mapSize: resizedTo }
+    ? { ...fetchedMapInfo, mapSize: resizedTo.width, ...resizedTo }
     : fetchedMapInfo;
 
   // ── Computed ──────────────────────────────────────────────────────────────────
 
-  const factor    = mapInfo?.ok ? targetSize / mapInfo.mapSize : null;
+  // The size is the longer side. A few shipped maps are rectangular (Balmy
+  // 512×256, adaptive_islet 2048×1024): their other side follows by the same
+  // factor, and so does the playable area.
+  const mapW      = mapInfo?.ok ? (mapInfo.width  ?? mapInfo.mapSize) : null;
+  const mapH      = mapInfo?.ok ? (mapInfo.height ?? mapInfo.mapSize) : null;
+  const fromSize  = mapInfo?.ok ? Math.max(mapW, mapH) : null;
+  const factor    = mapInfo?.ok ? targetSize / fromSize : null;
+  const targetW   = mapInfo?.ok ? mapW * factor : targetSize;
+  const targetH   = mapInfo?.ok ? mapH * factor : targetSize;
+  const targetKm  = kmText(targetW, targetH) || (SIZE_OPTIONS.find(o => o.value === targetSize)?.km ?? '');
   const sameSize  = factor === 1;
-  // A few shipped maps are rectangular (Balmy 512×256, adaptive_islet 2048×1024).
-  // Every pass in the resizer scales both axes by one factor and the target sizes
-  // are all square, so such a map would be squashed rather than resized. The main
-  // process refuses it either way — this just says so before the user commits.
-  const nonSquare = mapInfo?.ok && mapInfo.square === false;
-  const canResize = mapInfo?.ok && !running && !sameSize && !nonSquare;
+  // The main process refuses a side under 128 too; this says so beforehand.
+  const tooNarrow = mapInfo?.ok && Math.min(targetW, targetH) < 128;
+  const canResize = mapInfo?.ok && !running && !sameSize && !tooNarrow;
 
   // ── Resize Handler ────────────────────────────────────────────────────────────
 
@@ -128,14 +138,14 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
     if (!mapInfo?.ok) return;
     const folder    = (mapsFolderPath || settings?.mapsFolder || '').trim();
     const mapFolder = folder + '\\' + finalizeMapName(mapName);
-    const fromSize  = mapInfo.mapSize;
-    const f = targetSize / fromSize;
+    const f = factor;
+    const change = `${sizeText(mapW, mapH)} → ${sizeText(targetW, targetH)}`;
 
     const confirmed = await luxuryConfirm({
       title:        'Resize Map',
       message:      createNewVersion
-        ? `Resize "${mapName}" from ${fromSize} → ${targetSize}?\n\nA new map version will be created. The original folder is untouched.`
-        : `Resize "${mapName}" from ${fromSize} → ${targetSize}?\n\nThis overwrites .scmap and Lua files in place. Back up first.`,
+        ? `Resize "${mapName}" from ${change}?\n\nA new map version will be created. The original folder is untouched.`
+        : `Resize "${mapName}" from ${change}?\n\nThis overwrites .scmap and Lua files in place. Back up first.`,
       type:         'warning',
       confirmLabel: 'Resize',
     });
@@ -179,11 +189,11 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       if (!saveRes.success) throw new Error(saveRes.error);
 
       const scenRes = await electronAPI().invoke('mr-update-scenario-lua', {
-        mapFolder: activeMapFolder, toSize: targetSize, factor: f,
+        mapFolder: activeMapFolder, width: scaleRes.width, height: scaleRes.height, factor: f,
       });
       if (!scenRes.success) throw new Error(scenRes.error);
 
-      setResizedTo(targetSize);
+      setResizedTo({ width: targetW, height: targetH });
 
       if (newVersionName) {
         setMapName(newVersionName);
@@ -192,8 +202,8 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
       await luxuryAlert({
         title:   'Resize Complete',
         message: newVersionName
-          ? `"${newVersionName}" created and resized to ${targetSize} × ${targetSize} (${SIZE_OPTIONS.find(o => o.value === targetSize)?.km ?? ''}).`
-          : `"${mapName}" resized to ${targetSize} × ${targetSize} (${SIZE_OPTIONS.find(o => o.value === targetSize)?.km ?? ''}).`,
+          ? `"${newVersionName}" created and resized to ${targetW} × ${targetH} (${targetKm}).`
+          : `"${mapName}" resized to ${targetW} × ${targetH} (${targetKm}).`,
         type:    'success',
       });
 
@@ -288,22 +298,21 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
                   key={opt.value}
                   option={opt}
                   selected={targetSize === opt.value}
-                  isCurrent={mapInfo?.ok && mapInfo.mapSize === opt.value}
-                  disabled={running || (mapInfo?.ok && mapInfo.mapSize === opt.value)}
+                  isCurrent={fromSize === opt.value}
+                  disabled={running || fromSize === opt.value}
                   onClick={setTargetSize}
                 />
               ))}
             </div>
 
-            {nonSquare && (
+            {tooNarrow && !sameSize && (
               <div className="mr-same-size-warning">
-                This map is {mapInfo.width}×{mapInfo.height}, not square. The resizer
-                scales both axes by one factor, so it would distort the terrain
-                rather than resize it.
+                This map would be {targetW} × {targetH}. A side cannot be shorter than
+                128 — choose a larger size.
               </div>
             )}
 
-            {sameSize && mapInfo?.ok && !nonSquare && (
+            {sameSize && mapInfo?.ok && (
               <div className="mr-same-size-warning">
                 Target equals current size — choose a different size.
               </div>
@@ -313,14 +322,14 @@ const MapResizerTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
             <div className="mr-size-preview">
               <div className="mr-size-preview-side">
                 <span className="mr-size-preview-label">Current</span>
-                <span className="mr-size-preview-value">{mapInfo?.ok ? mapInfo.mapSize : '—'}</span>
-                {mapInfo?.ok && <span className="mr-size-preview-km">{mapInfo.km}</span>}
+                <span className="mr-size-preview-value">{mapInfo?.ok ? sizeText(mapW, mapH) : '—'}</span>
+                {mapInfo?.ok && <span className="mr-size-preview-km">{kmText(mapW, mapH) || mapInfo.km}</span>}
               </div>
-              <ScaleArrow fromSize={mapInfo?.ok ? mapInfo.mapSize : null} toSize={targetSize} />
+              <ScaleArrow fromSize={fromSize} toSize={targetSize} />
               <div className="mr-size-preview-side">
                 <span className="mr-size-preview-label">Target</span>
-                <span className="mr-size-preview-value">{targetSize}</span>
-                <span className="mr-size-preview-km">{SIZE_OPTIONS.find(o => o.value === targetSize)?.km ?? ''}</span>
+                <span className="mr-size-preview-value">{sizeText(targetW, targetH)}</span>
+                <span className="mr-size-preview-km">{targetKm}</span>
               </div>
             </div>
           </div>
