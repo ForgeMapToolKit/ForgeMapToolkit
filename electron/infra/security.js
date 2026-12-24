@@ -48,19 +48,30 @@ function grantPath(p) {
   if (p && typeof p === 'string') _granted.add(path.resolve(p));
 }
 
+// Windows takes C:\Users and c:\users for the same folder, and the scanners
+// hand out lower-case paths, so the comparison ignores case there.
+const _comparable = (p) => {
+  const full = path.resolve(p);
+  return process.platform === 'win32' ? full.toLowerCase() : full;
+};
+
+/** `target` (already comparable) is `root` or lies below it. */
+function _isInside(target, root) {
+  const base = _comparable(root);
+  return target === base || target.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
+}
+
 function isPathAllowed(targetPath, readSettingsFn) {
   if (!targetPath || typeof targetPath !== 'string') return false;
-  const normalised = path.resolve(targetPath);
+  const target = _comparable(targetPath);
 
   for (const root of _granted) {
-    if (normalised === root || normalised.startsWith(root + path.sep)) return true;
+    if (_isInside(target, root)) return true;
   }
 
   // Static roots
   for (const root of _STATIC_ALLOWED_ROOTS) {
-    const resolved = path.resolve(root);
-    if (normalised.startsWith(resolved + path.sep) || normalised === resolved)
-      return true;
+    if (_isInside(target, root)) return true;
   }
 
   // Dynamic roots from settings (loaded fresh — settings may change at runtime)
@@ -78,9 +89,7 @@ function isPathAllowed(targetPath, readSettingsFn) {
     ].filter(Boolean);
 
     for (const root of dynamicRoots) {
-      const resolved = path.resolve(root);
-      if (normalised.startsWith(resolved + path.sep) || normalised === resolved)
-        return true;
+      if (_isInside(target, root)) return true;
     }
   } catch (_) {}
 
