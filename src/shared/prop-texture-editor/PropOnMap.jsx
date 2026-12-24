@@ -15,7 +15,7 @@ import { finalizeMapName } from '../map-logic/mapGeometry.js';
 const NO_PROPS = [];
 const LAYERS = { markers: false, playable: false, water: true };
 
-export default function PropOnMap({ mapName, mapsFolder, blueprint, canvas, lodNote = null }) {
+export default function PropOnMap({ mapName, mapsFolder, blueprint, canvas }) {
   const name = (mapName || '').trim();
   const root = (mapsFolder || '').trim();
   const folderName = name ? finalizeMapName(name) : '';
@@ -39,11 +39,8 @@ export default function PropOnMap({ mapName, mapsFolder, blueprint, canvas, lodN
   return (
     <aside className="pte-onmap">
       <div className="pte-preview-label">On the map</div>
-      <div className="pte-onmap-note">
-        {lodNote || 'The adjusted texture on the prop, with the map\u2019s sun, shadows and fog. Click the ground to set it down elsewhere.'}
-      </div>
       <div className="pte-onmap-view">
-        {mapFolder && blueprint ? (
+        {mapFolder && blueprint && (
           <MapView3D
             mapFolder={mapFolder}
             mapName={folderName}
@@ -56,10 +53,6 @@ export default function PropOnMap({ mapName, mapsFolder, blueprint, canvas, lodN
             layerDefaults={LAYERS}
             onPick={(p) => setSpot({ x: p.x, z: p.z })}
           />
-        ) : (
-          <div className="pte-preview-empty pte-frame-fill">
-            <p>{blueprint ? 'Pick a map in the tab to see the prop on it.' : 'This prop has no blueprint path.'}</p>
-          </div>
         )}
       </div>
     </aside>

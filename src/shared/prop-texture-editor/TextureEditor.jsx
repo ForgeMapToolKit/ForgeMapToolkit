@@ -1137,7 +1137,6 @@ export default function PropTextureEditor({ selectedProps, onConfirm, onBack, on
                 mapsFolder={mapsFolder}
                 blueprint={selectedProps[activeTab]?.gamePath || ''}
                 canvas={live?.tab === activeTab ? live.canvas : null}
-                lodNote={activeLodKey === null ? null : `LOD${activeLodKey} is the far texture; the map shows LOD0, the one the prop wears up close, as last adjusted.`}
               />
             )}
             </div>

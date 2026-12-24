@@ -241,7 +241,6 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
   React.useEffect(() => { engineRef.current?.setStudioLight?.(studioLight); }, [studioLight]);
 
   const loading = objects.some(o => o.loading);
-  const visibleCount = objects.filter(o => o.visible && o.asset).length;
 
   const handleLibraryConfirm = useCallback((selected) => {
     setShowLibrary(false);
@@ -293,12 +292,11 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
         <div className="v3-viewport">
           <Scene3D onEngine={onEngine} className="v3-canvas" />
 
-          {/* The view says something only when it has nothing to show or
-              failed; what is drawn how is in the Help modal. */}
-          {workspace === 'layout' && (visibleCount === 0 || shading.status === 'failed') && (
+          {/* The view says something only when it failed; what is drawn how is in the Help modal. */}
+          {workspace === 'layout' && shading.status === 'failed' && (
             <div className="v3-readout">
               <div className="v3-readout-empty">
-                {shading.status === 'failed' ? `Game shaders failed: ${shading.error}` : 'Pick a prop, or drop a .scm'}
+                {`Game shaders failed: ${shading.error}`}
               </div>
             </div>
           )}

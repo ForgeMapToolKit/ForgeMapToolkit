@@ -10,7 +10,7 @@
  * texture, as the game will.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { createWaterScene } from '../../../shared/water3d/waterScene.js';
 import { nearestEngineTexture } from '../../../shared/ocean/faWater.js';
@@ -91,16 +91,11 @@ function MapWater3D({ layers, editorRows, writeSlots, threshold, mapFolder, mapN
     repeat: editorRows.map(r => r.repeatRate),
     crest: threshold ?? 1,
   } : null), [slots, editorRows, threshold]);
-  const [dry, setDry] = useState(false);
-  const onStatus = useCallback((st) => setDry(!!st && !st.loading && !st.error && st.hasWater === false), []);
   return (
-    <>
-      <div className="wn-preview-stage wn-water3d">
-        <MapView3D mapFolder={mapFolder} mapName={mapName} waves={waves} speed={speed} onStatus={onStatus}
-          layerKey="wave-normals" layerDefaults={{ markers: false, playable: false }} />
-      </div>
-      {dry && <div className="wn-preview-foot"><span>{mapName} has no water: the waves show once its water is switched on</span></div>}
-    </>
+    <div className="wn-preview-stage wn-water3d">
+      <MapView3D mapFolder={mapFolder} mapName={mapName} waves={waves} speed={speed}
+        layerKey="wave-normals" layerDefaults={{ markers: false, playable: false }} />
+    </div>
   );
 }
 

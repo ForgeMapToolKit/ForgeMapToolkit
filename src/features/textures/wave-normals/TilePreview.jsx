@@ -94,11 +94,9 @@ export default function TilePreview({ layers, threshold, busy, progress, water3d
       <div className="wn-preview-stage">
         {layers?.length
           ? <canvas ref={canvasRef} className="wn-preview-canvas" />
-          : (
+          : busy && (
             <div className="wn-preview-empty">
-              {busy
-                ? <>Layer {(progress?.slot ?? 0) + 1} / {progress?.total ?? 4} — {progress?.label || 'working'}…</>
-                : <>No bake yet. Set a sea state and run <strong>Bake layers</strong>.</>}
+              Layer {(progress?.slot ?? 0) + 1} / {progress?.total ?? 4} — {progress?.label || 'working'}…
             </div>
           )}
         {busy && layers?.length ? <div className="wn-preview-veil">re-baking…</div> : null}

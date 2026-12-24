@@ -25,8 +25,7 @@
  * texture on the map, lit as the game lights it.
  *
  * `waves` is a wave set for the map's water ({ slots, movement, repeat,
- * crest }, terrainScene.setWaves), `speed` how fast its time runs;
- * `onStatus` hears what the terrain load reports ({ loading, error, hasWater … }).
+ * crest }, terrainScene.setWaves), `speed` how fast its time runs.
  *
  * `props` are props the tab is about to write ([{ x, z, heading, blueprint }]
  * in map units): they stand on the map as the game draws them, loaded only
@@ -72,7 +71,7 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, armyColors = false, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null, waves = null, speed = null, onStatus = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, armyColors = false, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null, waves = null, speed = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [stored, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   // markers and playable area are the tab's choice, not a switch
@@ -117,7 +116,6 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
   useEffect(() => { if (waves) t.sceneRef.current?.setWaves(waves); }, [waves, t.status, t.sceneRef]);
   useEffect(() => () => t.sceneRef.current?.setWaves(null), [t.sceneRef]);
   useEffect(() => { if (speed != null) setSpeed(speed); }, [speed, setSpeed]);
-  useEffect(() => { onStatus?.(t.status || null); }, [t.status, onStatus]);
 
   // the tab's layer (a canvas over the part of the map its preview shows)
   useEffect(() => {
@@ -164,7 +162,6 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
       <div ref={t.mountRef} className="mv3d-mount" data-props-drawn={drawn?.drawn ?? ''} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave}
         onContextMenu={onMarker ? (e) => e.preventDefault() : undefined} />
       {t.failed && <div className="mv3d-note">3D view unavailable: no WebGL context</div>}
-      {!t.failed && !mapFolder && <div className="mv3d-note">Pick a map to see it in 3D</div>}
       {!t.failed && st?.loading && <div className="mv3d-note">Loading the terrain…</div>}
       {!t.failed && st?.error && <div className="mv3d-note" role="alert">{st.error}</div>}
       {(() => {

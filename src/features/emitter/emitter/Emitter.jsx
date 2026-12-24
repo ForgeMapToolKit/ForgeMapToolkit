@@ -815,8 +815,6 @@ TypeClass = ${pairName}`;
             }}
             onMarkersDelete={(list) => setEmitterCards(prev => editMarkedCoords(prev, list, 'entityIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: false })))}
             markerTitle={(marker) => `${marker.label} — Click to delete, drag to move, Shift+click to pick several`}
-            showPlaceholder={!previewImage && emitterCards.every(c => c.coordinates.every(coord => !coord.x))}
-            placeholder="Click on canvas to place emitters"
             legendTitle="Emitter Legend"
             legendRows={emitterCards.map((card, i) => ({
               id:    card.id,

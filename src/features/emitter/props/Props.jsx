@@ -1108,8 +1108,6 @@ TypeClass = ${instanceName}`;
             }}
             onMarkersDelete={(list) => setProps(prev => editMarkedCoords(prev, list, 'propIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: true })))}
             markerTitle={(marker) => `${marker.propName} — Click to delete, drag to move, Shift+click to pick several`}
-            showPlaceholder={!previewImage && props.every(p => p.coordinates.every(c => !c.x))}
-            placeholder="Click on canvas to place props"
             legendTitle="Prop Legend"
             legendRows={props.map((prop, idx) => ({
               id: prop.id,

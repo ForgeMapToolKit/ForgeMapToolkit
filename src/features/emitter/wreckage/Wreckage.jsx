@@ -1453,8 +1453,6 @@ TypeClass = ${instanceName}`;
       }}
       onMarkersDelete={(list) => setUnits(prev => editMarkedCoords(prev, list, 'unitIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: true })))}
       markerTitle={(marker) => `${marker.unitType} — Click to delete, drag to move, Shift+click to pick several`}
-      showPlaceholder={!previewImage && units.every(u => u.coordinates.every(c => !c.x))}
-      placeholder="Click on canvas to place units"
       legendTitle="Unit Legend"
       legendRows={units.map((unit, idx) => ({
         id: unit.id,

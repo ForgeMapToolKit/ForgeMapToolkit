@@ -16,15 +16,14 @@ import MapNameField from '../../../design-system/components/map-name-field/MapNa
 
 const SPEEDS = [0, 0.5, 1, 2];
 
-// What the view says about itself: only when it has nothing to show. Names,
+// What the view says about itself: only that it is loading or failed. Names,
 // sizes and what is drawn how belong in the Help modal, not on the view.
 export function MapTerrainStage({ terrain, props, hidden }) {
   const { status } = terrain;
   const note = terrain.failed ? 'No WebGL 2 here: the terrain view needs it'
     : status?.loading ? 'Loading the map…'
     : status?.error ? status.error
-    : status?.scmap ? null
-    : 'Name a map on the right';
+    : null;
   return (
     <div className="v3-terrain" hidden={hidden}>
       <div className="v3-terrain-mount" ref={terrain.mountRef} data-props-drawn={props?.drawn?.drawn ?? ''} />

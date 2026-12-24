@@ -481,8 +481,6 @@ export const MapPreview = ({
   onMarkersMove,
   onMarkersDelete,
   markerTitle = () => '',
-  showPlaceholder,
-  placeholder,
   legendTitle,
   legendRows = [],
   subtitle = 'Map Preview',
@@ -795,9 +793,6 @@ export const MapPreview = ({
             <div className="mp-view3d">{render3d({ pins, onPick: pick3d, onHover: hover3d, toolbar: toolbarEl })}</div>
           )}
 
-          {showPlaceholder && (
-            <div className="ec-canvas-placeholder">{placeholder}</div>
-          )}
         </div>
       </div>{/* mp-canvas-block */}
     </div>{/* ctrl-block */}

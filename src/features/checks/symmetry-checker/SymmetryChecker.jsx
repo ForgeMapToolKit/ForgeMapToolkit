@@ -569,8 +569,6 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
       subtitle="Deviation Map"
       canvasRef={canvasRef}
       containerRef={canvasContainerRef}
-      showPlaceholder={!map}
-      placeholder="Check a map to see where it breaks symmetry"
       legendTitle="Layer Verdicts"
       legendRows={legendRows}
       legendCollapsible
@@ -578,9 +576,6 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
       onToggleLegend={() => setLegendCollapsed(c => !c)}
       selectedLegendId={selectedLayer}
       onLegendSelect={(id) => { setSelectedLayer(id); setActiveSection('findings'); }}
-      hint={map
-        ? `${symmetryModeById(activeMode).short} · ${checked.length} layer(s) checked · ${failing.length} asymmetric`
-        : 'No map checked'}
     />
   );
 

@@ -578,7 +578,6 @@
   padding: var(--space-xl);
   min-height: 0;
 }
-.pte-onmap-note { font-size: var(--text-sm); color: var(--ink-38); margin-bottom: var(--space-md); }
 .pte-onmap-view {
   position: relative; flex: 1; min-height: 0;
   /* The viewport frame (§12), as the 3D Viewer draws it: one outline, no fill. */

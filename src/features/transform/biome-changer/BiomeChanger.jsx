@@ -90,7 +90,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   const canvasRef    = useRef(null);
   const containerRef = useRef(null);
   const { mapInfo } = useMapInfo({ mapName, mapsFolderPath, settings, onMapSize: v => onSharedChange('bc_mapSize', v) });
-  const { previewImage, previewImageData, previewLoading } =
+  const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
   // MapPreview supplies the canvas well but never draws — the host owns the
@@ -440,8 +440,6 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
       subtitle="Current Map"
       canvasRef={canvasRef}
       containerRef={containerRef}
-      showPlaceholder={!previewImageData}
-      placeholder="Read a map to see its preview"
       legendTitle="Queued Layers"
       legendRows={legendRows}
       legendCollapsible

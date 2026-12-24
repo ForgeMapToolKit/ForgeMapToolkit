@@ -230,11 +230,7 @@ const PreviewImageTab = ({ settings }) => {
       <div className="ec-canvas-wrap pi-preview-wrap">
         {previewSrc ? (
           <img src={previewSrc} alt="Generated map preview" className="pi-preview-img" />
-        ) : (
-          <div className="ec-canvas-placeholder">
-            {isRunning ? 'Rendering…' : 'Preview will appear here after generation'}
-          </div>
-        )}
+        ) : isRunning && <div className="ec-canvas-placeholder">Rendering…</div>}
         {isRunning && (
           <div className="pi-overlay-spinner">
             <div className="pi-big-spinner" />
@@ -242,11 +238,6 @@ const PreviewImageTab = ({ settings }) => {
         )}
       </div>
 
-      {status === 'done' && (
-        <p className="field-hint" style={{ marginTop: 'var(--space-md)' }}>
-          The .scmap has been updated with the new {resolution.label} preview image.
-        </p>
-      )}
     </div>
   );
 

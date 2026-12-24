@@ -433,8 +433,6 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
       subtitle="Ground Contact"
       canvasRef={canvasRef}
       containerRef={canvasContainerRef}
-      showPlaceholder={!scan}
-      placeholder="Scan a map to see where its props leave the ground"
       legendTitle="Hotspots"
       legendRows={legendRows}
       legendCollapsible
@@ -442,9 +440,6 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
       onToggleLegend={() => setLegendCollapsed(c => !c)}
       selectedLegendId={selectedHotspot}
       onLegendSelect={(id) => { onSelectHotspot(id); setActiveSection('findings'); }}
-      hint={scan
-        ? `${counts.props.toLocaleString()} prop(s) flagged · ${hotspots.length} hotspot(s) · ${effectiveTolerance.toFixed(2)} unit tolerance`
-        : 'No map scanned'}
     />
   );
 

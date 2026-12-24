@@ -385,8 +385,6 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       subtitle="Dominance Preview"
       canvasRef={canvasRef}
       containerRef={canvasContainerRef}
-      showPlaceholder={!dominance}
-      placeholder="Analyze a map to see the terrain-type segmentation"
       legendTitle={overlayMode === 'type' ? 'Written Terrain Types' : 'Layer Legend'}
       legendRows={legendRows}
       legendCollapsible

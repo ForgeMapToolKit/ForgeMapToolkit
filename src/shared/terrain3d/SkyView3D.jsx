@@ -373,5 +373,5 @@ function BareSky({ sky, speed, turn, onInfo, planetMoveRef, planetCountRef }) {
     c.kick();
   }, [sky, onInfo]);
 
-  return <div className="sky3d-mount" ref={mountRef} title="Drag a planet to move it; drag the sky to look around" />;
+  return <div className="sky3d-mount" ref={mountRef} />;
 }
