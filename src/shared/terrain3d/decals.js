@@ -181,7 +181,7 @@ vec3 albedoDecals(vec3 color, vec3 normal) {
   if (!DecalsOn) return color;
   vec4 cell = decalCell();
   vec2 dx = dFdx(vFa.xz), dy = dFdy(vFa.xz);
-  float waterDepth = texture(UtilitySamplerC, vFa.xz * TerrainScale).g;
+  float waterDepth = texture(UtilitySamplerC, MAP_UV).g;
   for (int k = 0; k < ${DECAL_MAX}; k++) {
     if (k >= int(cell.w)) break;
     Decal D = decalAt(decalNumber(int(cell.z) + k));

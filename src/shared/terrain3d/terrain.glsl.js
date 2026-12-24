@@ -48,6 +48,10 @@ uniform sampler2D WaterRampSampler;
 uniform float AlbedoTile[10];        // map width / albedo scale
 uniform float NormalTile[9];         // map width / normal scale
 uniform float TerrainScale;          // 1 / map width
+uniform float TerrainScaleZ;         // 1 / map height
+// The map-wide textures (masks, water map, map normal) span a rectangular map
+// on both axes; the tiled ones repeat square, so they keep TerrainScale.
+#define MAP_UV (vFa.xz * vec2(TerrainScale, TerrainScaleZ))
 
 uniform vec3  CameraPosition;        // FA space
 uniform float LightingMultiplier;
@@ -114,7 +118,7 @@ vec4 CalculateLighting(vec3 inNormal, vec3 worldTerrain, vec3 inAlbedo, float sp
   float ambientOcclusion = 1.0;
   if (ShaderUsesTerrainInfoTexture()) {
     vec3 position = TerrainScale * worldTerrain;
-    vec4 terrainInfo = ALB(8, position.xy);
+    vec4 terrainInfo = ALB(8, MAP_UV);
     shadow *= terrainInfo.a;
     ambientOcclusion = terrainInfo.g;
   }
@@ -159,7 +163,7 @@ vec3 PBR(vec3 albedo, vec3 n, float roughness, float waterDepth) {
   float shadow = sunShadow();
   float ambientOcclusion = 1.0;
   if (ShaderUsesTerrainInfoTexture()) {
-    vec4 terrainInfo = ALB(8, TerrainScale * vFa.xz);
+    vec4 terrainInfo = ALB(8, MAP_UV);
     shadow *= terrainInfo.a;
     ambientOcclusion = terrainInfo.g;
   }
@@ -299,7 +303,7 @@ const FAMILIES = {
   TTERRAIN: /* glsl */ `
 vec3 normalsPS() {
   vec2 p = vFa.xz * TerrainScale;
-  vec4 mask = saturate(texture(UtilitySamplerA, p));
+  vec4 mask = saturate(texture(UtilitySamplerA, MAP_UV));
   vec4 lowerNormal    = normalize(NRM(0, p * NormalTile[0]) * 2.0 - 1.0);
   vec4 stratum0Normal = normalize(NRM(1, p * NormalTile[1]) * 2.0 - 1.0);
   vec4 stratum1Normal = normalize(NRM(2, p * NormalTile[2]) * 2.0 - 1.0);
@@ -314,7 +318,7 @@ vec3 normalsPS() {
 }
 vec4 albedoPS(vec3 normal) {
   vec2 p = vFa.xz * TerrainScale;
-  vec4 mask = saturate(texture(UtilitySamplerA, p) * 2.0 - 1.0);
+  vec4 mask = saturate(texture(UtilitySamplerA, MAP_UV) * 2.0 - 1.0);
   vec4 upperAlbedo    = ALB(9, p * AlbedoTile[9]);
   vec4 lowerAlbedo    = ALB(0, p * AlbedoTile[0]);
   vec4 stratum0Albedo = ALB(1, p * AlbedoTile[1]);
@@ -327,7 +331,7 @@ vec4 albedoPS(vec3 normal) {
   albedo = mix(albedo, stratum2Albedo, mask.z);
   albedo = mix(albedo, stratum3Albedo, mask.w);
   albedo.xyz = mix(albedo.xyz, upperAlbedo.xyz, upperAlbedo.w);
-  float waterDepth = texture(UtilitySamplerC, p).g;
+  float waterDepth = texture(UtilitySamplerC, MAP_UV).g;
   vec3 worldTerrain = vec3(vFa.x, vFa.z, vFa.y);
   return CalculateLighting(normal, worldTerrain, albedo.xyz, 1.0 - albedo.w, waterDepth);
 }
@@ -337,8 +341,8 @@ vec4 albedoPS(vec3 normal) {
   TTERRAINXP: /* glsl */ `
 vec3 normalsPS() {
   vec2 p = vFa.xz * TerrainScale;
-  vec4 mask0 = saturate(texture(UtilitySamplerA, p));
-  vec4 mask1 = saturate(texture(UtilitySamplerB, p));
+  vec4 mask0 = saturate(texture(UtilitySamplerA, MAP_UV));
+  vec4 mask1 = saturate(texture(UtilitySamplerB, MAP_UV));
   vec4 normal = normalize(NRM(0, p * NormalTile[0]) * 2.0 - 1.0);
   normal = mix(normal, normalize(NRM(1, p * NormalTile[1]) * 2.0 - 1.0), mask0.x);
   normal = mix(normal, normalize(NRM(2, p * NormalTile[2]) * 2.0 - 1.0), mask0.y);
@@ -352,8 +356,8 @@ vec3 normalsPS() {
 }
 vec4 albedoPS(vec3 normal) {
   vec2 position = vFa.xz * TerrainScale;
-  vec4 mask0 = saturate(texture(UtilitySamplerA, position) * 2.0 - 1.0);
-  vec4 mask1 = saturate(texture(UtilitySamplerB, position) * 2.0 - 1.0);
+  vec4 mask0 = saturate(texture(UtilitySamplerA, MAP_UV) * 2.0 - 1.0);
+  vec4 mask1 = saturate(texture(UtilitySamplerB, MAP_UV) * 2.0 - 1.0);
   vec4 albedo = ALB(0, position * AlbedoTile[0]);
   albedo = mix(albedo, ALB(1, position * AlbedoTile[1]), mask0.x);
   albedo = mix(albedo, ALB(2, position * AlbedoTile[2]), mask0.y);
@@ -373,7 +377,7 @@ vec4 albedoPS(vec3 normal) {
   vec3 light = SunColor * saturate(dotSunNormal) * shadow + SunAmbience;
   light = LightingMultiplier * light + ShadowFillColor * (1.0 - light);
   albedo.rgb = light * (albedo.rgb + specular.rgb);
-  float waterDepth = texture(UtilitySamplerC, vFa.xz * TerrainScale).g;
+  float waterDepth = texture(UtilitySamplerC, MAP_UV).g;
   albedo.rgb = ApplyWaterColor(-viewDir(), vFa.y, waterDepth, albedo.rgb);
   return vec4(albedo.rgb, 0.01);
 }
@@ -385,8 +389,8 @@ vec3 normalsPS() {
   vec3 position = TerrainScale * vec3(vFa.x, vFa.z, vFa.y);
   float c = SpecularColor.b, s = SpecularColor.a;   // 30° rotation
   vec2 rotated_pos = mulRow(position.xy, c, s);
-  vec4 mask0 = texture(UtilitySamplerA, position.xy);
-  vec4 mask1 = texture(UtilitySamplerB, position.xy);
+  vec4 mask0 = texture(UtilitySamplerA, MAP_UV);
+  vec4 mask1 = texture(UtilitySamplerB, MAP_UV);
 #ifdef HALF_RANGE
   mask0 = saturate(mask0 * 2.0 - 1.0);
   mask1 = saturate(mask1 * 2.0 - 1.0);
@@ -441,8 +445,8 @@ vec4 albedoPS(vec3 normal) {
   vec3 position = TerrainScale * vec3(vFa.x, vFa.z, vFa.y);
   float c = SpecularColor.b, s = SpecularColor.a;
   vec2 rotated_pos = mulRow(position.xy, c, s);
-  vec4 mask0 = texture(UtilitySamplerA, position.xy);
-  vec4 mask1 = texture(UtilitySamplerB, position.xy);
+  vec4 mask0 = texture(UtilitySamplerA, MAP_UV);
+  vec4 mask1 = texture(UtilitySamplerB, MAP_UV);
 #ifdef HALF_RANGE
   mask0 = saturate(mask0 * 2.0 - 1.0);
   mask1.xyz = saturate(mask1.xyz * 2.0 - 1.0);   // don't touch the roughness mask
@@ -470,13 +474,13 @@ vec4 albedoPS(vec3 normal) {
                        + triplanar.weights.y * sampleHeight(stratum2UV,          AlbedoTile[3], NormalTile[3], vec2(0.5, 0.5), true);
   float stratum3Height = triplanar.weights.x * sampleHeight(triplanar.sideUV.xy, AlbedoTile[4], NormalTile[4], vec2(0.0, 0.0), false)
                        + triplanar.weights.y * sampleHeight(stratum3UV,          AlbedoTile[4], NormalTile[4], vec2(0.0, 0.0), false);
-  float waterDepth = ALB(8, position.xy).r;
+  float waterDepth = ALB(8, MAP_UV).r;
 #else
   vec4 stratum2Albedo = sampleAlbedo(3, rotated_pos, AlbedoTile[3], vec2(0.5, 0.5), true);
   vec4 stratum3Albedo = sampleAlbedo(4, position.xy, AlbedoTile[4], vec2(0.0, 0.0), false);
   float stratum2Height = sampleHeight(rotated_pos, AlbedoTile[3], NormalTile[3], vec2(0.5, 0.5), true);
   float stratum3Height = sampleHeight(position.xy, AlbedoTile[4], NormalTile[4], vec2(0.0, 0.0), false);
-  float waterDepth = texture(UtilitySamplerC, position.xy).g;
+  float waterDepth = texture(UtilitySamplerC, MAP_UV).g;
 #endif
   vec4 albedo = lowerAlbedo;
   albedo = splatLerp(albedo, stratum0Albedo, stratum0Height, mask0.x, SpecularColor.r);
@@ -531,8 +535,8 @@ const bool USE_TRIPLANAR = false;
 #endif
 vec3 normalsPS() {
   vec3 position = TerrainScale * vec3(vFa.x, vFa.z, vFa.y);
-  vec4 mask0 = texture(UtilitySamplerA, position.xy);
-  vec4 mask1 = texture(UtilitySamplerB, position.xy);
+  vec4 mask0 = texture(UtilitySamplerA, MAP_UV);
+  vec4 mask1 = texture(UtilitySamplerB, MAP_UV);
   TriplanarSelection selection = selectTriplanarProjections(position);
   vec2 secondUV = secondTriplanarUV(selection, position.xy);
   vec4 lowerNormal    = NRM(0, position.xy * NormalTile[0]);
@@ -555,8 +559,8 @@ vec3 normalsPS() {
 }
 vec4 albedoPS(vec3 normal) {
   vec3 position = TerrainScale * vec3(vFa.x, vFa.z, vFa.y);
-  vec4 mask0 = texture(UtilitySamplerA, position.xy);
-  vec4 mask1 = texture(UtilitySamplerB, position.xy);
+  vec4 mask0 = texture(UtilitySamplerA, MAP_UV);
+  vec4 mask1 = texture(UtilitySamplerB, MAP_UV);
   TriplanarSelection selection = selectTriplanarProjections(position);
   vec2 secondUV = secondTriplanarUV(selection, position.xy);
   vec4 lowerAlbedo    = ALB(0, position.xy * AlbedoTile[0]);
@@ -584,7 +588,7 @@ vec4 albedoPS(vec3 normal) {
              + weightsB.w * layerAtlas(position.xy * AlbedoTile[7], vec2(0.5, 0.5), false);
   albedo.a = atlas.x;
   albedo.rgb = blendMacrotexture4(position.xy, MACRO, albedo.rgb, atlas.y);
-  float waterDepth = ALB(8, position.xy).r;
+  float waterDepth = ALB(8, MAP_UV).r;
   return vec4(applyPbrShading(waterDepth, albedo, normal, mask1.w), 0.01);
 }
 `,
@@ -635,7 +639,7 @@ float sampleHeight_old(vec2 position, float nearScale, float farScale, vec2 offs
 }
 vec3 PBR_old(vec3 albedo, vec3 n, float roughness, float waterDepth) {
   float shadow = sunShadow();
-  float terrainShadow = ALB(9, TerrainScale * vFa.xz).w;
+  float terrainShadow = ALB(9, MAP_UV).w;
   shadow *= terrainShadow;
   float facingSpecular = 0.04;
   float underwater = mix(step(vFa.y, WaterElevation), saturate(waterDepth * 20.0), smoothstep(10.0, 200.0, CameraPosition.y - WaterElevation));
@@ -661,8 +665,8 @@ vec3 PBR_old(vec3 albedo, vec3 n, float roughness, float waterDepth) {
 vec3 normalsPS() {
   vec4 position = vec4(TerrainScale * vFa.xz, 0.0, 0.0);
   position.zw = mulRow(position.xy, 0.866, 0.5);
-  vec4 mask0 = saturate(texture(UtilitySamplerA, position.xy) * 2.0 - 1.0);
-  vec4 mask1 = saturate(texture(UtilitySamplerB, position.xy) * 2.0 - 1.0);
+  vec4 mask0 = saturate(texture(UtilitySamplerA, MAP_UV) * 2.0 - 1.0);
+  vec4 mask1 = saturate(texture(UtilitySamplerB, MAP_UV) * 2.0 - 1.0);
   vec3 lowerNormal    = normalize(NRM(0, position.xy * AlbedoTile[0]).rgb * 2.0 - 1.0);
   vec3 stratum0Normal = normalize(NRM(1, position.zw * AlbedoTile[1]).rgb * 2.0 - 1.0);
   vec3 stratum1Normal = normalize(NRM(2, position.xy * AlbedoTile[2]).rgb * 2.0 - 1.0);
@@ -684,8 +688,8 @@ vec3 normalsPS() {
 vec4 albedoPS(vec3 normal) {
   vec4 position = vec4(TerrainScale * vFa.xz, 0.0, 0.0);
   position.zw = mulRow(position.xy, 0.866, 0.5);
-  vec4 mask0 = saturate(texture(UtilitySamplerA, position.xy) * 2.0 - 1.0);
-  vec4 mask1 = saturate(texture(UtilitySamplerB, position.xy) * 2.0 - 1.0);
+  vec4 mask0 = saturate(texture(UtilitySamplerA, MAP_UV) * 2.0 - 1.0);
+  vec4 mask1 = saturate(texture(UtilitySamplerB, MAP_UV) * 2.0 - 1.0);
   vec4 albedo = sampleAlbedo_old(0, position.xy, AlbedoTile[0], vec2(0.0, 0.0), true);
   albedo = splatLerp_old(albedo, sampleAlbedo_old(1, position.zw, AlbedoTile[1], vec2(0.5, 0.0), true),  sampleHeight_old(position.zw, AlbedoTile[1], NormalTile[1], vec2(0.5, 0.0), true),  mask0.x, SpecularColor.r);
   albedo = splatLerp_old(albedo, sampleAlbedo_old(2, position.xy, AlbedoTile[2], vec2(0.0, 0.5), true),  sampleHeight_old(position.xy, AlbedoTile[2], NormalTile[2], vec2(0.0, 0.5), true),  mask0.y, SpecularColor.r);
@@ -694,10 +698,10 @@ vec4 albedoPS(vec3 normal) {
   albedo = splatLerp_old(albedo, sampleAlbedo_old(5, position.zw, AlbedoTile[5], vec2(0.5, 0.0), false), sampleHeight_old(position.zw, AlbedoTile[5], NormalTile[5], vec2(0.5, 0.0), false), mask1.x, SpecularColor.r);
   albedo = splatLerp_old(albedo, sampleAlbedo_old(6, position.xy, AlbedoTile[6], vec2(0.0, 0.5), false), sampleHeight_old(position.xy, AlbedoTile[6], NormalTile[6], vec2(0.0, 0.5), false), mask1.y, SpecularColor.r);
   albedo = splatLerp_old(albedo, sampleAlbedo_old(7, position.zw, AlbedoTile[7], vec2(0.5, 0.5), false), sampleHeight_old(position.zw, AlbedoTile[7], NormalTile[7], vec2(0.5, 0.5), false), mask1.z, SpecularColor.r);
-  vec4 mapwide = ALB(8, position.xy);
+  vec4 mapwide = ALB(8, MAP_UV);
   albedo.rgb = mix(albedo.rgb, mapwide.rgb, mapwide.a);
   float roughness = saturate(albedo.a * mask1.w * 2.0 + 0.01);
-  float waterDepth = ALB(9, position.xy).b;
+  float waterDepth = ALB(9, MAP_UV).b;
   vec3 color = PBR_old(albedo.rgb, normal, roughness, waterDepth);
   color = ApplyWaterColor(-1.0 * viewDir(), vFa.y, waterDepth, color);
   return vec4(color, 0.01);
@@ -714,7 +718,7 @@ vec3 basisPS(vec2 tangentXY) {
   // the base normal: the map-wide normal in Stratum7 where the map has one,
   // else the heightmap's
   vec2 baseXZ = normalize(vGeoNormal).xz;
-  if (UseMapNormalFromTexture()) baseXZ = NRM(8, vFa.xz * TerrainScale).ag * 2.0 - 1.0;
+  if (UseMapNormalFromTexture()) baseXZ = NRM(8, MAP_UV).ag * 2.0 - 1.0;
 
   // x,y is actually xz
   vec3 screenNormal = vec3(tangentXY, 0.0);

@@ -53,7 +53,7 @@ varying vec2 mLayer3;
 varying vec3 mViewVec;
 varying vec4 mScreenPos;
 #ifdef UTILITY_TEXTURE
-uniform float TerrainScale;          // 1 / map width
+uniform vec2 TerrainScale;           // 1 / map width, 1 / map height
 varying vec2 mTexUV;
 #endif
 
