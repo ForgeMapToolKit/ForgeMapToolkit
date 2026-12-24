@@ -1,0 +1,32 @@
+/* MapNameInput — the suggestion list under a map name. The same panel as the
+   Dropdown (EntityPanel.css, .wr-mirror-panel): one surface and the accent
+   edge towards the field. Names keep their case, as the folders do. */
+
+.mni-list {
+  position: fixed;
+  z-index: var(--z-overlay);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-xs) 0;
+  list-style: none;
+  overflow-y: auto;
+  background: var(--surface-deep);
+  border-top: 1px solid color-mix(in srgb, var(--tab-color) 45%, var(--line-medium));
+}
+
+.mni-option {
+  padding: var(--space-xs) var(--space-sm);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: var(--ink-55);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mni-option:hover,
+.mni-option.is-active {
+  color: var(--ink-100);
+  background: var(--surface-accent-ghost);
+}
+.mni-option.is-current { color: var(--tab-color); }

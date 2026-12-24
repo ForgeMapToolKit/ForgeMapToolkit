@@ -13,5 +13,6 @@ one turns up; remove it once the token exists.
 | Border width | 1 px / 2 px | `--line-sm` / `--line-md` | Exist only as the compat bridge in `tokens.css`, not as part of the canonical scale. |
 | Spacing of 32 px | 32 px | `.pte-preview-panel` (prop texture editor) | The scale goes `--space-xl` 28 → `--space-2xl` 36. New code uses `--space-xl`. |
 | Minimum height of a toolbar row | `--space-xl` (28 px) | `.mp-view-tools` (`EntityPanel.css`) | Keeps the field from moving while the 3D layers load; a spacing token used as a height. |
+| Greatest height of a suggestion list | 280 px | `MapNameInput.jsx` (`MAX_HEIGHT`) | About ten rows; it also decides whether the list opens upwards. |
 
-Recorded 2026-12-23.
+Recorded 2026-12-24.

@@ -12,10 +12,13 @@
  *   <MapNameField inline … />   // Layout W top bar: the button still under
  *                               // the name, the metadata opens beside it
  *
+ * The input suggests the folders in the maps folder (MapNameInput).
+ *
  * `children` adds tab-specific read-outs to the metadata line; `inputRef`
  * reaches the input (a tab that scrolls to the field when the name is missing).
  */
 import { useState } from 'react';
+import MapNameInput from './MapNameInput.jsx';
 import './MapNameField.css';
 
 export default function MapNameField({
@@ -59,16 +62,13 @@ export default function MapNameField({
 
   return (
     <div className={inline ? 'mnf--inline' : 'ctrl-field'}>
-      <input
-        ref={inputRef}
-        type="text"
+      <MapNameInput
+        inputRef={inputRef}
         className="ctrl-input ctrl-input--text"
         value={name}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         placeholder={placeholder}
         disabled={disabled}
-        autoComplete="off"
-        spellCheck={false}
       />
       {name && (
         <div className="mnf-meta">

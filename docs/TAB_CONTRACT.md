@@ -112,7 +112,8 @@ Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage)
   `MirrorDropdown`, `EmitterToggleBlock`, `CommitBlock`, `ToggleSwitch`, `DropSlot`,
   `useFileDrop`, `FileDragOverlay`.
 - **Weitere Komponenten in `src/design-system/components/`**: `switch/Switch` (jeder
-  An/Aus-Schalter), `map-name-field/MapNameField` (das Kartenfeld jedes Tabs),
+  An/Aus-Schalter), `map-name-field/MapNameField` (das Kartenfeld jedes Tabs,
+  mit Vorschlägen aus dem Maps-Ordner; für einen Kartennamen als Einstellung allein: `MapNameInput`),
   `advanced/Advanced` (eingeklappte Zusatzoptionen), `layer-card/LayerCard`,
   `keep-away/KeepAwayBlock`. Kein Tab baut eines davon nach; `lint:design` meldet das als
   SHARED.

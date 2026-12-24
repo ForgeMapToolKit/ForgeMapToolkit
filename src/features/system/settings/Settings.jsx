@@ -4,6 +4,7 @@ import './Settings.css';
 import { SettingsHelp, SettingsHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
+import MapNameInput from '../../../design-system/components/map-name-field/MapNameInput.jsx';
 import { Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { TOOLS, CATEGORIES } from '../../../app/home/data/toolRegistry.js';
 
@@ -495,13 +496,11 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
           <label className="st-label">Active Map</label>
           <span className="st-sublabel">Map folder name (e.g. Hades_Dust.v0002) — automatically fills every tab</span>
         </div>
-        <input
-          type="text"
+        <MapNameInput
           className={`st-path-input${settings.mapName ? ' is-set' : ''}`}
           placeholder="e.g. Hades_Dust.v0002"
-          value={settings.mapName || ''}
-          onChange={e => set('mapName', e.target.value)}
-          spellCheck={false}
+          value={settings.mapName}
+          onChange={v => set('mapName', v)}
         />
         {settings.mapsFolder && settings.mapName && (
           <div className="st-derived-path st-derived-path--below">
@@ -582,13 +581,11 @@ const SectionContent = ({ id, settings, set, scanStatus, setScanStatus }) => {
               <label className="st-label">Map Name</label>
               <span className="st-sublabel">Folder name inside Maps Folder to back up (e.g. Hades_Dust.v0002)</span>
             </div>
-            <input
-              type="text"
+            <MapNameInput
               className="st-path-input"
               placeholder="Hades_Dust.v0002"
-              value={settings.autosaveMapName || ''}
-              onChange={e => set('autosaveMapName', e.target.value)}
-              spellCheck={false}
+              value={settings.autosaveMapName}
+              onChange={v => set('autosaveMapName', v)}
             />
             {settings.mapsFolder && settings.autosaveMapName && (
               <div className="st-derived-path st-derived-path--below">
