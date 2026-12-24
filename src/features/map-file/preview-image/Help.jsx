@@ -68,10 +68,9 @@ function SectionOverview() {
       </Block>
       <Block title="Editor Preferences">
         <p>
-          Before each render the tab copies the FA install, FAF data and maps paths
-          from Settings into the Map Editor&apos;s own preferences (its Unity
-          PlayerPrefs entries in the Windows registry). The editor starts without a
-          window, and this is how it finds the game data it needs to load the map.
+          The editor finds the game data through its own path settings. If it was
+          never set up, the tab fills in the FA install, FAF data and maps paths from
+          Settings before the render. Paths you set in the editor are left alone.
         </p>
       </Block>
     </Section>
@@ -174,7 +173,8 @@ function SectionProblems() {
           ['Unpack failed',             <>No <Tag>&lt;name&gt;.scmap</Tag> in the folder, or the parser refused it. The SCMAP Tool help lists the parser&apos;s messages.</>],
           ['Editor not found',          'The Map Editor path in Settings points at a file that no longer exists.'],
           ['Scenario file not found',   <>The scenario must be named <Tag>&lt;name&gt;_scenario.lua</Tag>, matching the folder name without its version suffix.</>],
-          ['PNG was not written',       'The editor started but did not render. Usually it could not load the map — check the FA install and FAF paths in Settings, and open the map in the editor once by hand.'],
+          ['PNG was not written',       'The editor started but did not render. Release v1.2 and older cannot render from the command line: use a newer build. Otherwise it could not load the map, so check the paths in the editor and open the map there once by hand.'],
+          ['Does not know this map\'s terrain shader', 'Your editor build lacks the shader the map uses, for example Terrain401, so the ground came out magenta. Nothing was written. Use a build that supports it.'],
           ['DDS conversion failed',     'sharp could not be loaded, so the PNG cannot be converted.'],
           ['Pack failed',               'The .scmap is locked, usually by the map editor. Close it and generate again.'],
         ]} />

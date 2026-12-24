@@ -324,7 +324,7 @@ export const TOOLS = [
     glowStrong: 'var(--cliterminal-glow-strong)',
     colorVar: '--cliterminal-color',
     description: 'Run map editor CLI commands with live output — render preview, unpack and pack .scmap.',
-    navDescription: 'Run map editor CLI commands with live streaming output. Registry keys are set automatically before every render.',
+    navDescription: 'Run map editor CLI commands with live streaming output. Missing editor paths are filled in from Settings.',
     status: 'active',
   },
   {

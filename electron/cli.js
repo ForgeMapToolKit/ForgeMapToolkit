@@ -42,6 +42,7 @@ const { execFile } = require('child_process');
 
 const scmapUtils = require('./infra/scmap-files');
 const { pickScmap } = require('./domain/map-files');
+const { renderFlag, fillEditorPaths, isUnknownShaderRender, UNKNOWN_SHADER_MESSAGE } = require('./infra/map-editor');
 const {
   findScmap,
   duplicateMapVersion,
@@ -315,14 +316,13 @@ async function cmdResize(pos, flags) {
 // ── PREVIEW ───────────────────────────────────────────────────────────────────
 
 const VALID_PREVIEW_SIZES = new Set([512, 1024, 2048, 4096]);
-const { execFileSync } = require('child_process');
 
 async function cmdPreview(pos, flags) {
   const mapName    = pos[0];
   const resolution = parseInt(pos[1], 10);
 
   if (!mapName || isNaN(resolution))
-    throw new Error('Usage: preview <map-name> <resolution> [--no-props]');
+    throw new Error('Usage: preview <map-name> <resolution> [--no-props --no-decals]');
   if (!VALID_PREVIEW_SIZES.has(resolution))
     throw new Error(`Invalid resolution: ${resolution}. Valid: ${[...VALID_PREVIEW_SIZES].join(', ')}`);
 
@@ -333,21 +333,7 @@ async function cmdPreview(pos, flags) {
   const { scmapPath, scenarioPath, bareMapName } = resolveMap(mapName);
   const renderProps = flags.props !== false;
 
-  // ── Step 0 — Write registry so editor finds gamedata ─────────────────────────
-  const REG_KEY    = 'HKCU\\Software\\Unity\\UnityEditor\\Forged Alliance Forever\\FAF Map Editor';
-  const toUnix     = p => (p || '').replace(/\\/g, '/').replace(/\/?$/, '/');
-  const regEntries = [
-    ['InstallationPath', toUnix(s.faInstallPath)],
-    ['FafDataPath',      toUnix(s.fafPath)],
-    ['MapsPath',         toUnix(s.mapsFolder)],
-  ];
-  for (const [name, value] of regEntries) {
-    if (!value || value === '/') continue;
-    try {
-      execFileSync('reg', ['add', REG_KEY, '/v', name, '/t', 'REG_SZ', '/d', value, '/f'], { windowsHide: true });
-      print(`[preview] registry: ${name} = ${value}`);
-    } catch (e) { warn(`[preview] registry write failed for ${name}: ${e.message}`); }
-  }
+  fillEditorPaths(s, (line) => print(`[preview] ${line}`));
 
   // ── Step 1 — Unpack ───────────────────────────────────────────────────────────
   const unpackDir = path.join(SCMAP_DIR, bareMapName + '_preview_tmp');
@@ -358,21 +344,6 @@ async function cmdPreview(pos, flags) {
   const buf  = fs.readFileSync(scmapPath);
   const data = scmapUtils.readDatastream(buf);
   scmapUtils.exportScmapData(data, unpackDir, () => {});
-
-  // ── Step 2 — Optionally strip props ──────────────────────────────────────────
-  let scenarioBackup = null;
-  if (!renderProps) {
-    scenarioBackup = fs.readFileSync(scenarioPath, 'utf8');
-    const stripped = scenarioBackup.replace(/(\bProps\s*=\s*)\{[^}]*\}/gs, '$1{}');
-    fs.writeFileSync(scenarioPath, stripped, 'utf8');
-    print('[preview] Props stripped from scenario for render');
-  }
-  const restoreScenario = () => {
-    if (scenarioBackup !== null) {
-      try { fs.writeFileSync(scenarioPath, scenarioBackup, 'utf8'); } catch (_) {}
-      scenarioBackup = null;
-    }
-  };
 
   // ── Step 3 — Render ──────────────────────────────────────────────────────────
   // Correct CLI: -renderPreviewImage <width> <height> <scenarioPath> <outputPngPath>
@@ -388,7 +359,7 @@ async function cmdPreview(pos, flags) {
   const finalPng = await new Promise(resolve => {
     const child = execFile(
       s.editorPath,
-      ['-renderPreviewImage', String(resolution), String(resolution), scenarioPath, pngPath],
+      [renderFlag({ props: renderProps, decals: flags.decals !== false }), String(resolution), String(resolution), scenarioPath, pngPath],
       { cwd: editorDir, windowsHide: true },
     );
     setActiveChild(child);
@@ -418,14 +389,16 @@ async function cmdPreview(pos, flags) {
     const hard = setTimeout(() => { warn('[preview] 120 s timeout'); try { child.kill(); } catch (_) {} done(null); }, 120_000);
   });
 
-  restoreScenario();
-
   if (!finalPng) {
     fs.rmSync(unpackDir, { recursive: true, force: true });
     throw new Error(`Editor ran but PNG was not written.\nCheck editorPath / faInstallPath / fafPath in FMT Settings.`);
   }
 
   await new Promise(r => setTimeout(r, 300));
+  if (isUnknownShaderRender(finalPng)) {
+    fs.rmSync(unpackDir, { recursive: true, force: true });
+    throw new Error(UNKNOWN_SHADER_MESSAGE);
+  }
 
   // ── Step 4 — PNG → DDS ───────────────────────────────────────────────────────
   print('[preview] Converting PNG → DDS…');

@@ -17,7 +17,8 @@ const { duplicateMapVersion } = require('./map-resizer');
 const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
 const scmapUtils = require('../infra/scmap-files');
-const { execFile, execFileSync } = require('child_process');
+const { execFile } = require('child_process');
+const { renderFlag, fillEditorPaths, isUnknownShaderRender, UNKNOWN_SHADER_MESSAGE } = require('../infra/map-editor');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -351,24 +352,6 @@ ipcMain.handle('make-map-adaptive', withPathGuard(({ mapFolder }) => [mapFolder]
 // Returns: { success, pngPath } | { success: false, error }
 
 ipcMain.handle('preview-render', withPathGuard(({ scenarioPath, outputFolder }) => [scenarioPath, outputFolder], async (event, { editorPath, width, height, scenarioPath, outputFolder, renderProps = true }) => {
-  // Declared here (not inside the try{} below) so the catch{} block can also
-  // call restoreScenario() — a const/let declared inside try{} is out of
-  // scope in the paired catch{}, which silently swallowed restore failures
-  // (the catch-block call site wraps it in its own try/catch) whenever
-  // preview-render threw after props had been stripped from the scenario.
-  let scenarioBackup = null;
-  const restoreScenario = () => {
-    if (scenarioBackup !== null) {
-      try {
-        fs.writeFileSync(scenarioPath, scenarioBackup, 'utf8');
-        log.info('[preview-render] scenario restored after render');
-      } catch (e) {
-        log.error('[preview-render] failed to restore scenario:', e.message);
-      }
-      scenarioBackup = null;
-    }
-  };
-
   try {
     if (!isConfiguredEditorPath(editorPath)) {
       log.warn('[preview-render] Blocked editorPath not matching configured Map Editor path:', editorPath);
@@ -389,29 +372,7 @@ ipcMain.handle('preview-render', withPathGuard(({ scenarioPath, outputFolder }) 
 
     fs.mkdirSync(outputFolder, { recursive: true });
 
-    // ── Write FAF Map Editor PlayerPrefs to registry before launching ──────────
-    // The editor stores its paths via Unity PlayerPrefs (Windows registry).
-    // Since ForceQuit() skips the normal Unity shutdown, PlayerPrefs are never
-    // written by the editor itself. We write them here so the editor can always
-    // find gamedata/env.scd and load the map successfully.
-    const settings = readSettings();
-    const REG_KEY  = 'HKCU\\Software\\Unity\\UnityEditor\\Forged Alliance Forever\\FAF Map Editor';
-    const toUnixSlash = (p) => (p || '').replace(/\\/g, '/').replace(/\/?$/, '/');
-    const regEntries = [
-      ['InstallationPath', toUnixSlash(settings.faInstallPath)],
-      ['FafDataPath',      toUnixSlash(settings.fafPath)],
-      ['MapsPath',         toUnixSlash(settings.mapsFolder)],
-    ];
-    for (const [name, value] of regEntries) {
-      if (!value || value === '/') continue;
-      try {
-        execFileSync('reg', ['add', REG_KEY, '/v', name, '/t', 'REG_SZ', '/d', value, '/f']);
-        log.info(`[preview-render] registry: ${name} = ${value}`);
-      } catch (regErr) {
-        log.warn(`[preview-render] could not write registry key ${name}:`, regErr.message);
-      }
-    }
-    // ───────────────────────────────────────────────────────────────────────────
+    fillEditorPaths(readSettings(), (line) => log.info(`[preview-render] ${line}`));
 
     const editorDir  = path.dirname(editorPath);
     const pngPath    = path.join(outputFolder, `preview_${width}x${height}.png`);
@@ -422,30 +383,8 @@ ipcMain.handle('preview-render', withPathGuard(({ scenarioPath, outputFolder }) 
       try { fs.unlinkSync(pngPath); } catch (_) {}
     }
 
-    // ── Optionally strip props from scenario before render ───────────────────
-    // If renderProps === false, we temporarily blank out the Props table in the
-    // _scenario.lua so the editor renders the map without any props.
-    // The original file is restored after the render completes (or fails),
-    // via restoreScenario() declared above the outer try{}.
-    if (!renderProps && fs.existsSync(scenarioPath)) {
-      try {
-        scenarioBackup = fs.readFileSync(scenarioPath, 'utf8');
-        // Replace the Props = { ... } block with an empty table.
-        // Handles both  Props = { ... }  and  Props = {}  spanning multiple lines.
-        const stripped = scenarioBackup.replace(
-          /(\bProps\s*=\s*)\{[^}]*\}/gs,
-          '$1{}'
-        );
-        fs.writeFileSync(scenarioPath, stripped, 'utf8');
-        log.info('[preview-render] props stripped from scenario for render');
-      } catch (stripErr) {
-        log.warn('[preview-render] could not strip props:', stripErr.message);
-        scenarioBackup = null; // don't attempt restore if write failed
-      }
-    }
-    // ─────────────────────────────────────────────────────────────────────────
-
-    log.info(`[preview-render] calling: "${editorPath}" -renderPreviewImage ${width} ${height} "${scenarioPath}" "${pngPath}"`);
+    const flag = renderFlag({ props: renderProps });
+    log.info(`[preview-render] calling: "${editorPath}" ${flag} ${width} ${height} "${scenarioPath}" "${pngPath}"`);
 
     let stdout_buf = '', stderr_buf = '';
 
@@ -459,7 +398,7 @@ ipcMain.handle('preview-render', withPathGuard(({ scenarioPath, outputFolder }) 
     //   launches in the background without stealing focus or flashing on screen.
     const child = execFile(
       editorPath,
-      ['-renderPreviewImage', String(width), String(height), scenarioPath, pngPath],
+      [flag, String(width), String(height), scenarioPath, pngPath],
       { cwd: editorDir, windowsHide: true },
     );
     child.stdout?.on('data', (d) => { stdout_buf += d; log.info('[preview-render] stdout:', String(d).slice(0, 400)); });
@@ -533,7 +472,6 @@ ipcMain.handle('preview-render', withPathGuard(({ scenarioPath, outputFolder }) 
     });
 
     if (!finalPng) {
-      restoreScenario();
       log.error('[preview-render] PNG never appeared. stdout:', stdout_buf.slice(0, 600));
       log.error('[preview-render] stderr:', stderr_buf.slice(0, 400));
       return {
@@ -544,13 +482,15 @@ ipcMain.handle('preview-render', withPathGuard(({ scenarioPath, outputFolder }) 
 
     // Brief pause to ensure the OS has fully flushed the file before we read it.
     await new Promise(r => setTimeout(r, 300));
-    restoreScenario();
+    if (isUnknownShaderRender(finalPng)) {
+      log.warn('[preview-render] magenta render: terrain shader unknown to the editor');
+      return { success: false, error: UNKNOWN_SHADER_MESSAGE };
+    }
     log.info(`[preview-render] PNG ready: ${finalPng} (${fs.statSync(finalPng).size} bytes)`);
     return { success: true, pngPath: finalPng };
 
   } catch (e) {
     log.error('[preview-render] failed:', e);
-    try { restoreScenario(); } catch (_) {}
     return { success: false, error: e.message };
   }
 }));

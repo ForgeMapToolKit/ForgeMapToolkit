@@ -94,6 +94,9 @@ work), **ui** (looks or behaves unlike the rest).
 | 30 | visual | Terrain Type, Symmetry Checker, Floating Trees, Rock Erosion | Overlays stretched over the full square on maps that are not square | fixed |
 | 31 | data | History | A restore or an edit patched the working copy of the old run and packed that over the map: whatever the map editor had saved since was gone | fixed; works on the map as it is now, and refuses when the map is not in the Maps Folder |
 | 32 | function | History, TreeMap entries | "Restore this snapshot" left the added props*.lua in place, so the trees stayed on a map that had props before, and it said "restored" | fixed |
+| 33 | wrong | Preview Image, CLI preview | The editor paths went to the registry key of the Unity development editor, which no build reads, and with a doubled `gamedata/` | fixed; missing paths are filled in under the editor's own key, existing ones are left alone |
+| 34 | wrong | CLI preview | `--no-props` rewrote `_scenario.lua` for the render, although props live in the .scmap; `--no-decals` did nothing | fixed; uses the editor's own flags and no longer touches the map |
+| 35 | data | Preview Image, CLI preview | An editor build without the map's terrain shader renders magenta, and that was embedded as the preview | fixed; refused with the reason, the map stays as it was |
 
 ## End-to-end flows (e1–e15)
 

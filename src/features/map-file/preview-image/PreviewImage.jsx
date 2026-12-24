@@ -96,8 +96,9 @@ const PreviewImageTab = ({ settings }) => {
       setStatus('done');
 
     } catch (err) {
-      const runningId = STEPS.find(s => stepStates[s.id] === 'running')?.id;
-      if (runningId) setStep(runningId, 'error');
+      setStepStates(prev => Object.fromEntries(
+        Object.entries(prev).map(([id, state]) => [id, state === 'running' ? 'error' : state]),
+      ));
       setErrorMsg(err.message);
       setStatus('error');
     }
