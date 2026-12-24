@@ -56,7 +56,7 @@ findings; BOXED and LITERAL are reported but non-fatal.
 
 ## Read before writing code
 
-Documentation lives in [`docs/`](docs/README.md) — seven documents, each owning one
+Documentation lives in [`docs/`](docs/README.md), each document owning one
 question. `docs/README.md` is the index. The short version:
 
 | Task | Read first |
@@ -78,7 +78,8 @@ question. `docs/README.md` is the index. The short version:
   `src/design-system/tokens.css` §11. Light mode exists and collapses
   per-tab hues — never reference a specific tab's hue variable directly.
 - **`src/features/` mirrors the in-app category structure.** The folders
-  (`emitter`, `scenery`, `skybox`, `textures`, `map-tools`, `system`, `community`) are the
+  (`emitter`, `scenery`, `skybox`, `textures`, `map-file`, `transform`, `checks`, `system`,
+  `community`) are the
   categories from `src/app/home/data/toolRegistry.js`. Moving a tool between categories means
   moving its folder too. A feature never imports another feature: shared code goes to
   `src/shared/`.
@@ -93,7 +94,7 @@ question. `docs/README.md` is the index. The short version:
 - **The renderer reaches the main process through `electronAPI()` from `src/ipc`**,
   never `window.electronAPI`, and removes a listener with the function `on()` returns.
 - **Logic comes from `src/shared/map-logic`** — `usePersistentState`, `useMapInfo`,
-  `useScmapPreview`, `scmapIO`, `mapGeometry`. Don't re-implement map-info reading, preview
+  `useScmapPreview`, `mapFrame`, `scmapIO`, `mapGeometry`. Don't re-implement map-info reading, preview
   loading, or scmap IO inside a tab.
 
 ## Traps in this repo
@@ -103,7 +104,7 @@ question. `docs/README.md` is the index. The short version:
   Folders are kebab-case, files keep their names. `check:architecture` catches a wrong case.
 - **Route ids are not labels and must not be "corrected".** `node-editor` is the Texture
   Editor's route id, its token prefix and its IPC prefix; it is also a persisted value in
-  user settings. Same for `treemap` (label *TreeMap*, folder `Trees`).
+  user settings. Same for `treemap` (label *TreeMap*, folder `scenery/trees`).
 - **Code that is not reachable on purpose:** the guide editor
   (`src/features/community/guides/`, `electron/services/guides*.js`) is v2; the Guides tab
   shows a placeholder and `main.js` does not load its services. Its channels are
@@ -112,7 +113,7 @@ question. `docs/README.md` is the index. The short version:
   `build/skip-sign.js` is the no-op signing hook; it is the one file under `build/` that is
   committed.
 - **Help is `HelpPanel` only.** Every tab with help has its own `Help.jsx` on
-  `src/design-system/components/help-panel`; the legacy `tabs/HelpModals/` is gone. Don't reintroduce modals.
+  `src/design-system/components/help-panel`; the old help modals are gone. Don't reintroduce them.
 
 ## Writing docs in this repo
 

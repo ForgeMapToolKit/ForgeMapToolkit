@@ -26,9 +26,9 @@ electron/
 
 | Layer | Holds | May use | May not use |
 |---|---|---|---|
-| `domain/` | file formats and algorithms: `zip`, `png`, `image` (BMP/GIF/TIFF), `dds-decode`, `scmap`, `scmap-version` | other domain modules, `zlib`, `path`, `crypto` | `fs`, `electron`, the network, child processes, `os`; anything in `infra/` or `services/` |
-| `infra/` | the outside world: `archives` (SCD/ZIP reading with a directory cache), `images` (picks a decoder; JPEG via Electron), `scmap-files` (maps on disk), `events` (push to the renderer), `asset-folders` (bundled and user-saved props, emitters, …), `logger`, `security` (path guard) | `domain/`, Node, Electron | `services/` |
-| `services/` | features: scanner, props, map resizer, rotator, … | `domain/`, `infra/`, each other | `webContents.send` — events go through `infra/events.broadcast` |
+| `domain/` | file formats and algorithms: `zip`, `png`, `image` (BMP/GIF/TIFF), `dds-decode` and `decode-tasks` (what the decode workers run), `scmap`, `scmap-version`, `scmap-summary`, `map-files` (which .scmap a folder is about), `terrain-preview`, `game-shaders` (which shader versions the 3D views were ported from) | other domain modules, `zlib`, `path`, `crypto` | `fs`, `electron`, the network, child processes, `os`; anything in `infra/` or `services/` |
+| `infra/` | the outside world: `archives` (SCD/ZIP reading with a directory cache), `decode-pool`/`decode-worker` (textures decoded on worker threads), `images` (picks a decoder; JPEG via Electron), `scmap-files` (maps on disk), `map-copy` and `map-repoint` (a map folder copied, its paths moved to the copy), `atomic-write` (temp file, then rename), `map-editor` (finds and starts the FAF map editor), `download`, `own-buffers`, `window-guard`, `events` (push to the renderer), `asset-folders` (bundled and user-saved props, emitters, …), `logger`, `security` (path guard) | `domain/`, Node, Electron | `services/` |
+| `services/` | features: scanner, props, map resizer, rotator, the MCP server, … | `domain/`, `infra/`, each other | `webContents.send` — events go through `infra/events.broadcast` |
 
 A service may still read and write files with `fs` directly. Routing all of
 twenty thousand lines of IO through ports, the way the Rust client does, would
@@ -72,7 +72,8 @@ src/
 ├── design-system/    tokens, primitives, base/shared/trace CSS, and reusable
 │   └── components/   components: help panel, tab layout, notifications, …
 ├── shared/           domain UI shared by several tabs: libraries, map logic,
-│                     ocean, 3D scene, texture graph, prop texture editor
+│                     ocean, the 3D views of maps, sky, water and models,
+│                     texture graph, prop texture editor, presets
 └── features/<category>/<tab>/   one folder per tab
 ```
 
@@ -95,6 +96,15 @@ Rules:
   only resolved because of that, and Vite bundled the two spellings of a path as
   two separate modules.
 
+Two things of the renderer are used outside it:
+
+- **`shared/map-logic/` holds the maths the CLI and the MCP server share with the
+  tabs** (symmetry, stars, biome, floating props). `electron/cli.js` imports those files
+  as they are, so `package.json` packs the folder into the app beside `electron/`. What
+  such a file imports must work without a DOM and without Vite.
+- **`app/automation/windowControl.js` is the renderer half of the MCP server's
+  `window_*` tools**: it lists, reads, fills and presses what a tab shows.
+
 ## What is deliberately not adopted from the Rust client
 
 - **One state in the main process with a reducer and a mirrored store.** Tab
@@ -109,5 +119,6 @@ Rules:
 |---|---|
 | `pnpm run check:architecture` | the rules on this page — CI runs it on every push and pull request |
 | `pnpm run gen:ipc -- --check` | the preload matches the contract (also part of the above) |
+| `pnpm run docs:ipc` | reports when the channel lists in `docs/IPC.md` no longer match the code; not part of CI |
 | `pnpm run lint:design` | `docs/TAB_UI_CONTRACT.md` |
 | `pnpm run lint` | ESLint |

@@ -1,30 +1,27 @@
 # Tab-Contract — Authoring-Guide für ForgeMapToolkit-Tabs
 
-> **Gegen den Code geprüft am 2026-10-30.**
+> **Gegen den Code geprüft am 2026-12-24.**
 >
 > Verbindliche Bauanleitung für einen Tab im UI-System. Wer einen Tab neu baut oder
 > migriert (du oder eine andere KI), folgt diesem Contract → das Ergebnis ist
 > konsistent zum Rest der App ohne Repo-weites Vorwissen.
 >
-> **Scope-Hinweis (Ist-Stand):** Der Rollout ist durch — 21 von 26 Tab-Komponenten
-> rendern `TabLayout`. Die fünf Ausnahmen sind bewusst, nicht "noch offen":
-> `System/Settings` und `System/CliTerminal` (eigene Shell, absichtlich),
-> `Textures/TextureEditor` (Graph-Canvas, TAB_UI_CONTRACT §11),
-> `Textures/Viewer3D` (3D-Viewport, TAB_UI_CONTRACT §12) und `Guides` (noch nicht
-> geroutet). Der tote `CoOp`-Tab ist seit 2026-12-22 gelöscht. Details in `PROJECT_STRUCTURE.md`.
+> **Scope-Hinweis (Ist-Stand):** 21 der 25 gerouteten Tabs rendern `TabLayout`. Die vier
+> Ausnahmen sind bewusst, nicht "noch offen": `system/settings` und `system/cli-terminal`
+> (eigene Shell), `textures/texture-editor` (Graph-Canvas, TAB_UI_CONTRACT §11) und
+> `textures/viewer3d` (3D-Viewport, TAB_UI_CONTRACT §12). `guides` ist noch nicht geroutet
+> und zeigt einen Platzhalter. Details in `PROJECT_STRUCTURE.md`.
 >
 > *Auf `TabLayout` zu sein heißt nicht, `TAB_UI_CONTRACT` zu erfüllen.* Das misst
 > `pnpm run lint:design`; die aktuellen Zahlen stehen in `TAB_UI_CONTRACT.md`.
 >
 > Referenz-Implementierungen zum Abschauen:
-> `src/features/emitter/{Wreckage,Props,Emitter}/` — die ältesten Tabs auf dem
+> `src/features/emitter/{wreckage,props,emitter}/` — die ältesten Tabs auf dem
 > System und weiterhin die saubersten (je 0–2 Lint-Findings).
 >
-> ⚠️ **Pfad-Schreibweise:** Auf der Platte heißen die Ordner **klein**
-> (`src/components/shared/`, `.../tabs/`), alle Imports schreiben sie **groß**
-> (`Shared/`, `Tabs/`). Das funktioniert nur auf case-insensitiven Dateisystemen.
-> Dieses Dokument nutzt die Import-Schreibweise, weil du sie beim Schreiben von Code
-> brauchst. Hintergrund: `PROJECT_STRUCTURE.md`.
+> **Pfad-Schreibweise:** Ordner heißen kebab-case, Dateien behalten ihren Namen
+> (`wreckage/Wreckage.jsx`). Imports müssen beides exakt so schreiben;
+> `pnpm run check:architecture` lehnt alles andere ab.
 
 ---
 
@@ -33,17 +30,16 @@
 1. **Ein Tab = dünne Orchestrierung.** Der Tab-Parent hält State/Hooks/Handler/Overlays
    und rendert pro Sektion eine eigene Komponente. Keine 1500-Zeilen-Datei.
 2. **Logik kommt aus `src/shared/map-logic`** — nicht im Tab neu schreiben.
-3. **Layout/Chrome kommt aus `Shared/`** — `TabLayout` + `EntityPanel`.
+3. **Layout/Chrome kommt aus `src/design-system/components`** — `TabLayout` + `EntityPanel`.
 4. **Styling nur über Design-System-Tokens** + `--tab-color`. Keine Hex/px im Tab.
-5. **Hilfe nur über `HelpPanel`.** Neue IPC-Channels nur mit Preload-Allowlist + Guard.
-   (Ist-Stand: alle 22 Tabs mit Hilfe folgen Regel 5 — siehe §7.)
+5. **Hilfe nur über `HelpPanel`.** Neue IPC-Channels nur über den Contract + Guard (§8).
 
 ---
 
 ## 1. Datei- & Ordnerstruktur
 
 ```
-Tabs/<Bereich>/<Name>/
+src/features/<bereich>/<name>/
   <Name>.jsx           ← Parent (Orchestrierung): State, Hooks, Handler, Overlays, Slots
   <Name>.css            ← nur tab-spezifische Ausnahmen; mappt --tab-color (s. §5)
   Configuration.jsx      ← Sektion 01
@@ -93,22 +89,36 @@ const NameTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSna
 Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage),
 `pt_` (Props), `em_` (Emitter). Neuer Tab → neues, eindeutiges Kürzel.
 
-### Shared-Bausteine (Import aus `Shared/`)
+### Gemeinsame Bausteine
 - **`src/shared/map-logic`** (`index.js`) — die vollständige öffentliche Fläche:
-  - Hooks: `usePersistentState`, `useMapInfo`, `useScmapPreview`, `useTerrainData`
+  - Hooks: `usePersistentState`, `useUndoHistory` (Strg+Z für Platzierungen), `useMapInfo`,
+    `useScmapPreview`, `useTerrainData`, `useKeepAwayZones`
   - Re-Exports (`export *`): `mapGeometry` (`getMirroredCoords`, `kmLabel`, …),
     `scmapIO` (`ensureDir`, `writeFile`, `readFile`, `injectPropsLua`,
-    `resolveToolkitEmitterPublicPaths`, …), `mapCanvas` (`drawPlacementCanvas`, …)
+    `resolveToolkitEmitterPublicPaths`, …), `mapCanvas` (`drawPlacementCanvas`)
+  - `mapFrame`: `toPreview`, `fromPreview`, `drawOnPreview` — die Vorschau zeigt die **ganze
+    Karte**, nicht die Playable Area. Jeder Klick, jeder Punkt und jedes Overlay geht hier durch
   - Terrain: `createTerrainSampler`, `loadImageChannel`, `sampleChannel`,
     `STRATUM_SLOTS`, `shaderUsesHalfRange`, `computeDominantStratum`,
     `buildTerrainTypeBytes`
+  - Prüf- und Rechenlogik der Tabs Symmetry Checker, Floating Trees und Biome Changer
+    (`symmetryLogic`, `floatingPropsLogic`, `biomeLogic`)
   > Ein Hook namens `useEmitterCategories` existiert **nicht** (mehr) — die
   > alte "Matching-Mode"-Sektion mit eigener Tab-Stufe wurde ersetzt durch
   > `EmitterToggleBlock` innerhalb der Entity-Karte (Declare-Source /
   > Inherit-from-Source-Modell) — s. §4.
 - **`src/design-system/components/entity-panel/EntityPanel.jsx`**: `EntityCard`, `EntityCardGrid`,
   `AddTile`, `CoordinateList`, `OutputChecklist`, `MapPreview`, `Dropdown`,
-  `MirrorDropdown`, `EmitterToggleBlock`, `ToggleSwitch`, `DropSlot`, `useFileDrop`.
+  `MirrorDropdown`, `EmitterToggleBlock`, `CommitBlock`, `ToggleSwitch`, `DropSlot`,
+  `useFileDrop`, `FileDragOverlay`.
+- **Weitere Komponenten in `src/design-system/components/`**: `switch/Switch` (jeder
+  An/Aus-Schalter), `map-name-field/MapNameField` (das Kartenfeld jedes Tabs),
+  `advanced/Advanced` (eingeklappte Zusatzoptionen), `layer-card/LayerCard`,
+  `keep-away/KeepAwayBlock`. Kein Tab baut eines davon nach; `lint:design` meldet das als
+  SHARED.
+- **`src/shared/terrain3d/useMap3dPreview.jsx`**: die 3D-Ansicht einer Kartenvorschau, als
+  `render3d` an `MapPreview`. Schalter stehen in der Leiste über dem Bild, nie darauf.
+- **`src/shared/presets/`**: `usePresets` + `PresetBar` für benannte Einstellungen.
 - **`src/design-system/components/tab-layout/TabLayout.jsx`**: die Konsolen-Shell (Sektions-Rail,
   Aside-/Standby-/Grid-/Toolbar-Slot je nach `layoutMode`). Nimmt `sections`,
   `activeSection`, `onSelect`, `layoutMode` (`'x'|'y'|'z'|'w'`, Default `'x'`),
@@ -120,10 +130,10 @@ Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage)
   einem einzigen `localStorage`-Key (`RAIL_PINNED_KEY`), kein `railStorageKey`-Prop
   mehr.
   > Faustregel: **nichts übergeben = `layoutMode="x"` + `controlsWidth="half"`**,
-  > und genau das nutzen 15 der 17 Tabs auf `TabLayout`. `controlsWidth="fixed"`
+  > und genau das nutzen 19 der 21 Tabs auf `TabLayout`. `controlsWidth="fixed"`
   > nutzt derzeit kein einziger Tab.
-- **`Shared/Libraries/{UnitLibrary,EmitterLibrary,PropsLibrary}`**: die
-  Overlay-Bibliotheken (z. B. `UnitLibraryOverlay`, `EmitterLibraryOverlay`),
+- **`src/shared/libraries/{unit,emitter,props,skybox,texture}-library/`**: die
+  Overlay-Bibliotheken,
   eigenständig importiert, nicht Teil von `EntityPanel`.
 - **`src/design-system/components/notifications/notifications.js`**: `luxuryAlert`, `luxuryConfirm`
   (nicht mehr unter `modals/`).
@@ -174,10 +184,6 @@ Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage)
 - Neue Tab-Farbe? **Einen Block** in `tokens.css` (§11) + je einen Eintrag in
   `src/app/home/data/toolRegistry.js` (Nav-Metadaten) und `src/app/tabRoutes.jsx`
   (Render-Wiring). Sonst nichts. Die `id` muss in allen drei identisch sein.
-  > Warnung zur Schreibweise: `toolRegistry.js` wird im Bestand mit **zwei**
-  > verschiedenen Casings importiert (`../home/data/…` und `../Home/Data/…`) —
-  > beide zeigen auf dieselbe Datei und funktionieren nur wegen des
-  > case-insensitiven Dateisystems. Neue Imports bitte klein schreiben.
 - Werte (Spacing/Typo/Ink/Lines/Radius/Shadow) **nur** über Tokens (`--space-*`,
   `--text-*`, `--ink-*`, `--line-*`, `--radius-*`, `--shadow-*`). Keine
   Magic-Numbers/Hex im Tab-CSS.
@@ -208,7 +214,7 @@ Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage)
   `TroubleshootSection`, `ShortcutsSection`, `CodeSection`).
   Vorlage: `src/features/emitter/wreckage/Help.jsx`.
 
-- **Ist-Stand (2026-12-22)** — alle 25 gerouteten Tabs haben ein eigenes `Help.jsx` auf
+- **Ist-Stand (2026-12-24)** — alle 25 gerouteten Tabs haben ein eigenes `Help.jsx` auf
   `HelpPanel`; `system/settings`, `system/cli-terminal` und `textures/texture-editor` kamen
   zuletzt dazu. Ohne Hilfe ist nur der `Guides`-Platzhalter.
 
@@ -216,10 +222,9 @@ Die drei Gold-Standard-Tabs nutzen jeweils ihr eigenes Kürzel: `wr_` (Wreckage)
 
 ## 8. Security-Vertrag (bei neuen IPC-Channels)
 
-- Jeder neue Channel muss in der **Preload-Allowlist** stehen (`electron/preload.js`,
-  `INVOKE_CHANNELS`-Set), sonst wird `invoke()` mit einem Fehler abgewiesen.
-  Größenordnung: derzeit **122 `ipcMain.handle`-Kanäle über 26 Module** in
-  `electron/modules/`.
+- Jeder neue Channel gehört in `electron/ipc/contract.js`, danach `pnpm run gen:ipc`: das
+  erzeugt die Allowlists in `electron/preload.js`, die niemand von Hand ändert. Ohne Eintrag
+  wird `invoke()` mit einem Fehler abgewiesen. Alle Kanäle stehen in `docs/IPC.md`.
 - Datei-schreibende/-lesende Handler **müssen** durch `withPathGuard`
   (`electron/services/file-ipc.js`, basierend auf `electron/infra/security.js`)
   laufen. `isPathAllowed()` prüft den aufgelösten Zielpfad gegen statische Roots

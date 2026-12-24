@@ -1,9 +1,9 @@
 # ForgeMapToolkit — Documentation
 
-Seven documents. Each one owns a question; nothing is documented in two places without one
+Each document owns a question; nothing is documented in two places without one
 of the two being declared the winner.
 
-**If you write documentation and it doesn't fit any of these seven, that is a signal.**
+**If you write documentation and it doesn't fit any of these, that is a signal.**
 Either it belongs inside one of them, or it is a plan — and plans do not live here (see
 *What does not belong in `docs/`* below).
 
@@ -21,12 +21,20 @@ back here. It holds no rules of its own; if the two disagree, these documents wi
 | know whether a visual decision is allowed | **[TAB_UI_CONTRACT.md](TAB_UI_CONTRACT.md)** |
 | decide something the rules don't cover yet | **[UI_PHILOSOPHY.md](UI_PHILOSOPHY.md)** |
 | add or change an IPC channel | **[IPC.md](IPC.md)** + `TAB_CONTRACT.md §8` |
+| know what may import what, in either process | **[ARCHITECTURE.md](ARCHITECTURE.md)** |
 | find where a file lives, or what is dead code | **[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)** |
 | understand why the stack is Electron + React + Vite | **[TECH_DECISIONS.md](TECH_DECISIONS.md)** |
+| know which bugs were found and how the app is tested | **[BUG_HUNT.md](BUG_HUNT.md)** |
+| use a value the tokens do not have | **[TOKEN_GAPS.md](TOKEN_GAPS.md)** |
 
 ---
 
-## The six documents
+## The documents
+
+### [ARCHITECTURE.md](ARCHITECTURE.md)
+**The layers.** What `domain/`, `infra/` and `services/` may touch in the main process,
+what `app/`, `design-system/`, `shared/` and `features/` may import in the renderer, and
+how the IPC contract ties the two together. Enforced by `pnpm run check:architecture`.
 
 ### [TAB_CONTRACT.md](TAB_CONTRACT.md) *(German)*
 **The non-visual half of building a tab.** File and folder structure, the parent
@@ -61,8 +69,8 @@ of which tab runs on what today.
 ### [IPC.md](IPC.md)
 **The renderer↔main boundary.** The three gates a call must pass (preload allowlist,
 handler registration, path guard), every channel grouped by owning module, the push-event
-channels, and a measured defect list — including two live channels the preload silently
-blocks. `TAB_CONTRACT.md §8` states the rules for a *new* channel; this document describes
+channels, and the defects the contract turned up. `pnpm run docs:ipc -- --write` rewrites
+its channel lists from the code. `TAB_CONTRACT.md §8` states the rules for a *new* channel; this document describes
 what exists.
 
 ### [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)
@@ -74,6 +82,16 @@ it disagrees with the repo, the repo is right and this file needs updating.
 **Why Electron + React + Vite**, what the app actually does per tab, the full IPC surface
 by area, the alternatives that were considered and rejected, and the dependency-by-
 dependency rationale.
+
+### [BUG_HUNT.md](BUG_HUNT.md)
+**What was found and fixed, and how it was looked for.** The sweep over every tab, the
+end-to-end flows, and the numbered list of findings with their fixes.
+
+### [TOKEN_GAPS.md](TOKEN_GAPS.md)
+**Values the UI needs that `tokens.css` does not have.** Nobody invents a token for them;
+they are listed here until one is decided.
+
+`IDEEN.txt` is a private list of ideas (German), not documentation.
 
 ---
 
@@ -93,9 +111,12 @@ dependency rationale.
                        LAYOUTS.md
                   which shell a section uses
 
-   PROJECT_STRUCTURE.md      IPC.md            TECH_DECISIONS.md
-   where things are          the main-process  why the stack is
-                             boundary          the stack
+   ARCHITECTURE.md        IPC.md             TECH_DECISIONS.md
+   what may use what      the main-process   why the stack is
+         │                boundary           the stack
+         ▼
+   PROJECT_STRUCTURE.md
+   where things are
 ```
 
 Everything visual ultimately resolves to one token source:
@@ -114,7 +135,7 @@ trying to leave?* Only the first kind belongs here.
 
 ⚠️ One caveat from that deletion: some of those plan documents also contained
 **derivations** — why the terraintype logic is correct, how the node-graph document model
-works. Around 15 source files still cite `NODE_EDITOR_PLAN.md` and `TERRAINTYPE_PLAN.md`
+works. 14 source files still cite `NODE_EDITOR_PLAN.md` and `TERRAINTYPE_PLAN.md`
 in code comments. That reasoning is worth recovering from git history into a permanent
 document; the dangling citations are not yet resolved.
 

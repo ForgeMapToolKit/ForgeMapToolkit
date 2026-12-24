@@ -3,7 +3,7 @@
 > The universal layout system every tab section uses. It replaced the earlier ad-hoc
 > distinction between `no-aside`, `aside-balanced` and `aside-wide`.
 >
-> **Verified against the code 2026-07-26.** Component name, prop defaults, widths and the
+> **Verified against the code 2026-12-24.** Component name, prop defaults, widths and the
 > tab overview below were read out of `src/design-system/components/tab-layout/TabLayout.jsx` and
 > `src/design-system/layout.css`, not carried over from an earlier revision.
 
@@ -169,8 +169,7 @@ and no visual output that needs to be used simultaneously.
 The standby field is posture, not information.
 
 **`StandbyField` is not a standalone component.** It is defined inside
-`TabLayout.jsx` and rendered by the Y renderer. There is no `shared/Ui/StandbyField/`
-directory — an earlier revision of this document claimed there was.
+`TabLayout.jsx` and rendered by the Y renderer. 
 
 The markup is reusable directly, though, and one tab does exactly that: the Adaptive Map
 Helper's Export section stays on Layout W and hand-rolls a `.standby-field` /
@@ -298,6 +297,17 @@ remains, the action is hidden until output exists.
 
 ---
 
+## A preview's own controls
+
+The map previews of the X tabs are one component, `MapPreview`
+(`src/design-system/components/entity-panel/EntityPanel.jsx`). Its switches and menus stand
+in the row above the picture: 3D on the left, the tab's own on the right, and the 3D view's
+Water switch joins them there. Nothing lies on the picture itself, neither a control nor a
+hint nor a grid; a 3D map view without such a row (`toolbar` of
+`src/shared/terrain3d/MapView3D.jsx`) has no Water switch and always draws the water.
+
+---
+
 ## Column Width Reference
 
 | Type | Variant | Controls / Group A | Aside / Group B |
@@ -312,35 +322,39 @@ remains, the action is hidden until output exists.
 
 ## Tab Overview — actual state
 
-Read from the code on 2026-07-26. Where a tab passes no `layoutMode`/`controlsWidth`,
+Read from the code on 2026-12-24. Where a tab passes no `layoutMode`/`controlsWidth`,
 it gets the defaults (`x` / `half`) — that is the majority case, marked *(default)*.
 
-| Tab | Layout | Notes |
+| Tab (`src/features/…`) | Layout | Notes |
 |---|---|---|
-| `Emitter/Wreckage` | X · half *(default)* | `asideSlot` = MapPreview + mirror |
-| `Emitter/Props` | X · half *(default)* | `asideSlot` = MapPreview |
-| `Emitter/Emitter` | X · half *(default)* | `asideSlot` = MapPreview |
-| `Scenery/CustomProps` | X · half *(default)* | |
-| `Scenery/RockErosion` | X · half *(default)* | `asideSlot` = previewSlot |
-| `Scenery/Trees` | X · half *(default)* | `asideSlot` = previewSlot |
-| `Emitter/TerrainType` | X · half *(default)* | `asideSlot` = previewSlot |
-| `Textures/WaveNormals` | X · half *(explicit)* | water preview, composite / per-layer canvas |
-| `Skybox/Stars` | X · half *(default)* | `asideSlot` varies per section (`asideBySection`) |
-| `Skybox/SkyboxGenerator` | X · half *(default)* | `asideSlot` varies per section (`asideBySection`) |
-| `MapTools/Scmap` | X · half *(default)* | |
-| `MapTools/MapResizer` | X · half *(default)* | |
-| `MapTools/PreviewImage` | X · half *(default)* | |
-| `MapTools/BiomeChanger` | X · half *(default)* | `asideSlot` = MapPreview + collapsible legend of the queued layer changes |
-| `MapTools/SymmetryChecker` | X · half *(default)* | `asideSlot` = MapPreview (deviation heatmap) + collapsible legend of per-layer verdicts |
-| `System/History` | X · half *(explicit)* | `asideSlot` = diff viewer, only when an entry is selected |
-| `MapTools/AdaptiveMapHelper` | **W** (all 3 sections) | `canvasToolbar` only on `canvas`; `topBar` swaps per section. Export deliberately stays on W and hand-rolls a standby field. |
-| `Community/Contributions` | **Z / Y / W** (per section) | `upload` → `z` exclusive, or `y` once submitted; `download` + `leaderboard` → `w`. `secondRail` = asset type. Uses `headerExtra`/`footerExtra`/`toolbarSlot`. |
-| `System/Settings` | — | exempt: self-contained settings shell, no `TabLayout` |
-| `System/CliTerminal` | — | not on `TabLayout` (terminal surface, own shell) |
-| `Textures/TextureEditor` | — | not on `TabLayout` (full-bleed graph canvas, TAB_UI_CONTRACT §11) |
-| `Guides` | — | not wired into `tabRoutes.jsx`; the `guides` route renders a placeholder |
+| `emitter/wreckage` | X · half *(default)* | `asideSlot` = MapPreview + mirror |
+| `emitter/props` | X · half *(default)* | `asideSlot` = MapPreview |
+| `emitter/emitter` | X · half *(default)* | `asideSlot` = MapPreview |
+| `emitter/terrain-type` | X · half *(default)* | `asideSlot` = MapPreview (dominance) |
+| `scenery/custom-props` | X · half *(default)* |  |
+| `scenery/rock-erosion` | X · half *(default)* | `asideSlot` = MapPreview |
+| `scenery/trees` | X · half *(default)* | `asideSlot` = MapPreview |
+| `skybox/stars` | X · half *(default)* | `asideSlot` varies per section (`asideBySection`) |
+| `skybox/skybox-generator` | X · half *(default)* | the sky in 3D above an `asideSlot` that varies per section (`asideBySection`) |
+| `textures/wave-normals` | X · half *(explicit)* | water preview: composite, per layer, or 3D |
+| `map-file/scmap` | X · half *(default)* |  |
+| `map-file/preview-image` | X · half *(default)* |  |
+| `map-file/adaptive-map-helper` | **W** (both sections) | `canvasToolbar` only on `canvas`; `topBar` swaps per section. Export deliberately stays on W and hand-rolls a standby field. |
+| `transform/map-resizer` | X · half *(default)* |  |
+| `transform/map-rotator` | X · half *(default)* |  |
+| `transform/version-converter` | X · half *(default)* |  |
+| `transform/biome-changer` | X · half *(default)* | `asideSlot` = MapPreview + collapsible legend of the queued layer changes |
+| `checks/symmetry-checker` | X · half *(default)* | `asideSlot` = MapPreview (deviation heatmap) + collapsible legend of per-layer verdicts |
+| `checks/floating-trees` | X · half *(default)* | `asideSlot` = MapPreview (ground contact) |
+| `system/history` | X · half *(explicit)* | `asideSlot` = diff viewer, only when an entry is selected |
+| `community/contributions` | **Z / Y / W** (per section) | `upload` → `z` exclusive, or `y` once submitted; `download` + `leaderboard` → `w`. `secondRail` = asset type. Uses `headerExtra`/`footerExtra`/`toolbarSlot`. |
+| `system/settings` | — | exempt: self-contained settings shell, no `TabLayout` |
+| `system/cli-terminal` | — | not on `TabLayout` (terminal surface, own shell) |
+| `textures/texture-editor` | — | not on `TabLayout` (full-bleed graph canvas, TAB_UI_CONTRACT §11) |
+| `textures/viewer3d` | — | not on `TabLayout` (full-bleed 3D viewport, TAB_UI_CONTRACT §12) |
+| `community/guides` | — | not wired into `tabRoutes.jsx`; the `guides` route renders a placeholder |
 
-**What this table says about the system:** X·half carries 16 of the 18 `TabLayout` tabs.
+**What this table says about the system:** X·half carries 19 of the 21 `TabLayout` tabs.
 Y, Z and W each have exactly one consumer — Contributions for Y and Z, Adaptive Map Helper
 for W. They are real, implemented and correct, but they are not yet load-bearing; a change
 to any of them has a very small blast radius today.

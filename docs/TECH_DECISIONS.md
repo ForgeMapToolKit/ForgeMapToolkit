@@ -2,7 +2,7 @@
 
 > Why Electron + React + Vite — a structured reasoning document for contributors.
 >
-> *Checked against the code 2026-07-26: tab list, IPC surface and dependency set
+> *Checked against the code 2026-12-24: tab list, IPC surface and dependency set
 > refreshed. No decision was revisited — the reasoning below still holds.*
 
 ---
@@ -21,11 +21,17 @@ ForgeMapToolkit is a **desktop companion tool for Supreme Commander: Forged Alli
 | **SCMAP Tool** | Unpacks and repacks binary `.scmap` files — parsing embedded data blocks (heightmap, normal map, albedo, watermap, marker data) via a custom binary parser |
 | **Skybox Generator** | Generates `.scmskybox` JSON files with interactive Bézier curve editors (Canvas 2D) for tone-mapping probability curves, UV color row configuration, and star field settings |
 | **Stars** | Companion to the Skybox Generator — Canvas-based UV mapping and star distribution curve editor using the same `useRef`-backed interaction model |
-| **Custom Props** | Loads local `.dds` texture files via IPC, applies non-destructive texture adjustments on canvas, bakes and writes modified prop asset files. Contains the multi-pass **Texture Editor** — a canvas editing pipeline with per-pass history and a side-by-side diff viewer |
+| **Custom Props** | Copies stock or imported props under a new name, with FAF's reclaim values. Loads local `.dds` texture files via IPC, applies non-destructive texture adjustments on canvas, bakes and writes modified prop asset files. Contains the multi-pass **Texture Editor** — a canvas editing pipeline with per-pass history and a side-by-side diff viewer |
 | **Terrain Type** | Derives the terraintype layer from stratum albedos and writes it back into the `.scmap` binary |
 | **Wave Normals** | FFT ocean simulation (Phillips/PM/JONSWAP/TMA spectra) baked to FA's `water2.fx` normal/foam slots — runs in a Web Worker off the renderer thread |
-| **Texture Editor** *(`node-editor`)* | A node-graph image compositor: ~38 WebGL node types (blur, curves, voronoi, warp, gradient map, layer stack), a `.fmtgraph` document model, DDS export |
-| **Map Resizer** | Rescales a map's `.scmap` and its scenario/save Lua, and duplicates map versions |
+| **Texture Editor** *(`node-editor`)* | A node-graph image compositor: ~40 WebGL node types (blur, curves, voronoi, warp, gradient map, layer stack), a `.fmtgraph` document model, DDS export |
+| **3D Viewer** | Loads a unit, prop or any `.scm` with its textures and draws it with the game's ported shaders or a studio light; also a whole map |
+| **Map Resizer** | Rescales a map's `.scmap` and its scenario/save Lua, square or rectangular, and duplicates map versions |
+| **Map Rotator** | Turns a square map about its centre: terrain, masks, props, decals, markers and Lua |
+| **Version Converter** | Rewrites a `.scmap` from one format version into another (v53, v56, v60) and says what that drops |
+| **Biome Changer** | Swaps a map's strata, water, light and props to a biome preset or to another map's look |
+| **Symmetry Checker** | Finds a map's mirror mode and shows where terrain, props and markers miss it |
+| **Floating Trees** | Measures the air under every prop and moves or lowers the ones that float |
 | **Preview Image** | Renders and replaces the map's preview DDS |
 | **Adaptive Map Helper** | Assigns mass/hydrocarbon markers to armies on an interactive canvas and generates `tables.lua` / `options.lua` / `script.lua` |
 | **CLI Terminal** | In-app terminal for the `fmt` CLI, with saved sessions |
@@ -80,7 +86,7 @@ The IPC architecture separates concerns cleanly: the main process handles all fi
 
 ### Real IPC surface in the app
 
-132 channels, every one listed by kind in `electron/ipc/contract.js`; the preload's
+138 channels, every one listed by kind in `electron/ipc/contract.js`; the preload's
 allowlists are generated from it and `pnpm run check:architecture` keeps handlers,
 contract and renderer calls in step. `docs/IPC.md` lists them by service, with the
 path guard on each.
@@ -110,7 +116,7 @@ The app has significant JS logic accumulated over time. Python has no component 
 
 The UI state is deeply nested, expensive to compute, and performance-sensitive in specific ways that React's hook model handles precisely:
 
-**Unit library (`Wreckage.jsx`, `UnitLibraryOverlay.jsx`):** 500+ units each with faction, layer, tier, bpCategories, strategicIcon, sort overrides, and blacklist state. `useMemo` recomputes `groupedUnits` only when the faction selection, active filters, sort overrides, or blacklist change — not on every keystroke.
+**Unit library (`Wreckage.jsx`, `UnitLibrary.jsx`):** 500+ units each with faction, layer, tier, bpCategories, strategicIcon, sort overrides, and blacklist state. `useMemo` recomputes `groupedUnits` only when the faction selection, active filters, sort overrides, or blacklist change — not on every keystroke.
 
 **Canvas curve editors (`SkyboxGenerator.jsx`, `Stars.jsx`):** Interactive Bézier tone-curve editors where every mouse move triggers O(n) nearest-point search across control points at ~60fps. All mutable interaction state — mouse position, drag handle, hit radius — lives in `useRef`. This keeps the editor entirely off the React render cycle during interaction. `useState` fires only on commit (mouseup), not on every drag frame.
 
@@ -118,11 +124,11 @@ The UI state is deeply nested, expensive to compute, and performance-sensitive i
 
 **Erosion wear map (`RockErosion.jsx`):** Canvas-rendered simulation output (`erosionWearMap`, `erosionWearMapData`) stored as `useState` that persists across card configuration changes without rerunning the simulation unless explicitly triggered.
 
-**Multi-pass texture editor (`Scenery/CustomProps/TextureEditor/TextureEditor.jsx`):** Canvas history stack where each pass is a full ImageData snapshot. `useRef` holds the canvas context and current pixel buffer for live brush operations; `useState` holds the committed pass history and is used only for the diff viewer. The boundary between "editing" and "done" is explicit by design.
+**Multi-pass texture editor (`src/shared/prop-texture-editor/TextureEditor.jsx`):** Canvas history stack where each pass is a full ImageData snapshot. `useRef` holds the canvas context and current pixel buffer for live brush operations; `useState` holds the committed pass history and is used only for the diff viewer. The boundary between "editing" and "done" is explicit by design.
 
-**Node graph evaluator (`Textures/TextureEditor/`):** ~38 WebGL node types evaluated against a `.fmtgraph` document that is the single source of truth. The GL context, texture store and framebuffer pool live in plain modules outside React entirely (`engine/`); React holds only view state (pan/zoom, selection) and the document. This is the clearest case in the app of React being used as a *shell*, not as the compute layer.
+**Node graph evaluator (`src/shared/texture-graph/`):** ~40 WebGL node types evaluated against a `.fmtgraph` document that is the single source of truth. The GL context, texture store and framebuffer pool live in plain modules outside React entirely (`engine/`); React holds only view state (pan/zoom, selection) and the document. This is the clearest case in the app of React being used as a *shell*, not as the compute layer.
 
-**Off-thread ocean bake (`Textures/WaveNormals/`):** the FFT ocean simulator in `src/shared/ocean/` has no DOM and no React dependency at all — `bakeWorker.js` runs it in a Web Worker and `useBake.js` owns only the worker lifecycle and the layer results. A bake that would freeze the renderer for seconds is invisible to it.
+**Off-thread ocean bake (`src/features/textures/wave-normals/`):** the FFT ocean simulator in `src/shared/ocean/` has no DOM and no React dependency at all — `bakeWorker.js` runs it in a Web Worker and `useBake.js` owns only the worker lifecycle and the layer results. A bake that would freeze the renderer for seconds is invisible to it.
 
 **Cross-tab history (`History.jsx`):** Character-level LCS diff between arbitrary text snapshots, `useMemo`-cached against the snapshot pair. The side-by-side renderer expands context windows dynamically based on changed-line proximity.
 
@@ -150,7 +156,7 @@ The development loop for this project is:
 1. Change a component (e.g. a curve editor parameter, a filter button, a Poisson radius control)
 2. See the result in the Electron renderer
 
-With webpack/CRA this round-trip takes several seconds. With Vite's HMR it is instantaneous — the component updates in the renderer without a page reload, preserving all loaded state. For a tool where a full library scan takes ~30 seconds and canvas editing state accumulates over time, losing state on every rebuild would make development significantly more painful. Vite's HMR eliminates that entirely.
+With webpack/CRA this round-trip takes several seconds. With Vite's HMR it is instantaneous — the component updates in the renderer without a page reload, preserving all loaded state. For a tool where canvas and editing state accumulates over time, losing state on every rebuild would make development significantly more painful. Vite's HMR eliminates that entirely.
 
 Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `loadFile(indexPath)`. The asset pipeline handles images, CSS, and SVGs automatically with no configuration.
 
@@ -171,7 +177,7 @@ Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `lo
 │  └── domain/png, image.js     ├── prop_overrides.json    │
 │                               └── settings (userData)    │
 │                                                          │
-│  132 IPC channels, electron/ipc/contract.js              │
+│  138 IPC channels, electron/ipc/contract.js              │
 │  all path-touching handlers wrapped in withPathGuard()   │
 ├──────────────────────────────────────────────────────────┤
 │  IPC Bridge — electron/preload.js                        │
@@ -192,9 +198,10 @@ Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `lo
 │  Map tooling           Community / shell                 │
 │  ├── SCMAP Tool        ├── Contributions (GitHub OAuth)  │
 │  ├── Terrain Type      ├── Guides                        │
-│  ├── Map Resizer       ├── Settings                      │
-│  ├── Adaptive Map      ├── History (cross-tab)           │
-│  └── CLI Terminal      └── Home / Navbar (three.js haze) │
+│  ├── Resizer / Rotator ├── Settings                      │
+│  ├── Version / Biome   ├── History (cross-tab)           │
+│  ├── Adaptive Map      ├── CLI Terminal                  │
+│  └── Checks            └── Home / Navbar (three.js haze) │
 │                                                          │
 │  Shell: src/design-system/components/tab-layout — X/Y/Z/W (see LAYOUTS.md)   │
 │  Build: Vite + @vitejs/plugin-react → dist/              │
@@ -209,11 +216,11 @@ Vite produces clean Rollup-bundled output in `dist/` that Electron loads via `lo
 |---|---|---|
 | Desktop runtime | **Electron** | Binary `.scmap` parser, DDS encode/decode, SCD/ZIP scanning, direct write to maps folder, GitHub OAuth — none of this is possible in a browser |
 | UI framework | **React** | `useMemo` for 500-unit library grouping and LCS diffs; `useRef` for 60fps canvas curve editors and erosion wear maps; `useCallback` for Poisson placement |
-| Build tool | **Vite** | Instant HMR preserves library and canvas state during development; a full library scan takes ~30s so state loss on rebuild is unacceptable |
+| Build tool | **Vite** | Instant HMR preserves library and canvas state during development |
 | ZIP parsing | **Own reader, `electron/domain/zip.js`** | Reads the central directory and inflates single entries with Node's `zlib`. JSZip loaded whole archives into memory: the library scan took 11.5 s and 1.1 GB, now 1.2 s and 45 MB, with the same result |
-| Binary parsing | **Custom `electron/domain/scmap.js`** | Ported from BrewMapTool — handles FA's specific binary format for heightmap, DDS blocks, and marker data (~1165 lines) |
+| Binary parsing | **Custom `electron/domain/scmap.js`** | Ported from BrewMapTool — handles FA's specific binary format for heightmap, DDS blocks, and marker data (~1140 lines) |
 | Image ops | **Own decoders** (`electron/domain/png.js`, `image.js`) + Electron's `nativeImage` for JPEG | PNG, BMP, GIF and TIFF decode in pure JS, identical to sharp on every test file. sharp was a native module with its own libvips binary, unpacked from asar; dropping it removed the largest native dependency. WebP input is no longer accepted |
-| 3D / GPU | **three.js** | The home and navbar atmosphere layers. The node editor's compositor uses raw WebGL, not three.js — it needs framebuffer-level control |
+| 3D / GPU | **three.js** | The 3D views of models, maps, sky and water, which run the game's own shaders ported to GLSL, and the home and navbar atmosphere layers. The node editor's compositor uses raw WebGL, not three.js — it needs framebuffer-level control |
 | Motion | **CSS transitions and keyframes** | Enter/exit for overlays and panels through the `--dur-*` / `--ease-*` tokens, matching Philosophy §5 ("motion is meaning"). framer-motion was removed: everything it animated is expressible in CSS |
 | Markdown / code | **react-markdown + rehype-highlight + remark-gfm + highlight.js** | Footer articles and the generated-Lua viewers render authored content. Build-time only: Vite bundles them, nothing is installed at run time |
 | Skybox format | **JSON (.scmskybox)** | FA's native skybox format; generated directly in the renderer with no binary encoding step |

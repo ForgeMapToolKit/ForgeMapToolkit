@@ -1,6 +1,6 @@
 # ForgeMapToolkit — Project Structure
 
-> **Regenerated 2026-12-22 from `git ls-files`**, after the move to the layered layout
+> **Regenerated 2026-12-24 from `git ls-files`**, after the move to the layered layout
 > described in [`ARCHITECTURE.md`](ARCHITECTURE.md). That document says what each layer may
 > do; this one says where things are.
 >
@@ -14,15 +14,21 @@
 electron/
 ├── main.js            composition root: windows, CSP, lifecycle, loads the services
 ├── preload.js         the renderer's bridge — allowlists generated from ipc/contract.js
-├── cli.js             the CLI terminal's `fmt` commands (repack, preview, …)
+├── cli.js             the `fmt` commands (repack, resize, stars, preview, …), run by the CLI
+│                      Terminal, the MCP server and a console
 ├── dev-server.js      DEV_PORT, shared by Vite, Electron and the dev CSP
 ├── splash.html  log-window.html  log-preload.js
 ├── ipc/contract.js    every IPC channel, by kind
-├── domain/            pure formats: zip, png, image (BMP/GIF/TIFF), dds-decode,
-│                      scmap, scmap-version
-├── infra/             archives, images, scmap-files, asset-folders, events, logger, security
-└── services/          28 feature services (file-ipc, scmap, props, scanner,
-                       map-resizer, …)
+├── domain/            pure formats: zip, png, image (BMP/GIF/TIFF), dds-decode, decode-tasks,
+│                      scmap, scmap-version, scmap-summary, map-files, terrain-preview,
+│                      game-shaders
+├── infra/             archives, decode-pool, images, scmap-files, map-copy, map-repoint,
+│                      map-editor, atomic-write, asset-folders, download, events, logger,
+│                      security, window-guard, …
+└── services/          29 modules, most of them one feature's IPC handlers (file-ipc, scmap,
+                       props, scanner, map-resizer, mcp-server, …); a few are helpers of
+                       others without channels (backup, gamefiles, prop-reclaim,
+                       autosave-runner)
 
 src/
 ├── main.jsx  index.css
@@ -33,19 +39,26 @@ src/
 │   ├── tabRoutes.jsx         route id → lazily loaded tab
 │   ├── sharedState.js
 │   ├── home/                 start screen; home/data/toolRegistry.js is the nav registry
-│   ├── navbar/  banner/  chrome/
+│   ├── TabErrorBoundary.jsx  a tab that fails shows its error, the navigation stays
+│   ├── navbar/  banner/  chrome/  shortcuts/
+│   ├── automation/           windowControl.js: the MCP server's window_* tools
 │   └── footer/               footer, article tab, footer article content
 ├── design-system/     tokens.css, tokens-light.css, layout.css, base.css, shared.css,
 │   │                  trace.css, modals-root.css, primitives.css, ContentPrimitives.css
-│   └── components/    help-panel, tab-layout, entity-panel, notifications,
-│                      color-picker, ansi
+│   └── components/    help-panel, tab-layout, entity-panel, notifications, switch,
+│                      map-name-field, layer-card, keep-away, advanced, color-picker, ansi
 ├── shared/            domain code used by more than one tab
-│   ├── map-logic/     usePersistentState, useMapInfo, useScmapPreview, scmapIO, …
-│   ├── libraries/     emitter, props, skybox and unit libraries
+│   ├── map-logic/     usePersistentState, useMapInfo, useScmapPreview, mapFrame, scmapIO, …;
+│   │                  its maths is also used by electron/cli.js and packed with it
+│   ├── libraries/     emitter, props, skybox, texture and unit libraries
 │   ├── texture-graph/ the node graph engine and its UI (Texture Editor, 3D Viewer)
 │   ├── prop-texture-editor/  (Custom Props, Props Library)
-│   ├── scene3d/  ocean/
-│   └── CliSessionStore.js  ScmapHistoryTracker.js  readmeGenerator.js
+│   ├── scene3d/       the engine of the model views: orbit, floor grid, model shaders, shadows
+│   ├── terrain3d/     MapView3D (a map in 3D), SkyView3D (its sky), the ported terrain shader
+│   ├── water3d/       the ported water shader on a patch of open water
+│   ├── ocean/         the FFT ocean simulation behind Wave Normals
+│   ├── presets/  dds/
+│   └── CliSessionStore.js  ScmapHistoryTracker.js  appActivity.js  readmeGenerator.js
 └── features/<category>/<tab>/
     ├── emitter/       emitter · props · terrain-type · wreckage
     ├── scenery/       custom-props · rock-erosion · trees
@@ -65,7 +78,7 @@ scripts/
 ├── generate-csp-hashes.cjs    runs before every build
 ├── generate-terraintypes.cjs
 ├── require-pnpm.mjs           preinstall guard
-└── ipc-count.mjs
+└── ipc-count.mjs              pnpm run docs:ipc, the channel lists of docs/IPC.md
 ```
 
 A tab folder holds the tab component (`<Tab>.jsx`), its stylesheet, its `Help.jsx` and

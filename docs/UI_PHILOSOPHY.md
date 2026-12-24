@@ -209,17 +209,16 @@ the two texts disagree, TAB_UI_CONTRACT wins and this document is the one that g
 corrected.** Philosophy explains why the rule exists; the Law is what a reviewer and
 `scripts/design-lint.mjs` measure against.
 
-> Path note: on disk the folders are lowercase (`src/components/shared/…`) while imports
-> write them PascalCase. See PROJECT_STRUCTURE.md — it is a known, unresolved
-> inconsistency, not a typo here.
-
 > **Compliance is measured, not assumed.** `pnpm run lint:design` reports the current
-> state per tab; the numbers live in TAB_UI_CONTRACT's scope section. As of 2026-07-26,
-> seven tabs are fully clean and the largest remaining block is the legacy help modals.
+> state per tab; the numbers live in TAB_UI_CONTRACT's scope section. As of 2026-12-24
+> every routed tab but Contributions is fully clean, and its three findings are sanctioned.
 
 ---
 
 ## Changelog
+
+**2026-12-24 — no principle changed.** Removed the note on folder case (resolved: imports
+must match the disk, `check:architecture` enforces it) and refreshed the compliance line.
 
 **2026-07-26 — no principle changed; references corrected.** Rewrote the closing section
 ("Relationship to TAB_CONTRACT.md" → "Where this document sits") to list all six

@@ -3,6 +3,9 @@
 One list for the whole app, so that "everything works" is a state we can check,
 not a guess.
 
+The scripts named here (`release-pass/`, `t-*.js`) are the maintainer's test kit beside the
+repository, not part of it.
+
 ## How it runs
 
 1. **Inventory.** `release-pass/tests/sweep.js` opens every tab and every rail
@@ -97,6 +100,12 @@ work), **ui** (looks or behaves unlike the rest).
 | 33 | wrong | Preview Image, CLI preview | The editor paths went to the registry key of the Unity development editor, which no build reads, and with a doubled `gamedata/` | fixed; missing paths are filled in under the editor's own key, existing ones are left alone |
 | 34 | wrong | CLI preview | `--no-props` rewrote `_scenario.lua` for the render, although props live in the .scmap; `--no-decals` did nothing | fixed; uses the editor's own flags and no longer touches the map |
 | 35 | data | Preview Image, CLI preview | An editor build without the map's terrain shader renders magenta, and that was embedded as the preview | fixed; refused with the reason, the map stays as it was |
+| 36 | function | Stars, Skybox Generator | A v53 or v56 map had to go through the Version Converter first (see 20) | fixed; both convert it to v60 as they write, the original stays beside it as `.bak` |
+| 37 | wrong | Skybox Generator | The sky dome was centred on the playable area, off the middle of a map with an inset one | fixed; centre and size come from the whole map |
+| 38 | function | Map Resizer | Rectangular maps were not scaled, and most normal maps came out at half their resolution | fixed; the longer side is the target, the other and the playable area follow, masks and normal maps keep their ratio |
+| 39 | wrong | Props Library | Reclaim time was shown for build power 1, five times what a T1 engineer needs, and from the retail values, which FAF changes for 150 of 334 props | fixed; one T1 engineer, FAF's values. A library scanned before is scanned again once |
+| 40 | data | Custom Props | A copied prop kept the retail reclaim values, `Aeon_Bus` 300 mass instead of 75 | fixed; checked on 313 exported blueprints |
+| 41 | look | Previews | A grid lay over the map in Props and stood in for a missing preview in four other tabs, over the star textures in Stars and Skybox Generator, and a checkerboard behind the Texture Editor's picture. Wave Normals and the prop texture editor had the Water switch on the picture | fixed; no patterns, and no switch on a picture |
 
 ## End-to-end flows (e1–e15)
 
@@ -113,6 +122,7 @@ hand from the results:
 - Wreckages stays "Not ready" without an emitter path, by design (e3 sets one).
 - CLI unpack, Settings (backup count, autosave), Contributions open and work.
 
-Not covered and left to the manual pass: Preview Image (needs the editor),
-Custom Props generate, Texture Editor import of a real texture, MCP server
-from an outside client.
+Tested since, outside these flows: Preview Image with the FAF map editor, and Custom Props
+over every stock prop (13 cannot be exported whole, most of them pure effects without a mesh).
+
+Not covered: linked prop groups in Custom Props, and loading the written maps in the game.

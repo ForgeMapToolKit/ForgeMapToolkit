@@ -3,7 +3,8 @@
 
 *Established 2026-06 as `TAB_DESIGN_LAW.md`. Revised 2026-06-24 to match the shipped
 build; concrete class/token names refreshed 2026-07-08; §11 added 2026-07-25; compliance
-re-measured and renamed to `TAB_UI_CONTRACT.md` 2026-07-26; §12 added 2026-07-26
+re-measured and renamed to `TAB_UI_CONTRACT.md` 2026-07-26; §12 added 2026-07-26,
+extended 2026-12-24
 (see Changelog).*
 
 *This document is binding. Deviations require justification — but it follows the build, not the other way around: when the implementation is provably smarter than a rule here, the rule is corrected, not the build.*
@@ -26,30 +27,31 @@ The rules below apply to **every** tab surface. They are not scoped to a subset 
 what varies is how far each tab has been brought into line.
 
 Compliance is measured mechanically by `pnpm run lint:design`
-(`scripts/design-lint.mjs`), which enforces this document's §4/§5/§7 as four checks:
+(`scripts/design-lint.mjs`), which enforces this document's §4/§5/§7 as six checks:
 
 | Check | Meaning | Fails the run? |
 |---|---|---|
 | **ORPHAN** | a class used in JSX that no stylesheet defines — typo, or a leftover from a deleted rule; the element renders unstyled | yes (exit 1) |
 | **FOREIGN** | a class defined only in *another* tab's stylesheet — works today, breaks when that tab is touched, and means one tab wears another's identity | yes (exit 1) |
+| **SHARED** | a control built by hand where the design system has one (a switch, a map name field, …) | yes (exit 1) |
+| **FONT** | a typeface named by hand instead of `--font-display` / `--font-mono` | yes (exit 1) |
 | **BOXED** | §5 violation: neutral surface *and* neutral border at once, or four generic neutral sides | no — §5 sanctions functional boxes |
 | **LITERAL** | raw hex/`rgba()` where a token exists; reported as a per-file count | no — §7 Role 2 data colors are a legitimate exception |
 
-**Measured 2026-10-30 — `orphan 19 · foreign 0 · boxed 147 · 30 files with literals`.**
+**Measured 2026-12-24 — `orphan 0 · foreign 0 · boxed 132 · shared 0 · font 0 · 28 files with literals`.**
 
-Every routed tab is now on the system: all of them render through `TabLayout` or one of
-the documented exceptions (TAB_CONTRACT scope note), all of them use `HelpPanel`, and
-`tabs/HelpModals/` is gone. What the linter still reports sits almost entirely *outside*
-the live tabs:
+Every routed tab is on the system: all of them render through `TabLayout` or one of the
+documented exceptions (TAB_CONTRACT scope note), and all of them use `HelpPanel`. What the
+linter still reports sits almost entirely *outside* the live tabs:
 
-| Area | orphan | boxed | Note |
-|---|---|---|---|
-| `shared/` | 10 | 78 | shared surface (libraries, ColorPicker, EntityPanel, `shared.css`); every fix here pays out across all tabs |
-| `Community/Guides/GuideSection.css` | 6 | 53 | v2, not yet routed — expected |
-| `core/` (Footer, Navbar) | 1 | 4 | suite chrome, not tab surface |
-| `Community/Contributions` | 0 | 3 | all three sanctioned: a spinner track and two tier badges whose border is the tier's data colour (§5, §7 Role 2) |
-| `MapTools/PreviewImage`, `Textures/Viewer3D` | 1 each | 0 | false positives — a template-literal modifier (`pi-step--${state}`, `v3-body--${workspace}`) the linter cannot expand |
-| every other routed tab | 0 | 0 | clean |
+| Area | boxed | Note |
+|---|---|---|
+| `features/community/guides` | 53 | v2, not yet routed — expected |
+| `design-system/` | 44 | `shared.css` 21, ColorPicker 8, EntityPanel 7, the rest 1–3 each; every fix here pays out across all tabs |
+| `shared/` | 28 | the libraries (Props 14, Skybox 6, Unit 4, Emitter 2) and the frames of two 3D views (§12) |
+| `app/` (footer, navbar) | 4 | suite chrome, not tab surface |
+| `features/community/contributions` | 3 | all three sanctioned: a spinner track and two tier badges whose border is the tier's data colour (§5, §7 Role 2) |
+| every other routed tab | 0 | clean |
 
 Literals left in live tab stylesheets are data or state colours by design: History's diff
 colours, the Texture Editor / 3D Viewer node-state colours (§11), Contributions' approved
@@ -401,8 +403,8 @@ the toolkit draws by hand (§4), generated from the data instead:
 
 ## § 12 — THE 3D VIEWPORT
 
-A *3D viewport* is a rendered volume the user orbits around (the 3D Viewer's prop
-preview; the wave and sky views planned on the same engine). Like §11 it needs a
+A *3D viewport* is a rendered volume the user orbits around (the 3D Viewer,
+and the 3D views of maps, sky and water in the tabs). Like §11 it needs a
 narrow carve-out from §5, and for a different reason.
 
 ### The exception
@@ -431,6 +433,13 @@ therefore carry:
 - **`pointer-events: none` on anything that is not a control**, so the read-out
   never eats an orbit drag.
 
+**A tab's preview goes further: nothing lies on its picture.** Switches and menus
+stand in the row above it; there are no hint texts and no grid or checkerboard,
+neither over the picture nor in place of a missing one. A preview shows the map.
+Lines that carry information stay: the mirror axes, the playable area, a tab's
+own overlay. The grid of an *editing pad* (curves, exclusion zones) is the pad's
+scale, not a pattern over a picture, and stays as well.
+
 ### The scene is not a design surface
 
 The tab accent may appear in the scene only where it marks *the viewer's own*
@@ -438,14 +447,20 @@ geometry — the origin cross, the axis lines. Model, texture and lighting are
 data: they show what the file contains, and tinting them toward `--tab-color`
 would make the tab lie about the asset.
 
-Where the render is not what the game shows, **the viewport says so in
-writing**, permanently, not as a dismissible notice. The 3D Viewer's
-"neutral lighting — not the in-game shader" is that label; it is Role 1 quiet
-and it never goes away, because it is true of every frame.
+Where the render is not what the game shows, that is a choice the user made in
+the row beside it (the 3D Viewer's game shaders or studio light), not a caption
+on the picture.
 
 ---
 
 ## CHANGELOG
+
+**2026-12-24 — §12: nothing lies on a preview's picture.** New clause: controls go
+into the row above a preview, and hints, grids and checkerboards are gone. The
+standing caveat ("neutral lighting — not the in-game shader") is dropped with it: the
+views run the game's ported shaders now, and the studio light is a switch. Compliance
+re-measured; the two checks `lint:design` has gained since, SHARED and FONT, are in the
+table.
 
 **2026-10-30 — compliance re-measured after the last tabs moved onto the system.** No
 rule changed. The 13 legacy `HelpModals/*_help.jsx` were replaced by per-tab `Help.jsx` on
