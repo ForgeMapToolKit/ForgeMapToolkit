@@ -55,7 +55,6 @@ const NAV_CONFIG = [
   panelTab('ni-ck',  'checks'),
   panelTab('ni-sys', 'system'),
   { id: 'ni-com',    label: 'Community', type: 'direct', sectionId: 'contributions' },
-  { id: 'ni-guides', label: 'Guides',    type: 'direct', sectionId: 'guides' },
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

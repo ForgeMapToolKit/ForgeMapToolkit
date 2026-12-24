@@ -84,7 +84,8 @@ jobs:
         run: |
           mkdir upload
           mv release/win-unpacked "release/$NAME"
-          cp THIRD_PARTY_NOTICES.md "release/$NAME/"
+          cp LICENSE "release/$NAME/LICENSE.txt"
+          cp THIRD_PARTY_NOTICES.md CHANGELOG.md "release/$NAME/"
           (cd release && 7z a -mx=9 "../upload/$NAME.zip" "$NAME" > /dev/null)
           cd upload && sha256sum "$NAME.zip" | tee "$NAME.zip.sha256"
 

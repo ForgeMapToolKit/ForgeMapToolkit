@@ -2,6 +2,7 @@
   "name": "ForgeMapToolkit",
   "version": "1.0.0",
   "description": "Advanced Mapping Toolkit",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "main": "electron/main.js",
   "bin": {
     "fmt": "electron/cli.js"

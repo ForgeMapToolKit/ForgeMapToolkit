@@ -35,7 +35,7 @@ export const FOOTER_CONTENT = [
   {
     id: 'about-fmt',
     title: 'About ForgeMapToolkit',
-    teaser: 'What ForgeMapToolkit is for and how a handful of Python scripts for wreckage placement grew into a 15 tab toolkit for advanced, atmosphere focused Supreme Commander mapping.',
+    teaser: 'What ForgeMapToolkit is for and how a handful of Python scripts for wreckage placement grew into a toolkit of 25 tabs for advanced, atmosphere focused Supreme Commander mapping.',
     accentWord: 'ForgeMapToolkit',
   },
   {
@@ -59,7 +59,7 @@ export const FOOTER_CONTENT = [
   {
     id: 'changelog',
     title: 'Changelog',
-    teaser: 'Version 1.0.0 is the first numbered version. What came before it, and what this page will list from the first release on.',
+    teaser: 'What changed in which tab, version by version, written for mappers.',
     accentWord: 'Changelog',
   },
   {
