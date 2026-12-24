@@ -177,9 +177,40 @@ export function diffScmapSnapshots(before, after) {
   return { added, removed, modified, unchanged };
 }
 
+// The table below holds one cell per pair of lines. A props.lua of some
+// thousand props took it twenty seconds with the window frozen, or all memory.
+const MAX_DIFF_CELLS = 4e6;
+
 export function computeLineDiff(before, after) {
-  const bLines = before.split('\n');
-  const aLines = after.split('\n');
+  const b = before.split('\n');
+  const a = after.split('\n');
+  let from = 0;
+  while (from < b.length && from < a.length && b[from] === a[from]) from++;
+  let end = 0;
+  while (end < b.length - from && end < a.length - from && b[b.length - 1 - end] === a[a.length - 1 - end]) end++;
+  const bMid = b.slice(from, b.length - end);
+  const aMid = a.slice(from, a.length - end);
+  const equal = (line) => ({ type: 'equal', line });
+  return [
+    ...b.slice(0, from).map(equal),
+    ...(bMid.length * aMid.length <= MAX_DIFF_CELLS ? lcsDiff(bMid, aMid) : pairedDiff(bMid, aMid)),
+    ...b.slice(b.length - end).map(equal),
+  ];
+}
+
+/** Line against line: exact when values were rewritten in place, which is what
+ *  a tool that touches every prop does. Any other change shows as replaced. */
+function pairedDiff(bLines, aLines) {
+  const out = [];
+  for (let i = 0; i < Math.max(bLines.length, aLines.length); i++) {
+    if (i < bLines.length && i < aLines.length && bLines[i] === aLines[i]) { out.push({ type: 'equal', line: bLines[i] }); continue; }
+    if (i < bLines.length) out.push({ type: 'removed', line: bLines[i] });
+    if (i < aLines.length) out.push({ type: 'added', line: aLines[i] });
+  }
+  return out;
+}
+
+function lcsDiff(bLines, aLines) {
   const m = bLines.length;
   const n = aLines.length;
 
@@ -194,22 +225,22 @@ export function computeLineDiff(before, after) {
     }
   }
 
-  const result = [];
+  const result = [];   // built from the end
   let i = m, j = n;
   while (i > 0 || j > 0) {
     if (i > 0 && j > 0 && bLines[i - 1] === aLines[j - 1]) {
-      result.unshift({ type: 'equal', line: bLines[i - 1] });
+      result.push({ type: 'equal', line: bLines[i - 1] });
       i--; j--;
     } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-      result.unshift({ type: 'added', line: aLines[j - 1] });
+      result.push({ type: 'added', line: aLines[j - 1] });
       j--;
     } else {
-      result.unshift({ type: 'removed', line: bLines[i - 1] });
+      result.push({ type: 'removed', line: bLines[i - 1] });
       i--;
     }
   }
 
-  return result;
+  return result.reverse();
 }
 
 // ─── Patch application ────────────────────────────────────────────────────────
