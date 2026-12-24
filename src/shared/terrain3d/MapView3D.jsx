@@ -18,7 +18,9 @@
  * Every map view draws the map's props, its markers and its playable area;
  * `layerDefaults` turns markers or playable area off for a tab whose own
  * drawing they would cover. Water is the one layer the user switches, kept
- * per `layerKey`.
+ * per `layerKey`. The switch stands in the preview's tool row (`toolbar`, null
+ * until that row is there); a view without one draws the water and has no
+ * switch, so nothing lies over the picture.
  *
  * `albedoOverride` ({ blueprint, canvas }) draws that blueprint's props with
  * the canvas as their albedo, updated whenever the canvas changes: an editor's
@@ -71,11 +73,11 @@ function useLayers(key, defaults) {
   return [layers, toggle];
 }
 
-export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, armyColors = false, extras = null, toolbar = null, albedoOverride = null, focusPin = true, focusRadius = null, waves = null, speed = null }) {
+export default function MapView3D({ mapFolder, mapName, frame, pins = [], props = NO_PROPS, overlay = null, layerKey = 'map', layerDefaults = null, terrainOverride = null, focusPoint = null, onPick, onHover, onMarker = null, markerRings = null, armyColors = false, extras = null, toolbar, albedoOverride = null, focusPin = true, focusRadius = null, waves = null, speed = null }) {
   const t = useMapTerrain({ active: true, mapFolder, mapName, override: terrainOverride });
   const [stored, toggleLayer] = useLayers(layerKey, layerDefaults || {});
   // markers and playable area are the tab's choice, not a switch
-  const layers = { ...stored, markers: layerDefaults?.markers ?? true, playable: layerDefaults?.playable ?? true };
+  const layers = { ...stored, water: toolbar === undefined || stored.water, markers: layerDefaults?.markers ?? true, playable: layerDefaults?.playable ?? true };
   const models = useTerrainProps(t, mapName, props);
   const overrideBp = albedoOverride?.blueprint || null;
   const overrideCanvas = albedoOverride?.canvas || null;
@@ -164,20 +166,14 @@ export default function MapView3D({ mapFolder, mapName, frame, pins = [], props 
       {t.failed && <div className="mv3d-note">3D view unavailable: no WebGL context</div>}
       {!t.failed && st?.loading && <div className="mv3d-note">Loading the terrain…</div>}
       {!t.failed && st?.error && <div className="mv3d-note" role="alert">{st.error}</div>}
-      {(() => {
-        // The view's own tools join the preview's view tools above its
-        // top-right corner when the preview has a place for them (toolbar).
-        const controls = (
-          <>
-            {st?.hasWater && (
-              <Switch inline value={layers.water} onChange={() => toggleLayer('water')} label="Water" title="The map's water" />
-            )}
-            {extras}
-          </>
-        );
-        if (!toolbar) return <div className="mv3d-bar">{controls}</div>;
-        return createPortal(<div className="mv3d-bar mv3d-bar--toolbar">{controls}</div>, toolbar);
-      })()}
+      {/* the view's own tools join the preview's, above its top-right corner */}
+      {toolbar && createPortal(
+        <div className="mv3d-bar">
+          {st?.hasWater && (
+            <Switch inline value={layers.water} onChange={() => toggleLayer('water')} label="Water" title="The map's water" />
+          )}
+          {extras}
+        </div>, toolbar)}
     </div>
   );
 }

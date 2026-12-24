@@ -26,18 +26,15 @@ void main() {
   fragColor = u_alphaOnly == 1 ? vec4(vec3(c.a), 1.0) : c;
 }`;
 
-// Shown while loading / when the path can't be resolved: a faint checker so the
-// node reads as "no pixels yet" rather than silently black.
+// Shown while loading / when the path can't be resolved: a plain dark grey so
+// the node reads as "no pixels yet" rather than black, reddish on an error.
 const PLACEHOLDER_FRAG = `#version 300 es
 precision highp float;
 in vec2 v_uv;
 out vec4 fragColor;
-uniform vec2 u_res;
 uniform float u_err;
 void main() {
-  vec2 g = floor(v_uv * u_res / 16.0);
-  float c = mod(g.x + g.y, 2.0) * 0.06 + 0.05;
-  fragColor = vec4(c + u_err * 0.18, c, c, 1.0);
+  fragColor = vec4(0.08 + u_err * 0.18, 0.08, 0.08, 1.0);
 }`;
 
 registerNode({

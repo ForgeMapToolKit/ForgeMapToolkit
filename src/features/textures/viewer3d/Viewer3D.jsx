@@ -311,7 +311,7 @@ const Viewer3DTab = ({ settings = {}, shared = {}, onSharedChange = () => {} }) 
             it on every tab switch tore that context down and rebuilt it from
             scratch on return, re-fetching and re-decoding the object's texture
             over IPC each time — which showed as a flash of the loading
-            placeholder (a faint checker, easy to mistake for "no texture" /
+            placeholder (plain dark grey, easy to mistake for "no texture" /
             broken shading) every time you came back to Shading. */}
         <aside className="v3-side" hidden={workspace !== 'layout'}>
           <Objects

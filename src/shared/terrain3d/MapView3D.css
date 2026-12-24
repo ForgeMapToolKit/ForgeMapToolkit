@@ -22,22 +22,8 @@
   pointer-events: none;
 }
 
-/* The 3D view's groups and read-outs. In a map preview they go into the
-   toolbar under the canvas (--toolbar); a 3D view without one keeps them in
-   its bottom-right corner. */
+/* The 3D view's switches, laid out by the preview's tool row they stand in. */
 .mv3d-bar {
-  position: absolute;
-  left: 40%;
-  right: var(--space-xs);
-  bottom: var(--space-xs);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: var(--space-lg);
-}
-
-.mv3d-bar--toolbar {
   display: contents;
 }
 

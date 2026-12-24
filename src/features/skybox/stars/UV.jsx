@@ -131,7 +131,6 @@ export function UVAside({
         </div>
         <div className="ec-canvas-wrap stc-uv-canvas">
           <canvas ref={canvasRef} width={UV_RES} height={UV_RES} style={{ width: '100%', height: '100%', display: 'block', cursor: 'default' }} />
-          <div className="st-uv-grid" aria-hidden="true" />
           <span className="st-uv-corner-label st-uv-corner-label--tl">(0,1)</span>
           <span className="st-uv-corner-label st-uv-corner-label--tr">(1,1)</span>
           <span className="st-uv-corner-label st-uv-corner-label--bl">(0,0)</span>

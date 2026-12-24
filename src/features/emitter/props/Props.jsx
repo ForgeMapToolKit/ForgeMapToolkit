@@ -500,7 +500,6 @@ setProps([{
         return `hsl(${r}, 70%, 60%)`;
       },
       getCoords: prop => prop.coordinates,
-      grid: { stroke: 'rgba(255,255,255,0.07)', span: 'inner', whenPreview: true },
       borderRect: 'rgba(255, 255, 255, 0.2)',
     });
   }, [props, selectedProp, previewImage, mirrorMode, frame]);

@@ -21,23 +21,20 @@ out vec4 fragColor;
 uniform sampler2D u_in0;
 void main() { fragColor = texture(u_in0, v_uv); }`;
 
-const CHECKER_FRAG = `#version 300 es
+const EMPTY_FRAG = `#version 300 es
 precision highp float;
 in vec2 v_uv;
 out vec4 fragColor;
-uniform vec2 u_res;
 void main() {
-  // Nothing wired in yet — show a faint checker so the output reads as "empty".
-  vec2 g = floor(v_uv * u_res / 8.0);
-  float c = mod(g.x + g.y, 2.0) * 0.06 + 0.05;
-  fragColor = vec4(vec3(c), 1.0);
+  // Nothing wired in yet: a plain dark grey, not black, reads as "empty".
+  fragColor = vec4(vec3(0.08), 1.0);
 }`;
 
 function passthrough(ctx, { inputs, target }) {
   if (inputs[0]) {
     ctx.pass(ctx.program(COPY_FRAG), { target, inputs: [inputs[0]] });
   } else {
-    ctx.pass(ctx.program(CHECKER_FRAG), { target });
+    ctx.pass(ctx.program(EMPTY_FRAG), { target });
   }
 }
 

@@ -107,7 +107,7 @@ const Shading = ({ objects, activeId, onSelect, graph, onGraphChange, onApplyTex
 
   // The objects whose graph someone has edited. Until then the object keeps
   // its own albedo: the seeded graph only reproduces it, and drawing it onto
-  // the mesh showed the import's loading checker on the model for the first
+  // the mesh showed the import's loading placeholder on the model for the first
   // seconds after it was added (the pane stays mounted, hidden).
   const editedRef = useRef(new Set());
   const setGraph = useCallback((updater) => {

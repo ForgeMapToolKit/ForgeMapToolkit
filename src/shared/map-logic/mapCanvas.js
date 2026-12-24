@@ -1,9 +1,8 @@
 import { toPreview } from './mapFrame';
 
 // ── Shared placement-canvas renderer ────────────────────────────────────────────
-// Draws the map background, grid, mirror axes and entity points exactly as the
-// per-tab canvas effects did. Tab-specific differences (grid style, border rect,
-// colour derivation) are expressed through options so behaviour stays identical.
+// Draws the map background, mirror axes and entity points. Tab-specific
+// differences (border rect, colour derivation) are options.
 
 /**
  * @param {CanvasRenderingContext2D} ctx
@@ -17,13 +16,11 @@ import { toPreview } from './mapFrame';
  * @param {number} o.selectedIdx
  * @param {Function} o.getColor       entity => css colour for its points
  * @param {Function} o.getCoords      entity => coordinate array
- * @param {object} [o.grid]           { stroke, span:'full'|'inner', whenPreview:boolean }
  * @param {string} [o.borderRect]     stroke colour for an outer border rect, or null
  */
 export function drawPlacementCanvas(ctx, {
   width, height, frame,
   previewImage, mirrorMode, entities, selectedIdx, getColor, getCoords,
-  grid = { stroke: 'rgba(255, 255, 255, 0.1)', span: 'full', whenPreview: false },
   borderRect = null,
 }) {
   ctx.clearRect(0, 0, width, height);
@@ -36,19 +33,6 @@ export function drawPlacementCanvas(ctx, {
   } else {
     ctx.fillStyle = '#0a0a0a';
     ctx.fillRect(0, 0, width, height);
-  }
-
-  // Grid lines
-  if (!hasPreview || grid.whenPreview) {
-    ctx.strokeStyle = grid.stroke;
-    ctx.lineWidth = 1;
-    const step = width / 8;
-    const lo = grid.span === 'inner' ? 1 : 0;
-    const hi = grid.span === 'inner' ? 7 : 8;
-    for (let i = lo; i <= hi; i++) {
-      ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, height); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(width, i * step); ctx.stroke();
-    }
   }
 
   // Mirror axes: through the middle of the playable area, where the mirror folds

@@ -178,7 +178,7 @@ function SectionProblems() {
       <KV rows={[
         ['no output node',            'The graph needs an Output node to export. Add one from Outputs.'],
         ['output produced no texture', 'Nothing is wired into the Output node, or a node on the way has no input.'],
-        ['Preview is a checkerboard', 'The selected node has nothing connected yet.'],
+        ['Preview is plain dark grey', 'The selected node has nothing connected yet.'],
         ['Graph did not reopen',      'A saved graph that uses a node this version does not have is not restored, so it cannot break the editor. Open the .fmtgraph in a newer version.'],
       ]} />
     </Section>

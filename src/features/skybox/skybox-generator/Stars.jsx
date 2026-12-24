@@ -412,7 +412,7 @@ export const StarsAside = ({
   },[getPosRel,drawExCanvas,exclusionZones,setDraftZone]);
 
   // Canvas draws only the raster texture preview — grid, corner coordinates
-  // and UV rect markers are CSS/HTML now (.sb-st-uv-grid / -corner-label /
+  // and UV rect markers are CSS/HTML now (.sb-st-uv-corner-label /
   // -marker), so they stay crisp and themeable instead of baked pixels.
   useEffect(()=>{
     const canvas=uvCanvasRef.current;if(!canvas)return;
@@ -511,7 +511,6 @@ export const StarsAside = ({
         </div>
         <div className="ec-canvas-wrap sb-st-uv-canvas">
           <canvas ref={uvCanvasRef} width={UV_RES} height={UV_RES} style={{width:'100%',height:'100%',display:'block',cursor:'default'}}/>
-          <div className="sb-st-uv-grid" aria-hidden="true"/>
           <span className="sb-st-uv-corner-label sb-st-uv-corner-label--tl">(0,1)</span>
           <span className="sb-st-uv-corner-label sb-st-uv-corner-label--tr">(1,1)</span>
           <span className="sb-st-uv-corner-label sb-st-uv-corner-label--bl">(0,0)</span>

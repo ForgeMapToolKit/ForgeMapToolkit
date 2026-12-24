@@ -120,18 +120,13 @@
   flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center;
   overflow: hidden; padding: var(--space-md);
   background-color: var(--surface-canvas);
-  background-image:
-    linear-gradient(45deg, var(--sheen-040) 25%, transparent 25%, transparent 75%, var(--sheen-040) 75%),
-    linear-gradient(45deg, var(--sheen-040) 25%, transparent 25%, transparent 75%, var(--sheen-040) 75%);
-  background-size: 20px 20px;
-  background-position: 0 0, 10px 10px;
   cursor: grab;
   touch-action: none;
 }
 .ne-viewport-stage:active { cursor: grabbing; }
 .ne-viewport-stage.is-compare { cursor: ew-resize; }
 .ne-viewport-stage.is-compare:active { cursor: ew-resize; }
-/* The canvas is the artwork — depth alone separates it from the checkerboard
+/* The canvas is the artwork — depth alone separates it from the
    stage, no frame (§5: a container gets a surface OR an edge, and the image
    already supplies its own surface). */
 .ne-viewport-canvas {

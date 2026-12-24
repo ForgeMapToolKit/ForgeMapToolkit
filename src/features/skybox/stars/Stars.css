@@ -122,12 +122,6 @@
 /* ── 5. UV atlas canvas (aside) ───────────────────────────────────── */
 
 .stc-uv-canvas { width: 100%; max-width: 560px; aspect-ratio: 1 / 1; display: block; margin: 0 auto; }
-.st-uv-grid {
-  position: absolute; inset: 0; pointer-events: none;
-  background-image:
-    repeating-linear-gradient(to right, var(--line-soft) 0, var(--line-soft) 1px, transparent 1px, transparent 25%),
-    repeating-linear-gradient(to bottom, var(--line-soft) 0, var(--line-soft) 1px, transparent 1px, transparent 25%);
-}
 .st-uv-corner-label {
   position: absolute;
   font-family: var(--font-mono);
