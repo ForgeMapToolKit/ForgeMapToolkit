@@ -23,6 +23,7 @@ const { fetchFromGitHub } = require('../infra/download');
 const { decode } = require('../infra/decode-pool');
 const { userAssetPath, assetRoots } = require('../infra/asset-folders');
 const { resolveGameFile } = require('./gamefiles');
+const { setReclaimValues, openFafProps, fafReclaimValues } = require('./prop-reclaim');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -1026,6 +1027,11 @@ ipcMain.handle('generate-prop-files', withPathGuard(
             if (entry) {
               try {
                 let bpText = await zip.readText(entry);
+
+                // The copy is a blueprint of its own, which FAF's changes to the
+                // stock prop do not reach: it has to carry their values itself.
+                const worth = await fafReclaimValues(await openFafProps(settings.fafPath), origInZip);
+                if (worth) bpText = setReclaimValues(bpText, worth);
 
                 // ── Cache lod0 AlbedoName and collect LOD-specific albedo paths ──
                 if (!cachedAlbedoPathInZip) {

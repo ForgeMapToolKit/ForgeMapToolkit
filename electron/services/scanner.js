@@ -18,6 +18,7 @@ const { broadcast } = require('../infra/events');
 const { openArchive } = require('../infra/archives');
 const { log, yieldTick } = require('../infra/logger');
 const { readSettings, LIBRARIES_FILE, getGamedataPaths } = require('./settings');
+const { reclaimValues, openFafProps, fafReclaimValues } = require('./prop-reclaim');
 
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -248,40 +249,19 @@ function isIncompleteUnit(unitId, parsed) {
 // SCAN — CORE
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/** What a prop blueprint is worth; null where it names nothing. */
-function reclaimValues(bpContent) {
-  const read = (key) => {
-    const m = bpContent.match(new RegExp(`${key}\\s*=\\s*([\\d.]+)`));
-    return m ? parseFloat(m[1]) : null;
-  };
-  return { reclaimMass: read('ReclaimMassMax'), reclaimEnergy: read('ReclaimEnergyMax') };
-}
-
-/**
- * FAF ships its own version of the stock prop blueprints and changes what nearly
- * half of them are worth. Those are the values in game, so they replace the
- * ones read from the retail env.scd.
- */
+/** Put FAF's reclaim values in the place of the retail ones (prop-reclaim.js). */
 async function applyFafReclaim(props, fafPath) {
-  if (!fafPath) return;
-  const archive = [path.join(fafPath, 'gamedata'), fafPath]
-    .map((dir) => path.join(dir, 'env.nx2')).find((f) => fs.existsSync(f));
-  if (!archive) { log.warn(`No env.nx2 under ${fafPath}: reclaim values are the retail game's`); return; }
-  try {
-    const zip = await openArchive(archive);
-    let changed = 0;
-    for (const prop of props) {
-      await yieldTick(100);
-      const file = zip.find(prop.gamePath.replace(/^\//, ''));
-      if (!file) continue;
-      const values = reclaimValues(await zip.readText(file));
-      if (values.reclaimMass !== prop.reclaimMass || values.reclaimEnergy !== prop.reclaimEnergy) changed++;
-      Object.assign(prop, values);
-    }
-    log.info(`Reclaim values from ${archive}: ${changed} of ${props.length} props differ from the retail game`);
-  } catch (e) {
-    log.warn(`Could not read FAF's prop values from ${archive}: ${e.message}`);
+  const faf = await openFafProps(fafPath);
+  if (!faf) return;
+  let changed = 0;
+  for (const prop of props) {
+    await yieldTick(100);
+    const values = await fafReclaimValues(faf, prop.gamePath);
+    if (!values) continue;
+    if (values.reclaimMass !== prop.reclaimMass || values.reclaimEnergy !== prop.reclaimEnergy) changed++;
+    Object.assign(prop, values);
   }
+  log.info(`FAF's reclaim values: ${changed} of ${props.length} props differ from the retail game`);
 }
 
 // Raised when a scan stores something new, so that main.js replaces older ones.
