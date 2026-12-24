@@ -18,6 +18,7 @@
  */
 
 const fs   = require('fs');
+const { remapDecal } = require('../domain/scmap-decals');
 const { pickScmap } = require('../domain/map-files');
 const path = require('path');
 const { ipcMain } = require('electron');
@@ -219,7 +220,7 @@ async function loadDecals(list, settings, mapName, mapFolder, missing) {
 
 /** Everything the terrain shaders read, from the .scmap and the textures it names. */
 /** Lay a Biome Changer patch over the .scmap: { textures, normals: [{ index,
- *  path?, scale? }], water, lighting, skybox }, as biome.js would write them: a
+ *  path?, scale? }], water, lighting, skybox, decals: { remap } }, as biome.js would write them: a
  *  preview of the result without touching the file. */
 function applyOverride(data, override) {
   const lay = (target, values) => {
@@ -231,6 +232,11 @@ function applyOverride(data, override) {
   data.lightingSettings = lay(data.lightingSettings, override?.lighting);
   data.waterSettings = lay(data.waterSettings, override?.water);
   data.skyBox = lay(data.skyBox, override?.skybox);
+  const remap = override?.decals?.remap;
+  if (remap && typeof remap === 'object') {
+    const paths = Object.fromEntries(Object.entries(remap).filter(([, to]) => typeof to === 'string'));
+    data.decals = (data.decals || []).map((d) => remapDecal(d, paths));
+  }
   for (const [key, list] of [['textures', override?.textures], ['normals', override?.normals]]) {
     for (const o of Array.isArray(list) ? list : []) {
       if (!Number.isInteger(o?.index) || !data[key]?.[o.index]) continue;

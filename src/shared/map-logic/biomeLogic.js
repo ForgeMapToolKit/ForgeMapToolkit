@@ -31,6 +31,7 @@
  */
 
 import { BIOME_PRESETS } from './biomePresets.js';
+import { DECAL_KIND_IDS, planDecalSwap } from './biomeDecals.js';
 
 // ─── Roles ────────────────────────────────────────────────────────────────────
 
@@ -178,6 +179,10 @@ export const BIOME_CHANNELS = [
     hint: 'Swaps each layer\'s albedo and normal by role. Stratum masks are untouched — the distribution stays, only the material changes.',
   },
   {
+    id: 'decals', presetKey: 'decals', label: 'Decals',
+    hint: 'Bushes, boulders, mud and other colour decals become the preset\'s decal of the same kind. Place, size and number stay; normal decals and the map\'s own are untouched.',
+  },
+  {
     id: 'water', presetKey: 'water', label: 'Water',
     hint: 'Surface colour, fresnel, sun response, water ramp and cubemap, wave normals. Water *level* is never touched — that is map geometry.',
   },
@@ -204,7 +209,7 @@ export const BIOME_CHANNELS = [
 ];
 
 export const DEFAULT_CHANNELS = {
-  textures: true, water: true, lighting: true,
+  textures: true, decals: true, water: true, lighting: true,
   skybox: true, env: false, minimap: true, props: false,
 };
 
@@ -272,6 +277,11 @@ export function validatePreset(preset) {
       if (entry.albedo && typeof entry.albedo !== 'string') push(`${where}.albedo`, 'must be a game path string');
       if (role === 'macro' && entry.normal) push(`${where}.normal`, 'the macro overlay has no normal slot');
     });
+  }
+
+  for (const [kind, list] of Object.entries(preset?.decals || {})) {
+    if (!DECAL_KIND_IDS.includes(kind)) push(`decals.${kind}`, `not a known kind (${DECAL_KIND_IDS.join(', ')})`);
+    else if (!Array.isArray(list) || !list.every(p => typeof p === 'string')) push(`decals.${kind}`, 'must be a list of game paths');
   }
 
   const vecLen = { surfaceColor: 3, colorLerp: 2, sunDirection: 3, sunColor: 3, sunAmbience: 3,
@@ -360,8 +370,8 @@ export function stockMacroInLower(slot, albedoPath) {
 }
 
 /**
- * The map's tiling, kept within half and double of what the texture is made
- * for. The tiling is the map's to choose, but it was chosen for the texture that
+ * With "keep this map's tiling": the map's own, within half and double of what
+ * the texture is made for. The tiling is the map's to choose, but it was chosen for the texture that
  * leaves: a map's own 2k ground laid once per 100 units left a stock 512 px
  * texture smeared over the same 100. null: already in range.
  */
@@ -374,7 +384,7 @@ function withinTiling(from, want) {
 // textureBySlot: { [slot]: { albedo, normal } } — a texture the user picked
 // for one layer by hand. It wins over the role and the preset, so a layer can
 // take any game texture, not only one a preset names.
-export function planTextureSwap({ state, preset, roleBySlot, textureBySlot = {}, adoptScales = false, fillMissing = true }) {
+export function planTextureSwap({ state, preset, roleBySlot, textureBySlot = {}, adoptScales = true, fillMissing = true }) {
   if (!state) return [];
   // Occurrence index of each slot within its own role, in slot order — that is
   // what picks the variant out of an array-valued role entry.
@@ -643,7 +653,7 @@ function normalizeMidColor(v) {
  * where the map does not already agree — the patch is the single source of truth
  * for what apply will do, so anything the UI shows as "unchanged" must be absent.
  */
-export function buildBiomePatch({ state, preset, roleBySlot, textureBySlot = {}, channels = DEFAULT_CHANNELS, adoptScales = false, fillMissing = true, propPlan = null }) {
+export function buildBiomePatch({ state, preset, roleBySlot, textureBySlot = {}, channels = DEFAULT_CHANNELS, adoptScales = true, fillMissing = true, propPlan = null }) {
   const patch = {};
   if (!state || !preset) return patch;
 
@@ -667,6 +677,10 @@ export function buildBiomePatch({ state, preset, roleBySlot, textureBySlot = {},
     if (normals.length)  patch.normals  = normals;
   }
 
+  if (channels.decals && isFilled(preset.decals)) {
+    const { remap } = planDecalSwap({ state, preset });
+    if (Object.keys(remap).length) patch.decals = { remap };
+  }
   if (channels.water && isFilled(preset.water)) {
     // waveTextures sit beside the flat water block in the state, not inside it.
     const { waveTextures, ...flat } = preset.water;
@@ -742,11 +756,15 @@ function lightingFor(lighting, state) {
 }
 
 /** Human-readable "what will change" rows for the Output section. */
-export function describePatch(patch, propPlan) {
+export function describePatch(patch, propPlan, state = null) {
   const rows = [];
   const n = (v) => (Array.isArray(v) ? v.length : Object.keys(v || {}).length);
   if (patch.textures?.length) rows.push({ id: 'textures', label: 'Layer albedos', detail: `${patch.textures.length} slot(s)` });
   if (patch.normals?.length)  rows.push({ id: 'normals',  label: 'Layer normals', detail: `${patch.normals.length} slot(s)` });
+  if (patch.decals) {
+    const count = (state?.decals?.byPath || []).reduce((sum, d) => sum + (patch.decals.remap[d.path.toLowerCase()] ? d.count : 0), 0);
+    rows.push({ id: 'decals', label: 'Decals', detail: `${count} of ${state?.decals?.total ?? count} colour decal(s)` });
+  }
   if (patch.water)    rows.push({ id: 'water',    label: 'Water',            detail: `${n(patch.water)} field(s)` });
   if (patch.lighting) rows.push({ id: 'lighting', label: 'Lighting & fog',    detail: `${n(patch.lighting)} field(s)` });
   if (patch.skybox)   rows.push({ id: 'skybox',   label: 'Skybox',           detail: `${n(patch.skybox)} field(s)` });

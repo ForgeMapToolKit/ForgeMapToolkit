@@ -45,6 +45,8 @@ function readUserPresets() {
 
 // the 3D view's shared layers this tab starts with: the ground, not the markers
 const BIOME_LAYERS = { markers: false };
+/** The parts of a patch the 3D view can show before anything is written. */
+const SEEN_IN_3D = ['textures', 'normals', 'decals', 'lighting', 'water', 'skybox'];
 const api = () => electronAPI();
 
 // Role colours — §7 Role 2 (data colour): each identifies a concrete object (a
@@ -63,10 +65,13 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
   const [mapName,        setMapName]        = usePersistentState(s, 'bc_mapName', '', onSharedChange);
   const [mapsFolderPath, setMapsFolderPath] = usePersistentState(s, 'bc_mapsFolderPath', settings?.mapsFolder ?? '', onSharedChange);
   const [presetId,       setPresetId]       = usePersistentState(s, 'bc_presetId', BIOME_PRESETS[0]?.id ?? '', onSharedChange);
-  const [channels,       setChannels]       = usePersistentState(s, 'bc_channels', DEFAULT_CHANNELS, onSharedChange);
+  const [savedChannels,  setChannels]       = usePersistentState(s, 'bc_channels', DEFAULT_CHANNELS, onSharedChange);
+  // a session saved before a channel existed has it at its default
+  const channels = useMemo(() => ({ ...DEFAULT_CHANNELS, ...savedChannels }), [savedChannels]);
   const [roleBySlot,     setRoleBySlot]     = usePersistentState(s, 'bc_roleBySlot', {}, onSharedChange);
   const [textureBySlot,  setTextureBySlot]  = usePersistentState(s, 'bc_textureBySlot', {}, onSharedChange);
-  const [adoptScales,    setAdoptScales]    = usePersistentState(s, 'bc_adoptScales', false, onSharedChange);
+  const [keepScales,     setKeepScales]     = usePersistentState(s, 'bc_keepScales', false, onSharedChange);
+  const adoptScales = !keepScales;
   const [fillMissing,    setFillMissing]    = usePersistentState(s, 'bc_fillMissing', true, onSharedChange);
   const [propPolicy,     setPropPolicy]     = usePersistentState(s, 'bc_propPolicy', 'keep', onSharedChange);
   const [matchReclaim,   setMatchReclaim]   = usePersistentState(s, 'bc_matchReclaim', false, onSharedChange);
@@ -138,17 +143,17 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     () => buildBiomePatch({ state: biome, preset, roleBySlot, textureBySlot, channels: liveChannels, adoptScales, fillMissing, propPlan }),
     [biome, preset, roleBySlot, textureBySlot, liveChannels, adoptScales, fillMissing, propPlan],
   );
-  const patchRows = useMemo(() => describePatch(patch, propPlan), [patch, propPlan]);
+  const patchRows = useMemo(() => describePatch(patch, propPlan, biome), [patch, propPlan, biome]);
 
   // 3D: the map as it is, or with everything the 3D view draws of the preset
-  // laid over it (After): ground, light, fog, water and sky
+  // laid over it (After): ground, decals, light, fog, water and sky
   const [showAfter, setShowAfter] = useState(false);
   const afterOverride = useMemo(() => {
     if (!showAfter || !patch) return null;
-    const seen = Object.fromEntries(['textures', 'normals', 'lighting', 'water', 'skybox'].filter((k) => patch[k]).map((k) => [k, patch[k]]));
+    const seen = Object.fromEntries(SEEN_IN_3D.filter((k) => patch[k]).map((k) => [k, patch[k]]));
     return Object.keys(seen).length ? seen : null;
   }, [showAfter, patch]);
-  const canAfter = ['textures', 'normals', 'lighting', 'water', 'skybox'].some((k) => patch?.[k]);
+  const canAfter = SEEN_IN_3D.some((k) => patch?.[k]);
   const afterButton = useMemo(() => (canAfter ? (
     <Switch inline value={showAfter} onChange={setShowAfter} label="After"
       title="On: the map as the preset would make it, nothing written. Off: the map as it is." />
@@ -392,7 +397,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
         coverage={coverage} problems={problems}
         channels={channels} onChannel={setChannel}
         skyboxUnavailable={skyboxUnavailable}
-        adoptScales={adoptScales} onAdoptScales={setAdoptScales}
+        keepScales={keepScales} onKeepScales={setKeepScales}
         fillMissing={fillMissing} onFillMissing={setFillMissing}
       />
     ),

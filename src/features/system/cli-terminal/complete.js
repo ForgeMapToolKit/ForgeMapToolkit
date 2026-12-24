@@ -32,7 +32,7 @@ export const COMMANDS = {
   },
   biome: {
     second: BIOME_PRESETS.map(p => p.id),
-    flags: ['--plan', '--channels', '--props', '--adopt-scales', '--no-new-version'],
+    flags: ['--plan', '--channels', '--props', '--keep-scales', '--no-new-version'],
   },
 };
 const SLASH = ['/help', '/clear', '/session-list'];

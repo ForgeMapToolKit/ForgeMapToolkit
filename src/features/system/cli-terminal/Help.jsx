@@ -148,9 +148,9 @@ function SectionCommands() {
         <p>Restyles the map with a Biome Changer preset, with the layer roles the tab would guess. <Tag>biome &lt;map-name&gt;</Tag> alone lists the presets. The sky is changed only on a v60 map; convert an older one first.</p>
         <KV rows={[
           ['--plan',             'List per layer what would change, write nothing'],
-          ['--channels <list>',  'textures, water, lighting, skybox, minimap, env, props (default: all but env and props)'],
+          ['--channels <list>',  'textures, decals, water, lighting, skybox, minimap, env, props (default: all but env and props)'],
           ['--props <policy>',   'keep, any-type or drop; turns the props channel on (needs a scanned library)'],
-          ['--adopt-scales',     'Take the preset\'s texture scales too'],
+          ['--keep-scales',      'Keep the map\'s own tiling'],
           ['--no-new-version',   'Write into the map itself'],
         ]} />
       </Block>

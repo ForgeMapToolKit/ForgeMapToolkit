@@ -38,6 +38,7 @@ const fs   = require('fs');
 const { log } = require('../infra/logger');
 const { readSettings } = require('./settings');
 const scmapUtils = require('../infra/scmap-files');
+const { countAlbedoDecals, remapDecal } = require('../domain/scmap-decals');
 
 let _ipcMain = null;
 try { _ipcMain = require('electron').ipcMain; } catch (_) { /* headless */ }
@@ -272,6 +273,7 @@ async function readBiomeState({ scmapPath }) {
     lighting: pickBlock(data.lightingSettings, LIGHTING_KEYS),
     skybox:   data.skyBox ? pickBlock(data.skyBox, SKYBOX_KEYS) : null,
     minimap:  pickBlock(data, MINIMAP_KEYS),
+    decals:   countAlbedoDecals(data.decals),
     props: {
       total:    (data.props || []).length,
       byPath:   [...byPath.values()].sort((a, b) => b.count - a.count),
@@ -319,13 +321,13 @@ function applySlotList(target, incoming, slots, label) {
   return changed;
 }
 
-/** The prop files an unpacked folder actually keeps its props in. */
-function findPropFiles(unpackFolder) {
+/** The files an unpacked folder keeps its props (or decals) in. */
+function findSplitFiles(unpackFolder, key) {
   const entries = fs.readdirSync(unpackFolder);
   const numbered = entries
-    .filter(e => /^props\d+\.lua$/i.test(e))
+    .filter(e => new RegExp(`^${key}\\d+\\.lua$`, 'i').test(e))
     .sort((a, b) => (parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10)));
-  const single = entries.filter(e => /^props\.lua$/i.test(e));
+  const single = entries.filter(e => e.toLowerCase() === `${key}.lua`);
   // Both can coexist (props.lua = original, propsN.lua = toolkit additions) and
   // readFolderFiles concatenates them, so patch every file that exists.
   return [...single, ...numbered].map(name => path.join(unpackFolder, name));
@@ -354,7 +356,7 @@ function applyPropPatch(unpackFolder, propPatch, dataLua, dryRun) {
     coerceValue('s', to, `props.remap["${from}"]`);
   }
 
-  const files = findPropFiles(unpackFolder);
+  const files = findSplitFiles(unpackFolder, 'props');
   let remapped = 0, dropped = 0, total = 0;
 
   const patchList = (arr) => {
@@ -387,6 +389,33 @@ function applyPropPatch(unpackFolder, propPatch, dataLua, dryRun) {
   return { remapped, dropped, total, files: files.length };
 }
 
+/** Swap the texture of colour decals, wherever the unpacked folder keeps them. */
+function applyDecalPatch(unpackFolder, decalPatch, dataLua, dryRun) {
+  const remap = {};
+  for (const [from, to] of Object.entries(decalPatch?.remap || {})) {
+    remap[from.toLowerCase()] = coerceValue('s', to, `decals.remap["${from}"]`);
+  }
+  let remapped = 0;
+  const patchList = (list) => list.map((d) => {
+    const next = remapDecal(d, remap);
+    if (next !== d) remapped++;
+    return next;
+  });
+
+  const files = findSplitFiles(unpackFolder, 'decals');
+  if (files.length === 0) {
+    const next = patchList(toArray(dataLua.decals));
+    if (!dryRun && remapped) dataLua.decals = arrayToLuaObj(next);
+    return { remapped };
+  }
+  for (const file of files) {
+    const before = remapped;
+    const next = patchList(toArray(scmapUtils.parseLuaDataFile(fs.readFileSync(file, 'utf8'))));
+    if (!dryRun && remapped > before) fs.writeFileSync(file, scmapUtils.luaSerialize(arrayToLuaObj(next)), 'utf8');
+  }
+  return { remapped };
+}
+
 /**
  * Apply a resolved biome patch to an unpacked map folder.
  *
@@ -404,7 +433,7 @@ async function applyBiomePatch({ unpackFolder, patch, dryRun = false }) {
   }
 
   const data = scmapUtils.parseLuaDataFile(fs.readFileSync(dataLuaPath, 'utf8'));
-  const report = { textures: [], normals: [], water: [], lighting: [], skybox: [], env: [], minimap: [], props: null };
+  const report = { textures: [], normals: [], water: [], lighting: [], skybox: [], env: [], minimap: [], decals: null, props: null };
 
   // ── textures / normals ────────────────────────────────────────────────────
   const textures = toArray(data.textures);
@@ -465,12 +494,13 @@ async function applyBiomePatch({ unpackFolder, patch, dryRun = false }) {
   // ── minimap colours ───────────────────────────────────────────────────────
   if (patch.minimap) report.minimap = applyBlock(data, patch.minimap, MINIMAP_KEYS, 'minimap');
 
-  // ── props ─────────────────────────────────────────────────────────────────
+  // ── decals, props ─────────────────────────────────────────────────────────
+  if (patch.decals) report.decals = applyDecalPatch(unpackFolder, patch.decals, data, dryRun);
   if (patch.props) report.props = applyPropPatch(unpackFolder, patch.props, data, dryRun);
 
   const touched = report.textures.length + report.normals.length + report.water.length
                 + report.lighting.length + report.skybox.length + report.env.length
-                + report.minimap.length
+                + report.minimap.length + (report.decals?.remapped ? 1 : 0)
                 + ((report.props?.remapped || 0) + (report.props?.dropped || 0) > 0 ? 1 : 0);
 
   if (!dryRun) {
@@ -478,7 +508,7 @@ async function applyBiomePatch({ unpackFolder, patch, dryRun = false }) {
     log.info(`[biome] patched ${dataLuaPath} — ${report.textures.length} textures, `
            + `${report.normals.length} normals, ${report.water.length} water, `
            + `${report.lighting.length} lighting, ${report.skybox.length} skybox, `
-           + `${report.minimap.length} minimap, props ${report.props?.remapped ?? 0} remapped / `
+           + `${report.minimap.length} minimap, ${report.decals?.remapped ?? 0} decals, props ${report.props?.remapped ?? 0} remapped / `
            + `${report.props?.dropped ?? 0} dropped`);
   }
 

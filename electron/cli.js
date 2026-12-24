@@ -654,7 +654,7 @@ async function cmdBiome(pos, flags) {
   const P = await mapLogic('biomePresets.js');
   const L = await mapLogic('biomeLogic.js');
   if (!mapName || !presetId) {
-    throw new Error(`Usage: biome <map-name> <preset> [--plan --channels textures,water,lighting,skybox,minimap,env,props --props keep|any-type|drop --adopt-scales --no-new-version]\n  presets: ${P.BIOME_PRESETS.map(p => p.id).join(', ')}`);
+    throw new Error(`Usage: biome <map-name> <preset> [--plan --channels textures,decals,water,lighting,skybox,minimap,env,props --props keep|any-type|drop --keep-scales --no-new-version]\n  presets: ${P.BIOME_PRESETS.map(p => p.id).join(', ')}`);
   }
   const preset = P.getPreset(presetId);
   if (!preset) throw new Error(`No preset "${presetId}": ${P.BIOME_PRESETS.map(p => p.id).join(', ')}`);
@@ -682,7 +682,7 @@ async function cmdBiome(pos, flags) {
   } catch (_) { if (channels.props) warn('No scanned game library: props stay as they are (scan it in the app, Settings).'); }
 
   const roleBySlot = L.guessRoles(state);
-  const common = { state, preset, roleBySlot, textureBySlot: {}, adoptScales: flags['adopt-scales'] === true, fillMissing: true };
+  const common = { state, preset, roleBySlot, textureBySlot: {}, adoptScales: flags['keep-scales'] !== true, fillMissing: true };
   const rows = L.planTextureSwap(common);
   const propPlan = L.planPropSwap({ state, library, preset, policy, matchReclaim: false });
   const patch = L.buildBiomePatch({ ...common, channels, propPlan });
@@ -692,6 +692,7 @@ async function cmdBiome(pos, flags) {
     const name = (p) => (p ? path.basename(p).replace(/_albedo\.dds$/i, '') : '—');
     print(`  ${String(r.label || r.slot).padEnd(14)} ${String(r.role || '—').padEnd(7)} ${r.skip ? `skip: ${r.skip}` : r.changed ? `${name(r.fromAlbedo)} → ${name(r.toAlbedo)}` : 'identical'}`);
   }
+  if (patch.decals) print(`  decals         ${L.describePatch(patch, propPlan, state).find(r => r.id === 'decals').detail}`);
   if (channels.props) print(`  props          ${propPlan.changedInstances || 0} instance(s) change`);
   if (L.patchIsEmpty(patch)) { warn('Nothing to change: the map already looks like this preset.'); return; }
   if (flags.plan) return;
@@ -806,10 +807,10 @@ ${h('COMMANDS')}
       lava, swamp, redrocks, geothermal, crystalline
       ${d('Options:')}
         --plan              Only list what would change
-        --channels <list>   textures,water,lighting,skybox,minimap,env,props
-                            (all but env and props)
+        --channels <list>   textures,decals,water,lighting,skybox,minimap,
+                            env,props (all but env and props)
         --props <policy>    keep | any-type | drop (turns the props channel on)
-        --adopt-scales      Take the preset's texture scales too
+        --keep-scales       Keep the map's own tiling
         --no-new-version    Write in place
 
 ${h('MCP')}

@@ -15,7 +15,7 @@ const HELP_LINKS = [
   { id: 'overview', label: 'Overview',   hint: 'What a biome is made of, and why swapping textures alone never looks right.' },
   { id: 'workflow', label: 'Workflow',   hint: 'Read → pick a preset → confirm roles → check props → apply.' },
   { id: 'roles',    label: 'Layer Roles',hint: 'Why presets address roles instead of layer numbers, and how the guess works.' },
-  { id: 'channels', label: 'Channels',   hint: 'The seven switchable halves of a biome, and what each one writes.' },
+  { id: 'channels', label: 'Channels',   hint: 'The eight switchable parts of a biome, and what each one writes.' },
   { id: 'props',    label: 'Props & Reclaim', hint: 'How blueprints are matched and what it does to the map economy.' },
   { id: 'presets',  label: 'Filling Presets', hint: 'The preset file, the capture shortcut, and the absent-means-leave-alone rule.' },
   { id: 'limits',   label: 'What Is Never Touched', hint: 'Geometry, masks, markers — and why.' },
@@ -139,7 +139,7 @@ function SectionRoles() {
 function SectionChannels() {
   return (
     <Section>
-      <Block title="Seven Independent Channels">
+      <Block title="Eight Independent Channels">
         <p>
           Each channel is an independent switch, so a preset is a menu rather than an
           all-or-nothing. A channel whose preset block is empty says so on the row and
@@ -147,6 +147,7 @@ function SectionChannels() {
         </p>
         <KV rows={[
           ['Textures & Normals', 'Albedo and normal per layer, by role.'],
+          ['Decals',             'Bushes, boulders, scattered stones, mud, tracks and burn marks take the preset\'s decal of the same kind; where a biome has no such thing (a bush on lava) small stones take its place. Place, size and number stay. Normal decals carry no colour and stay, as do tarmacs, roads and the map\'s own decals.'],
           ['Water',              'Look only. Water level is never included — see the last help section.'],
           ['Lighting & Fog',     'Sun, ambience, shadow, specular, bloom, fog colour. On FAF\'s own terrain shaders (Terrain2xx and up) the specular field holds how the layers blend, so it is left alone there.'],
           ['Skybox',             'Sky colours and decals. Needs a v60 map; on v56 the row says so and the apply is refused rather than half-written.'],
@@ -157,12 +158,10 @@ function SectionChannels() {
       </Block>
       <Block title="Tile Scales">
         <p>
-          Adopting the preset&apos;s tile scales is a separate switch, off by default.
-          Scale is authored for a specific map size — a 5 km map and a 40 km map want
-          different tiling of the same texture, so keeping your own scale is usually
-          right. It stays within half and double of what the new texture is made for:
-          a ground of your own laid once per 100 units would leave a small game
-          texture blurred over the same 100.
+          Every texture comes with the tiling it looks best with: a plain sand repeats
+          every 8 units, a rock with strong shapes every 20, or the same boulder would
+          show in rows. <Tag>Keep this map&apos;s tiling</Tag> leaves your own scales
+          instead, within half and double of that.
         </p>
       </Block>
       <Block title="Fill Missing Roles">

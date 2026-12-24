@@ -28,3 +28,4 @@ export {
   planTextureSwap, planPropSwap, buildBiomePatch, describePatch, patchIsEmpty,
   presetFromState, presetToSource, vecToHex,
 } from './biomeLogic';
+export { decalKind, planDecalSwap } from './biomeDecals';

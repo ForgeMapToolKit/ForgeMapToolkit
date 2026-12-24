@@ -15,7 +15,7 @@ export default function BiomeSelection({
   coverage, problems,
   channels, onChannel,
   skyboxUnavailable,
-  adoptScales, onAdoptScales,
+  keepScales, onKeepScales,
   fillMissing, onFillMissing,
 }) {
   const [ownName, setOwnName] = useState('');
@@ -90,8 +90,8 @@ export default function BiomeSelection({
             );
           })}
 
-          <Switch value={!!adoptScales} onChange={onAdoptScales} className="bc-channel" label="Adopt preset tile scales"
-            title="Off keeps this map's own tiling, within half and double of what the new texture is made for. On takes the preset's scales as they are." />
+          <Switch value={!!keepScales} onChange={onKeepScales} className="bc-channel" label="Keep this map's tiling"
+            title="Off gives every new texture the tiling it looks best with. On keeps this map's own, within half and double of that." />
           <Switch value={!!fillMissing} onChange={onFillMissing} className="bc-channel" label="Fill missing roles"
             title="A layer whose role the preset lacks takes the closest role it has; one without a role becomes the preset's base ground." />
         </div>
