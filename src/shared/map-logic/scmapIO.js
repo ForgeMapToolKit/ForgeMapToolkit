@@ -1,4 +1,5 @@
 import { electronAPI } from '../../ipc';
+import { findScmapEntry } from './mapGeometry';
 // ── Shared Electron/IPC file helpers for the placement tabs ──────────────────────
 // All functions run in the renderer and use the global `electronAPI()` bridge,
 // exactly like the inline helpers they replace in the Emitter / Props / Wreckage tabs.
@@ -31,7 +32,7 @@ export const loadScmapPreview = async (mapFolderPath) => {
   try {
     const dirRes = await api().invoke('list-dir', { dirPath: mapFolderPath });
     if (!dirRes?.success) return null;
-    const scmapEntry = dirRes.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+    const scmapEntry = findScmapEntry(dirRes.entries, mapFolderPath);
     if (!scmapEntry) return null;
     const scmapPath = mapFolderPath + '\\' + scmapEntry.name;
     const unpackRes = await api().invoke('scmap-unpack', { scmapPath });
@@ -84,7 +85,7 @@ export const injectPropsLua = async ({ mapFolderPath, content, exportRawLua, rec
     return { propsLuaFileName };
   }
 
-  const scmapFile = entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+  const scmapFile = findScmapEntry(entries, mapFolderPath);
   if (!scmapFile) throw new Error(`No .scmap file found in ${mapFolderPath}`);
   const scmapPath = `${mapFolderPath}\\${scmapFile.name}`;
 

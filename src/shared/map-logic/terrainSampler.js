@@ -6,7 +6,7 @@
 // carry a real Y, get masked against water, and get filtered by real slope.
 
 import { useState, useEffect } from 'react';
-import { finalizeMapName } from './mapGeometry';
+import { finalizeMapName, findScmapEntry } from './mapGeometry';
 import { electronAPI } from '../../ipc';
 
 const api = () => electronAPI();
@@ -33,7 +33,7 @@ export function useTerrainData({ mapName, mapsFolderPath, settings }) {
         const mapFolderPath = `${folder}\\${finalizeMapName(name)}`;
         const dirRes = await api().invoke('list-dir', { dirPath: mapFolderPath });
         if (!dirRes?.success) throw new Error(dirRes?.error || 'map folder not found');
-        const scmapEntry = dirRes.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+        const scmapEntry = findScmapEntry(dirRes.entries, mapFolderPath);
         if (!scmapEntry) throw new Error('no .scmap file in map folder');
         const scmapPath = `${mapFolderPath}\\${scmapEntry.name}`;
 

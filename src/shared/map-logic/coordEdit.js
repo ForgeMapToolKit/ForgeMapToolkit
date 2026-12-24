@@ -15,9 +15,8 @@ const partnerOf = (coords, i) => {
 };
 
 /** Coordinates with `idxs` moved by dx/dz world units, kept on the map. */
-export function moveCoords(coords, idxs, dx, dz, { mirrorMode = 'none', mapSize = 1024, offsetX = 0, offsetY = 0 } = {}) {
-  const ms = parseFloat(mapSize) || 1024;
-  const clamp = (v, o) => Math.min(o + ms, Math.max(o, v));
+export function moveCoords(coords, idxs, dx, dz, { mirrorMode = 'none', frame }) {
+  const clamp = (v, max) => Math.min(max, Math.max(0, v));
   const out = coords.map((c) => ({ ...c }));
   const moving = new Set(idxs);
   for (const i of moving) {
@@ -26,12 +25,12 @@ export function moveCoords(coords, idxs, dx, dz, { mirrorMode = 'none', mapSize 
     const j = partnerOf(out, i);
     // Both halves picked: move the original, its mirror follows.
     if (c.isMirrored && j >= 0 && moving.has(j)) continue;
-    const nx = clamp(parseFloat(c.x) + dx, offsetX);
-    const nz = clamp(parseFloat(c.z) + dz, offsetY);
+    const nx = clamp(parseFloat(c.x) + dx, frame.width);
+    const nz = clamp(parseFloat(c.z) + dz, frame.height);
     c.x = nx.toFixed(2);
     c.z = nz.toFixed(2);
     if (j < 0 || mirrorMode === 'none') continue;
-    const m = getMirroredCoords(nx, nz, ms, mirrorMode, offsetX);
+    const m = getMirroredCoords(nx, nz, frame, mirrorMode);
     if (m) { out[j].x = m.x.toFixed(2); out[j].z = m.z.toFixed(2); }
   }
   return out;

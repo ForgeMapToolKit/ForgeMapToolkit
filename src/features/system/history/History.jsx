@@ -24,6 +24,26 @@ import {
 } from '../../../shared/ScmapHistoryTracker.js';
 import './History.css';
 import { electronAPI } from '../../../ipc';
+import { findScmapEntry } from '../../../shared/map-logic/mapGeometry.js';
+
+/**
+ * The map as it is on disk NOW, unpacked, before a restore or an edit goes into it.
+ * The folder a snapshot names is the working copy of its last run: patching that
+ * one and packing it would put back an old map over whatever the map editor has
+ * saved since. `kept` says the working copy still was the map. Refuses when the map is not in the Maps Folder, since the packed
+ * file would then reach no map while the entry says "restored".
+ */
+async function openCurrentMap(folderPath) {
+  const mapName = (folderPath ?? '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+  const { mapsFolder } = (await electronAPI().invoke('settings-load')) || {};
+  const mapFolder = mapsFolder && mapName ? `${mapsFolder.replace(/[\\/]+$/, '')}\\${mapName}` : '';
+  const listing = mapFolder ? await electronAPI().invoke('list-dir', { dirPath: mapFolder }) : null;
+  const scmap = listing?.success ? findScmapEntry(listing.entries, mapFolder) : null;
+  if (!scmap) throw new Error(`${mapName || 'The map'} was not found in your Maps Folder, so nothing was changed.`);
+  const res = await electronAPI().invoke('scmap-unpack', { scmapPath: `${mapFolder}\\${scmap.name}`, keepIfCurrent: true });
+  if (!res?.success) throw new Error(res?.error || 'The map could not be unpacked.');
+  return { cleanFolder: res.outputFolder, kept: !!res.kept, mapName, baseMapName: mapName.replace(/\.scmap$/i, '') };
+}
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -380,9 +400,7 @@ function LuaEditorModal({ filename, content, folderPath, contentDiff, onClose, o
     if (!folderPath) { setError('No folder path.'); return; }
     setError(null); setSaving(true);
     try {
-      const cleanFolder = folderPath.replace(/[\\/]+$/, '');
-      const mapName     = cleanFolder.split(/[\\/]/).pop(); // e.g. "TEST2.scmap"
-      const baseMapName = mapName.replace(/\.scmap$/i, ''); // e.g. "TEST2"
+      const { cleanFolder, mapName, baseMapName } = await openCurrentMap(folderPath);
       const filePath    = cleanFolder + '\\' + filename;
 
       // Snapshot BEFORE
@@ -636,16 +654,20 @@ const FileChangeCard = ({ item, kind, folderPath, onRefresh }) => {
     setUndoState('running');
     setUndoError(null);
     try {
-      const cleanFolder = folderPath.replace(/[\\/]+$/, '');
-      const mapName     = cleanFolder.split(/[\\/]/).pop();
-      const baseMapName = mapName.replace(/\.scmap$/i, '');
+      const { cleanFolder, kept, mapName, baseMapName } = await openCurrentMap(folderPath);
       const filePath    = cleanFolder + '\\' + item.name;
 
       // Snapshot BEFORE
       const snapBefore = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
 
       if (kind === 'added') {
-        // File was added by this change → delete it
+        // File was added by this change → delete it. Once the map has been saved
+        // again the packed chunk is part of the map's own props and cannot be
+        // told apart, so there is nothing safe to delete.
+        const present = await electronAPI().invoke('list-dir', { dirPath: cleanFolder });
+        if (!kept && !present?.entries?.some((x) => x.name === item.name)) {
+          throw new Error(`The map was saved again after this run, so ${item.name} is now part of its other files and cannot be taken out here. The map was not changed.`);
+        }
         const res = await electronAPI().invoke('delete-file', { filePath });
         if (!res?.success) throw new Error(res?.error || 'delete-file failed');
 
@@ -849,22 +871,35 @@ const SnapshotRestorePanel = ({ entry, onRefresh }) => {
     setRestoreState('running');
     setRestoreError(null);
     try {
-      const cleanFolder = (folder ?? '').replace(/[\\/]+$/, '');
-      const mapName     = cleanFolder.split(/[\\/]/).pop();
-      const baseMapName = mapName.replace(/\.scmap$/i, '');
+      const { cleanFolder, mapName, baseMapName } = await openCurrentMap(folder);
+      const snapBefore = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
 
-      // Write every text file from the before snapshot back to disk.
+      // Write back what the run changed, and only that, so later edits to other
+      // files survive. The props are one block: a map packs all its props*.lua
+      // together, so the ones from before go back and any newer chunk goes away.
       // Binary files (dds/raw) are not stored as content — skip them.
       const files = before?.files ?? {};
+      const isProps = (n) => /^props\d*\.lua$/i.test(n);
+      const touched = new Set([...(summary.modifiedNames ?? []), ...(summary.removedNames ?? [])]);
+      const propsTouched = [...touched, ...(summary.addedNames ?? [])].some(isProps);
       for (const [name, fileInfo] of Object.entries(files)) {
         if (fileInfo.binary || fileInfo.content == null) continue;
+        if (!touched.has(name) && !(propsTouched && isProps(name))) continue;
         const filePath = cleanFolder + '\\' + name;
         const wr = await electronAPI().invoke('write-file', { filePath, content: fileInfo.content });
         if (!wr?.success) throw new Error(`write-file failed for ${name}: ${wr?.error}`);
       }
 
+      if (propsTouched) {
+        const now = await electronAPI().invoke('list-dir', { dirPath: cleanFolder });
+        for (const { name } of now?.entries ?? []) {
+          if (!isProps(name) || files[name]) continue;
+          const del = await electronAPI().invoke('delete-file', { filePath: cleanFolder + '\\' + name });
+          if (!del?.success) throw new Error(`delete-file failed for ${name}: ${del?.error}`);
+        }
+      }
+
       // Repack
-      const snapBefore = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });
       const pk = await electronAPI().invoke('scmap-pack', { mapName, _caller: 'history-restore' });
       if (!pk?.success) throw new Error(pk?.error || 'scmap-pack failed');
       const snapAfter = await electronAPI().invoke('scmap-snapshot-folder', { folderPath: cleanFolder });

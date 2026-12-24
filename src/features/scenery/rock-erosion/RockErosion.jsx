@@ -14,8 +14,9 @@ import {
   ensureDir, writeFile, propsStartIndex, kmLabel,
   usePersistentState, useMapInfo, useScmapPreview,
   loadImageChannel, drawPlacementCanvas,
-  useTerrainData, createTerrainSampler, finalizeMapName,
+  useTerrainData, createTerrainSampler, finalizeMapName, findScmapEntry,
 } from '../../../shared/map-logic';
+import { toPreview, overlayOfPreview } from '../../../shared/map-logic/mapFrame.js';
 import { generateRockMarkers, RULE_DEFAULTS } from './placement.js';
 import { KEEP_AWAY_DEFAULTS, useKeepAwayZones } from '../../../shared/map-logic/keepAway.js';
 import RockErosionConfiguration from './Configuration.jsx';
@@ -85,7 +86,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     blueprintEnergyMap: [blueprintEnergyMap, setBlueprintEnergyMap],
   });
 
-  const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({
+  const { mapInfo, frame } = useMapInfo({
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('re_mapSize', v),
   });
@@ -155,7 +156,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   const generateMarkers = () => {
     const { markers, warnings } = generateRockMarkers({
       rules, channels, terrainSampler, heightmap,
-      mapSize, offsetX: mapOffsetX, offsetY: mapOffsetY,
+      area: frame.area,
       mirrorMode,
       gridResolution, seed, exclusions,
       massOf:   (bp) => blueprintMassMap[bp]   ?? null,
@@ -168,7 +169,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
   useEffect(() => {
     generateMarkers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rules, channels, heightmap, seed, gridResolution, mapSize, mapOffsetX, mapOffsetY, mirrorMode, terrainSampler, exclusions, blueprintMassMap]);
+  }, [rules, channels, heightmap, seed, gridResolution, frame, mirrorMode, terrainSampler, exclusions, blueprintMassMap]);
 
   const handleRandomize = () => setSeed(Date.now());
 
@@ -185,12 +186,12 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     ...Object.keys(CHANNEL_LABELS).filter((k) => channels[k]).map((k) => ({ value: k, label: `${CHANNEL_LABELS[k]} mask` })),
   ];
   const overlayColor = overlay === 'cliffs' ? (cliffRule?.color || '#ff5a36') : '#ffffff';
-  const overlayCanvas = useMemo(() => buildOverlay(overlay, {
-    channels, terrainSampler, size: parseFloat(mapSize) || 1024, offsetX: mapOffsetX, offsetY: mapOffsetY,
+  const overlayCanvas = useMemo(() => overlayOfPreview(buildOverlay(overlay, {
+    channels, terrainSampler, area: frame.area,
     angle: cliffAngle, color: overlayColor,
-  }), [overlay, channels, terrainSampler, mapSize, mapOffsetX, mapOffsetY, cliffAngle, overlayColor]);
+  }), frame, frame.area), [overlay, channels, terrainSampler, frame, cliffAngle, overlayColor]);
   // the same layer on the 3D terrain
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, props: rocks3d, overlay: overlayCanvas, layerKey: 'rock-erosion' });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, frame, props: rocks3d, overlay: overlayCanvas, layerKey: 'rock-erosion' });
 
   // ─── CHANNEL UPLOADS ─────────────────────────────────────────────────────────
 
@@ -306,11 +307,9 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const mapSizeNum = parseFloat(mapSize) || 1024;
-
     drawPlacementCanvas(ctx, {
       width: canvas.width, height: canvas.height,
-      mapSize: mapSizeNum, mapOffsetX, mapOffsetY,
+      frame,
       previewImage, mirrorMode,
       entities: [], selectedIdx: -1,
       getColor: () => '', getCoords: () => [],
@@ -319,14 +318,14 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
     if (overlayCanvas) ctx.drawImage(overlayCanvas, 0, 0, canvas.width, canvas.height);
 
     rockMarkers.forEach(marker => {
-      const x = ((marker.x - mapOffsetX) / mapSizeNum) * canvas.width;
-      const z = ((marker.z - mapOffsetY) / mapSizeNum) * canvas.height;
+      const [u, v] = toPreview(frame, marker.x, marker.z);
+      const x = u * canvas.width, z = v * canvas.height;
       ctx.beginPath();
       ctx.arc(x, z, 2.5, 0, Math.PI * 2);
       ctx.fillStyle = marker.color;
       ctx.fill();
     });
-  }, [rockMarkers, previewImage, mapSize, mirrorMode, mapOffsetX, mapOffsetY, overlayCanvas]);
+  }, [rockMarkers, previewImage, frame, mirrorMode, overlayCanvas]);
 
   // ─── LUA BUILDER ─────────────────────────────────────────────────────────────
 
@@ -406,7 +405,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
 
       if (!exportRawLua) {
         setGenerationProgress({ current: 1, total: chunks.length + 2, file: 'Locating .scmap...' });
-        const scmapEntry = entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+        const scmapEntry = findScmapEntry(entries, mapFolderPath);
         if (!scmapEntry) throw new Error(`No .scmap file found in ${mapFolderPath}`);
         scmapEntryName = scmapEntry.name;
         scmapPath = `${mapFolderPath}\\${scmapEntry.name}`;
@@ -461,7 +460,7 @@ const RockErosionTab = ({ settings, shared = {}, onSharedChange = () => {}, onRe
         const readmeContent = buildReadme({
           tool: 'Rock Erosion Tab',
           mapName: finalMapName,
-          mapSize: `${mapSize} × ${mapSize} (${kmLabel(mapSize)} km)`,
+          mapSize: `${frame.width} × ${frame.height} (${kmLabel(frame.size)} km)`,
           sections: [
             { title: 'OUTPUT SUMMARY', entries: [
               ['Total Rocks', total],

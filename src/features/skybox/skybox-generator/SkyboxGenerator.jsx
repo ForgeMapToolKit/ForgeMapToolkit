@@ -49,7 +49,7 @@ import {
   defaultCirrusLayer,
 } from './utils.js';
 import { electronAPI } from '../../../ipc';
-import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import { finalizeMapName, findScmapEntry } from '../../../shared/map-logic/mapGeometry.js';
 
 const REF_SIZE   = 1024;
 
@@ -372,7 +372,7 @@ const SkyboxGeneratorTab = ({
     try {
       const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
       if (!dirEntries?.success) throw new Error('Map folder unreadable.');
-      const scmapEntry = dirEntries.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+      const scmapEntry = findScmapEntry(dirEntries.entries, mapFolderPath);
       if (!scmapEntry) throw new Error(`No .scmap in ${mapFolderPath}`);
       const scmapPath    = `${mapFolderPath}\\${scmapEntry.name}`;
       const unpackRes    = await electronAPI().invoke('scmap-unpack', { scmapPath });
@@ -389,6 +389,14 @@ const SkyboxGeneratorTab = ({
         cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets,
         generateStarPlanets,
       });
+      // A v53 map lays out its textures and masks differently, so raising the
+      // version number alone would not make it a v60 map.
+      const scmapVersion = Number(dataLuaBefore.match(/\bversion\s*=\s*(\d+)/)?.[1]);
+      if (scmapVersion < 56) {
+        throw new Error(
+          `${finalName} is a version ${scmapVersion} map, a format that has no room for a skybox. ` +
+          'Convert it to v60 in Transform → Version Converter first, then inject the skybox again. Nothing was changed.');
+      }
       let dataLua = dataLuaBefore;
       const skyboxRegex = /skyBox = \{[\s\S]*?\n {4}\}/;
       if (skyboxRegex.test(dataLua)) {

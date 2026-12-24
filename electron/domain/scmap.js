@@ -24,7 +24,7 @@ class BinReader {
 
   readBytes(n) {
     if (n === 0) return Buffer.alloc(0);
-    if (n < 0)   throw new Error(`readBytes: negative n=${n} at offset ${this.offset}`);
+    if (n < 0)   throw new Error(`Damaged .scmap: a block at offset ${this.offset} states a length of ${n} bytes. The file's contents are corrupt.`);
     // slice() past the end returns a SHORT buffer rather than failing, so a
     // truncated file used to be discovered several fields later by whichever check
     // happened to trip first — Ice_Floes.scmap, which stops half way through its

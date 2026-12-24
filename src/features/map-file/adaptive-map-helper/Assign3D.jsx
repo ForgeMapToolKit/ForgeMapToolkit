@@ -9,7 +9,7 @@ import { useMemo, useRef, useState } from 'react';
 import { AssignPopup } from './MapCanvas';
 import { assignKey, findMirror, assignmentColor, markerName, parseMarkerName } from './assign.js';
 
-export default function Assign3D({ render3d, toolbar, parsed, mapSize, assignments, armyList, armyColors, onAssign, onRemove, mirrorMode, quickArmy }) {
+export default function Assign3D({ render3d, toolbar, parsed, frame, assignments, armyList, armyColors, onAssign, onRemove, mirrorMode, quickArmy }) {
   const wrapRef = useRef(null);
   const [popup, setPopup] = useState(null);   // { key, kind, sx, sy, mirrorMode }
   const [size, setSize] = useState({ w: 800, h: 600 });
@@ -27,7 +27,7 @@ export default function Assign3D({ render3d, toolbar, parsed, mapSize, assignmen
   const assign = (kind, id, asgn, mirror) => {
     onAssign(assignKey(kind, id), asgn);
     if (mirror) {
-      const other = findMirror(parsed, mapSize, id, kind);
+      const other = findMirror(parsed, frame, id, kind);
       if (other) onAssign(assignKey(kind, other), asgn);
     }
   };

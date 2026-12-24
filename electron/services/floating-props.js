@@ -73,6 +73,7 @@
  */
 
 const path = require('path');
+const { pickScmap } = require('../domain/map-files');
 const fs   = require('fs');
 const { execFile } = require('child_process');
 const { ipcMain } = require('electron');
@@ -212,7 +213,7 @@ ipcMain.handle('floatprops-scan', withPathGuard(
       try { entries = fs.readdirSync(mapFolderPath); }
       catch (_) { return { success: false, error: `Map folder not found: ${mapFolderPath}` }; }
 
-      const scmapName = entries.find(f => f.toLowerCase().endsWith('.scmap'));
+      const scmapName = pickScmap(entries, mapFolderPath);
       if (!scmapName) return { success: false, error: `No .scmap in ${mapFolderPath}` };
 
       const data = scmapUtils.readDatastream(fs.readFileSync(path.join(mapFolderPath, scmapName)));
@@ -382,7 +383,7 @@ function readMap(mapFolderPath) {
   try { entries = fs.readdirSync(mapFolderPath); }
   catch (_) { return { error: `Map folder not found: ${mapFolderPath}` }; }
 
-  const scmapName = entries.find(f => f.toLowerCase().endsWith('.scmap'));
+  const scmapName = pickScmap(entries, mapFolderPath);
   if (!scmapName) return { error: `No .scmap in ${mapFolderPath}` };
 
   const scmapPath = path.join(mapFolderPath, scmapName);

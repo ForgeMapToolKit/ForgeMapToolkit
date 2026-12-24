@@ -23,7 +23,7 @@
 // scmapIO, this whole module should be replaced with a call to it.
 // ─────────────────────────────────────────────────────────────────
 
-import { ensureDir, writeFile, readFile, finalizeMapName } from '../../../shared/map-logic';
+import { ensureDir, writeFile, readFile, finalizeMapName, findScmapEntry } from '../../../shared/map-logic';
 import { buildPlanetLua, buildPlanetsJson } from '../../../shared/map-logic/starsLogic.js';
 import { electronAPI } from '../../../ipc';
 
@@ -62,7 +62,7 @@ export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, onRecor
 
   const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
   if (!dirEntries?.success) throw new Error('Could not read map folder.');
-  const scmapEntry = dirEntries.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+  const scmapEntry = findScmapEntry(dirEntries.entries, mapFolderPath);
   if (!scmapEntry) throw new Error(`No .scmap file found in ${mapFolderPath} `);
   const scmapPath = `${mapFolderPath}\\${scmapEntry.name}`;
 
@@ -76,14 +76,16 @@ export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, onRecor
   const dataLuaPath = `${unpackedFolder}\\data.lua`;
   let dataLua = await readFile(dataLuaPath);
 
+  if (!dataLua) throw new Error('The unpacked data.lua could not be read.');
+
   // Below v60 a map has no skybox block at all (the engine derives the sky
   // from the world bounds), so there is no planets list to add stars to.
   if (!/\bskyBox\s*=\s*\{/.test(dataLua)) {
     const v = dataLua.match(/\bversion\s*=\s*(\d+)/)?.[1];
     throw new Error(
-      `${finalName} is a version ${v ?? '<60'} map and has no skybox yet, so there is nowhere to put stars. ` +
-      'Convert it to v60 in Transform → Version Converter (that adds the standard FAF skybox), ' +
-      'or write a skybox with Skybox Generator, then generate the stars again.');
+      `${finalName} is a version ${v ?? 'below 60'} map and has no skybox yet, so there is nowhere to put stars. ` +
+      'Convert it to v60 in Transform → Version Converter (that adds the standard FAF skybox)' +
+      (Number(v) < 56 ? '' : ', or write a skybox with Skybox Generator') + ', then generate the stars again.');
   }
 
   const newPlanetLua = buildPlanetLua(stars);

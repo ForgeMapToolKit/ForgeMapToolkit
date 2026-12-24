@@ -44,6 +44,7 @@
  *   INVOKE 'mcp-new-token'  → the same, after a new token is saved
  */
 const http   = require('http');
+const { pickScmap } = require('../domain/map-files');
 const crypto = require('crypto');
 const fs     = require('fs');
 const path   = require('path');
@@ -152,7 +153,7 @@ const TOOLS = [
       const byType = {};
       for (const m of read.markers || []) byType[m.type || 'other'] = (byType[m.type || 'other'] || 0) + 1;
       const starts = (read.markers || []).filter((m) => /^ARMY_\d+$/i.test(m.name || '')).map((m) => ({ name: m.name, position: m.position }));
-      const scmap = fs.readdirSync(folder).find((f) => f.toLowerCase().endsWith('.scmap'));
+      const scmap = pickScmap(fs.readdirSync(folder), folder);
       const summary = scmap ? ok(await callIpc('scmap-inspect', { scmapPath: path.join(folder, scmap) })).summary : null;
       return {
         folder: path.basename(folder), scenario,

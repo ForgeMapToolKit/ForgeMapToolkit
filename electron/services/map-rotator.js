@@ -498,6 +498,12 @@ async function rotateScmap({
 
     const data = scmapUtils.parseLuaDataFile(fs.readFileSync(dataLuaPath, 'utf8'));
 
+    // Everything turns about one centre and the rasters are square. A map this
+    // does not fit would keep its terrain while the props and markers move.
+    const [w, h] = luaObjToArray(data.size).map(Number);
+    if (w !== h) throw new Error(`This map is ${w}×${h}. Only square maps can be rotated. Nothing was changed.`);
+    if (w !== Number(size)) throw new Error(`The rotation was set up for a map of ${size}, but this .scmap is ${w}×${h}. Nothing was changed.`);
+
     // ── Props ────────────────────────────────────────────────────────────────
     // Position rotates about the centre; the three basis vectors rotate as
     // vectors, which turns the model with the terrain. Scale is untouched.

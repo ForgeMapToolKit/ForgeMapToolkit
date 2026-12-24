@@ -24,6 +24,7 @@
  */
 
 const path = require('path');
+const { pickScmap } = require('../domain/map-files');
 const fs   = require('fs');
 const { ipcMain } = require('electron');
 const { log } = require('../infra/logger');
@@ -255,13 +256,15 @@ function extractUnits(scenario) {
 /**
  * The playable rectangle. Not always `AREA_1` — the editor keeps whatever the
  * mapper named the area, and real maps in the wild carry e.g. `New Area`; some
- * carry no area at all.
+ * carry no area at all. Adaptive maps write 0, 0, 0, 0 and set the area in their
+ * script; that is no area either.
  */
 function extractPlayable(scenario) {
   const areas = scenario?.Areas || {};
   for (const key of Object.keys(areas)) {
     const rect = areas[key]?.rectangle;
-    if (Array.isArray(rect) && rect.length === 4 && rect.every(v => typeof v === 'number')) {
+    if (Array.isArray(rect) && rect.length === 4 && rect.every(v => typeof v === 'number')
+        && rect[2] > rect[0] && rect[3] > rect[1]) {
       return { name: key, x1: rect[0], y1: rect[1], x2: rect[2], y2: rect[3] };
     }
   }
@@ -301,7 +304,7 @@ ipcMain.handle('symmetry-read-map', withPathGuard(
       try { entries = fs.readdirSync(mapFolderPath); }
       catch (_) { return { success: false, error: `Map folder not found: ${mapFolderPath}` }; }
 
-      const scmapName = entries.find(f => f.toLowerCase().endsWith('.scmap'));
+      const scmapName = pickScmap(entries, mapFolderPath);
       if (!scmapName) return { success: false, error: `No .scmap in ${mapFolderPath}` };
 
       const scmapPath = path.join(mapFolderPath, scmapName);

@@ -117,9 +117,8 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /**
  * Compute the dominant stratum slot for every terrainType cell.
  *
- * @param {Uint8Array} maskLow  RGBA, length size*size*4, at terrainType resolution
- * @param {Uint8Array} maskHigh RGBA, length size*size*4, at terrainType resolution
- * @param {number} size         terrainType grid edge (cells per side)
+ * @param {Uint8Array} maskLow  RGBA, length width*height*4, at terrainType resolution
+ * @param {Uint8Array} maskHigh RGBA, same length and resolution
  * @param {{halfRange?:boolean, ignoreStrata?:number[], splat?:boolean, blurriness?:number, strata?:number}} opts
  *   splat/blurriness: blend through splatLerp() with that edge width
  *   (Terrain2xx and later); strata: how many strata are albedo layers.
@@ -131,10 +130,10 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  * @returns {{ slot: Uint8Array, coverage: Float32Array }}
  *   slot[i] ∈ 0..8 (0 = lower), coverage[i] = the winning weight ∈ [0,1]
  */
-export function computeDominantStratum(maskLow, maskHigh, size, {
+export function computeDominantStratum(maskLow, maskHigh, {
   halfRange = true, ignoreStrata = [], splat = false, blurriness = 0.06, strata = 8, sum = false,
 } = {}) {
-  const n = size * size;
+  const n = maskLow.length / 4;   // a map may be rectangular
   const slot = new Uint8Array(n);
   const coverage = new Float32Array(n);
   const m = new Float64Array(8);
@@ -191,7 +190,7 @@ export function computeDominantStratum(maskLow, maskHigh, size, {
  *                             (0 / null / undefined = "leave as default")
  * @param {{defaultId?:number, threshold?:number|((slot:number)=>number)}} opts  threshold: one
  *                             for all layers, or each slot's own
- * @returns {Uint8Array} length size*size, one terrainType byte per cell
+ * @returns {Uint8Array} length width*height, one terrainType byte per cell
  */
 export function buildTerrainTypeBytes({ slot, coverage }, slotToId, { defaultId = 1, threshold = 0 } = {}) {
   const n = slot.length;

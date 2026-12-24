@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { finalizeMapName } from './mapGeometry';
+import { makeMapFrame } from './mapFrame';
 import { electronAPI } from '../../ipc';
 
 /**
@@ -14,19 +15,22 @@ import { electronAPI } from '../../ipc';
  * @param {object}   opts.settings
  * @param {Function} [opts.onMapSize] called with the playable size string on a
  *                                    successful read, for persisting into shared state
- * @returns {{ mapInfo:object|null, mapSize:string, mapOffsetX:number, mapOffsetY:number }}
+ * @returns {{ mapInfo:object|null, mapSize:string, mapOffsetX:number, mapOffsetY:number, frame:object }}
+ *   mapSize and the offsets describe the playable area; `frame` (mapFrame.js) says
+ *   what the preview image covers, and is what clicks and drawn points go through.
  */
 export function useMapInfo({ mapName, mapsFolderPath, settings, onMapSize }) {
   const [mapInfo, setMapInfo]       = useState(null);
   const [mapSize, setMapSize]       = useState('1024');
   const [mapOffsetX, setMapOffsetX] = useState(0);
   const [mapOffsetY, setMapOffsetY] = useState(0);
+  const [frame, setFrame]           = useState(makeMapFrame);
 
   useEffect(() => {
     const name   = (mapName || '').trim();
     const folder = (mapsFolderPath || settings?.mapsFolder || '').trim();
     if (!name || !folder) {
-      setMapInfo(null); setMapSize('1024'); setMapOffsetX(0); setMapOffsetY(0);
+      setMapInfo(null); setMapSize('1024'); setMapOffsetX(0); setMapOffsetY(0); setFrame(makeMapFrame());
       return;
     }
     const mapFolderPath = folder + '\\' + finalizeMapName(name);
@@ -40,15 +44,15 @@ export function useMapInfo({ mapName, mapsFolderPath, settings, onMapSize }) {
                      width: res.width, height: res.height, square: res.square,
                      scmapVersion: res.scmapVersion, sizeFrom: res.sizeFrom });
         setMapSize(String(res.playableSize));
-        setMapOffsetX(res.x1); setMapOffsetY(res.y1);
+        setMapOffsetX(res.x1); setMapOffsetY(res.y1); setFrame(makeMapFrame(res));
         onMapSize?.(String(res.playableSize));
       } else {
         setMapInfo({ ok: false, error: 'save.lua not found' });
-        setMapSize('1024'); setMapOffsetX(0); setMapOffsetY(0);
+        setMapSize('1024'); setMapOffsetX(0); setMapOffsetY(0); setFrame(makeMapFrame());
       }
     }).catch(() => { setMapInfo(null); setMapSize('1024'); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapName, mapsFolderPath, settings?.mapsFolder]);
 
-  return { mapInfo, mapSize, mapOffsetX, mapOffsetY };
+  return { mapInfo, mapSize, mapOffsetX, mapOffsetY, frame };
 }

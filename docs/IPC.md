@@ -125,8 +125,10 @@ Four installed maps are **not square** (`Balmy` and `ocil_wetlands` 512×256,
 this so a caller that scales both axes by one factor can refuse rather than distort;
 `mapSize` is the width.
 
-The playable rectangle is still read exactly as before — first `RECTANGLE`, same offsets —
-so the coordinate space the placement tabs work in does not move. A missing rectangle now
+The playable rectangle is the first `RECTANGLE` with an extent that lies on the terrain
+(up to 2 % past the edge is cut off); `0, 0, 0, 0` is no area. It is what mirrors fold on and
+masks cover, not what the preview shows: that is always the whole map, see
+`src/shared/map-logic/mapFrame.js`. A missing rectangle
 means "the whole map is playable" rather than an error. One residue: on a campaign or
 co-op save the first rectangle is an arbitrary named mission area, so `playableSize` and
 the offsets stay wrong there. `mapSize` is right, which is what the resizer and rotator

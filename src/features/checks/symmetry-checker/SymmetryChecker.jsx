@@ -24,6 +24,7 @@ import {
   symmetryVerdict, SYMMETRY_VERDICT_LABEL, scoreSymmetryMode, buildSymmetryReport,
   symmetryModeFits, SYMMETRY_UNFIT_NOTE,
 } from '../../../shared/map-logic';
+import { makeMapFrame, drawOnPreview } from '../../../shared/map-logic/mapFrame.js';
 import { SymmetryHelp, SymmetryHelpButton } from './Help.jsx';
 import SymmetryConfiguration from './Configuration.jsx';
 import SymmetryFindings from './Findings.jsx';
@@ -393,6 +394,10 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
     ctx.clearRect(0, 0, size, size);
     if (previewImage) ctx.drawImage(previewImage, 0, 0, size, size);
     if (!map) return;
+    const frame = makeMapFrame({ width: map.size[0], height: map.size[1] });
+    const pxX = (v) => ((v - frame.offsetX) / frame.size) * size;
+    const pxZ = (v) => ((v - frame.offsetY) / frame.size) * size;
+    const midX = pxX((box.loX + box.hiX) / 2), midZ = pxZ((box.loZ + box.hiZ) / 2);
 
     // Mirror axis guides — drawn for whichever reflections the mode requires.
     ctx.save();
@@ -401,8 +406,8 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
     ctx.lineWidth = 2;
     for (const basis of symmetryModeById(activeMode).basis) {
       ctx.beginPath();
-      if (basis === 'vertical' || basis === 'point') { ctx.moveTo(size / 2, 0); ctx.lineTo(size / 2, size); }
-      if (basis === 'horizontal' || basis === 'point') { ctx.moveTo(0, size / 2); ctx.lineTo(size, size / 2); }
+      if (basis === 'vertical' || basis === 'point') { ctx.moveTo(midX, 0); ctx.lineTo(midX, size); }
+      if (basis === 'horizontal' || basis === 'point') { ctx.moveTo(0, midZ); ctx.lineTo(size, midZ); }
       if (basis === 'diag-main') { ctx.moveTo(0, 0); ctx.lineTo(size, size); }
       if (basis === 'diag-anti') { ctx.moveTo(size, 0); ctx.lineTo(0, size); }
       ctx.stroke();
@@ -414,12 +419,11 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
       // should have been, a line between the two.
       for (const f of findings) {
         if (!f.entity?.unpaired?.length) continue;
-        const toPx = (v) => (v / map.size[0]) * size;
         ctx.save();
         for (const u of f.entity.unpaired.slice(0, 4000)) {
-          const x = toPx(u.position[0]), z = toPx(u.position[2]);
+          const x = pxX(u.position[0]), z = pxZ(u.position[2]);
           if (u.expected) {
-            const ex = toPx(u.expected.x), ez = toPx(u.expected.z);
+            const ex = pxX(u.expected.x), ez = pxZ(u.expected.z);
             ctx.strokeStyle = 'rgba(255,99,99,0.35)';
             ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(x, z); ctx.lineTo(ex, ez); ctx.stroke();
@@ -458,8 +462,8 @@ const SymmetryCheckerTab = ({ settings, shared = {}, onSharedChange = () => {} }
     tmp.width = es; tmp.height = es;
     tmp.getContext('2d').putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(tmp, 0, 0, size, size);
-  }, [findings, overlayMode, previewImage, map, activeMode]);
+    drawOnPreview(ctx, tmp, frame, size, size);
+  }, [findings, overlayMode, previewImage, map, box, activeMode]);
 
   // ── Report ──────────────────────────────────────────────────────────────────
   const reportText = useMemo(() => {

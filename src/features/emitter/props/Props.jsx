@@ -10,11 +10,12 @@ import { PropsHelp, PropsHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { MapPreview, MirrorDropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { getMirroredCoords, kmLabel, ensureDir, writeFile, injectPropsLua, resolveToolkitEmitterPublicPaths, drawPlacementCanvas, usePersistentState, useMapInfo, useScmapPreview, useUndoHistory, moveCoords, removeCoords, editMarkedCoords, } from '../../../shared/map-logic';
+import { toPreview, fromPreview } from '../../../shared/map-logic/mapFrame.js';
 import PropsConfiguration from './Configuration.jsx';
 import PropsPropList from './PropList.jsx';
 import PropsExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
-import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import { finalizeMapName, findScmapEntry } from '../../../shared/map-logic/mapGeometry.js';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
 import Switch from '../../../design-system/components/switch/Switch.jsx';
 
@@ -45,11 +46,11 @@ const PropsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
   const [legendCollapsed,     setLegendCollapsed]     = usePersistentState(s, 'pt_legendCollapsed', false, onSharedChange);
   const [activePtSection,     setActivePtSection]     = useState('config');
 
-  const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({
+  const { mapInfo, frame } = useMapInfo({
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('pt_mapSize', v),
   });
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, layerKey: 'props' });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, frame, layerKey: 'props' });
 
   // ─── SETTINGS SYNC ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -415,16 +416,11 @@ setProps([{
     if (!canvas) return;
 
     const rect = canvas.getBoundingClientRect();
-    const canvasX = ((e.clientX - rect.left) / rect.width) * 1024;
-    const canvasZ = ((e.clientY - rect.top) / rect.height) * 1024;
+    const at = fromPreview(frame, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    if (!at) return;
+    const { x: worldX, z: worldZ } = at;
 
-    const mapSizeNum = parseFloat(mapSize) || 1024;
-    const scale = mapSizeNum / 1024;
-
-    const worldX = canvasX * scale + mapOffsetX;
-    const worldZ = canvasZ * scale + mapOffsetY;
-
-    const clickTolerance = 10 * scale;
+    const clickTolerance = 10 * (frame.size / 1024);
     const newProps = structuredClone(props);
 
     // ─── Check if click hits an existing coordinate of the selected prop ──────
@@ -464,7 +460,7 @@ setProps([{
       }
       setProps(newProps);
     } else {
-      const mirrored = getMirroredCoords(worldX, worldZ, mapSize, mirrorMode, mapOffsetX);
+      const mirrored = getMirroredCoords(worldX, worldZ, frame, mirrorMode);
       const pairId = `mirror_${Date.now()}_${Math.random()}`;
 
       const emptyCoordIndex = newProps[selectedProp].coordinates.findIndex(c => !c.x && !c.z);
@@ -496,8 +492,7 @@ setProps([{
     if (!ctx) return;
     drawPlacementCanvas(ctx, {
       width: canvas.width, height: canvas.height,
-      mapSize: parseInt(mapSize) || 1024,
-      mapOffsetX, mapOffsetY,
+      frame,
       previewImage, mirrorMode,
       entities: props, selectedIdx: selectedProp,
       getColor: prop => {
@@ -508,16 +503,14 @@ setProps([{
       grid: { stroke: 'rgba(255,255,255,0.07)', span: 'inner', whenPreview: true },
       borderRect: 'rgba(255, 255, 255, 0.2)',
     });
-  }, [props, selectedProp, previewImage, mirrorMode, mapSize, mapOffsetX, mapOffsetY]);
+  }, [props, selectedProp, previewImage, mirrorMode, frame]);
 
   // ─── OVERLAY MARKERS ─────────────────────────────────────────────────────
   const markers = [];
   props.forEach((prop, propIdx) => {
     prop.coordinates.forEach((coord, coordIdx) => {
       if (coord.x && coord.z) {
-        const mapSizeNum = parseInt(mapSize) || 1024;
-        const x = ((parseFloat(coord.x) - mapOffsetX) / mapSizeNum) * 100;
-        const z = ((parseFloat(coord.z) - mapOffsetY) / mapSizeNum) * 100;
+        const [x, z] = toPreview(frame, parseFloat(coord.x), parseFloat(coord.z)).map((f) => f * 100);
 
         markers.push({
           id: `${prop.id}-${coordIdx}`,
@@ -801,7 +794,7 @@ TypeClass = ${instanceName}`;
 
     // ─── README ──────────────────────────────────────────────────────────────
     if (generateReadme) {
-      const kmStr = kmLabel(mapSize);
+      const kmStr = kmLabel(frame.size);
 
       const outputLines = [`  Total placements : ${propsLuaEntries.length}`];
       if (exportRawLua && propsLuaFileName)
@@ -831,7 +824,7 @@ TypeClass = ${instanceName}`;
       const readmeContent = buildReadme({
         tool:    'Props Tab',
         mapName: finalMapName,
-        mapSize: `${mapSize} × ${mapSize} (${kmStr} km)`,
+        mapSize: `${frame.width} × ${frame.height} (${kmStr} km)`,
         sections: [
           { title: 'MAP SETTINGS (extra)', entries: [['Maps Folder', mapsFolder], ['Mirror Mode', mirrorMode]] },
           { title: 'OUTPUT SUMMARY',       lines: outputLines },
@@ -901,7 +894,7 @@ TypeClass = ${instanceName}`;
     try {
       const dirRes = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
       if (!dirRes?.success) throw new Error('Map folder could not be read');
-      const scmapEntry = dirRes.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+      const scmapEntry = findScmapEntry(dirRes.entries, mapFolderPath);
       if (!scmapEntry) throw new Error('No .scmap file found in the map folder');
 
       const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath: `${mapFolderPath}\\${scmapEntry.name}` });
@@ -1109,10 +1102,9 @@ TypeClass = ${instanceName}`;
             containerRef={canvasContainerRef}
             markers={markers}
             onMarkerDelete={(marker) => deleteCoordinate(marker.propIdx, marker.coordIdx)}
-            mapSize={parseFloat(mapSize) || 1024}
+            mapSize={frame.size}
             onMarkersMove={(list, dx, dz) => {
-              const ms = parseFloat(mapSize) || 1024;
-              setProps(prev => editMarkedCoords(prev, list, 'propIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));
+              setProps(prev => editMarkedCoords(prev, list, 'propIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * frame.size, dz / 100 * frame.size, { mirrorMode, frame })));
             }}
             onMarkersDelete={(list) => setProps(prev => editMarkedCoords(prev, list, 'propIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: true })))}
             markerTitle={(marker) => `${marker.propName} — Click to delete, drag to move, Shift+click to pick several`}

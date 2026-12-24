@@ -7,7 +7,8 @@
  * tests, on a grid over the playable area. Nothing is invented here; it
  * shows the inputs, so a cliff angle becomes a value whose effect is seen.
  *
- * Returns a canvas to drawImage over the preview, or null.
+ * Returns a canvas that covers the playable area, or null; the tab lays it
+ * where that area lies in the preview (overlayOfPreview).
  */
 
 const CLIFF_RES = 256;
@@ -47,17 +48,17 @@ function channelOverlay(ch, color) {
 }
 
 /** Cells at or above `angle` degrees of heightmap slope; the count with it. */
-function cliffOverlay(terrainSampler, { size, offsetX, offsetY, angle, color }) {
+function cliffOverlay(terrainSampler, { area, angle, color }) {
   if (!terrainSampler) return null;
   const out = canvasOf(CLIFF_RES, CLIFF_RES);
   const ctx = out.getContext('2d');
   const img = ctx.createImageData(CLIFF_RES, CLIFF_RES);
   const [r, g, b] = rgbOf(color);
-  const step = size / CLIFF_RES;
+  const stepX = (area.x2 - area.x1) / CLIFF_RES, stepZ = (area.z2 - area.z1) / CLIFF_RES;
   let cells = 0;
   for (let j = 0; j < CLIFF_RES; j++) {
     for (let i = 0; i < CLIFF_RES; i++) {
-      const s = terrainSampler.sampleSlopeDegrees(offsetX + (i + 0.5) * step, offsetY + (j + 0.5) * step);
+      const s = terrainSampler.sampleSlopeDegrees(area.x1 + (i + 0.5) * stepX, area.z1 + (j + 0.5) * stepZ);
       if (s < angle) continue;
       cells++;
       const p = (j * CLIFF_RES + i) * 4;
@@ -73,7 +74,7 @@ function cliffOverlay(terrainSampler, { size, offsetX, offsetY, angle, color }) 
 
 /**
  * kind: 'none' | 'cliffs' | a channel key.
- * opts: { channels, terrainSampler, size, offsetX, offsetY, angle, color }
+ * opts: { channels, terrainSampler, area, angle, color }
  */
 export function buildOverlay(kind, opts) {
   if (!kind || kind === 'none') return null;

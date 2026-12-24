@@ -17,6 +17,7 @@
  */
 
 const path  = require('path');
+const { pickScmap } = require('../domain/map-files');
 const fs    = require('fs');
 const { log } = require('../infra/logger');
 const { readSettings } = require('./settings');
@@ -58,11 +59,11 @@ async function findScmap(mapFolder) {
   if (!fs.existsSync(mapFolder)) {
     return { success: false, error: `Map folder not found: ${mapFolder}` };
   }
-  const files = fs.readdirSync(mapFolder).filter(f => f.toLowerCase().endsWith('.scmap'));
-  if (!files.length) {
+  const scmapFile = pickScmap(fs.readdirSync(mapFolder), mapFolder);
+  if (!scmapFile) {
     return { success: false, error: `No .scmap found in: ${mapFolder}` };
   }
-  const scmapPath = path.join(mapFolder, files[0]);
+  const scmapPath = path.join(mapFolder, scmapFile);
 
   // A path that exists is not yet a map. FAF ships 18-byte placeholder .scmap
   // files for co-op missions whose real map data lives in the game archives, and
@@ -236,9 +237,9 @@ async function swapPlaceholderScmap(mapFolder) {
   try {
     if (!fs.existsSync(mapFolder)) return { success: false, error: `Map folder not found: ${mapFolder}` };
 
-    const files = fs.readdirSync(mapFolder).filter(f => f.toLowerCase().endsWith('.scmap'));
-    if (!files.length) return { success: false, error: `No .scmap found in: ${mapFolder}` };
-    const targetPath = path.join(mapFolder, files[0]);
+    const scmapFile = pickScmap(fs.readdirSync(mapFolder), mapFolder);
+    if (!scmapFile) return { success: false, error: `No .scmap found in: ${mapFolder}` };
+    const targetPath = path.join(mapFolder, scmapFile);
 
     // Only ever overwrite a placeholder. Running this on a map that has its own
     // terrain would destroy it, so a real header is a refusal, not a no-op.
@@ -267,7 +268,7 @@ async function swapPlaceholderScmap(mapFolder) {
       const r = path.relative(st.mapsFolder, mapFolder);
       if (r && !r.startsWith('..') && !path.isAbsolute(r)) rel = r;
     }
-    const mapLine = '/maps/' + (rel ?? path.basename(mapFolder)).replace(/\\/g, '/') + '/' + files[0];
+    const mapLine = '/maps/' + (rel ?? path.basename(mapFolder)).replace(/\\/g, '/') + '/' + scmapFile;
 
     const scenarioPath = path.join(mapFolder, resolved.scenarioFile);
     const lua     = fs.readFileSync(scenarioPath, 'utf8');
@@ -303,6 +304,13 @@ async function duplicateMapVersion(mapFolder) {
     const parent  = path.dirname(mapFolder);
     if (!fs.existsSync(mapFolder)) return { success: false, error: `Map folder not found: ${mapFolder}` };
     const base    = path.basename(mapFolder);
+
+    // Read the terrain before copying: every caller unpacks it next, and a
+    // damaged file would leave a useless new version behind. A co-op
+    // placeholder may be copied, the Map Rotator swaps its terrain in.
+    const found = await findScmap(mapFolder);
+    if (!found.success && !found.notMap) return found;
+    if (found.success) scmapUtils.readDatastream(fs.readFileSync(found.scmapPath));
 
     // Versionsnummer aus Ordnername extrahieren: map.v0003 → 3. An old vault
     // map has none in its folder name ("10 Seton"): its next version gets

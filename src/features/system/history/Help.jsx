@@ -192,7 +192,7 @@ function SectionEditor() {
       <Block title="Save & Repack">
         <p>
           The button wakes up as soon as the After pane differs from what it opened
-          with. Clicking it writes the After pane to the file in the unpacked folder
+          with. Clicking it writes the After pane to the file in the unpacked current map
           (<em>Saving…</em>), repacks the map (<em>Repacking…</em>), and records the
           change as a new <Tag>History</Tag> entry. The title bar then reads
           {' '}<em>saved &amp; repacked</em>. On failure the reason appears under the title bar.
@@ -224,11 +224,18 @@ function SectionRestore() {
           repacks the map and records the restore as a new History entry.
         </p>
         <KV rows={[
-          ['Added file',    'Deleted again. This works for binary files too.'],
+          ['Added file',    'Deleted again, binary files too. If the map was saved again since, added props are part of its other props by then: the restore stops and says so.'],
           ['Modified text', 'Only the lines this run changed are reverted — the current file is read from disk and patched in reverse, so unrelated later edits survive.'],
           ['Modified binary','No restore: only the size was recorded, not the bytes.'],
           ['Removed file',  'No restore button. For a text file, expand the row to read the content it had.'],
         ]} />
+      </Block>
+      <Block title="Edited In The Meantime">
+        <p>
+          A restore works on the map as it is in your Maps Folder now, so what the map
+          editor saved after the run is kept. A map that is no longer there cannot be
+          restored.
+        </p>
       </Block>
       <Block title="Patch Conflicts">
         <p>
@@ -242,9 +249,9 @@ function SectionRestore() {
         <p>
           TreeMap props files are too large for a line diff, so TreeMap entries record
           only which files were added, modified or removed. Instead of per-file rows,
-          the aside offers <Tag>Restore this snapshot</Tag>: every text file from the
-          before-state is written back and the map repacked. Binary files are left
-          alone, and files the run added are not deleted.
+          the aside offers <Tag>Restore this snapshot</Tag>: the props and every text
+          file the run changed go back to their before-state, and the map is repacked.
+          Files the run did not touch and binary files are left alone.
         </p>
       </Block>
     </Section>

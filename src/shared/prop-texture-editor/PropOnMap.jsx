@@ -21,11 +21,10 @@ export default function PropOnMap({ mapName, mapsFolder, blueprint, canvas, lodN
   const folderName = name ? finalizeMapName(name) : '';
   const mapFolder = folderName && root ? `${root}\\${folderName}` : '';
   // First the middle of the playable area, until a click picks a spot.
-  const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({ mapName: name, mapsFolderPath: root });
-  const half = Number(mapSize) / 2;
-  const ok = !!mapInfo?.ok && half > 0;
+  const { mapInfo, frame } = useMapInfo({ mapName: name, mapsFolderPath: root });
+  const ok = !!mapInfo?.ok;
   // One object per spot: MapView3D frames the camera whenever focusPoint changes.
-  const centre = useMemo(() => (ok ? { x: mapOffsetX + half, z: mapOffsetY + half } : null), [ok, mapOffsetX, mapOffsetY, half]);
+  const centre = useMemo(() => (ok ? { x: (frame.area.x1 + frame.area.x2) / 2, z: (frame.area.z1 + frame.area.z2) / 2 } : null), [ok, frame]);
   const [spot, setSpot] = useState(null);
   const at = spot || centre;
   const props = useMemo(

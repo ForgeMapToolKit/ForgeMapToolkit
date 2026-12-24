@@ -28,14 +28,15 @@ export function parseMarkerName(name) {
  * Y-axis and point mirror and takes the closest, within 8% of the map size
  * for maps whose markers are not placed exactly.
  */
-export function findMirror(parsed, mapSize, id, kind) {
+export function findMirror(parsed, { area, size }, id, kind) {
   const pool = kind === 'mass' ? parsed.mass : parsed.hydro;
   const src = pool?.[id];
   if (!src) return null;
+  const farX = area.x1 + area.x2, farY = area.z1 + area.z2;
   const candidates = [
-    { tx: src.x,           ty: mapSize - src.y },
-    { tx: mapSize - src.x, ty: src.y           },
-    { tx: mapSize - src.x, ty: mapSize - src.y },
+    { tx: src.x,           ty: farY - src.y },
+    { tx: farX - src.x, ty: src.y           },
+    { tx: farX - src.x, ty: farY - src.y },
   ];
   let best = null, bestD = Infinity;
   for (const [k, { x, y }] of Object.entries(pool)) {
@@ -45,7 +46,7 @@ export function findMirror(parsed, mapSize, id, kind) {
       if (d < bestD) { bestD = d; best = k; }
     }
   }
-  return bestD < mapSize * 0.08 ? best : null;
+  return bestD < size * 0.08 ? best : null;
 }
 
 /** The colour an assignment is drawn with, or null when the marker has none. */

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useState } from 'react';
+import TabErrorBoundary from './TabErrorBoundary.jsx';
 
 // Every tab is its own chunk, loaded when it is first opened: the start
 // screen no longer parses all 26 tabs. preloadTabs() loads the rest once the
@@ -174,5 +175,9 @@ export const renderTab = (id, ctx) => {
   }
   // The fallback keeps the tab's box: an empty frame for the few
   // milliseconds a chunk needs, never a layout jump.
-  return element && <Suspense fallback={<div className="tab-loading" />}>{element}</Suspense>;
+  return element && (
+    <TabErrorBoundary key={id}>
+      <Suspense fallback={<div className="tab-loading" />}>{element}</Suspense>
+    </TabErrorBoundary>
+  );
 };

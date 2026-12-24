@@ -17,7 +17,7 @@ import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { MapPreview } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import { luxuryAlert, luxuryConfirm } from '../../../design-system/components/notifications/notifications';
 import {
-  finalizeMapName, usePersistentState, useMapInfo, useScmapPreview,
+  finalizeMapName, findScmapEntry, usePersistentState, useMapInfo, useScmapPreview,
   BIOME_LAYER_SLOTS, DEFAULT_CHANNELS,
   guessRoles, presetCoverage, validatePreset,
   planTextureSwap, planPropSwap, buildBiomePatch, describePatch, patchIsEmpty,
@@ -164,7 +164,7 @@ const BiomeChangerTab = ({ settings, shared = {}, onSharedChange = () => {}, onR
     const mapFolderPath = `${folder}\\${finalizeMapName(name)}`;
     const dir = await api().invoke('list-dir', { dirPath: mapFolderPath });
     if (!dir?.success) throw new Error(dir?.error || 'Map folder not found.');
-    const entry = dir.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+    const entry = findScmapEntry(dir.entries, mapFolderPath);
     if (!entry) throw new Error('No .scmap file in the map folder.');
     return { scmapPath: `${mapFolderPath}\\${entry.name}`, mapFolderPath };
   }, [mapName, mapsFolderPath, settings]);

@@ -85,13 +85,24 @@ ipcMain.handle('scmap-inspect', withPathGuard(
 
 ipcMain.handle('scmap-unpack', withPathGuard(
   ({ scmapPath }) => [scmapPath],
-  async (event, { scmapPath }) => {
+  async (event, { scmapPath, keepIfCurrent = false }) => {
   try {
     // Derive folder name from the parent directory (contains the version suffix)
     // e.g. C:\maps\Hades_Dust.v0002\Hades_Dust.scmap → "Hades_Dust.v0002"
     const parentFolder = path.basename(path.dirname(scmapPath));
     const mapName      = parentFolder;
     const outputFolder = path.join(SCMAP_DIR, mapName);
+
+    // History patches single files, and only the folder of the run it undoes still
+    // has them apart (a packed props3.lua comes back merged into props.lua). So it
+    // asks to keep that folder as long as it still packs to exactly this .scmap.
+    if (keepIfCurrent && fs.existsSync(path.join(outputFolder, 'data.lua'))) {
+      try {
+        if (scmapUtils.writeDatastream(outputFolder).equals(fs.readFileSync(scmapPath))) {
+          return { success: true, outputFolder, mapName, kept: true };
+        }
+      } catch (e) { log.info(`[scmap] old unpack folder unusable (${e.message}) — unpacking again`); }
+    }
 
     log.info(`[scmap] Unpacking ${scmapPath} → ${outputFolder}`);
 

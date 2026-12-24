@@ -29,6 +29,7 @@ import {
   judgeFloatingProps, buildFloatingPropsReport,
   FLOAT_OBVIOUS,
 } from '../../../shared/map-logic';
+import { makeMapFrame } from '../../../shared/map-logic/mapFrame.js';
 import { FloatingTreesHelp, FloatingTreesHelpButton } from './Help.jsx';
 import FloatingTreesConfiguration from './Configuration.jsx';
 import FloatingTreesFindings from './Findings.jsx';
@@ -238,15 +239,17 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
     if (previewImage) ctx.drawImage(previewImage, 0, 0, size, size);
     if (!scan) return;
 
-    const toPx = (v) => (v / scan.size[0]) * size;
+    const frame = makeMapFrame({ width: scan.size[0], height: scan.size[1] });
+    const toPx = (v) => (v / frame.size) * size;          // a length
+    const pxX = (v) => toPx(v - frame.offsetX), pxZ = (v) => toPx(v - frame.offsetY);
     const hue = (severity) => (severity >= FLOAT_OBVIOUS ? INK_BAD : INK_WARN);
 
     if (plan && activeSection === 'ground') {
       // Planned moves: a leader from where each prop stands to where it would
       // go, and a red dot on every prop that found no spot and stays.
       for (const m of plan.moves) {
-        const x0 = toPx(m.from[0]), z0 = toPx(m.from[2]);
-        const x1 = toPx(m.to[0]),   z1 = toPx(m.to[2]);
+        const x0 = pxX(m.from[0]), z0 = pxZ(m.from[2]);
+        const x1 = pxX(m.to[0]),   z1 = pxZ(m.to[2]);
         ctx.strokeStyle = `${INK_WARN}0.6)`;
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -261,7 +264,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
       for (const u of plan.unplaced) {
         ctx.fillStyle = `${INK_BAD}0.95)`;
         ctx.beginPath();
-        ctx.arc(toPx(u.position[0]), toPx(u.position[2]), 3, 0, Math.PI * 2);
+        ctx.arc(pxX(u.position[0]), pxZ(u.position[2]), 3, 0, Math.PI * 2);
         ctx.fill();
       }
       return;
@@ -271,7 +274,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
       // A ring the size of the affected area, so the mapper sees how much ground
       // one visit covers rather than a cloud of identical pins.
       hotspots.forEach((h, i) => {
-        const x = toPx(h.x), z = toPx(h.z);
+        const x = pxX(h.x), z = pxZ(h.z);
         const r = Math.max(toPx(h.radius), 5);
         const ink = hue(h.severity);
         const on = selectedHotspot === i;
@@ -295,7 +298,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
     // Every finding: a dot at the prop origin and a leader to its worst
     // offending object, which points at the terrain the group ran off.
     for (const f of findings.slice(0, 6000)) {
-      const x = toPx(f.position[0]), z = toPx(f.position[2]);
+      const x = pxX(f.position[0]), z = pxZ(f.position[2]);
       const ink = hue(f.severity);
       const worst = f.floatingObjects[0] || f.buriedObjects[0];
 
@@ -304,7 +307,7 @@ const FloatingTreesTab = ({ settings, shared = {}, onSharedChange = () => {} }) 
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, z);
-        ctx.lineTo(toPx(worst.x), toPx(worst.z));
+        ctx.lineTo(pxX(worst.x), pxZ(worst.z));
         ctx.stroke();
       }
       ctx.fillStyle = `${ink}0.9)`;

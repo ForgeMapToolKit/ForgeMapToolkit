@@ -5,7 +5,9 @@ import './AdaptiveMapHelper.css';
 import { AdaptiveMapHelperHelp, AdaptiveMapHelperHelpButton } from './Help.jsx';
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { OutputChecklist } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
-import { usePersistentState, useMapInfo, useScmapPreview } from '../../../shared/map-logic';
+import { usePersistentState, useMapInfo, useScmapPreview, writeFile } from '../../../shared/map-logic';
+import { primeMapFolders } from '../../../shared/map-logic/mapFolders.js';
+import { luxuryAlert } from '../../../design-system/components/notifications/notifications';
 import { generateReadme as buildReadme, writeReadme } from '../../../shared/readmeGenerator';
 import MapCanvas from './MapCanvas.jsx';
 import Assign3D from './Assign3D.jsx';
@@ -36,18 +38,17 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
   const [activeSection, setActiveSection] = useState('canvas');
   const [generatedCode, setGeneratedCode] = useState('');
 
-  const { mapInfo } = useMapInfo({ mapName, mapsFolderPath: settings?.mapsFolder, settings });
+  const { mapInfo, frame } = useMapInfo({ mapName, mapsFolderPath: settings?.mapsFolder, settings });
   const {
     previewImageData: previewDataUrl,
   } = useScmapPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings });
-  const mapSize = mapInfo?.playableSize || 1024;
   const [mirrorMode,    setMirrorMode]    = useState(false);
   // Both views assign: 2D on the flat preview, 3D on the map as the game
   // draws it (Assign3D.jsx), with the same popup, quick-assign and mirror.
   const [view3d, setView3d] = usePersistentState(shared, 'amh_view3d', false, onSharedChange);
   // Where the 3D view's layer switches go: the toolbar's right end.
   const [layersEl, setLayersEl] = useState(null);
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings, mapSize, layerKey: 'amh', armyColors: true });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath: settings?.mapsFolder, settings, frame, layerKey: 'amh', armyColors: true });
   const [quickArmy,     setQuickArmy]     = useState(null); // army key or null
   const [adaptiveStatus, setAdaptiveStatus] = useState(null); // null | 'running' | 'done' | 'error' | 'already'
   const [adaptiveMsg,    setAdaptiveMsg]    = useState('');
@@ -115,7 +116,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     return buildReadme({
       tool:    'Adaptive Map Helper',
       mapName: finalName,
-      mapSize: mapInfo?.ok ? `${mapInfo.mapSize} × ${mapInfo.mapSize} (${mapInfo.km} km)` : '—',
+      mapSize: mapInfo?.ok ? `${frame.width} × ${frame.height} (${mapInfo.km} km)` : '—',
       sections: [
         { title: 'MAP SETTINGS (extra)', entries: [['Maps Folder', mapsFolder]] },
         { title: 'FILES WRITTEN',        lines: writtenFiles.map(f => `  ${f}`) },
@@ -142,7 +143,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
 
     const writtenFiles = [`${baseName}_tables.lua`];
     const writes = [
-      electronAPI().invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_tables.lua`, content: tables }),
+      writeFile(`${mapFolderPath}\\${baseName}_tables.lua`, tables),
     ];
 
     if (!tablesOnly) {
@@ -151,8 +152,8 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
       const script = generateScriptLua(finalName);
       writtenFiles.push(`${baseName}_options.lua`, `${baseName}_script.lua`);
       writes.push(
-        electronAPI().invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_options.lua`, content: options }),
-        electronAPI().invoke('write-file', { filePath: `${mapFolderPath}\\${baseName}_script.lua`,  content: script  }),
+        writeFile(`${mapFolderPath}\\${baseName}_options.lua`, options),
+        writeFile(`${mapFolderPath}\\${baseName}_script.lua`, script),
       );
     }
 
@@ -166,7 +167,8 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
     try {
       await Promise.all(writes);
     } catch (e) {
-      console.warn('[AMH] write-file failed:', e);
+      console.error('[AMH] write-file failed:', e);
+      await luxuryAlert(`Not every file could be written to ${mapFolderPath}:\n${e.message}`, 'Generate Failed', 'error');
     }
   };
 
@@ -189,6 +191,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
         try {
           const res = await electronAPI().invoke('make-map-adaptive', { mapFolder: mapFolderPath });
 
+          if (res?.success && !res.alreadyAdaptive) await primeMapFolders(folder); // the renamed folder is a known one now
           if (res?.alreadyAdaptive) {
             setAdaptiveStatus('already');
             setAdaptiveMsg('Map already has the adaptive_ prefix.');
@@ -206,18 +209,19 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
             await writeGeneratedFiles(adaptiveFolder, adaptiveBaseName, adaptiveFinalName, folder);
             return;
           } else {
-            setAdaptiveStatus('error');
-            setAdaptiveMsg(res?.error || 'Rename failed');
-            // Still attempt to write files into the original folder
+            throw new Error(res?.error || 'Rename failed');
           }
         } catch (e) {
           setAdaptiveStatus('error');
           setAdaptiveMsg(String(e?.message || e));
+          // The original map stays as it is: the files belong in the adaptive_ one.
+          await luxuryAlert(`The map could not be renamed to its adaptive_ name, so no files were written:\n${e?.message || e}`, 'Generate Failed', 'error');
+          return;
         }
       }
     }
 
-    // ── Write files (map is already adaptive, or rename was skipped/failed) ───
+    // ── Write files (map is already adaptive, so no rename was needed) ───
     const name   = (mapName||'').trim();
     const folder = (settings?.mapsFolder||'').trim();
     if (!name||!folder) return;
@@ -339,7 +343,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
               render3d={render3d}
               toolbar={layersEl}
               parsed={parsed}
-              mapSize={mapSize}
+              frame={frame}
               assignments={assignments}
               armyList={armyList}
               armyColors={ARMY_COLORS}
@@ -351,7 +355,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
           ) : (
             <MapCanvas
               parsed={parsed}
-              mapSize={mapSize}
+              frame={frame}
               assignments={assignments}
               armyList={armyList}
               armyColors={ARMY_COLORS}

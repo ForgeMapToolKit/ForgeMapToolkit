@@ -14,6 +14,7 @@ import {
   loadImageChannel, drawPlacementCanvas,
   useTerrainData, createTerrainSampler,
 } from '../../../shared/map-logic';
+import { toPreview } from '../../../shared/map-logic/mapFrame.js';
 import TreesConfiguration from './Configuration.jsx';
 import TreesChannels from './Channels.jsx';
 import TreesCards from './Cards.jsx';
@@ -21,7 +22,7 @@ import PresetBar from '../../../shared/presets/PresetBar.jsx';
 import { usePresets } from '../../../shared/presets/usePresets.js';
 import TreesExport from './Export.jsx';
 import { electronAPI } from '../../../ipc';
-import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import { finalizeMapName, findScmapEntry } from '../../../shared/map-logic/mapGeometry.js';
 import { KEEP_AWAY_DEFAULTS, useKeepAwayZones, isKeptAway } from '../../../shared/map-logic/keepAway.js';
 import { thinByDistance } from './spacing.js';
 import useMap3dPreview from '../../../shared/terrain3d/useMap3dPreview.jsx';
@@ -112,7 +113,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     });
   };
 
-  const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({
+  const { mapInfo, frame } = useMapInfo({
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('tm_mapSize', v),
   });
@@ -158,7 +159,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const [selectedProp, setSelectedProp] = useState(0);
   const [propMarkers, setPropMarkers] = useState([]);
   // the trees themselves stand on the 3D map, as the game will draw them
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, props: propMarkers, layerKey: 'trees' });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, frame, props: propMarkers, layerKey: 'trees' });
 
   const [showBlueprintLibrary, setShowBlueprintLibrary] = useState(null);
   const [showColorPicker, setShowColorPicker] = useState(null);
@@ -199,11 +200,13 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
   const generatePropMarkers = (imageData, width, height, exclusionData = exclusionZoneData, hmData = heightmapData, cards = propCards) => {
     const markers = [];
-    const mapSizeNum = parseFloat(mapSize);
+    // The density maps lie over the playable area.
+    const { area } = frame;
+    const areaW = area.x2 - area.x1, areaH = area.z2 - area.z1;
     const globalDensityMult = parseFloat(densityMultiplier);
     const globalDiffusionAmount = parseFloat(diffusion) / 100;
     // a mask's brightness at (x, y), averaged over the soft-edge ring
-    const edgePx = Math.max(0, (parseFloat(softEdge) || 0) / (mapSizeNum || 1) * width);
+    const edgePx = Math.max(0, (parseFloat(softEdge) || 0) / areaW * width);
     const ring = edgePx >= 1 ? Array.from({ length: 12 }, (_, k) => [Math.cos(k * Math.PI / 6) * edgePx, Math.sin(k * Math.PI / 6) * edgePx]) : null;
     const maskAt = (data, x, y) => {
       const at = (px, py) => {
@@ -311,22 +314,22 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
             : globalDiffusionAmount;
 
           let finalX, finalZ;
-          const exactX = (px / width) * mapSizeNum + mapOffsetX;
-          const exactZ = (py / height) * mapSizeNum + mapOffsetY;
+          const exactX = (px / width) * areaW + area.x1;
+          const exactZ = (py / height) * areaH + area.z1;
 
           if (cardDiffusionAmount === 0) {
             finalX = exactX;
             finalZ = exactZ;
           } else if (cardDiffusionAmount === 1) {
             currentSeed++;
-            finalX = mapOffsetX + seededRandom(currentSeed) * mapSizeNum;
+            finalX = area.x1 + seededRandom(currentSeed) * areaW;
             currentSeed++;
-            finalZ = mapOffsetY + seededRandom(currentSeed) * mapSizeNum;
+            finalZ = area.z1 + seededRandom(currentSeed) * areaH;
           } else {
             currentSeed++;
-            const randomX = mapOffsetX + seededRandom(currentSeed) * mapSizeNum;
+            const randomX = area.x1 + seededRandom(currentSeed) * areaW;
             currentSeed++;
-            const randomZ = mapOffsetY + seededRandom(currentSeed) * mapSizeNum;
+            const randomZ = area.z1 + seededRandom(currentSeed) * areaH;
             finalX = exactX * (1 - cardDiffusionAmount) + randomX * cardDiffusionAmount;
             finalZ = exactZ * (1 - cardDiffusionAmount) + randomZ * cardDiffusionAmount;
           }
@@ -356,10 +359,10 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       });
     }
     const currentMirror = mirrorModeValueRef.current;
-    const far = (o) => 2 * o + mapSizeNum;
-    const mirrorOf = (m) => currentMirror === 'diagonal' ? [far(mapOffsetX) - m.x, far(mapOffsetY) - m.z]
-      : currentMirror === 'horizontal' ? [m.x, far(mapOffsetY) - m.z]
-      : currentMirror === 'vertical' ? [far(mapOffsetX) - m.x, m.z] : null;
+    const farX = area.x1 + area.x2, farZ = area.z1 + area.z2;
+    const mirrorOf = (m) => currentMirror === 'diagonal' ? [farX - m.x, farZ - m.z]
+      : currentMirror === 'horizontal' ? [m.x, farZ - m.z]
+      : currentMirror === 'vertical' ? [farX - m.x, m.z] : null;
     // Keep Clear: a point goes only if it and its mirror image are both free,
     // so the clearing does not break the symmetry.
     if (keepAwayZones.length) {
@@ -383,17 +386,17 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
         let mx, mz, mHeading;
         switch (currentMirror) {
           case 'diagonal':
-            mx = (2 * mapOffsetX + mapSizeNum) - m.x;
-            mz = (2 * mapOffsetY + mapSizeNum) - m.z;
+            mx = farX - m.x;
+            mz = farZ - m.z;
             mHeading = -m.heading;
             break;
           case 'horizontal':
             mx = m.x;
-            mz = (2 * mapOffsetY + mapSizeNum) - m.z;
+            mz = farZ - m.z;
             mHeading = -m.heading;
             break;
           case 'vertical':
-            mx = (2 * mapOffsetX + mapSizeNum) - m.x;
+            mx = farX - m.x;
             mz = m.z;
             mHeading = Math.PI - m.heading;
             break;
@@ -414,7 +417,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       generatePropMarkers(densityMapData, densityMapData.width, densityMapData.height, exclusionZoneData, heightmapData, propCards);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propCards, seed, densityMultiplier, gridResolution, minDistance, softEdge, mapSize, treeline, treelineGradient, treelineMin, treelineMinGradient, heightmapData, terrainSampler, keepAwayZones]);
+  }, [propCards, seed, densityMultiplier, gridResolution, minDistance, softEdge, frame, treeline, treelineGradient, treelineMin, treelineMinGradient, heightmapData, terrainSampler, keepAwayZones]);
 
   const handleRandomize = () => {
     setSeed(Date.now());
@@ -662,25 +665,23 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const mapSizeNum = parseFloat(mapSize) || 1024;
-
     drawPlacementCanvas(ctx, {
       width: canvas.width, height: canvas.height,
-      mapSize: mapSizeNum, mapOffsetX, mapOffsetY,
+      frame,
       previewImage, mirrorMode,
       entities: [], selectedIdx: -1,
       getColor: () => '', getCoords: () => [],
     });
 
     propMarkers.forEach(marker => {
-      const x = ((marker.x - mapOffsetX) / mapSizeNum) * canvas.width;
-      const z = ((marker.z - mapOffsetY) / mapSizeNum) * canvas.height;
+      const [u, v] = toPreview(frame, marker.x, marker.z);
+      const x = u * canvas.width, z = v * canvas.height;
       ctx.beginPath();
       ctx.arc(x, z, 2.5, 0, Math.PI * 2);
       ctx.fillStyle = marker.color;
       ctx.fill();
     });
-  }, [propMarkers, previewImage, mapSize, mirrorMode, mapOffsetX, mapOffsetY]);
+  }, [propMarkers, previewImage, frame, mirrorMode]);
 
   // ─── Lua output builder ───────────────────────────────────────────────────
 
@@ -792,7 +793,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
         if (generateReadme) {
           const subDivider = '-'.repeat(80);
-          const mapSizeNum = parseFloat(mapSize);
+          const mapSizeNum = frame.size;
           const kmSize = ((mapSizeNum / 256) * 5).toFixed(mapSizeNum % 256 === 0 ? 0 : 1);
           const byPropName = {};
           Object.entries(markersByBlueprint).forEach(([bp, data]) => {
@@ -842,7 +843,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
           const readmeContent = buildReadme({
             tool:    'Trees Tab',
             mapName: finalMapName,
-            mapSize: `${mapSize} × ${mapSize} (${kmSize} km × ${kmSize} km)`,
+            mapSize: `${frame.width} × ${frame.height} (${kmSize} km × ${kmSize} km)`,
             sections: [
               { title: 'MAP SETTINGS (extra)', entries: [
                 ['Mirror Mode', mirrorMode === 'none' ? 'None' : mirrorMode.charAt(0).toUpperCase() + mirrorMode.slice(1)],
@@ -887,7 +888,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
       setGenerationProgress({ current: 2, total: 4, file: 'Locating .scmap…' });
       const dirEntries = await listDir(mapFolderPath);
-      const scmapEntry = dirEntries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+      const scmapEntry = findScmapEntry(dirEntries, mapFolderPath);
       if (!scmapEntry) throw new Error(`No .scmap file found in ${mapFolderPath}`);
       const scmapPath = `${mapFolderPath}\\${scmapEntry.name}`;
 
@@ -934,7 +935,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
 
       if (generateReadme) {
         const subDivider = '-'.repeat(80);
-        const mapSizeNum = parseFloat(mapSize);
+        const mapSizeNum = frame.size;
         const kmSize = ((mapSizeNum / 256) * 5).toFixed(mapSizeNum % 256 === 0 ? 0 : 1);
 
         const byPropName = {};
@@ -986,7 +987,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
         const readmeContent = buildReadme({
           tool:    'Trees Tab',
           mapName: finalMapName,
-          mapSize: `${mapSize} × ${mapSize} (${kmSize} km × ${kmSize} km)`,
+          mapSize: `${frame.width} × ${frame.height} (${kmSize} km × ${kmSize} km)`,
           sections: [
             { title: 'MAP SETTINGS (extra)', entries: [
               ['Mirror Mode', mirrorMode === 'none' ? 'None' : mirrorMode.charAt(0).toUpperCase() + mirrorMode.slice(1)],
@@ -1018,7 +1019,7 @@ const TreemapTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
               ``,
               `  Props appear at wrong positions`,
               `  ${subDivider}`,
-              `  - Map Size must match the actual scenario size. Current value: ${mapSize}.`,
+              `  - Map Size must match the actual scenario size. Current value: ${frame.width}.`,
               `  - Mirror mode was ${mirrorMode === 'none' ? 'inactive' : `active (${mirrorMode})`}.`,
               ``,
               `  Too many or too few props`,

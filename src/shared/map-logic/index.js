@@ -6,6 +6,7 @@ export { useUndoHistory, setUndoLimit, getUndoLimit } from './useUndoHistory';
 export { moveCoords, removeCoords, editMarkedCoords } from './coordEdit';
 export { KEEP_AWAY_DEFAULTS, normalizeKeepAway, keepAwayZones, isKeptAway, useKeepAwayZones } from './keepAway';
 export { useMapInfo } from './useMapInfo';
+export { makeMapFrame, toPreview, fromPreview, drawOnPreview, overlayOfPreview } from './mapFrame';
 export { useScmapPreview } from './useScmapPreview';
 export { loadImageChannel, sampleChannel } from './imageChannels';
 export { useTerrainData, createTerrainSampler } from './terrainSampler';

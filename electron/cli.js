@@ -41,6 +41,7 @@ const readline  = require('readline');
 const { execFile } = require('child_process');
 
 const scmapUtils = require('./infra/scmap-files');
+const { pickScmap } = require('./domain/map-files');
 const {
   findScmap,
   duplicateMapVersion,
@@ -108,10 +109,14 @@ function resolveMap(mapName) {
 
   const versionedName = path.basename(mapFolder);
   const bareMapName   = versionedName.replace(/\.v\d+$/, '');
-  const scmapPath    = path.join(mapFolder, `${bareMapName}.scmap`);
-  const scenarioPath = path.join(mapFolder, `${bareMapName}_scenario.lua`);
-
-  if (!fs.existsSync(scmapPath)) throw new Error(`.scmap not found: ${scmapPath}`);
+  // Some vault maps name their files differently from their folder.
+  const files        = fs.readdirSync(mapFolder);
+  const scmapFile    = pickScmap(files, mapFolder);
+  if (!scmapFile) throw new Error(`No .scmap found in: ${mapFolder}`);
+  const scmapPath    = path.join(mapFolder, scmapFile);
+  const ownScenario  = `${bareMapName}_scenario.lua`;
+  const scenarioPath = path.join(mapFolder, files.find(f => f.toLowerCase() === ownScenario.toLowerCase())
+    || files.find(f => f.toLowerCase().endsWith('_scenario.lua')) || ownScenario);
 
   return { mapFolder, bareMapName, scmapPath, scenarioPath, versionedName };
 }
@@ -249,6 +254,8 @@ async function cmdResize(pos, flags) {
   if (!sizeMatch) throw new Error('Could not read current map size from _scenario.lua');
 
   const fromSize = parseInt(sizeMatch[1], 10);
+  const real = scmapUtils.readScmapSize(resolveMap(mapName).scmapPath);
+  if (!real.error && !real.square) throw new Error(`This map is ${real.width}×${real.height}. Only square maps can be resized.`);
   if (fromSize === targetSize) throw new Error(`Map is already ${targetSize} — nothing to do.`);
 
   const factor = targetSize / fromSize;
@@ -552,13 +559,6 @@ async function editScmap(folder, edit) {
   return result;
 }
 
-function scenarioSize(folder) {
-  const file = fs.readdirSync(folder).find(f => f.toLowerCase().endsWith('_scenario.lua'));
-  if (!file) throw new Error('_scenario.lua not found in map folder');
-  const m = fs.readFileSync(path.join(folder, file), 'utf8').match(/size\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*\}/);
-  if (!m) throw new Error('Could not read the map size from _scenario.lua');
-  return [parseInt(m[1], 10), parseInt(m[2], 10)];
-}
 
 const onOff = (flags, key) => flags[key] !== false;
 
@@ -571,9 +571,10 @@ async function cmdRotate(pos, flags) {
   if (!mapName || angleArg === undefined) throw new Error('Usage: rotate <map-name> <angle> [--no-new-version --sun --no-props --no-decals --no-water --no-terrain --no-scripts --no-markers --no-units --no-areas]');
   const angle = ((Number(angleArg) % 360) + 360) % 360;
   if (!Number.isFinite(angle) || angle === 0) throw new Error('The angle is degrees clockwise, not 0: 90, 180, 270, or any other.');
-  const { mapFolder } = resolveMap(mapName);
-  const [w, h] = scenarioSize(mapFolder);
-  if (w !== h && angle % 180 !== 0) throw new Error(`A ${w} × ${h} map can only be turned 180°.`);
+  const { mapFolder, scmapPath } = resolveMap(mapName);
+  const { width: w, height: h, error } = scmapUtils.readScmapSize(scmapPath);
+  if (error) throw new Error(error);
+  if (w !== h) throw new Error(`This map is ${w}×${h}. Only square maps can be rotated.`);
   if (angle % 90 !== 0) warn(`${angle}° is no quarter turn: the corners outside the frame are lost and the playable area grows to the rotated box.`);
   const { rotateScmap, rotateSaveLua } = require('./services/map-rotator');
   const { folder, created } = await workFolder(mapFolder, flags, 'rotate');

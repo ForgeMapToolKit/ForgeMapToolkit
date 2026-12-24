@@ -13,9 +13,10 @@ import { luxuryAlert, luxuryConfirm } from '../../../design-system/components/no
 import TabLayout from '../../../design-system/components/tab-layout/TabLayout';
 import { MapPreview, Dropdown } from '../../../design-system/components/entity-panel/EntityPanel.jsx';
 import {
-  finalizeMapName, usePersistentState, useMapInfo, useScmapPreview,
+  finalizeMapName, findScmapEntry, usePersistentState, useMapInfo, useScmapPreview,
   STRATUM_SLOTS, shaderUsesHalfRange, terrainBlendModel, guessTerrainType, computeDominantStratum, buildTerrainTypeBytes,
 } from '../../../shared/map-logic';
+import { drawOnPreview, overlayOfPreview } from '../../../shared/map-logic/mapFrame.js';
 import { TerrainTypeHelp, TerrainTypeHelpButton } from './Help.jsx';
 import TERRAIN_TYPES from './terrainTypes.json';
 import TerrainTypeConfiguration from './Configuration.jsx';
@@ -70,7 +71,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   const [overlayMode,    setOverlayMode]    = usePersistentState(s, 'tt_overlayMode', 'type', onSharedChange);
   const [legendCollapsed, setLegendCollapsed] = usePersistentState(s, 'tt_legendCollapsed', false, onSharedChange);
 
-  const { mapInfo } = useMapInfo({ mapName, mapsFolderPath, settings, onMapSize: v => onSharedChange('tt_mapSize', v) });
+  const { mapInfo, frame } = useMapInfo({ mapName, mapsFolderPath, settings, onMapSize: v => onSharedChange('tt_mapSize', v) });
   const { previewImage, previewLoading } =
     useScmapPreview({ mapName, mapsFolderPath, settings });
 
@@ -113,7 +114,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     const mapFolderPath = `${folder}\\${finalizeMapName(name)}`;
     const dir = await api().invoke('list-dir', { dirPath: mapFolderPath });
     if (!dir?.success) throw new Error(dir?.error || 'Map folder not found.');
-    const entry = dir.entries.find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+    const entry = findScmapEntry(dir.entries, mapFolderPath);
     if (!entry) throw new Error('No .scmap file in the map folder.');
     return { scmapPath: `${mapFolderPath}\\${entry.name}`, mapFolderPath };
   }, [mapName, mapsFolderPath, settings]);
@@ -159,7 +160,7 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     const [w, h] = strata.size;
     const model = terrainBlendModel(strata.shaderPath);
     const blur = Number.isFinite(strata.blurriness) && strata.blurriness > 0 ? strata.blurriness : 0.06;
-    const d = computeDominantStratum(strata.maskLow, strata.maskHigh, w, {
+    const d = computeDominantStratum(strata.maskLow, strata.maskHigh, {
       halfRange, ignoreStrata: ignoredStrata, splat: model.splat, blurriness: blur, strata: model.strata, sum: model.sum,
     });
     const counts = new Array(9).fill(0);
@@ -227,7 +228,8 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
   }, [dominance, slotToIdArray, thresholdOf, overlayMode, typeById]);
 
   // the same layer on the 3D terrain, over the whole map
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, overlay: layerCanvas, layerKey: 'terrain-type', layerDefaults: TERRAIN_LAYERS });
+  const overlay3d = useMemo(() => overlayOfPreview(layerCanvas, frame), [layerCanvas, frame]);
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, frame, overlay: overlay3d, layerKey: 'terrain-type', layerDefaults: TERRAIN_LAYERS });
 
   // ── Preview: base map + the layer ─────────────────────────────────────────
   useEffect(() => {
@@ -239,8 +241,8 @@ const TerrainTypeTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     if (previewImage) ctx.drawImage(previewImage, 0, 0, size, size);
     if (!layerCanvas) return;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(layerCanvas, 0, 0, size, size);
-  }, [layerCanvas, previewImage]);
+    drawOnPreview(ctx, layerCanvas, frame, size, size);
+  }, [layerCanvas, previewImage, frame]);
 
   const setSlot = (slot, value) => setSlotToId({ ...slotToId, [slot]: value });
   // Fill every layer that has no terrain type yet from its texture's name;

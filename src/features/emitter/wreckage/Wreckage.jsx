@@ -18,6 +18,7 @@ import {
   usePersistentState, useMapInfo, useScmapPreview, useUndoHistory,
   moveCoords, removeCoords, editMarkedCoords,
 } from '../../../shared/map-logic';
+import { toPreview, fromPreview } from '../../../shared/map-logic/mapFrame.js';
 import WreckageConfiguration from './Configuration.jsx';
 import WreckageUnits from './Units.jsx';
 import WreckageExport from './Export.jsx';
@@ -71,11 +72,11 @@ const WreckageTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecor
   const [scatterRadius,       setScatterRadius]       = usePersistentState(s, 'wr_scatterRadius', '12', onSharedChange);
   const [legendCollapsed,     setLegendCollapsed]     = usePersistentState(s, 'wr_legendCollapsed', false, onSharedChange);
 
-  const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({
+  const { mapInfo, frame } = useMapInfo({
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('wr_mapSize', v),
   });
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, layerKey: 'wreckage' });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, frame, layerKey: 'wreckage' });
 
   // -- Settings Sync -------------------------------------------------------------
 
@@ -443,14 +444,13 @@ useEffect(() => {
     if (!ctx) return;
     drawPlacementCanvas(ctx, {
       width: 1024, height: 1024,
-      mapSize: parseFloat(mapSize) || 1024,
-      mapOffsetX, mapOffsetY,
+      frame,
       previewImage, mirrorMode,
       entities: units, selectedIdx: selectedUnit,
       getColor: unit => unit.color,
       getCoords: unit => unit.coordinates,
     });
-  }, [units, selectedUnit, previewImage, mapSize, mirrorMode, mapOffsetX, mapOffsetY]);
+  }, [units, selectedUnit, previewImage, frame, mirrorMode]);
 
   // -- Emitter Management -------------------------------------------------------
 
@@ -664,7 +664,7 @@ const deleteUnit = (index) => {
         const newZ = parseFloat(newUnits[unitIndex].coordinates[coordIndex].z);
         
         if (!isNaN(newX) && !isNaN(newZ)) {
-          const newMirrored = getMirroredCoords(newX, newZ, mapSize, mirrorMode, mapOffsetX);
+          const newMirrored = getMirroredCoords(newX, newZ, frame, mirrorMode);
           
           if (newMirrored) {
             let mirrorIndex = -1;
@@ -813,7 +813,7 @@ const deleteUnit = (index) => {
     const empty = coords.findIndex(c => !c.x && !c.z);
     if (empty !== -1) coords[empty] = own; else coords.push(own);
     if (mirrorMode === 'none') return;
-    const mirrored = getMirroredCoords(worldX, worldZ, mapSize, mirrorMode, mapOffsetX);
+    const mirrored = getMirroredCoords(worldX, worldZ, frame, mirrorMode);
     const rot = getMirroredRotation(heading, '0.0', 'math.pi', mirrorMode);
     coords.push({ x: mirrored.x.toFixed(2), y: '26', z: mirrored.z.toFixed(2), heading: rot.heading, pitch: rot.pitch, roll: rot.roll, isMirrored: true, mirrorPairId: pairId });
   };
@@ -825,16 +825,11 @@ const deleteUnit = (index) => {
     if (!canvas) return;
 
     const rect = canvas.getBoundingClientRect();
-    const canvasX = ((e.clientX - rect.left) / rect.width) * 1024;
-    const canvasZ = ((e.clientY - rect.top) / rect.height) * 1024;
+    const at = fromPreview(frame, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    if (!at) return;
+    const { x: worldX, z: worldZ } = at;
 
-    const mapSizeNum = parseFloat(mapSize) || 1024;
-    const scale = mapSizeNum / 1024;
-    
-    const worldX = canvasX * scale + mapOffsetX;
-    const worldZ = canvasZ * scale + mapOffsetY;
-
-    const clickTolerance = 10 * scale;
+    const clickTolerance = 10 * (frame.size / 1024);
     const newUnits = structuredClone(units);
     
     let clickedCoordIndex = -1;
@@ -869,8 +864,8 @@ const deleteUnit = (index) => {
       const pool = newUnits.map((_, i) => i);
       for (let k = 0; k < count; k++) {
         const a = Math.random() * Math.PI * 2, d = radius * Math.sqrt(Math.random());
-        const x = Math.min(mapOffsetX + mapSizeNum, Math.max(mapOffsetX, worldX + Math.cos(a) * d));
-        const z = Math.min(mapOffsetY + mapSizeNum, Math.max(mapOffsetY, worldZ + Math.sin(a) * d));
+        const x = Math.min(frame.width, Math.max(0, worldX + Math.cos(a) * d));
+        const z = Math.min(frame.height, Math.max(0, worldZ + Math.sin(a) * d));
         const unitIdx = pool.length > 1 ? pool[Math.floor(Math.random() * pool.length)] : selectedUnit;
         placeWreck(newUnits, unitIdx, x, z, (Math.random() * Math.PI * 2).toFixed(4));
       }
@@ -885,11 +880,11 @@ const deleteUnit = (index) => {
       .filter(coord => coord.x && coord.z)
       .map((coord, coordIdx) => {
         const actualCoordIdx = unit.coordinates.indexOf(coord);
-        
+        const [u, v] = toPreview(frame, parseFloat(coord.x), parseFloat(coord.z));
         return {
           id: `${unit.id}-${coordIdx}`,
-          x: ((parseFloat(coord.x) - mapOffsetX) / parseFloat(mapSize)) * 100,
-          z: ((parseFloat(coord.z) - mapOffsetY) / parseFloat(mapSize)) * 100,
+          x: u * 100,
+          z: v * 100,
           color: unit.color,
           unitType: unit.unitType || `Unit ${unitIdx + 1}`,
           isSelected: unitIdx === selectedUnit,
@@ -927,6 +922,18 @@ const deleteUnit = (index) => {
       let finalMapName = mapName.trim();
       finalMapName = finalizeMapName(finalMapName);
       
+      // A unit ID becomes a folder name and part of the generated Lua.
+      const badIds = units
+        .filter(u => u.unitType && u.coordinates.some(c => c.x && c.z) && !/^[\w-]+$/.test(u.unitType))
+        .map(u => u.unitType);
+      if (badIds.length) {
+        await luxuryAlert(
+          `Not a unit ID: ${badIds.join(', ')}\n\nUse letters, digits, _ and - only, for example UEL0001. Nothing was written.`,
+          'Invalid Unit ID', 'warning'
+        );
+        return;
+      }
+
       const validEmitterPaths = blueprintPaths.filter(e => e.trim());
       
       
@@ -1142,7 +1149,7 @@ TypeClass = ${instanceName}`;
       });
 
       if (generateReadme) {
-        const kmStr = kmLabel(mapSize);
+        const kmStr = kmLabel(frame.size);
 
         const outputSummaryLines = [];
         outputSummaryLines.push(`  Total placements : ${propsLuaEntries.length}`);
@@ -1194,7 +1201,7 @@ TypeClass = ${instanceName}`;
         const readmeContent = buildReadme({
           tool:    'Wreckage Tab',
           mapName: finalMapName,
-          mapSize: `${mapSize} × ${mapSize} (${kmStr} km)`,
+          mapSize: `${frame.width} × ${frame.height} (${kmStr} km)`,
           sections: [
             { title: 'MAP SETTINGS (extra)',  entries: [['Mirror Mode', mirrorMode]] },
             { title: 'OUTPUT SUMMARY',        lines: outputSummaryLines },
@@ -1365,10 +1372,8 @@ TypeClass = ${instanceName}`;
     const out = coordReadoutRef.current;
     if (!canvas || !out) return;
     const rect = canvas.getBoundingClientRect();
-    const scale = (parseFloat(mapSize) || 1024) / 1024;
-    const wx = ((e.clientX - rect.left) / rect.width) * 1024 * scale + mapOffsetX;
-    const wz = ((e.clientY - rect.top) / rect.height) * 1024 * scale + mapOffsetY;
-    out.textContent = `X ${wx.toFixed(1)}   Z ${wz.toFixed(1)}`;
+    const at = fromPreview(frame, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    out.textContent = at ? `X ${at.x.toFixed(1)}   Z ${at.z.toFixed(1)}` : 'X  -  Z';
   };
   const handleCanvasLeave = () => {
     if (coordReadoutRef.current) coordReadoutRef.current.textContent = 'X  -  Z';
@@ -1442,10 +1447,9 @@ TypeClass = ${instanceName}`;
       readoutRef={coordReadoutRef}
       markers={markers}
       onMarkerDelete={(marker) => deleteCoordinate(marker.unitIdx, marker.coordIdx)}
-      mapSize={parseFloat(mapSize) || 1024}
+      mapSize={frame.size}
       onMarkersMove={(list, dx, dz) => {
-        const ms = parseFloat(mapSize) || 1024;
-        setUnits(prev => editMarkedCoords(prev, list, 'unitIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));
+        setUnits(prev => editMarkedCoords(prev, list, 'unitIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * frame.size, dz / 100 * frame.size, { mirrorMode, frame })));
       }}
       onMarkersDelete={(list) => setUnits(prev => editMarkedCoords(prev, list, 'unitIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: true })))}
       markerTitle={(marker) => `${marker.unitType} — Click to delete, drag to move, Shift+click to pick several`}

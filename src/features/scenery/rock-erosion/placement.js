@@ -171,12 +171,13 @@ export function channelFactor(pref, value) {
 }
 
 // Mirror geometry: the generated half and the twin of a point.
-function mirrorFor(mode, ox, oz, size) {
-  const far = (o) => 2 * o + size;
+function mirrorFor(mode, area) {
+  const { x1, z1, x2, z2 } = area;
+  const w = x2 - x1, h = z2 - z1, farX = x1 + x2, farZ = z1 + z2;
   switch (mode) {
-    case 'diagonal':   return { inHalf: (x, z) => (x - ox) + (z - oz) < size, twin: (x, z) => [far(ox) - x, far(oz) - z], headingTwin: h => h + Math.PI };
-    case 'horizontal': return { inHalf: (x, z) => (z - oz) < size / 2,       twin: (x, z) => [x, far(oz) - z],          headingTwin: h => -h };
-    case 'vertical':   return { inHalf: (x) => (x - ox) < size / 2,             twin: (x, z) => [far(ox) - x, z],          headingTwin: h => Math.PI - h };
+    case 'diagonal':   return { inHalf: (x, z) => (x - x1) / w + (z - z1) / h < 1, twin: (x, z) => [farX - x, farZ - z], headingTwin: a => a + Math.PI };
+    case 'horizontal': return { inHalf: (x, z) => (z - z1) < h / 2,       twin: (x, z) => [x, farZ - z],          headingTwin: a => -a };
+    case 'vertical':   return { inHalf: (x) => (x - x1) < w / 2,             twin: (x, z) => [farX - x, z],          headingTwin: a => Math.PI - a };
     default:           return null;
   }
 }
@@ -236,21 +237,23 @@ function blueprintPool(paths, massOf) {
  */
 export function generateRockMarkers({
   rules, channels, terrainSampler, heightmap,
-  mapSize, offsetX = 0, offsetY = 0, mirrorMode = 'none',
+  area, mirrorMode = 'none',
   gridResolution = 128, seed = 1,
   massOf = () => null, energyOf = () => null,
   exclusions = [],
 }) {
-  const size = num(mapSize, 1024);
+  // The playable area: rocks land in it, and the masks lie over it.
+  const { x1, z1, x2, z2 } = area;
+  const sizeX = x2 - x1, sizeZ = z2 - z1;
   const rng = makeRng(seed);
-  const mirror = mirrorFor(mirrorMode, offsetX, offsetY, size);
+  const mirror = mirrorFor(mirrorMode, area);
   const inHalf = mirror ? mirror.inHalf : () => true;
   const spacing = makeSpacingGrid(4);
   const markers = [];
   const warnings = [];
   let nextId = 1;
 
-  const inMap = (x, z) => x > offsetX && z > offsetY && x < offsetX + size && z < offsetY + size;
+  const inMap = (x, z) => x > x1 && z > z1 && x < x2 && z < z2;
   const height = (x, z) => (terrainSampler ? terrainSampler.sampleHeight(x, z) : 0);
   const slopeAt = (x, z) => (terrainSampler ? terrainSampler.sampleSlopeDegrees(x, z) : 0);
   const underwater = (x, z) => (terrainSampler ? terrainSampler.isUnderwater(x, z) : false);
@@ -262,7 +265,7 @@ export function generateRockMarkers({
   const sample = (key, x, z) => {
     const ch = channels[key];
     if (!ch) return null;
-    const u = (x - offsetX) / size, v = (z - offsetY) / size;
+    const u = (x - x1) / sizeX, v = (z - z1) / sizeZ;
     const px = Math.min(ch.width - 1, Math.max(0, Math.round(u * ch.width)));
     const py = Math.min(ch.height - 1, Math.max(0, Math.round(v * ch.height)));
     const raw = ch.imageData.data[(py * ch.width + px) * 4] / 255;
@@ -311,10 +314,10 @@ export function generateRockMarkers({
   let cliffCache = null;
   const cliffCells = (angle) => {
     if (cliffCache && cliffCache.angle === angle) return cliffCache.cells;
-    const step = Math.max(1, size / 512);
+    const step = Math.max(1, Math.max(sizeX, sizeZ) / 512);
     const cells = [];
-    for (let z = offsetY + step / 2; z < offsetY + size; z += step) {
-      for (let x = offsetX + step / 2; x < offsetX + size; x += step) {
+    for (let z = z1 + step / 2; z < z2; z += step) {
+      for (let x = x1 + step / 2; x < x2; x += step) {
         if (slopeAt(x, z) >= angle) cells.push([x, z]);
       }
     }
@@ -391,8 +394,8 @@ export function generateRockMarkers({
   const downslope = (x, z) => {
     if (heightmap?.imageData) {
       const { imageData, width, height: h } = heightmap;
-      const px = Math.min(width - 1, Math.max(0, Math.round(((x - offsetX) / size) * width)));
-      const py = Math.min(h - 1, Math.max(0, Math.round(((z - offsetY) / size) * h)));
+      const px = Math.min(width - 1, Math.max(0, Math.round(((x - x1) / sizeX) * width)));
+      const py = Math.min(h - 1, Math.max(0, Math.round(((z - z1) / sizeZ) * h)));
       const at = (a, b) => (a < 0 || a >= width || b < 0 || b >= h) ? 0 : imageData.data[(b * width + a) * 4];
       return Math.atan2(-(at(px, py + 1) - at(px, py - 1)), -(at(px + 1, py) - at(px - 1, py)));
     }
@@ -405,17 +408,17 @@ export function generateRockMarkers({
 
   const runScatter = (rule, pick) => {
     const res = Math.max(1, Math.round(num(gridResolution, 128)));
-    const cell = size / res;
+    const cellX = sizeX / res, cellZ = sizeZ / res;
     const density = clamp01(num(rule.density, 100) / 100 * amountOf(rule));
     const diffusion = clamp01(num(rule.diffusion, 0) / 100);
     for (let gz = 0; gz < res; gz++) {
       for (let gx = 0; gx < res; gx++) {
-        let x = offsetX + (gx + rng()) * cell;
-        let z = offsetY + (gz + rng()) * cell;
+        let x = x1 + (gx + rng()) * cellX;
+        let z = z1 + (gz + rng()) * cellZ;
         if (!inHalf(x, z)) continue;
         if (diffusion > 0) {
-          x = x * (1 - diffusion) + (offsetX + rng() * size) * diffusion;
-          z = z * (1 - diffusion) + (offsetY + rng() * size) * diffusion;
+          x = x * (1 - diffusion) + (x1 + rng() * sizeX) * diffusion;
+          z = z * (1 - diffusion) + (z1 + rng() * sizeZ) * diffusion;
           if (mirror && !inHalf(x, z)) [x, z] = mirror.twin(x, z);
         }
         if (rng() > density * maskFactor(rule.channelPrefs, x, z)) continue;

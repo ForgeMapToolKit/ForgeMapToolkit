@@ -18,6 +18,7 @@
  */
 
 const fs   = require('fs');
+const { pickScmap } = require('../domain/map-files');
 const path = require('path');
 const { ipcMain } = require('electron');
 const { log } = require('../infra/logger');
@@ -234,7 +235,7 @@ function applyOverride(data, override) {
 
 async function loadTerrain(mapFolder, mapName, override = null) {
   const settings = readSettings();
-  const scmap = fs.readdirSync(mapFolder).find((f) => f.toLowerCase().endsWith('.scmap'));
+  const scmap = pickScmap(fs.readdirSync(mapFolder), mapFolder);
   if (!scmap) return { success: false, error: `No .scmap in ${mapFolder}` };
   const data = scmapUtils.readDatastream(fs.readFileSync(path.join(mapFolder, scmap)));
   if (override) applyOverride(data, override);
@@ -414,7 +415,7 @@ function register() {
         const settings = readSettings();
         let scmap = null, lighting = STOCK_ENVIRONMENT.lighting, cubePath = STOCK_ENVIRONMENT.cube, water = null, rampPath = null;
         if (mapFolder) {
-          scmap = fs.readdirSync(mapFolder).find((f) => f.toLowerCase().endsWith('.scmap'));
+          scmap = pickScmap(fs.readdirSync(mapFolder), mapFolder);
           if (!scmap) return { success: false, error: `No .scmap in ${mapFolder}` };
           const data = scmapUtils.readDatastream(fs.readFileSync(path.join(mapFolder, scmap)));
           lighting = data.lightingSettings;
@@ -464,7 +465,7 @@ function register() {
         const settings = readSettings();
         let scmap = null, water = NO_MAP_WATER, lighting = null, lowerPath = null, lowerScale = 0;
         if (mapFolder) {
-          scmap = fs.readdirSync(mapFolder).find((f) => f.toLowerCase().endsWith('.scmap'));
+          scmap = pickScmap(fs.readdirSync(mapFolder), mapFolder);
           if (!scmap) return { success: false, error: `No .scmap in ${mapFolder}` };
           const data = scmapUtils.readDatastream(fs.readFileSync(path.join(mapFolder, scmap)));
           water = data.waterSettings;

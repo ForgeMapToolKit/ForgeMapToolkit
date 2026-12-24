@@ -14,6 +14,7 @@
  */
 
 const path  = require('path');
+const { pickScmap } = require('../domain/map-files');
 const fs    = require('fs');
 const https = require('https');
 const { app, ipcMain, dialog } = require('electron');
@@ -542,7 +543,7 @@ ipcMain.handle('read-map-info', withPathGuard(
     let sizeFrom   = null;
     let dimensions = null;
 
-    const scmapFile = entries.find(f => f.toLowerCase().endsWith('.scmap'));
+    const scmapFile = pickScmap(entries, mapFolderPath);
     if (scmapFile) {
       const hdr = scmapUtils.readScmapSize(path.join(mapFolderPath, scmapFile));
       if (hdr.error) {
@@ -579,9 +580,20 @@ ipcMain.handle('read-map-info', withPathGuard(
 
     const lua = fs.readFileSync(path.join(mapFolderPath, saveFile), 'utf8');
     // RECTANGLE( x1, y1, x2, y2 ) — tolerates spaces and integer or float values
-    const m = lua.match(/RECTANGLE\s*\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)/);
+    const rect = lua.match(/RECTANGLE\s*\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)/);
 
     const size2km = (u) => (u / 51.2).toFixed(1);
+
+    // A rectangle without area (adaptive maps write 0, 0, 0, 0 and set the real one
+    // in their script) or one that reaches past the terrain is no playable area:
+    // taken as one, a 512 map came out 0 wide and the tabs fell back to 1024.
+    // A few units over the edge are common and only cut off.
+    const limitX = dimensions?.width ?? declared, limitZ = dimensions?.height ?? declared;
+    const [rx1, ry1, rx2, ry2] = rect ? rect.slice(1).map(parseFloat) : [];
+    const usable = !!rect && rx2 > rx1 && ry2 > ry1 &&
+      (limitX === null || (rx2 <= limitX * 1.02 && ry2 <= limitZ * 1.02));
+    const m = usable ? rect : null;
+    if (rect && !usable) log.info(`[map-info] ${saveFile}: RECTANGLE(${rx1},${ry1},${rx2},${ry2}) is not a part of the map — ignored`);
 
     if (!m) {
       // No area drawn — the whole map is playable.
@@ -594,13 +606,13 @@ ipcMain.handle('read-map-info', withPathGuard(
         success: true,
         mapSize: declared, km: size2km(declared),
         playableSize: declared, playableKm: size2km(declared),
-        x1: 0, y1: 0, x2: declared, y2: declared,
+        x1: 0, y1: 0, x2: limitX, y2: limitZ,
         sizeFrom, ...dimensions,
       };
     }
 
-    const x1 = parseFloat(m[1]), y1 = parseFloat(m[2]);
-    const x2 = parseFloat(m[3]), y2 = parseFloat(m[4]);
+    const x1 = rx1, y1 = ry1;
+    const x2 = Math.min(rx2, limitX ?? rx2), y2 = Math.min(ry2, limitZ ?? ry2);
 
     // Falling back to x1 + x2 keeps maps without a scenario working: the rectangle
     //   is inset from both edges, so the two add up to the map size.

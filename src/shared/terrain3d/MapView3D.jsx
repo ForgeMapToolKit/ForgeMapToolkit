@@ -32,7 +32,7 @@
  * in map units): they stand on the map as the game draws them, loaded only
  * once the 3D view is open (usePropModels.js).
  *
- *   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY });
+ *   const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, frame });
  *   <MapPreview … render3d={render3d} />
  */
 import { useEffect, useMemo, useRef, useState } from 'react';

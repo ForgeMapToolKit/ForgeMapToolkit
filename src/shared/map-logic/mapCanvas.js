@@ -1,3 +1,5 @@
+import { toPreview } from './mapFrame';
+
 // ── Shared placement-canvas renderer ────────────────────────────────────────────
 // Draws the map background, grid, mirror axes and entity points exactly as the
 // per-tab canvas effects did. Tab-specific differences (grid style, border rect,
@@ -8,9 +10,7 @@
  * @param {object} o
  * @param {number} o.width
  * @param {number} o.height
- * @param {number} o.mapSize          playable size (already numeric)
- * @param {number} o.mapOffsetX
- * @param {number} o.mapOffsetY
+ * @param {object} o.frame            what the preview covers (mapFrame.js)
  * @param {HTMLImageElement|null} o.previewImage
  * @param {string} o.mirrorMode
  * @param {Array}  o.entities
@@ -21,13 +21,11 @@
  * @param {string} [o.borderRect]     stroke colour for an outer border rect, or null
  */
 export function drawPlacementCanvas(ctx, {
-  width, height, mapSize, mapOffsetX, mapOffsetY,
+  width, height, frame,
   previewImage, mirrorMode, entities, selectedIdx, getColor, getCoords,
   grid = { stroke: 'rgba(255, 255, 255, 0.1)', span: 'full', whenPreview: false },
   borderRect = null,
 }) {
-  const ms = mapSize || 1024;
-
   ctx.clearRect(0, 0, width, height);
 
   const hasPreview = previewImage && previewImage.complete;
@@ -53,15 +51,16 @@ export function drawPlacementCanvas(ctx, {
     }
   }
 
-  // Mirror axes
+  // Mirror axes: through the middle of the playable area, where the mirror folds
+  const [au, av] = toPreview(frame, (frame.area.x1 + frame.area.x2) / 2, (frame.area.z1 + frame.area.z2) / 2);
   ctx.strokeStyle = '#FFFFFF';
   ctx.lineWidth = 2;
   ctx.setLineDash([10, 10]);
   if (mirrorMode === 'diagonal' || mirrorMode === 'vertical') {
-    ctx.beginPath(); ctx.moveTo(width / 2, 0); ctx.lineTo(width / 2, height); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(au * width, 0); ctx.lineTo(au * width, height); ctx.stroke();
   }
   if (mirrorMode === 'diagonal' || mirrorMode === 'horizontal') {
-    ctx.beginPath(); ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, av * height); ctx.lineTo(width, av * height); ctx.stroke();
   }
   ctx.setLineDash([]);
 
@@ -71,8 +70,8 @@ export function drawPlacementCanvas(ctx, {
     const color = getColor(entity);
     getCoords(entity).forEach((coord) => {
       if (!coord.x || !coord.z) return;
-      const x = ((parseFloat(coord.x) - mapOffsetX) / ms) * width;
-      const z = ((parseFloat(coord.z) - mapOffsetY) / ms) * height;
+      const [u, v] = toPreview(frame, parseFloat(coord.x), parseFloat(coord.z));
+      const x = u * width, z = v * height;
 
       ctx.fillStyle = color;
       ctx.shadowColor = color;

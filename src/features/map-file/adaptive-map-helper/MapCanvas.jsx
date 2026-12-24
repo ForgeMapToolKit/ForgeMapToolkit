@@ -3,7 +3,7 @@ import { ICON_MASS, ICON_ENERGY, getAcuIcon, useIconsReady } from './luaGenerato
 import { assignKey, findMirror, assignmentColor } from './assign.js';
 
 // ── Map Canvas ───────────────────────────────────────────────────────────────
-export default function MapCanvas({ parsed, mapSize, assignments, armyList, armyColors, onAssign, onRemove, previewDataUrl, mirrorMode, quickArmy }) {
+export default function MapCanvas({ parsed, frame, assignments, armyList, armyColors, onAssign, onRemove, previewDataUrl, mirrorMode, quickArmy }) {
   useIconsReady(); // re-render once icon URLs are resolved
   const wrapRef        = useRef();
   const [iconPx]       = useState(() => {
@@ -59,13 +59,15 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  // World positions against the square the preview image covers (mapFrame.js).
+  const mapSize = frame.size, left = frame.offsetX, top = frame.offsetY;
   const w2s = (wx,wy) => ({
-    cx: Math.round(size.w/2 + (wx/mapSize-0.5)*mapSize*camera.zoom + camera.x),
-    cy: Math.round(size.h/2 + (wy/mapSize-0.5)*mapSize*camera.zoom + camera.y),
+    cx: Math.round(size.w/2 + ((wx-left)/mapSize-0.5)*mapSize*camera.zoom + camera.x),
+    cy: Math.round(size.h/2 + ((wy-top)/mapSize-0.5)*mapSize*camera.zoom + camera.y),
   });
   const s2w = (sx,sy) => ({
-    wx: ((sx-camera.x-size.w/2)/camera.zoom/mapSize+0.5)*mapSize,
-    wy: ((sy-camera.y-size.h/2)/camera.zoom/mapSize+0.5)*mapSize,
+    wx: ((sx-camera.x-size.w/2)/camera.zoom/mapSize+0.5)*mapSize+left,
+    wy: ((sy-camera.y-size.h/2)/camera.zoom/mapSize+0.5)*mapSize+top,
   });
 
   const hitTest = (wx,wy,tx,ty,r) => Math.abs(wx-tx)<r && Math.abs(wy-ty)<r;
@@ -88,7 +90,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
     setHover(null);
   };
 
-  const mirrorOf = (id, kind) => findMirror(parsed, mapSize, id, kind);
+  const mirrorOf = (id, kind) => findMirror(parsed, frame, id, kind);
 
   const handleClick = e => {
     if (e.button!==0) return;
@@ -135,7 +137,8 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
   const iSz  = iconPx;
   const RING = 2;
   const armR  = 12;
-  const mapCorners = [w2s(0,0),w2s(mapSize,0),w2s(mapSize,mapSize),w2s(0,mapSize)];
+  const f2s = (u,v) => w2s(left+u*mapSize, top+v*mapSize);   // by fraction of the preview
+  const mapCorners = [f2s(0,0),f2s(1,0),f2s(1,1),f2s(0,1)];
 
   return (
     <div ref={wrapRef} className="amh-canvas-inner"
@@ -152,7 +155,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
         <polygon points={mapCorners.map(c=>`${c.cx},${c.cy}`).join(' ')} fill="#0c1018" strokeWidth={1.5} style={{stroke:'color-mix(in srgb, var(--tab-color) 20%, transparent)'}}/>
         {/* Preview image as map background */}
         {previewDataUrl && (() => {
-          const tl=w2s(0,0), tr=w2s(mapSize,0), bl=w2s(0,mapSize), br=w2s(mapSize,mapSize);
+          const tl=f2s(0,0), tr=f2s(1,0), bl=f2s(0,1), br=f2s(1,1);
           const x=Math.min(tl.cx,bl.cx), y=Math.min(tl.cy,tr.cy);
           const w=Math.max(tr.cx,br.cx)-x, h=Math.max(bl.cy,br.cy)-y;
           return <image href={previewDataUrl} x={x} y={y} width={w} height={h}
@@ -160,7 +163,7 @@ export default function MapCanvas({ parsed, mapSize, assignments, armyList, army
         })()}
         {/* Grid */}
         {[0.25,0.5,0.75].map(f=>{
-          const a=w2s(f*mapSize,0),b=w2s(f*mapSize,mapSize),c2=w2s(0,f*mapSize),d=w2s(mapSize,f*mapSize);
+          const a=f2s(f,0),b=f2s(f,1),c2=f2s(0,f),d=f2s(1,f);
           return <g key={f}>
             <line x1={a.cx} y1={a.cy} x2={b.cx} y2={b.cy} stroke="rgba(255,255,255,0.08)" strokeWidth={0.5} strokeDasharray="4,4"/>
             <line x1={c2.cx} y1={c2.cy} x2={d.cx} y2={d.cy} stroke="rgba(255,255,255,0.08)" strokeWidth={0.5} strokeDasharray="4,4"/>

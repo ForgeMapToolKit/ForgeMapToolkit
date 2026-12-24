@@ -278,8 +278,8 @@ function SectionCanvas() {
       <Block title="Coordinate System">
         <p>
           Origin <Tag>(0, 0)</Tag> is the north-west corner. <Tag>X</Tag> runs
-          {' '}West→East, <Tag>Z</Tag> runs North→South, both scaled to the map's
-          playable size. <Tag>Y</Tag> is height.
+          {' '}West→East, <Tag>Z</Tag> runs North→South, both in
+          map units; the preview shows the whole map. <Tag>Y</Tag> is height.
         </p>
       </Block>
     </Section>

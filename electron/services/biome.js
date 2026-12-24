@@ -226,6 +226,15 @@ async function readBiomeState({ scmapPath }) {
   const buf  = fs.readFileSync(scmapPath);
   const data = scmapUtils.readDatastream(buf);
 
+  // A v53 map has six texture layers instead of ten, so no preset fits it.
+  if (data.version < 56) {
+    return {
+      success: false,
+      error: `This is a version ${data.version} map with six texture layers; a biome needs the ten of the later formats. `
+           + 'Convert it to v60 in Transform → Version Converter first.',
+    };
+  }
+
   // Prop inventory: one row per distinct blueprint, plus a family roll-up. The
   // per-path counts are what the swap plan is built from renderer side.
   const byPath  = new Map();

@@ -105,8 +105,11 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
 
   const normAngle = normalizeAngle(angle);
   const quarter   = isQuarterTurn(normAngle);
-  const mapReady  = !!mapInfo?.ok && !scmapError;
-  const mapSize   = scenarioSize ?? mapInfo?.mapSize;
+  const nonSquare = mapInfo?.square === false;
+  const mapReady  = !!mapInfo?.ok && !scmapError && !nonSquare;
+  // The .scmap's own size first: a scenario can state another one, and turning
+  // about the wrong centre ruins the map. A placeholder has only the scenario.
+  const mapSize   = mapInfo?.width ?? scenarioSize ?? mapInfo?.mapSize;
 
   // A mission whose .scmap is a placeholder is still rotatable — not in place,
   // but in a working copy. Rotating is what the tab is for, so that copy is part
@@ -124,6 +127,8 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
                          text: `No map folder or _save.lua found for "${mapName}". Check the name in section 01.` }
   : scmapError && !needsWorkspace
                      ? { short: 'No Terrain', text: scmapError }
+  : nonSquare        ? { short: 'Not Square',
+                         text: `This map is ${mapInfo.width}×${mapInfo.height}. Only square maps can be rotated.` }
   : normAngle === 0  ? { short: 'No Angle',
                          text: '0° is not a rotation — pick an angle in section 01.' }
   : null;
@@ -223,7 +228,7 @@ const MapRotatorTab = ({ settings, shared = {}, onSharedChange = () => {} }) => 
   // ── Rotate Handler ──────────────────────────────────────────────────────────
 
   const handleRotate = async () => {
-    if (!mapInfo?.ok || normAngle === 0) return;
+    if (!mapInfo?.ok || nonSquare || normAngle === 0) return;
     const folder    = (mapsFolderPath || settings?.mapsFolder || '').trim();
     const mapFolder = folder + '\\' + finalizeMapName(mapName);
     const size      = mapSize;

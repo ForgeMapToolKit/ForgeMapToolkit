@@ -25,6 +25,7 @@ const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 const { decodeDDSToRGBA } = require('../domain/dds-decode');
 const { resolveTexture } = require('./node-editor');
 const scmapUtils = require('../domain/scmap');
+const { LEGACY_SLOT_TO_MODERN } = require('../domain/scmap-version');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -49,6 +50,13 @@ function resampleRGBA(src, srcW, srcH, dstW, dstH) {
   return out;
 }
 
+// The six v53 textures at the slots the later formats give them.
+function legacyTextures(textures = []) {
+  const out = Array.from({ length: 10 }, () => ({ path: '', scale: 0 }));
+  textures.forEach((t, i) => { out[LEGACY_SLOT_TO_MODERN[i]] = { path: t.path || '', scale: t.scale }; });
+  return out;
+}
+
 // ── scmap-read-strata ─────────────────────────────────────────────────────────
 ipcMain.handle('scmap-read-strata', withPathGuard(
   ({ scmapPath }) => [scmapPath],
@@ -59,7 +67,11 @@ ipcMain.handle('scmap-read-strata', withPathGuard(
 
       const [w, h] = data.size;
       const decLow  = data.textureMaskLow  ? decodeDDSToRGBA(data.textureMaskLow.data)  : null;
-      const decHigh = data.textureMaskHigh ? decodeDDSToRGBA(data.textureMaskHigh.data) : null;
+      // A v53 map has no second mask and stores six textures: read as in the
+      // later formats, with strata 4-7 empty.
+      const legacy  = data.version < 56;
+      const decHigh = data.textureMaskHigh ? decodeDDSToRGBA(data.textureMaskHigh.data)
+        : legacy ? { data: new Uint8Array(4), width: 1, height: 1 } : null;
       if (!decLow || !decHigh) {
         return { success: false, error: 'Could not decode textureMaskLow/High (unsupported DDS format)' };
       }
@@ -76,7 +88,7 @@ ipcMain.handle('scmap-read-strata', withPathGuard(
         shaderPath: data.shaderPath || '',
         blurriness,
         maskResolution: [decLow.width, decLow.height],
-        textures: (data.textures || []).map(t => ({ path: t.path || '', scale: t.scale })),
+        textures: legacy ? legacyTextures(data.textures) : (data.textures || []).map(t => ({ path: t.path || '', scale: t.scale })),
         // Buffers cross IPC as Uint8Array on the renderer side.
         maskLow:  Buffer.from(maskLow.buffer, maskLow.byteOffset, maskLow.byteLength),
         maskHigh: Buffer.from(maskHigh.buffer, maskHigh.byteOffset, maskHigh.byteLength),

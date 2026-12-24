@@ -10,6 +10,7 @@
  */
 
 const path  = require('path');
+const { pickScmap } = require('../domain/map-files');
 const fs    = require('fs');
 const { app, ipcMain } = require('electron');
 const { duplicateMapVersion } = require('./map-resizer');
@@ -71,14 +72,8 @@ ipcMain.handle('make-map-adaptive', withPathGuard(({ mapFolder }) => [mapFolder]
     const parent   = path.dirname(mapFolder);
     const basename = path.basename(mapFolder); // e.g. "tartaron.v0006"
 
-    // ── 1. Parse folder name — must end with .vNNNN ──────────────────────────
-    const vMatch = basename.match(/^(.+)(\.v\d{4})$/i);
-    if (!vMatch) {
-      return { success: false, error: `Cannot parse version suffix from folder name: ${basename}` };
-    }
-
-    const rawMapName    = vMatch[1];   // "tartaron"
-    const versionSuffix = vMatch[2];   // ".v0006"
+    // ── 1. Parse folder name — old vault maps have no .vNNNN ("10 Seton") ────
+    const [, rawMapName, versionSuffix = ''] = basename.match(/^(.+?)(\.v\d{4})?$/i);   // "tartaron", ".v0006"
 
     // ── 2. Already adaptive? Nothing to do ───────────────────────────────────
     if (rawMapName.toLowerCase().startsWith('adaptive_')) {
@@ -99,10 +94,20 @@ ipcMain.handle('make-map-adaptive', withPathGuard(({ mapFolder }) => [mapFolder]
       return { success: false, error: `Target folder already exists: ${newMapFolder}` };
     }
 
+    // Read the terrain before anything is renamed: its paths have to follow the
+    // new name, and a damaged file cannot. A co-op placeholder has no paths.
+    const scmapName = pickScmap(fs.readdirSync(mapFolder), mapFolder);
+    if (scmapName) {
+      const buf = fs.readFileSync(path.join(mapFolder, scmapName));
+      if (!scmapUtils.describeNonMap(buf)) scmapUtils.readDatastream(buf);
+    }
+
     // Escape for use in RegExp
     function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
-    const oldFolderRe = new RegExp(escRe(oldFolderName), 'gi');
+    // Without a version the folder is called like the map, and only the path
+    // pattern below can tell the two from ordinary text.
+    const oldFolderRe = versionSuffix ? new RegExp(escRe(oldFolderName), 'gi') : /(?!)/g;
 
     // ── 3. Patch text content of every .lua file BEFORE renaming ─────────────
     const patchedFiles = [];
@@ -192,7 +197,7 @@ ipcMain.handle('make-map-adaptive', withPathGuard(({ mapFolder }) => [mapFolder]
     // serialise back to a valid .scmap with all length-prefixes recomputed.
     {
       const entries   = fs.readdirSync(mapFolder);
-      const scmapFile = entries.find(f => f.toLowerCase().endsWith('.scmap'));
+      const scmapFile = pickScmap(entries, mapFolder);
       if (scmapFile) {
         const scmapPath = path.join(mapFolder, scmapFile);
         try {
@@ -204,7 +209,9 @@ ipcMain.handle('make-map-adaptive', withPathGuard(({ mapFolder }) => [mapFolder]
           let patchCount = 0;
 
           function patchString(s) {
-            if (typeof s !== 'string') return s;
+            // Only paths into the maps folder: a map called "Sand" must not
+            // rename the game's own /env/…/sand_albedo.dds.
+            if (typeof s !== 'string' || !/^[\\/]?maps[\\/]/i.test(s)) return s;
             const before = s;
             let out = s.replace(oldFolderRe, newFolderName);
             out = out.replace(fileNameRe, (m, prefix, _name) => prefix + newMapName);
@@ -603,11 +610,11 @@ ipcMain.handle('preview-image-step', async (event, { step, mapName, width, heigh
     }
 
     // ── Locate the .scmap file ────────────────────────────────────────────────
-    const scmapFiles = fs.readdirSync(mapFolder).filter(f => f.toLowerCase().endsWith('.scmap'));
-    if (!scmapFiles.length) {
+    const scmapFile = pickScmap(fs.readdirSync(mapFolder), mapFolder);
+    if (!scmapFile) {
       return { ok: false, error: `No .scmap file found in: ${mapFolder}` };
     }
-    const scmapPath    = path.join(mapFolder, scmapFiles[0]);
+    const scmapPath    = path.join(mapFolder, scmapFile);
     const unpackFolder = path.join(SCMAP_DIR, versionedName);
     const tempFolder   = path.join(app.getPath('temp'), 'fmtk-preview-render');
 

@@ -20,6 +20,7 @@ import {
   usePersistentState, useMapInfo, useScmapPreview, useUndoHistory,
   moveCoords, removeCoords, editMarkedCoords,
 } from '../../../shared/map-logic';
+import { toPreview, fromPreview } from '../../../shared/map-logic/mapFrame.js';
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 import { generateReadme as buildReadme, writeReadme } from '../../../shared/readmeGenerator';
@@ -54,16 +55,18 @@ const makeEmitterCard = () => ({
 
 // ── Grid Generator (Poisson Disk Sampling) ────────────────────────────────────
 
-const generateGridCoords = (stepX, stepZ, mapSize, mirrorMode, rand, maskImageData, maskWidth, maskHeight, maskScanMode = 'right') => {
-  const ms  = parseFloat(mapSize) || 1024;
+const generateGridCoords = (stepX, stepZ, frame, mirrorMode, rand, maskImageData, maskWidth, maskHeight, maskScanMode = 'right') => {
+  // The grid and the mask cover the playable area; x and z below are from its corner.
+  const { x1, z1, x2, z2 } = frame.area;
+  const mw = x2 - x1, mh = z2 - z1;
   const sx  = parseFloat(stepX), sz = parseFloat(stepZ);
   if (!sx || !sz || sx <= 0 || sz <= 0) return [];
 
   const radius = parseFloat(rand?.poissonRadius) || 0;
 
   const candidates = [];
-  for (let gx = 0; gx < ms; gx += sx) {
-    for (let gz = 0; gz < ms; gz += sz) {
+  for (let gx = 0; gx < mw; gx += sx) {
+    for (let gz = 0; gz < mh; gz += sz) {
       if (radius > 0) {
         const angle = Math.random() * 2 * Math.PI;
         const dist  = Math.random() * radius;
@@ -76,8 +79,8 @@ const generateGridCoords = (stepX, stepZ, mapSize, mirrorMode, rand, maskImageDa
 
   const accepted = [];
   const cellSize = radius > 0 ? radius / Math.SQRT2 : 1;
-  const gridW    = Math.ceil(ms / cellSize);
-  const gridH    = Math.ceil(ms / cellSize);
+  const gridW    = Math.ceil(mw / cellSize);
+  const gridH    = Math.ceil(mh / cellSize);
   const grid     = new Array(gridW * gridH).fill(null);
 
   const gridKey  = (px, pz) => {
@@ -102,15 +105,15 @@ const generateGridCoords = (stepX, stepZ, mapSize, mirrorMode, rand, maskImageDa
   };
 
   for (const cand of candidates) {
-    let rx = Math.max(0, Math.min(ms - 0.01, cand.x));
-    let rz = Math.max(0, Math.min(ms - 0.01, cand.z));
+    let rx = Math.max(0, Math.min(mw - 0.01, cand.x));
+    let rz = Math.max(0, Math.min(mh - 0.01, cand.z));
 
     if (tooClose(rx, rz)) continue;
 
     if (maskImageData && maskWidth && maskHeight) {
       const bright = (testX) => {
-        const px = Math.min(maskWidth  - 1, Math.floor((testX / ms) * maskWidth));
-        const pz = Math.min(maskHeight - 1, Math.floor((rz    / ms) * maskHeight));
+        const px = Math.min(maskWidth  - 1, Math.floor((testX / mw) * maskWidth));
+        const pz = Math.min(maskHeight - 1, Math.floor((rz    / mh) * maskHeight));
         const i  = (pz * maskWidth + px) * 4;
         return (maskImageData[i] + maskImageData[i + 1] + maskImageData[i + 2]) / 3;
       };
@@ -118,8 +121,8 @@ const generateGridCoords = (stepX, stepZ, mapSize, mirrorMode, rand, maskImageDa
         if (bright(rx) <= 127) continue;
       } else if (maskScanMode === 'right') {
         let scanX = rx;
-        while (scanX < ms) { if (bright(scanX) > 127) break; scanX += 1; }
-        if (scanX >= ms) continue;
+        while (scanX < mw) { if (bright(scanX) > 127) break; scanX += 1; }
+        if (scanX >= mw) continue;
         rx = scanX;
       } else {
         let scanX = rx;
@@ -130,7 +133,7 @@ const generateGridCoords = (stepX, stepZ, mapSize, mirrorMode, rand, maskImageDa
     }
 
     grid[gridKey(rx, rz)] = { x: rx, z: rz };
-    accepted.push({ x: rx, z: rz });
+    accepted.push({ x: rx + x1, z: rz + z1 });
   }
 
   const coords = [];
@@ -138,7 +141,7 @@ const generateGridCoords = (stepX, stepZ, mapSize, mirrorMode, rand, maskImageDa
     const pairId = mirrorMode !== 'none' ? `g_${pt.x}_${pt.z}_${Date.now()}_${Math.random()}` : null;
     coords.push({ x: pt.x.toFixed(2), z: pt.z.toFixed(2), isMirrored: false, mirrorPairId: pairId });
     if (mirrorMode !== 'none') {
-      const m = getMirroredCoords(pt.x, pt.z, ms, mirrorMode, 0);
+      const m = getMirroredCoords(pt.x, pt.z, frame, mirrorMode);
       if (m) coords.push({ x: m.x.toFixed(2), z: m.z.toFixed(2), isMirrored: true, mirrorPairId: pairId });
     }
   }
@@ -166,11 +169,11 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
   const [legendCollapsed,     setLegendCollapsed]     = usePersistentState(s, 'em_legendCollapsed', false, onSharedChange);
   const [activeSection,       setActiveSection]       = useState('config');
 
-  const { mapInfo, mapSize, mapOffsetX, mapOffsetY } = useMapInfo({
+  const { mapInfo, frame } = useMapInfo({
     mapName, mapsFolderPath, settings,
     onMapSize: v => onSharedChange('em_mapSize', v),
   });
-  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, mapSize, mapOffsetX, mapOffsetY, layerKey: 'emitter' });
+  const render3d = useMap3dPreview({ mapName, mapsFolderPath, settings, frame, layerKey: 'emitter' });
 
   // ── Settings Sync ─────────────────────────────────────────────────────────────
 
@@ -213,11 +216,11 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
       .filter(coord => coord.x && coord.z)
       .map((coord, coordIdx) => {
         const actualIdx = card.coordinates.indexOf(coord);
-        const ms = parseFloat(mapSize) || 1024;
+        const [u, v] = toPreview(frame, parseFloat(coord.x), parseFloat(coord.z));
         return {
           id:         `${card.id}-${coordIdx}`,
-          x:          ((parseFloat(coord.x) - mapOffsetX) / ms) * 100,
-          z:          ((parseFloat(coord.z) - mapOffsetY) / ms) * 100,
+          x:          u * 100,
+          z:          v * 100,
           color:      card.color,
           label:      card.label || `Card ${ci + 1}`,
           isSelected: ci === selectedCard,
@@ -236,14 +239,13 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     if (!ctx) return;
     drawPlacementCanvas(ctx, {
       width: 1024, height: 1024,
-      mapSize: parseFloat(mapSize) || 1024,
-      mapOffsetX, mapOffsetY,
+      frame,
       previewImage, mirrorMode,
       entities: emitterCards, selectedIdx: selectedCard,
       getColor: card => card.color,
       getCoords: card => card.coordinates,
     });
-  }, [emitterCards, selectedCard, previewImage, mapSize, mirrorMode, mapOffsetX, mapOffsetY]);
+  }, [emitterCards, selectedCard, previewImage, frame, mirrorMode]);
 
   // ── Canvas Click ──────────────────────────────────────────────────────────────
 
@@ -252,10 +254,10 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect   = canvas.getBoundingClientRect();
-    const ms     = parseFloat(mapSize) || 1024;
-    const worldX = ((e.clientX - rect.left)  / rect.width)  * ms + mapOffsetX;
-    const worldZ = ((e.clientY - rect.top)   / rect.height) * ms + mapOffsetY;
-    const tol    = 10 * (ms / 1024);
+    const at     = fromPreview(frame, (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    if (!at) return;
+    const { x: worldX, z: worldZ } = at;
+    const tol    = 10 * (frame.size / 1024);
     const card   = emitterCards[selectedCard];
 
     let hitIdx = -1;
@@ -270,7 +272,7 @@ const EmitterTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecord
     const pairId    = mirrorMode !== 'none' ? `m_${Date.now()}_${Math.random()}` : null;
     const newCoords = [...card.coordinates, { x: worldX.toFixed(2), z: worldZ.toFixed(2), isMirrored: false, mirrorPairId: pairId }];
     if (mirrorMode !== 'none') {
-      const m = getMirroredCoords(worldX, worldZ, ms, mirrorMode, mapOffsetX);
+      const m = getMirroredCoords(worldX, worldZ, frame, mirrorMode);
       if (m) newCoords.push({ x: m.x.toFixed(2), z: m.z.toFixed(2), isMirrored: true, mirrorPairId: pairId });
     }
     setEmitterCards(prev => prev.map((c, i) => i === selectedCard ? { ...c, coordinates: newCoords } : c));
@@ -552,7 +554,7 @@ TypeClass = ${pairName}`;
       });
 
       if (generateReadme) {
-        const kmStr = kmLabel(mapSize);
+        const kmStr = kmLabel(frame.size);
 
         const outputLines = [`  Total placements : ${propsLuaEntries.length}`];
         if (exportRawLua && propsLuaFileName)
@@ -582,7 +584,7 @@ TypeClass = ${pairName}`;
         const readmeContent = buildReadme({
           tool:    'Emitter Tab',
           mapName: finalMapName,
-          mapSize: `${mapSize} × ${mapSize} (${kmStr} km)`,
+          mapSize: `${frame.width} × ${frame.height} (${kmStr} km)`,
           sections: [
             { title: 'MAP SETTINGS (extra)', entries: [['Mirror Mode', mirrorMode], ['Mask Mode', maskScanMode]] },
             { title: 'OUTPUT SUMMARY',       lines: outputLines },
@@ -632,7 +634,7 @@ TypeClass = ${pairName}`;
 
   const handleGenerateGrid = async (ci) => {
     const card = emitterCards[ci];
-    const coords = generateGridCoords(card.gridStepX, card.gridStepZ, mapSize, mirrorMode, globalRandomness, maskImageData, maskWidth, maskHeight, maskScanMode);
+    const coords = generateGridCoords(card.gridStepX, card.gridStepZ, frame, mirrorMode, globalRandomness, maskImageData, maskWidth, maskHeight, maskScanMode);
     if (coords.length === 0) {
       await luxuryAlert('No coordinates generated. Check that X/Z Step values are valid.', 'Warning', 'warning');
       return;
@@ -807,10 +809,9 @@ TypeClass = ${pairName}`;
             containerRef={canvasContainerRef}
             markers={markers}
             onMarkerDelete={(marker) => deleteCoordinate(marker.entityIdx, marker.coordIdx)}
-            mapSize={parseFloat(mapSize) || 1024}
+            mapSize={frame.size}
             onMarkersMove={(list, dx, dz) => {
-              const ms = parseFloat(mapSize) || 1024;
-              setEmitterCards(prev => editMarkedCoords(prev, list, 'entityIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * ms, dz / 100 * ms, { mirrorMode, mapSize: ms, offsetX: mapOffsetX, offsetY: mapOffsetY })));
+              setEmitterCards(prev => editMarkedCoords(prev, list, 'entityIdx', (c, idxs) => moveCoords(c, idxs, dx / 100 * frame.size, dz / 100 * frame.size, { mirrorMode, frame })));
             }}
             onMarkersDelete={(list) => setEmitterCards(prev => editMarkedCoords(prev, list, 'entityIdx', (c, idxs) => removeCoords(c, idxs, { keepOne: false })))}
             markerTitle={(marker) => `${marker.label} — Click to delete, drag to move, Shift+click to pick several`}

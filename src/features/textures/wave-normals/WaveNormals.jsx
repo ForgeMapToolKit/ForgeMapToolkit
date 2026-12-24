@@ -29,7 +29,7 @@ import WaveExport from './Export.jsx';
 import WaterSettings from './WaterSettings.jsx';
 import { WaveNormalsHelp, WaveNormalsHelpButton } from './Help.jsx';
 import { electronAPI } from '../../../ipc';
-import { finalizeMapName } from '../../../shared/map-logic/mapGeometry.js';
+import { finalizeMapName, findScmapEntry } from '../../../shared/map-logic/mapGeometry.js';
 
 const DEFAULT_RATES = RECOMMENDED_SLOTS.map(s => s.repeatRate);
 
@@ -229,7 +229,7 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
     try {
       const dir = `${folder}\\${name}`;
       const listed = await electronAPI().invoke('list-dir', { dirPath: dir });
-      const file = (listed?.entries || []).find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+      const file = findScmapEntry(listed?.entries || [], dir);
       if (!file) throw new Error(`No .scmap in ${name}`);
       const res = await electronAPI().invoke('scmap-inspect', { scmapPath: `${dir}\\${file.name}` });
       if (!res?.success) throw new Error(res?.error || 'Could not read the .scmap');
@@ -374,8 +374,7 @@ const WaveNormalsTab = ({ settings, shared = {}, onSharedChange = () => {} }) =>
       if (writeScmap) {
         const mapFolderPath = `${folder}\\${finalName}`;
         const listed = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
-        const scmapFile = (listed?.entries || [])
-          .find(e => !e.isDirectory && e.name.toLowerCase().endsWith('.scmap'));
+        const scmapFile = findScmapEntry(listed?.entries || [], mapFolderPath);
         if (!scmapFile) throw new Error(`No .scmap found in ${mapFolderPath}`);
         const scmapPath = `${mapFolderPath}\\${scmapFile.name}`;
 
