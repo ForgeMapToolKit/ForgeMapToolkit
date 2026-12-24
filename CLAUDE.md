@@ -44,6 +44,7 @@ pnpm only (through Corepack: `corepack enable` once). `npm install` would ignore
 pnpm install
 pnpm run electron:dev         # dev: vite + electron, HMR (scripts/dev.mjs)
 pnpm run build                # CSP hashes, then vite build → dist/
+pnpm run dist                 # the packaged app → release/win-unpacked; released by tag, .github/workflows/release.yml
 pnpm run lint                 # eslint — zero errors; keep it that way
 pnpm run lint:design          # enforces docs/TAB_UI_CONTRACT.md — see below
 pnpm run check:architecture   # enforces docs/ARCHITECTURE.md

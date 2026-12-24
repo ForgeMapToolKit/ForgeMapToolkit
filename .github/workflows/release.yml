@@ -1,0 +1,121 @@
+name: Release
+
+# A version tag builds the Windows app and puts it into a draft release, which
+# stays invisible, to the app's update check too, until it is published by hand:
+#
+#   1. raise "version" in package.json and push it to main
+#   2. git tag v1.2.3 && git push origin v1.2.3
+#   3. check the draft under Releases, then publish it
+#
+# Started by hand ("Run workflow") it only builds; the zip is then an artifact
+# of the run and no release is touched.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but package.json says $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # pnpm comes from Corepack, pinned by "packageManager" in package.json.
+      - run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint
+        run: pnpm run lint
+
+      - name: Architecture
+        run: pnpm run check:architecture
+
+      - name: Known vulnerabilities in runtime dependencies
+        run: pnpm audit --prod
+
+      # The workflow makes the release itself, electron-builder must not.
+      - name: Build the app
+        run: pnpm run build && pnpm exec electron-builder --publish never
+
+      # --autosave-run loads the packaged code, finds autosave switched off in
+      # this profile and quits without a window: exit code 0 or the build is broken.
+      - name: The packaged app starts
+        shell: pwsh
+        run: |
+          $userData = Join-Path $env:RUNNER_TEMP 'profile'
+          New-Item -ItemType Directory $userData | Out-Null
+          '{"autosaveEnabled":false}' | Set-Content "$userData/settings.json"
+          $app = Start-Process release/win-unpacked/ForgeMapToolkit.exe "--autosave-run --user-data-dir=`"$userData`"" -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'The app did not quit' }
+          if ($app.ExitCode -ne 0) { throw "Exit code $($app.ExitCode)" }
+          Get-Content "$userData/autosave-runner.log"
+
+      - name: Zip
+        shell: bash
+        env:
+          NAME: ForgeMapToolkit-${{ steps.version.outputs.version }}-win-x64
+        run: |
+          mkdir upload
+          mv release/win-unpacked "release/$NAME"
+          cp THIRD_PARTY_NOTICES.md "release/$NAME/"
+          (cd release && 7z a -mx=9 "../upload/$NAME.zip" "$NAME" > /dev/null)
+          cd upload && sha256sum "$NAME.zip" | tee "$NAME.zip.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: upload/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # Its own job, so that only this one may write to the repository.
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: upload
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" upload/* \
+            --verify-tag --draft --generate-notes \
+            --title "ForgeMapToolkit v$VERSION"
