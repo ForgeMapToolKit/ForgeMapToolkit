@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import '../../../design-system/shared.css';
 import '../../../design-system/trace.css';
 import './AdaptiveMapHelper.css';
@@ -35,6 +35,9 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
 
   const [parsed,        setParsed]        = useState(null);
   const [assignments,   setAssignments]   = useState({});
+  // The folder Generate just renamed the map to: the same map, so what was
+  // assigned stays. Any other name starts with nothing assigned.
+  const renamedTo = useRef(null);
   const [activeSection, setActiveSection] = useState('canvas');
   const [generatedCode, setGeneratedCode] = useState('');
 
@@ -79,7 +82,10 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
       const saveEntry = res.entries.find(e=>!e.isDirectory&&e.name.toLowerCase().endsWith('_save.lua'));
       if (!saveEntry) { setParsed(null); return; }
       const fileRes = await electronAPI().invoke('read-file',{path:mapFolderPath+'\\'+saveEntry.name});
-      if (fileRes?.success&&fileRes.content) { setParsed(parseSaveLua(fileRes.content)); setAssignments({}); }
+      if (fileRes?.success&&fileRes.content) {
+        setParsed(parseSaveLua(fileRes.content));
+        if (renamedTo.current !== name) setAssignments({});
+      }
       else setParsed(null);
     }).catch(()=>setParsed(null));
   }, [mapName, settings?.mapsFolder]);
@@ -196,6 +202,7 @@ export default function AdaptiveMapHelper({ settings, shared={}, onSharedChange=
             setAdaptiveStatus('already');
             setAdaptiveMsg('Map already has the adaptive_ prefix.');
           } else if (res?.success) {
+            renamedTo.current = res.newFolderName;
             setMapName(res.newFolderName);
             setAdaptiveStatus('done');
             setAdaptiveMsg(

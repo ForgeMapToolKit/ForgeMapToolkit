@@ -148,7 +148,7 @@ export function generateScriptLua(mapName) {
 ------------------------------------------------------------------------
 local ScenarioUtils = import('/lua/sim/ScenarioUtilities.lua')
 local ScenarioFramework = import('/lua/ScenarioFramework.lua')
-local Tables = import('${importPath}')
+local Tables = import("${importPath}")
 
 ------------------------------------------------------------------------
 ----- Options ----------------------------------------------------------

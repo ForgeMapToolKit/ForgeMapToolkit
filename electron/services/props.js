@@ -22,6 +22,7 @@ const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 const { fetchFromGitHub } = require('../infra/download');
 const { decode } = require('../infra/decode-pool');
 const { userAssetPath, assetRoots } = require('../infra/asset-folders');
+const { resolveGameFile } = require('./gamefiles');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -883,6 +884,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
       let foundScm = false;
       let foundDds = false;
       let cachedAlbedoPathInZip = null; // extracted from original bp's AlbedoName
+      let namedNormals = null;          // extracted from original bp's NormalsName
       // Collects LOD-specific albedo info found while parsing the bp.
       // Key: lodN string ("2","3"), Value: { zipPath, realFilename } where realFilename
       // preserves the exact capitalisation from the zip (needed for case-sensitive GitHub URLs).
@@ -1034,6 +1036,8 @@ ipcMain.handle('generate-prop-files', withPathGuard(
                   }
                 }
 
+                namedNormals = bpText.match(/NormalsName\s*=\s*['"]([^'"]+\.dds)['"]/i)?.[1].replace(/\\/g, '/') ?? null;
+
                 // Scan ALL AlbedoName entries for LOD-specific ones (_LOD2_albedo.dds etc.)
                 // We store the real capitalised filename from the zip for use in the GitHub URL.
                 const allAlbedoMatches = [...bpText.matchAll(/AlbedoName\s*=\s*['"]([^'"]*\.dds)['"]/gi)];
@@ -1125,6 +1129,20 @@ ipcMain.handle('generate-prop-files', withPathGuard(
 
       // map-custom bp/scm/normalsTS are handled above — nothing more needed here
 
+      // Many trees share one normal map: groups name ../X_s1_normalsTS.dds, s2 and
+      // s3 the one of s1. The written bp names its own file, so that map goes there.
+      const normalsDest = path.join(targetDir, `${customBaseName}_normalsTS.dds`);
+      if (!isLinked && namedNormals && !fs.existsSync(normalsDest)) {
+        const gamePath = namedNormals.startsWith('/') ? namedNormals : `${origDir}/${namedNormals}`;
+        const buf = await resolveGameFile(gamePath, settings, null, { prefer: ['env.'] });
+        if (buf) {
+          fs.writeFileSync(normalsDest, buf);
+          log.info(`  ✓ wrote normalsTS dds from ${gamePath}`);
+        } else {
+          log.info(`  normalsTS: the game itself has no ${gamePath}`);
+        }
+      }
+
       // ── Albedo lod0 + LOD-specific albedos: all fetched as PNG from GitHub ──
       // The previewUrl points to e.g. ".../props/Pine06_V1_albedo.png"
       // LOD-specific PNGs follow the same base URL but use the DDS filename with .png:
@@ -1135,8 +1153,10 @@ ipcMain.handle('generate-prop-files', withPathGuard(
         ? Buffer.from(adj._bakedImageDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64')
         : null;
 
-      // Fetch PNG from remote URL or decode local DDS file
-      const getPngBuffer = async (url) => {
+      // Fetch PNG from remote URL or decode local DDS file. Not every stock prop
+      // has a preview online, and the user may be offline: then the game's own
+      // texture (gamePath) is the source.
+      const getPngBuffer = async (url, gamePath = null) => {
         if (url && url.startsWith('file:')) {
           const filePath = decodeURIComponent(url.replace(/^file:\/+/, ''));
           const ddsBuf = fs.readFileSync(filePath);
@@ -1144,8 +1164,20 @@ ipcMain.handle('generate-prop-files', withPathGuard(
           if (!png) throw new Error('Cannot decode DDS: ' + filePath);
           return png;
         }
-        return fetchBuffer(url);
+        try {
+          return await fetchBuffer(url);
+        } catch (e) {
+          const ddsBuf = gamePath ? await resolveGameFile(gamePath, settings, null, { prefer: ['env.'] }) : null;
+          const png = ddsBuf ? await decodeDDSToPNG(ddsBuf) : null;
+          if (!png) throw e;
+          log.info(`  no preview online (${e.message}), read ${gamePath} from the game`);
+          return png;
+        }
       };
+      // The blueprint's AlbedoName is relative to its folder unless it starts at
+      // env/; without one the engine takes <name>_albedo.dds beside the blueprint.
+      const albedoName = cachedAlbedoPathInZip || `${origName}_albedo.dds`;
+      const albedoGamePath = /^env\//i.test(albedoName) ? albedoName : `${origDir}/${albedoName}`;
       const liveAdj = adj && (
         adj.hue !== 0 || adj.saturation !== 100 ||
         adj.brightness !== 100 || adj.contrast !== 100 ||
@@ -1155,7 +1187,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
         (adj.selection?.enabled)
       );
       const fetchAdjustWriteDDS = async (url, destPath, label, useBaked = false) => {
-        const pngBuf = (useBaked && bakedPngBuf) ? bakedPngBuf : await getPngBuffer(url);
+        const pngBuf = (useBaked && bakedPngBuf) ? bakedPngBuf : await getPngBuffer(url, albedoGamePath);
         if (useBaked && bakedPngBuf) {
           if (liveAdj) {
             const adjusted = await applyAdjustments(pngBuf, adj);
@@ -1211,7 +1243,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
           ? null
           : originalProp.previewUrl.substring(0, originalProp.previewUrl.lastIndexOf('/') + 1);
 
-        for (const [lodN, { realFilename }] of Object.entries(lodAlbedoOrigPaths)) {
+        for (const [lodN, { realFilename, zipPath }] of Object.entries(lodAlbedoOrigPaths)) {
           const lodDestPath = path.join(targetDir, `${customBaseName}_LOD${lodN}_albedo.dds`);
 
           let lodUrl;
@@ -1246,7 +1278,7 @@ ipcMain.handle('generate-prop-files', withPathGuard(
               ? Buffer.from(lodAdj._bakedImageDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64')
               : null;
             const lodLiveAdj = lodHasAdj && !(lodAdj._hasBakedPasses && !lodAdj._bakedImageDataUrl);
-            const pngBuf = lodBakedPng ? lodBakedPng : await getPngBuffer(lodUrl);
+            const pngBuf = lodBakedPng ? lodBakedPng : await getPngBuffer(lodUrl, zipPath);
             if (lodLiveAdj) {
               const adjusted = await applyAdjustments(pngBuf, lodAdj);
               const dds = encodeToDDS(adjusted.data, adjusted.width, adjusted.height);

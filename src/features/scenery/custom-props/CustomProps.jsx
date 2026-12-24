@@ -302,6 +302,7 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
 
     setGenerating(true);
     try {
+      let missing = [];
       if (opsToRun.length > 0) {
         const result = await electronAPI().invoke('generate-prop-files', {
           textureOps: opsToRun.map(p => {
@@ -342,6 +343,8 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
             'Warning', 'Continue', 'Cancel'
           );
           if (!proceed) return;
+        } else {
+          missing = result.warnings || [];
         }
       }
 
@@ -463,8 +466,9 @@ export default function CustomPropsTab({ settings, shared = {}, onSharedChange =
       await luxuryAlert(
         ` Successfully generated ${opsToRun.length} custom prop set${opsToRun.length !== 1 ? 's' : ''}!\n\n` +
         `Directory: ${mapsFolder}\\${finalMapName}\\env\\props\\` +
-        (generateReadme ? '\n\n✓ README written to map folder' : ''),
-        'Success', 'success'
+        (generateReadme ? '\n\n✓ README written to map folder' : '') +
+        (missing.length ? `\n\nNot everything was written:\n${missing.join('\n')}` : ''),
+        missing.length ? 'Generated With Gaps' : 'Success', missing.length ? 'warning' : 'success'
       );
     } catch (err) {
       console.error('CustomPropsTab generate error:', err);
