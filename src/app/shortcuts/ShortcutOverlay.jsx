@@ -54,7 +54,7 @@ const SKY = {
   rows: [
     ['Drag', 'look around'],
     ['Drag a planet', 'move it (terrain hidden)'],
-    ['Wheel', 'narrow or widen the view'],
+    ['Wheel', 'zoom to the cursor'],
     ['Esc', 'leave the expanded view'],
   ],
 };
@@ -62,7 +62,7 @@ const SKY = {
 const MAP_VIEWS = {
   title: 'Map preview, 2D and 3D',
   rows: [
-    ['Wheel', 'zoom (2D) · move closer (3D)'],
+    ['Wheel', 'zoom to the cursor'],
     ['Middle or right drag', 'pan the zoomed 2D map'],
     ['Left or middle drag', 'turn the 3D view'],
     ['Shift + drag', 'pan the 3D view (in the placement tabs: box pick in 2D)'],

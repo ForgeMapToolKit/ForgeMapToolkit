@@ -149,7 +149,7 @@ export function createTerrainScene(mount) {
   refraction.texture.colorSpace = THREE.NoColorSpace;
 
   // Every camera move restarts the loop; with nothing moving it stops.
-  const orbit = createOrbit(renderer.domElement, camera, () => kick());
+  const orbit = createOrbit(renderer.domElement, camera, () => kick(), { pickPoint: (x, y) => surfaceAt(x, y) });
   const owned = [];          // textures and geometry of the current map
   let terrain = null;
   let water = null;
@@ -268,6 +268,28 @@ export function createTerrainScene(mount) {
     propVersion++;
     propOwned.forEach((t) => t.dispose());
     propOwned.length = 0;
+  }
+
+  function aimRay(clientX, clientY) {
+    const r = renderer.domElement.getBoundingClientRect();
+    camera.updateMatrixWorld();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera);
+    return ray.ray;
+  }
+
+  // The world point the zoom goes to: the ground under a screen point, or the
+  // water over it while the water is shown. Null beside the map.
+  function surfaceAt(clientX, clientY) {
+    if (!terrain) return null;
+    const { origin, direction } = aimRay(clientX, clientY);
+    const hit = marchHeightfield(origin, direction);
+    if (!hit) return null;
+    const point = new THREE.Vector3(hit.x, groundAt(hit.x, hit.z), -hit.z);
+    const level = showWater && terrainWater ? terrainWater.elevation : -Infinity;
+    if (point.y < level && origin.y > level && direction.y < 0) {
+      point.copy(origin).addScaledVector(direction, (level - origin.y) / direction.y);
+    }
+    return point;
   }
 
   // The first point where a ray meets the ground, { x, z } in map units, or
@@ -970,11 +992,8 @@ export function createTerrainScene(mount) {
     /** The map point under a screen point, { x, z } in map units, or null. */
     pick(clientX, clientY) {
       if (!terrain) return null;
-      const r = renderer.domElement.getBoundingClientRect();
-      const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-      camera.updateMatrixWorld();
-      ray.setFromCamera(ndc, camera);
-      return marchHeightfield(ray.ray.origin, ray.ray.direction);
+      const { origin, direction } = aimRay(clientX, clientY);
+      return marchHeightfield(origin, direction);
     },
 
     /** Draw this sky (the skyBox fields plus albedoImage / cirrusImage)

@@ -271,7 +271,8 @@ function BareSky({ sky, speed, turn, onInfo, planetMoveRef, planetCountRef }) {
     io.observe(mount);
     const offActivity = onAppActivity(() => c.kick());
 
-    // look around: drag turns the view, the wheel narrows or widens it
+    // look around: drag turns the view, the wheel narrows or widens it around
+    // the spot under the cursor
     let drag = null;
     let planetDrag = null;
     const ndcOf = (e) => {
@@ -306,8 +307,25 @@ function BareSky({ sky, speed, turn, onInfo, planetMoveRef, planetCountRef }) {
     };
     const wheel = (e) => {
       e.preventDefault();
+      const [nx, ny] = ndcOf(e);
+      camera.rotation.set(c.pitch, c.yaw, 0);   // several wheel events can come before one draw
+      camera.updateMatrixWorld();
+      const held = new THREE.Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position).normalize();
       camera.fov = Math.max(20, Math.min(110, camera.fov * Math.exp(e.deltaY * 0.001)));
       camera.updateProjectionMatrix();
+      // Turn the view (pitch, then yaw) so the cursor is on that spot again.
+      const t = Math.tan((camera.fov * Math.PI) / 360);
+      const v = new THREE.Vector3(nx * t * camera.aspect, ny * t, -1).normalize();
+      const s = held.y / Math.hypot(v.y, v.z);
+      if (Math.abs(s) <= 1) {
+        // two pitches put it at that height, one of them past the zenith: the nearer one
+        const up = Math.asin(s), off = Math.atan2(v.y, -v.z);
+        const near = (p) => Math.abs(p - off - c.pitch);
+        const p = near(up) <= near(Math.PI - up) ? up : Math.PI - up;
+        c.pitch = Math.max(-0.6, Math.min(Math.PI / 2 - 0.01, p - off));
+        const z = v.y * Math.sin(c.pitch) + v.z * Math.cos(c.pitch);
+        c.yaw = Math.atan2(held.x, held.z) - Math.atan2(v.x, z);
+      }
       c.kick();
     };
     mount.addEventListener('pointerdown', down);

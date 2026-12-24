@@ -14,8 +14,11 @@
  *   orbit.frame(center, radius);   // fit an object, keeping the current angles
  *   orbit.dispose();
  *
+ * The wheel zooms to the cursor: `pickPoint(clientX, clientY)` says which
+ * world point lies under it (null over nothing), and that point stays there.
+ *
  * Bindings follow Blender, because that is the tool this viewer is modelled on:
- * middle-drag orbits, shift+middle (or shift+left) pans, the wheel dollies. Plain
+ * middle-drag orbits, shift+middle (or shift+left) pans, the wheel zooms. Plain
  * left-drag also orbits — the tab has no other use for it, and a viewer whose
  * primary button does nothing feels broken.
  */
@@ -36,7 +39,7 @@ const ZOOM_STEP   = 0.0011;  // per wheel unit
 const HOME_AZIMUTH   = Math.PI * 0.25;
 const HOME_ELEVATION = Math.PI * 0.18;
 
-export function createOrbit(element, camera, onChange) {
+export function createOrbit(element, camera, onChange, { pickPoint = null } = {}) {
   const target = new THREE.Vector3(0, 0, 0);
   let azimuth   = HOME_AZIMUTH;
   let elevation = HOME_ELEVATION;
@@ -77,7 +80,41 @@ export function createOrbit(element, camera, onChange) {
     target.addScaledVector(up, dy * k);
   }
 
+  // The world point the wheel holds under the cursor. One turn of the wheel
+  // sends many events with the pointer at rest: they share one lookup, until
+  // the pointer or the camera moves some other way.
+  const ray = new THREE.Ray();
+  const forward = new THREE.Vector3();
+  let anchor = null;        // { x, y, point }
+  function anchorAt(clientX, clientY) {
+    if (anchor && anchor.x === clientX && anchor.y === clientY) return anchor.point;
+    const picked = pickPoint?.(clientX, clientY);
+    camera.getWorldDirection(forward);
+    let point = null;
+    if (picked) {
+      // Take up the picked point's depth: the way left to go is the way to
+      // what the cursor is on, and the view then turns around that depth.
+      const depth = forward.dot(picked.clone().sub(camera.position));
+      if (depth > camera.near) {
+        distance = depth;
+        target.copy(camera.position).addScaledVector(forward, depth);
+        point = picked.clone();
+      }
+    }
+    if (!point) {
+      // Nothing there: the point at the target's depth.
+      const r = element.getBoundingClientRect();
+      ray.origin.copy(camera.position);
+      ray.direction.set(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2, 0.5)
+        .unproject(camera).sub(camera.position).normalize();
+      point = ray.at(distance / ray.direction.dot(forward), new THREE.Vector3());
+    }
+    anchor = { x: clientX, y: clientY, point };
+    return point;
+  }
+
   function onPointerDown(e) {
+    anchor = null;
     if (e.button === 2) return;                       // right-click stays free
     dragging = e.shiftKey ? 'pan' : 'orbit';
     lastX = e.clientX; lastY = e.clientY;
@@ -87,6 +124,7 @@ export function createOrbit(element, camera, onChange) {
 
   function onPointerMove(e) {
     if (!dragging) return;
+    anchor = null;
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
     lastX = e.clientX; lastY = e.clientY;
@@ -109,11 +147,18 @@ export function createOrbit(element, camera, onChange) {
   // distance whether you look at a fence post or a factory; but never slower
   // than at half the framed distance, so closing in on a detail keeps its
   // pace instead of crawling to a stop in front of it.
+  // Camera and target move towards the point under the cursor by the same
+  // share, so the view keeps its angle and that point its place on screen.
   function onWheel(e) {
     e.preventDefault();
+    const point = anchorAt(e.clientX, e.clientY);
     const pace = Math.max(distance, framedDistance * 0.5);
     const next = distance + pace * (Math.exp(e.deltaY * ZOOM_STEP) - 1);
-    distance = Math.min(maxDistance, Math.max(minDistance, next));
+    // a point already nearer than the limit (or farther) is no reason to jump
+    const lo = Math.min(minDistance, distance), hi = Math.max(maxDistance, distance);
+    const clamped = Math.min(hi, Math.max(lo, next));
+    target.sub(point).multiplyScalar(clamped / distance).add(point);
+    distance = clamped;
     apply();
   }
 
@@ -137,6 +182,7 @@ export function createOrbit(element, camera, onChange) {
      */
     frame(center, radius, { reset = false, elevation: at = null, distance: far = 3.2 } = {}) {
       const r = Math.max(radius, 0.01);
+      anchor = null;
       target.copy(center);
       distance    = r * far;
       framedDistance = distance;
@@ -152,7 +198,7 @@ export function createOrbit(element, camera, onChange) {
     },
     /** Turn around the target by `da` radians: an auto-turning view, whose
      *  own loop calls this, so it does not notify. */
-    turn(da) { azimuth += da; apply(false); },
+    turn(da) { anchor = null; azimuth += da; apply(false); },
     get distance() { return distance; },
     get target() { return target; },
     dispose() {

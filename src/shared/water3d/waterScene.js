@@ -177,7 +177,14 @@ export function createWaterScene(mount) {
   }
 
   // a camera move draws on the next frame instead of waiting for the wave clock
-  const orbit = createOrbit(renderer.domElement, camera, () => loop());
+  const orbit = createOrbit(renderer.domElement, camera, () => loop(), {
+    pickPoint(clientX, clientY) {
+      const r = renderer.domElement.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), camera);
+      return ray.intersectObject(water, false)[0]?.point || null;
+    },
+  });
   orbit.frame(new THREE.Vector3(0, elevation, 0), 70, { reset: true });
 
   function resize() {

@@ -92,7 +92,16 @@ export function createScene3D(mount, { onGridStep = null } = {}) {
   // Declared before createOrbit: the constructor positions the camera once and
   // calls straight back into onCameraChange, which would otherwise read
   // `pending` inside its temporal dead zone.
-  const orbit = createOrbit(renderer.domElement, camera, onCameraChange);
+  const orbit = createOrbit(renderer.domElement, camera, onCameraChange, { pickPoint });
+
+  /** The point of an object under a screen point, for the zoom; null beside them. */
+  function pickPoint(clientX, clientY) {
+    const r = renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), camera);
+    const meshes = [...slots.values()].filter((s) => s.group.visible).map((s) => s.mesh);
+    return ray.intersectObjects(meshes, false)[0]?.point || null;
+  }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
 
