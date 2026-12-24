@@ -1858,7 +1858,7 @@ function PathInput({ value, onChange, placeholder, autoFocus, accept }) {
           background:'#0e0e10', border:'1px solid rgba(200,111,255,0.25)',
           borderTop:'none', maxHeight:220, overflowY:'auto',
           boxShadow:'0 8px 24px rgba(0,0,0,0.6)',
-          scrollbarWidth:'thin', scrollbarColor:'rgba(200,111,255,0.15) transparent',
+          scrollbarWidth:'thin',
         }}>
           {suggestions.map((s, i) => (
             <div key={s}

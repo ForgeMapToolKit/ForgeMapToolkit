@@ -42,6 +42,12 @@
 .forgemaptoolkit[data-active-theme="wavenormals"]       { --current-accent: var(--wavenormals-color);       --current-glow: var(--wavenormals-glow);       --current-glow-strong: var(--wavenormals-glow-strong); }
 .forgemaptoolkit[data-active-theme="cliterminal"]       { --current-accent: var(--cliterminal-color);       --current-glow: var(--cliterminal-glow);       --current-glow-strong: var(--cliterminal-glow-strong); }
 
+.forgemaptoolkit[data-active-theme="viewer3d"]          { --current-accent: var(--viewer3d-color);              --current-glow: var(--viewer3d-glow);              --current-glow-strong: var(--viewer3d-glow-strong); }
+.forgemaptoolkit[data-active-theme="versionconverter"]  { --current-accent: var(--versionconverter-color);      --current-glow: var(--versionconverter-glow);      --current-glow-strong: var(--versionconverter-glow-strong); }
+.forgemaptoolkit[data-active-theme="biomechanger"]      { --current-accent: var(--biomechanger-color);          --current-glow: var(--biomechanger-glow);          --current-glow-strong: var(--biomechanger-glow-strong); }
+.forgemaptoolkit[data-active-theme="symmetrychecker"]   { --current-accent: var(--symmetrychecker-color);       --current-glow: var(--symmetrychecker-glow);       --current-glow-strong: var(--symmetrychecker-glow-strong); }
+.forgemaptoolkit[data-active-theme="floatingtrees"]     { --current-accent: var(--floatingtrees-color);         --current-glow: var(--floatingtrees-glow);         --current-glow-strong: var(--floatingtrees-glow-strong); }
+
 /* Default (no tool active) — the suite's resting orange. */
 .forgemaptoolkit {
   --current-accent:      var(--accent-primary);
@@ -114,11 +120,12 @@ body {
 }
 
 /* ── Scrollbars — one for the whole app ─────────────────────────────────
-   Thin, the thumb in the colour of the tab it scrolls (--tab-color, set on
-   every tab root and library window; the category accent outside a tab).
+   Thin, the thumb always in the colour of the open tab, also in windows
+   that are drawn outside the tab. ForgeMapToolkit.jsx sets --scrollbar-color
+   on the document root; without a tab it is the suite's orange.
    This is the only scrollbar rule: no component styles its own. Chromium
    draws scrollbar-color and ignores ::-webkit-scrollbar where it is set. */
-* { scrollbar-width: thin; scrollbar-color: var(--tab-color, var(--current-accent)) transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--scrollbar-color, var(--accent-primary)) transparent; }
 
 /* ── Selection + focus ──────────────────────────────────────────────── */
 ::selection { background: var(--current-accent); color: var(--text-on-accent); }

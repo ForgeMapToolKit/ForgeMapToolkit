@@ -194,6 +194,15 @@ electronAPI().invoke('check-update').then(res => {
   // Resolving to lastRealTool.id here keeps both theming layers in sync.
   const activeThemeKey = isFooterArticle ? (lastRealTool?.id ?? 'home') : (activeSection || 'home');
 
+  // Scrollbars follow the open tab everywhere, also in windows portalled to
+  // <body>, outside every element that carries the tab's --tab-color.
+  const scrollbarVar = lastRealTool?.colorVar;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (scrollbarVar) root.style.setProperty('--scrollbar-color', `var(${scrollbarVar})`);
+    else root.style.removeProperty('--scrollbar-color');
+  }, [scrollbarVar]);
+
   // Tool currently hovered on the home screen — lets the banner preview its hue.
   const [homeHoverId, setHomeHoverId] = useState(null);
 
