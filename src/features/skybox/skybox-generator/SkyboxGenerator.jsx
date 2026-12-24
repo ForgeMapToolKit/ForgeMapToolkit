@@ -159,12 +159,14 @@ const SkyboxGeneratorTab = ({
   const skyboxLibLoadingRef = useRef(false);
 
   // ── 2b. Abgeleiteter State ────────────────────────────────────
-  // mapSize kommt AUSSCHLIESSLICH aus useMapInfo (Contract §3)
-  const { mapInfo, mapSize } = useMapInfo({
+  // The dome spans the whole map, not the playable area: its centre is the
+  // map's, its size follows the longer side.
+  const { mapInfo } = useMapInfo({
     mapName,
     mapsFolderPath,
     settings,
-    onMapSize: newSz => {
+    onMapSize: (_playable, info) => {
+      const newSz = Math.max(info.width ?? info.mapSize, info.height ?? info.mapSize);
       // Skalierungslogik beim Größenwechsel
       const oldSz = prevMapSizeRef.current;
       if (newSz && newSz !== oldSz) {
@@ -183,7 +185,11 @@ const SkyboxGeneratorTab = ({
     },
   });
   const prevMapSizeRef = useRef(parseFloat(settings?.defaultMapSize ?? '1024') || 1024);
-  const scale = (parseFloat(mapSize) || 1024) * 2.288;
+  const mapW = (mapInfo?.ok && (mapInfo.width  ?? mapInfo.mapSize)) || 1024;
+  const mapH = (mapInfo?.ok && (mapInfo.height ?? mapInfo.mapSize)) || 1024;
+  const mapSize = Math.max(mapW, mapH);
+  const mapCenter = useMemo(() => [mapW / 2, mapH / 2], [mapW, mapH]);
+  const scale = mapSize * 2.288;
 
   // ── Sync mapName/mapsFolder von anderen Tabs ──────────────────
   useEffect(() => {
@@ -340,7 +346,7 @@ const SkyboxGeneratorTab = ({
     const finalName     = finalizeMapName(mapName);
     const mapFolderPath = `${mapsFolder}\\${finalName}`;
     try {
-      const content    = generateSkyboxJson({ mapSize, horizonHeight, horizonColor, zenithColor,
+      const content    = generateSkyboxJson({ mapCenter, horizonHeight, horizonColor, zenithColor,
         zenithHeight, subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
         cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets, scale });
       const dirEntries = await electronAPI().invoke('list-dir', { dirPath: mapFolderPath });
@@ -358,7 +364,7 @@ const SkyboxGeneratorTab = ({
     } catch (e) {
       await luxuryAlert(e.message, 'Export Failed', 'error');
     }
-  }, [mapName, mapsFolderPath, mapSize, horizonHeight, horizonColor, zenithColor,
+  }, [mapName, mapsFolderPath, mapCenter, horizonHeight, horizonColor, zenithColor,
       zenithHeight, subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
       cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets, scale]);
 
@@ -375,7 +381,7 @@ const SkyboxGeneratorTab = ({
       const scmapEntry = findScmapEntry(dirEntries.entries, mapFolderPath);
       if (!scmapEntry) throw new Error(`No .scmap in ${mapFolderPath}`);
       const scmapPath    = `${mapFolderPath}\\${scmapEntry.name}`;
-      const unpackRes    = await electronAPI().invoke('scmap-unpack', { scmapPath });
+      const unpackRes    = await electronAPI().invoke('scmap-unpack', { scmapPath, needsSkybox: true });
       if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
       const unpackedFolder = unpackRes.outputFolder;
       const snapBefore   = (await electronAPI().invoke('scmap-snapshot-folder',
@@ -384,33 +390,14 @@ const SkyboxGeneratorTab = ({
       const dataLuaBefore = await readFile(dataLuaPath);
       if (!dataLuaBefore) throw new Error('data.lua read failed');
       const luaBlock = buildSkyboxLuaBlock({
-        mapSize, horizonHeight, horizonColor, zenithColor, zenithHeight,
+        mapSize, mapCenter, horizonHeight, horizonColor, zenithColor, zenithHeight,
         subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
         cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets,
         generateStarPlanets,
       });
-      // A v53 map lays out its textures and masks differently, so raising the
-      // version number alone would not make it a v60 map.
-      const scmapVersion = Number(dataLuaBefore.match(/\bversion\s*=\s*(\d+)/)?.[1]);
-      if (scmapVersion < 56) {
-        throw new Error(
-          `${finalName} is a version ${scmapVersion} map, a format that has no room for a skybox. ` +
-          'Convert it to v60 in Transform → Version Converter first, then inject the skybox again. Nothing was changed.');
-      }
-      let dataLua = dataLuaBefore;
       const skyboxRegex = /skyBox = \{[\s\S]*?\n {4}\}/;
-      if (skyboxRegex.test(dataLua)) {
-        dataLua = dataLua.replace(skyboxRegex, luaBlock);
-      } else {
-        const anchorRe = /([ \t]*\},\s*\n[ \t]*shaderPath\s*=\s*"[^"]*",\s*\n[ \t]*size\s*=\s*\{[\s\S]*?\},\s*\n)/;
-        if (anchorRe.test(dataLua)) {
-          dataLua = dataLua.replace(anchorRe, `$1\n${luaBlock},\n`);
-        } else {
-          throw new Error('skyBox section not found and insert anchor not found.');
-        }
-      }
-      dataLua = dataLua.replace(/(\bversion\s*=\s*)(\d+)(\s*,)/, (m, pre, num, post) =>
-        parseInt(num, 10) !== 60 ? `${pre}60${post}` : m);
+      if (!skyboxRegex.test(dataLuaBefore)) throw new Error('skyBox section not found in data.lua.');
+      const dataLua = dataLuaBefore.replace(skyboxRegex, () => luaBlock);
       await writeFile(dataLuaPath, dataLua);
       const snapAfter  = (await electronAPI().invoke('scmap-snapshot-folder',
         { folderPath: unpackedFolder }))?.snapshot ?? null;
@@ -423,12 +410,13 @@ const SkyboxGeneratorTab = ({
       const currentSettings = await electronAPI().invoke('settings-load');
       if (currentSettings?.autoOpenExportFolder)
         await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
-      await luxuryAlert('✓ Skybox injected into .scmap', 'Injected', 'success');
+      await luxuryAlert('✓ Skybox injected into .scmap' +
+        (unpackRes.convertedFrom ? `\n\nThe map was version ${unpackRes.convertedFrom} and is now version 60.` : ''), 'Injected', 'success');
     } catch (e) {
       console.error('[onInjectSkybox]', e);
       await luxuryAlert(e.message, 'Inject Failed', 'error');
     }
-  }, [mapName, mapsFolderPath, mapSize, horizonHeight, horizonColor, zenithColor,
+  }, [mapName, mapsFolderPath, mapSize, mapCenter, horizonHeight, horizonColor, zenithColor,
       zenithHeight, subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
       cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets,
       onRecordSnapshot]);
@@ -669,10 +657,10 @@ const configProps = {
   // The sky the inject would write, drawn as the game draws it — the same
   // object the Lua block is printed from (utils.js buildSkyboxObject).
   const skyObject = useMemo(() => buildSkyboxObject({
-    mapSize, horizonHeight, horizonColor, zenithColor, zenithHeight,
+    mapSize, mapCenter, horizonHeight, horizonColor, zenithColor, zenithHeight,
     subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
     cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets,
-  }), [mapSize, horizonHeight, horizonColor, zenithColor, zenithHeight,
+  }), [mapSize, mapCenter, horizonHeight, horizonColor, zenithColor, zenithHeight,
     subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
     cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets, generateStarPlanets]);
 

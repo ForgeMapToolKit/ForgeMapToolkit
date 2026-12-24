@@ -414,8 +414,20 @@ function convertScmapBuffer(buf, target) {
            width: data.size[0], height: data.size[1] };
 }
 
+/**
+ * Give parsed map data a skybox block to write to: a v53 or v56 map becomes a
+ * full v60 one, in place. Returns the version it had, or null when nothing changed.
+ */
+function ensureSkyboxVersion(data) {
+  const from = data.version;
+  if (from >= 60 || !CONVERTIBLE_VERSIONS.includes(from)) return null;
+  migrate(data, 60, true);
+  return from;
+}
+
 module.exports = {
   convertScmapBuffer,
+  ensureSkyboxVersion,
   planConversion,
   migrate,
   defaultSkyBox,

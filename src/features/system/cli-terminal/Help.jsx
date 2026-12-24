@@ -128,7 +128,7 @@ function SectionCommands() {
       </Block>
       <Block title="stars">
         <Code>{'stars <map-name> [options]'}</Code>
-        <p>Draws stars with the Stars tab&apos;s generator and adds them to the map&apos;s sky. The map needs a skybox (version 60).</p>
+        <p>Draws stars with the Stars tab&apos;s generator and adds them to the map&apos;s sky. A v53 or v56 map becomes v60 first, which adds the standard FAF skybox.</p>
         <KV rows={[
           ['--count · --clusters · --spread · --stddev · --background', 'As in the tab (50, 10, 14000, 1800, 0.45)'],
           ['--scale-min · --scale-max', 'Star size range (10, 30)'],

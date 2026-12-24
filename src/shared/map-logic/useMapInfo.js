@@ -14,7 +14,8 @@ import { electronAPI } from '../../ipc';
  * @param {string}   opts.mapsFolderPath
  * @param {object}   opts.settings
  * @param {Function} [opts.onMapSize] called with the playable size string on a
- *                                    successful read, for persisting into shared state
+ *                                    successful read, for persisting into shared state;
+ *                                    the whole read-map-info answer comes second
  * @returns {{ mapInfo:object|null, mapSize:string, mapOffsetX:number, mapOffsetY:number, frame:object }}
  *   mapSize and the offsets describe the playable area; `frame` (mapFrame.js) says
  *   what the preview image covers, and is what clicks and drawn points go through.
@@ -45,7 +46,7 @@ export function useMapInfo({ mapName, mapsFolderPath, settings, onMapSize }) {
                      scmapVersion: res.scmapVersion, sizeFrom: res.sizeFrom });
         setMapSize(String(res.playableSize));
         setMapOffsetX(res.x1); setMapOffsetY(res.y1); setFrame(makeMapFrame(res));
-        onMapSize?.(String(res.playableSize));
+        onMapSize?.(String(res.playableSize), res);
       } else {
         setMapInfo({ ok: false, error: 'save.lua not found' });
         setMapSize('1024'); setMapOffsetX(0); setMapOffsetY(0); setFrame(makeMapFrame());

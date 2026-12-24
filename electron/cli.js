@@ -51,6 +51,7 @@ const {
   scaleSaveLua,
   updateScenarioLua,
 } = require('./services/map-resizer');
+const { ensureSkyboxVersion } = require('./domain/scmap-version');
 const { SCMAP_DIR, readSettings } = require('./services/settings');
 
 // ── Version ───────────────────────────────────────────────────────────────────
@@ -520,13 +521,17 @@ async function workFolder(mapFolder, flags, tag) {
 }
 
 /** Unpack the folder's .scmap, let `edit` change the unpacked files, pack it back. */
-async function editScmap(folder, edit) {
+async function editScmap(folder, edit, { needsSkybox = false, keepOriginal = false } = {}) {
   const find = await findScmap(folder);
   if (!find.success) throw new Error(find.error);
   const unpackDir = path.join(SCMAP_DIR, path.basename(folder));
   if (fs.existsSync(unpackDir)) fs.rmSync(unpackDir, { recursive: true, force: true });
   fs.mkdirSync(unpackDir, { recursive: true });
-  scmapUtils.exportScmapData(scmapUtils.readDatastream(fs.readFileSync(find.scmapPath)), unpackDir, () => {});
+  const data = scmapUtils.readDatastream(fs.readFileSync(find.scmapPath));
+  const from = needsSkybox ? ensureSkyboxVersion(data) : null;
+  if (from && keepOriginal) fs.copyFileSync(find.scmapPath, require('./services/scmap-convert').backupPathFor(find.scmapPath, from));
+  if (from) print(`[scmap] version ${from} → 60, a skybox needs it`);
+  scmapUtils.exportScmapData(data, unpackDir, () => {});
   const result = await edit(unpackDir, find.scmapPath);
   fs.writeFileSync(find.scmapPath, scmapUtils.writeDatastream(unpackDir));
   return result;
@@ -626,7 +631,6 @@ async function cmdStars(pos, flags) {
   const kept = await editScmap(folder, async (unpackFolder) => {
     const dataLuaPath = path.join(unpackFolder, 'data.lua');
     let lua = fs.readFileSync(dataLuaPath, 'utf8');
-    if (!/\bskyBox\s*=\s*\{/.test(lua)) throw new Error('This map has no skybox (below v60): run "convert <map> 60" first.');
     const re = /(skyBox\s*=\s*\{[\s\S]*?planets\s*=\s*\{)([\s\S]*?)(\n {8}\},)/;
     if (!re.test(lua)) throw new Error('planets section not found in skyBox.');
     let before = 0;
@@ -636,7 +640,7 @@ async function cmdStars(pos, flags) {
     });
     fs.writeFileSync(dataLuaPath, lua);
     return flags.replace ? 0 : before;
-  });
+  }, { needsSkybox: true, keepOriginal: !created });
   await refreshChecksums(folder);
   ok(`${stars.length} stars written — ${created || path.basename(folder)}${kept ? `  (${kept} planets kept; --replace clears them)` : ''}`);
 }
@@ -769,6 +773,7 @@ ${h('COMMANDS')}
 
   ${f('stars')} <map-name> [options]
       Draw stars with the Stars tab's generator and add them to the map's sky.
+      A v53 or v56 map becomes v60, which adds the standard FAF skybox.
       ${d('Options:')}
         --count <n> (50)  --clusters <n> (10)  --spread <u> (14000)
         --stddev <u> (1800)  --background <0..1> (0.45)

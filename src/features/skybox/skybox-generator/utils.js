@@ -329,12 +329,11 @@ export const buildStars = ({
 
 // ── JSON-Export ────────────────────────────────────────────────────
 export const generateSkyboxJson = ({
-  mapSize, horizonHeight, horizonColor, zenithColor, zenithHeight,
+  mapCenter, horizonHeight, horizonColor, zenithColor, zenithHeight,
   subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
   cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets,
   generateStarPlanets, scale,
 }) => {
-  const ms    = parseFloat(mapSize)      || 1024;
   const hH    = parseFloat(horizonHeight)|| 0;
   const hRgba = hexToRgba(horizonColor);
   const zRgba = hexToRgba(zenithColor);
@@ -367,7 +366,7 @@ export const generateSkyboxJson = ({
   return JSON.stringify({
     Data: {
       _copyright:          copyright,
-      Position:            { x: ms/2, y: hH, z: ms/2 },
+      Position:            { x: mapCenter[0], y: hH, z: mapCenter[1] },
       Scale:               scale,
       SubtractHeight:      parseFloat(subtractHeight),
       SubdivisionsAxis:    parseInt(subdivAxis),
@@ -397,7 +396,7 @@ export const generateSkyboxJson = ({
  * object printed, so the 3D view and the map get the same numbers.
  */
 export const buildSkyboxObject = ({
-  mapSize, horizonHeight, horizonColor, zenithColor, zenithHeight,
+  mapSize, mapCenter, horizonHeight, horizonColor, zenithColor, zenithHeight,
   subtractHeight, subdivAxis, subdivHeight, decalGlowMult, albedo, glow,
   cirrusMult, cirrusColor, cirrusTexture, cirrusLayers, planets,
   generateStarPlanets,
@@ -437,7 +436,7 @@ export const buildSkyboxObject = ({
     horizonColor:     rgb(horizonColor),
     horizonHeight:    hH,
     planets:          [...manualPlanets, ...starPlanets],
-    position:         [ms / 2, 0, ms / 2],
+    position:         [mapCenter[0], 0, mapCenter[1]],
     scale:            ms * 2.288,
     subDivAx:         parseInt(subdivAxis) || 16,
     subDivHeight:     parseInt(subdivHeight) || 6,

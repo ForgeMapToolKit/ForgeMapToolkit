@@ -17,6 +17,8 @@ const { log } = require('../infra/logger');
 const { readSettings, SCMAP_DIR } = require('./settings');
 const { backupBeforeOverwrite } = require('./backup');
 const scmapUtils = require('../infra/scmap-files');
+const { ensureSkyboxVersion } = require('../domain/scmap-version');
+const { backupPathFor } = require('./scmap-convert');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 
 const { decodeImageBuffer } = require('../infra/images');
@@ -85,7 +87,7 @@ ipcMain.handle('scmap-inspect', withPathGuard(
 
 ipcMain.handle('scmap-unpack', withPathGuard(
   ({ scmapPath }) => [scmapPath],
-  async (event, { scmapPath, keepIfCurrent = false }) => {
+  async (event, { scmapPath, keepIfCurrent = false, needsSkybox = false }) => {
   try {
     // Derive folder name from the parent directory (contains the version suffix)
     // e.g. C:\maps\Hades_Dust.v0002\Hades_Dust.scmap → "Hades_Dust.v0002"
@@ -155,6 +157,13 @@ ipcMain.handle('scmap-unpack', withPathGuard(
     const buf  = fs.readFileSync(scmapPath);
     const data = scmapUtils.readDatastream(buf);
 
+    // Only the unpacked files are v60 so far. The pack that follows writes the map.
+    const convertedFrom = needsSkybox ? ensureSkyboxVersion(data) : null;
+    // As the Version Converter: the original stays beside the map, since History
+    // only knows the converted one.
+    if (convertedFrom) fs.copyFileSync(scmapPath, backupPathFor(scmapPath, convertedFrom));
+    if (convertedFrom) log.info(`[scmap] ${mapName}: v${convertedFrom} -> v60 for the skybox`);
+
     const progress = [];
     scmapUtils.exportScmapData(data, outputFolder, (msg) => {
       progress.push(msg);
@@ -164,7 +173,7 @@ ipcMain.handle('scmap-unpack', withPathGuard(
 
     log.info(`[scmap] Unpack complete → ${outputFolder}`);
 
-    return { success: true, outputFolder, mapName };
+    return { success: true, outputFolder, mapName, convertedFrom };
   } catch (err) {
     log.error('[scmap] scmap-unpack failed:', err);
     return { success: false, error: err.message };

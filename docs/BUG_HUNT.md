@@ -109,8 +109,7 @@ hand from the results:
   confirm named.
 - History: the generation is listed, its diff shows the added props1.lua, and
   "Restore previous state" removes it again.
-- Stars on a v56 map refuses with the explanation to convert first; Skybox
-  Generator injects. Intended.
+- Stars and Skybox Generator turn a v53 or v56 map into v60 as they write to it.
 - Wreckages stays "Not ready" without an emitter path, by design (e3 sets one).
 - CLI unpack, Settings (backup count, autosave), Contributions open and work.
 

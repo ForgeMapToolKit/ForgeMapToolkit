@@ -66,7 +66,7 @@ export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, onRecor
   if (!scmapEntry) throw new Error(`No .scmap file found in ${mapFolderPath} `);
   const scmapPath = `${mapFolderPath}\\${scmapEntry.name}`;
 
-  const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath });
+  const unpackRes = await electronAPI().invoke('scmap-unpack', { scmapPath, needsSkybox: true });
   if (!unpackRes.success) throw new Error(`Unpack failed: ${unpackRes.error}`);
   const unpackedFolder = unpackRes.outputFolder;
 
@@ -78,22 +78,10 @@ export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, onRecor
 
   if (!dataLua) throw new Error('The unpacked data.lua could not be read.');
 
-  // Below v60 a map has no skybox block at all (the engine derives the sky
-  // from the world bounds), so there is no planets list to add stars to.
-  if (!/\bskyBox\s*=\s*\{/.test(dataLua)) {
-    const v = dataLua.match(/\bversion\s*=\s*(\d+)/)?.[1];
-    throw new Error(
-      `${finalName} is a version ${v ?? 'below 60'} map and has no skybox yet, so there is nowhere to put stars. ` +
-      'Convert it to v60 in Transform → Version Converter (that adds the standard FAF skybox)' +
-      (Number(v) < 56 ? '' : ', or write a skybox with Skybox Generator') + ', then generate the stars again.');
-  }
-
   const newPlanetLua = buildPlanetLua(stars);
   const planetsRegex = /(skyBox\s*=\s*\{[\s\S]*?planets\s*=\s*\{)([\s\S]*?)(\n {8}\},)/;
   if (!planetsRegex.test(dataLua)) throw new Error('planets section not found in skyBox.');
   dataLua = dataLua.replace(planetsRegex, (_, open, existing, close) => `${open}${existing}${newPlanetLua}${close}`);
-  dataLua = dataLua.replace(/(\bversion\s*=\s*)(\d+)(\s*,)/, (m, pre, num, post) =>
-    parseInt(num, 10) !== 60 ? `${pre}60${post}` : m);
 
   await writeFile(dataLuaPath, dataLua);
 
@@ -113,5 +101,5 @@ export async function injectStarsIntoScmap({ mapName, mapsFolder, stars, onRecor
     await electronAPI().invoke('open-folder', { folderPath: mapFolderPath });
   }
 
-  return { finalName, mapFolderPath, scmapName: scmapEntry.name };
+  return { finalName, mapFolderPath, scmapName: scmapEntry.name, convertedFrom: unpackRes.convertedFrom };
 }

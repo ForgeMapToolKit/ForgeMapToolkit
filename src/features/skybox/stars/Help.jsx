@@ -318,7 +318,7 @@ function SectionExport() {
         <KV rows={[
           ['Unpack',  'Unpacks the .scmap and reads its data.lua.'],
           ['Inject',  <>Appends the new stars to the end of <Tag>skyBox</Tag> → <Tag>planets</Tag>. Existing entries stay.</>],
-          ['Version', <>If data.lua declares a <Tag>version</Tag> other than 60, it is set to 60.</>],
+          ['Version', <>A <Tag>v53</Tag> or <Tag>v56</Tag> map has no skybox, so it becomes a <Tag>v60</Tag> map with the standard FAF skybox first, as the Version Converter does it.</>],
           ['History', 'Records a before/after snapshot, so the History tab can roll the run back.'],
           ['Repack',  'Repacks and copies the result over the original .scmap.'],
           ['README',  <>With &ldquo;Generate README file&rdquo; on (default), writes <Tag>Stars_Generation_README.txt</Tag> to the map folder, listing the count and the first five stars.</>],

@@ -173,7 +173,7 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
 
     try {
       const stars = buildStars(buildGenCfg());
-      const { finalName, mapFolderPath, scmapName } = await injectStarsIntoScmap({
+      const { finalName, mapFolderPath, scmapName, convertedFrom } = await injectStarsIntoScmap({
         mapName: mapNameTrimmed, mapsFolder, stars, settings, onRecordSnapshot,
       });
 
@@ -201,7 +201,7 @@ const StarsTab = ({ settings, shared = {}, onSharedChange = () => {}, onRecordSn
         await writeReadme(`${mapFolderPath}\\Stars_Generation_README.txt`, readmeContent);
       }
 
-      await luxuryAlert(`Successfully injected ${stars.length} stars into ${scmapName}.${generateReadme ? '\n✓ README written to map folder' : ''}`, 'Stars Injected', 'success');
+      await luxuryAlert(`Successfully injected ${stars.length} stars into ${scmapName}.${convertedFrom ? `\nThe map was version ${convertedFrom} and is now version 60, with the standard FAF skybox.` : ''}${generateReadme ? '\n✓ README written to map folder' : ''}`, 'Stars Injected', 'success');
     } catch (e) {
       console.error('[Stars inject]', e);
       await luxuryAlert(e.message, 'Star Inject Failed', 'error');
