@@ -14,13 +14,14 @@ const path  = require('path');
 const fs    = require('fs');
 const http  = require('http');
 const https = require('https');
-const { app, ipcMain } = require('electron');
+const { ipcMain } = require('electron');
 const { openArchive } = require('../infra/archives');
 const { log, yieldTick } = require('../infra/logger');
 const { readSettings, getGamedataPaths } = require('./settings');
 const { withPathGuard: _withPathGuardBase } = require('../infra/security');
 const { fetchFromGitHub } = require('../infra/download');
 const { decode } = require('../infra/decode-pool');
+const { userAssetPath, assetRoots } = require('../infra/asset-folders');
 
 function withPathGuard(pathExtractor, handler) {
   return _withPathGuardBase(pathExtractor, handler, readSettings, log);
@@ -284,17 +285,16 @@ ipcMain.handle('scan-map-props', withPathGuard(
       }
     }
 
-    // ── 2. Bundled toolkit props from public/props/<Biome>/ ───────────────────
-    // Structure: public/props/<BiomeName>/<propname>_prop.bp + <propname>_albedo.dds
-    const publicPropsRoot = path.join(app.getAppPath(), 'public', 'props');
-    if (fs.existsSync(publicPropsRoot)) {
+    // ── 2. Saved, downloaded and bundled props (infra/asset-folders.js) ───────
+    // Structure: props/<BiomeName>/<propname>_prop.bp + <propname>_albedo.dds
+    for (const propsRoot of assetRoots('props')) {
       let subfolders = [];
       try {
-        subfolders = fs.readdirSync(publicPropsRoot, { withFileTypes: true }).filter(e => e.isDirectory());
-      } catch (e) { log.warn('scan-map-props: cannot read public/props subfolders:', e.message); }
+        subfolders = fs.readdirSync(propsRoot, { withFileTypes: true }).filter(e => e.isDirectory());
+      } catch (e) { log.warn(`scan-map-props: cannot read ${propsRoot}:`, e.message); }
 
       for (const sub of subfolders) {
-        const subDir = path.join(publicPropsRoot, sub.name);
+        const subDir = path.join(propsRoot, sub.name);
         const biome  = sub.name.toLowerCase();
         const allFiles = walkDir(subDir);
         const bpFiles  = allFiles.filter(f => f.toLowerCase().endsWith('.bp') && !f.toLowerCase().endsWith('_emit.bp'));
@@ -350,10 +350,8 @@ ipcMain.handle('scan-map-props', withPathGuard(
           });
         }
       }
-      log.info(`scan-map-props: ${props.filter(p => p.source === 'toolkit').length} toolkit props loaded`);
-    } else {
-      log.info(`scan-map-props: public/props folder not found at ${publicPropsRoot}`);
     }
+    log.info(`scan-map-props: ${props.filter(p => p.source === 'toolkit').length} toolkit props loaded`);
 
     return { success: true, props };
   } catch (e) {
@@ -366,7 +364,7 @@ ipcMain.handle('scan-map-props', withPathGuard(
 // IPC — MAP CUSTOM EMITTERS SCANNER
 // Scans two sources and merges results:
 //   1. mapsFolder/mapName.v0001/**/*_emit.bp  (map-specific custom emitters)
-//   2. <app>/public/emitter/<SubFolder>/*.bp  (bundled toolkit emitters, category = subfolder name)
+//   2. emitter/<SubFolder>/*.bp, downloaded and bundled  (infra/asset-folders.js, category = subfolder name)
 // No previews for emitters
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -423,21 +421,22 @@ ipcMain.handle('scan-map-emitters', withPathGuard(
       }
     }
 
-    // ── 2. Bundled toolkit emitters from public/emitter ───────────────────────
-    const publicEmitterRoot = path.join(app.getAppPath(), 'public', 'emitter');
-    if (fs.existsSync(publicEmitterRoot)) {
+    // ── 2. Downloaded and bundled emitters (infra/asset-folders.js) ───────────
+    // An emitter in both folders is listed once, as the user's copy.
+    const seenEmitters = new Set();
+    for (const emitterRoot of assetRoots('emitter')) {
       let subfolders = [];
       try {
-        subfolders = fs.readdirSync(publicEmitterRoot, { withFileTypes: true })
+        subfolders = fs.readdirSync(emitterRoot, { withFileTypes: true })
           .filter(e => e.isDirectory());
       } catch (e) {
-        log.warn('scan-map-emitters: cannot read public/emitter subfolders:', e.message);
+        log.warn('scan-map-emitters: cannot read emitter subfolders:', e.message);
       }
 
       if (subfolders.length === 0) {
         // Flat layout — no subfolders, treat all .bp files as category 'misc'
         let bpFiles = [];
-        try { bpFiles = fs.readdirSync(publicEmitterRoot).filter(f => f.toLowerCase().endsWith('.bp')); }
+        try { bpFiles = fs.readdirSync(emitterRoot).filter(f => f.toLowerCase().endsWith('.bp')); }
         catch (e) { log.warn('scan-map-emitters: flat read failed:', e.message); }
 
         for (const fname of bpFiles) {
@@ -446,7 +445,7 @@ ipcMain.handle('scan-map-emitters', withPathGuard(
             id:         `toolkit__misc__${bpName}`,
             name:       bpName,
             gamePath:   fname,
-            publicPath: path.join(publicEmitterRoot, fname),
+            publicPath: path.join(emitterRoot, fname),
             source:     'toolkit',
             category:   'misc',
             isCustom:   true,
@@ -455,7 +454,7 @@ ipcMain.handle('scan-map-emitters', withPathGuard(
         }
       } else {
         for (const sub of subfolders) {
-          const subDir   = path.join(publicEmitterRoot, sub.name);
+          const subDir   = path.join(emitterRoot, sub.name);
           const category = sub.name.toLowerCase();
           const bpFiles  = walkDir(subDir).filter(f => f.toLowerCase().endsWith('.bp'));
 
@@ -463,8 +462,10 @@ ipcMain.handle('scan-map-emitters', withPathGuard(
 
           for (const bpPath of bpFiles) {
             const bpName  = path.basename(bpPath, '.bp');
-            // Relative path from public/emitter/ root, e.g. "dust/subtype/smoke_emit.bp"
-            const relFromRoot = path.relative(publicEmitterRoot, bpPath).replace(/\\/g, '/');
+            // Relative path from the emitter/ root, e.g. "dust/subtype/smoke_emit.bp"
+            const relFromRoot = path.relative(emitterRoot, bpPath).replace(/\\/g, '/');
+            if (seenEmitters.has(relFromRoot.toLowerCase())) continue;
+            seenEmitters.add(relFromRoot.toLowerCase());
             emitters.push({
               id:         `toolkit__${category}__${bpName}`,
               name:       bpName,
@@ -481,10 +482,8 @@ ipcMain.handle('scan-map-emitters', withPathGuard(
         }
       }
 
-      log.info(`scan-map-emitters: ${emitters.filter(e => e.source === 'toolkit').length} toolkit emitters loaded`);
-    } else {
-      log.info(`scan-map-emitters: public/emitter folder not found at ${publicEmitterRoot}`);
     }
+    log.info(`scan-map-emitters: ${emitters.filter(e => e.source === 'toolkit').length} toolkit emitters loaded`);
 
     return { success: true, emitters };
   } catch (e) {
@@ -1357,7 +1356,8 @@ ipcMain.handle('generate-prop-files', withPathGuard(
 }));
 
 // ── scan-global-props ─────────────────────────────────────────────────────────
-// Scans public/props/ for all custom props saved via "Add Custom Prop".
+// Scans props/ (infra/asset-folders.js) for the props saved via "Add Custom Prop"
+// or downloaded from the community.
 // Each subfolder is one prop (or a pack-together multi-prop folder).
 // Returns { success, props[] } — independent of any mapName/mapsFolder setting.
 ipcMain.handle('scan-global-props', async () => {
@@ -1373,25 +1373,19 @@ ipcMain.handle('scan-global-props', async () => {
       return results;
     }
 
-    const publicPropsRoot = path.join(app.getAppPath(), 'public', 'props');
-    if (!fs.existsSync(publicPropsRoot)) {
-      log.info('scan-global-props: public/props folder not found at', publicPropsRoot);
-      return { success: true, props: [] };
-    }
-
-    let subfolders = [];
-    try {
-      subfolders = fs.readdirSync(publicPropsRoot, { withFileTypes: true }).filter(e => e.isDirectory());
-    } catch (e) {
-      log.warn('scan-global-props: cannot read public/props subfolders:', e.message);
-      return { success: true, props: [] };
+    const subfolders = [];
+    for (const root of assetRoots('props')) {
+      try {
+        for (const e of fs.readdirSync(root, { withFileTypes: true })) {
+          if (e.isDirectory()) subfolders.push({ name: e.name, dir: path.join(root, e.name) });
+        }
+      } catch (e) { log.warn(`scan-global-props: cannot read ${root}:`, e.message); }
     }
 
     const props = [];
 
     for (const sub of subfolders) {
-      const subDir   = path.join(publicPropsRoot, sub.name);
-      const allFiles = walkDir(subDir);
+      const allFiles = walkDir(sub.dir);
       const bpFiles  = allFiles.filter(f => f.toLowerCase().endsWith('_prop.bp'));
       const ddsFiles = new Set(
         allFiles
@@ -1504,16 +1498,13 @@ ipcMain.handle('scan-global-props', async () => {
 
 ipcMain.handle('save-custom-prop', async (event, { propName, files }) => {
   try {
-    // Determine app root: in production, __dirname is inside /dist/
-    // So we go up one level to get to the actual app root
-    const appRoot  = app.getAppPath();
     // Guard against path traversal: propName must be a plain folder name, not a path
     const safePropName = path.basename(propName);
     if (!safePropName || safePropName !== propName) {
       log.warn(`[save-custom-prop] Rejected unsafe propName: "${propName}"`);
       return { success: false, error: 'Invalid prop name' };
     }
-    const propDir  = path.join(appRoot, 'public', 'props', safePropName);
+    const propDir  = userAssetPath('props', safePropName);
 
     // Create directory if it doesn't exist
     fs.mkdirSync(propDir, { recursive: true });
@@ -1545,20 +1536,16 @@ ipcMain.handle('save-custom-prop', async (event, { propName, files }) => {
 // Saves a prop folder uploaded from the "Ordner ablegen" mode.
 //
 // Two sub-cases:
-//   A) packTogether=true  → all files go into public/props/<folderName>/
+//   A) packTogether=true  → all files go into props/<folderName>/
 //      (multiple _prop.bp files share the same folder + textures)
 //   B) packTogether=false / single prop → each prop gets its own subfolder
-//      public/props/<propName>/
+//      props/<propName>/
 //
 // `files` is a flat object: { [filename]: { name, data, encoding } }
 // File names are plain basenames (no subfolder path component).
 //
 ipcMain.handle('save-custom-prop-folder', async (event, { propName, files, packTogether }) => {
   try {
-    const appRoot = app.getAppPath();
-    // All custom folder props live under public/props/
-    const propsRoot = path.join(appRoot, 'public', 'props');
-
     // Guard against path traversal: propName must be a plain folder name, not a path
     const safePropName = path.basename(propName);
     if (!safePropName || safePropName !== propName) {
@@ -1567,7 +1554,7 @@ ipcMain.handle('save-custom-prop-folder', async (event, { propName, files, packT
     }
 
     // The target directory: always named after propName (folder name or individual prop name)
-    const propDir = path.join(propsRoot, safePropName);
+    const propDir = userAssetPath('props', safePropName);
     fs.mkdirSync(propDir, { recursive: true });
 
     log.info(`[save-custom-prop-folder] Saving "${propName}" → ${propDir} (${Object.keys(files).length} files, packTogether=${!!packTogether})`);

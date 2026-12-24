@@ -20,7 +20,7 @@ electron/
 ├── ipc/contract.js    every IPC channel, by kind
 ├── domain/            pure formats: zip, png, image (BMP/GIF/TIFF), dds-decode,
 │                      scmap, scmap-version
-├── infra/             archives, images, scmap-files, events, logger, security
+├── infra/             archives, images, scmap-files, asset-folders, events, logger, security
 └── services/          28 feature services (file-ipc, scmap, props, scanner,
                        map-resizer, …)
 

@@ -379,7 +379,7 @@ export default function EmitterLibraryOverlay({
                 <div className="el-empty-icon" style={{animation:'none'}}>📁</div>
                 <p>No custom emitters found.</p>
                 <p style={{fontSize:'0.82rem', opacity:0.6}}>
-                  Add <code>*.bp</code> files to <code>public/emitter/&lt;Category&gt;/</code>
+                  Add <code>*.bp</code> files to <code>%APPDATA%\ForgeMapToolkit\assets\emitter\&lt;Category&gt;\</code>
                   {(!mapName || !mapsFolder) && <><br />or set Map Name + Folder to scan map emitters.</>}
                 </p>
               </div>

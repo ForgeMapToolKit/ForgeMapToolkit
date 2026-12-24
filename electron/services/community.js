@@ -17,6 +17,7 @@ const { app, ipcMain, shell, BrowserWindow, clipboard } = require('electron');
 const { log, bridgeRendererConsole } = require('../infra/logger');
 const { safeStorage } = require('electron');
 const { fetchFromGitHub } = require('../infra/download');
+const { userAssetPath } = require('../infra/asset-folders');
 const { GITHUB_REPO } = require('./settings');
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -801,17 +802,18 @@ ipcMain.handle('contrib-load-github-data', async (_event, { force = false } = {}
   }
 });
 
-/** public/<folder>/<assetName>, for names that stay below public/. */
+/** <folder>/<assetName> in the user's asset folder, for names that stay below it. */
 function assetDir(folder, assetName) {
   const parts = [...String(folder || '').split('/'), String(assetName || '')];
   if (parts.some((p) => !p.trim() || p === '.' || p === '..' || /[\\/:]/.test(p))) {
     throw new Error(`Not an asset name: ${folder}/${assetName}`);
   }
-  return path.join(app.getAppPath(), 'public', ...parts);
+  return userAssetPath(...parts);
 }
 
 // ── contrib-download-asset ────────────────────────────────────────────────────
-// Downloads all files of an approved contribution into public/<folder>/<assetName>.
+// Downloads all files of an approved contribution into <folder>/<assetName>
+// of the user's asset folder (infra/asset-folders.js).
 // PNGs/JPEGs are NEVER downloaded — they are preview-only.
 //
 // subItemFilter  — name stem for a single item in a multi-asset folder.
@@ -901,7 +903,7 @@ ipcMain.handle('contrib-download-asset', async (event, { folder, assetName, subI
 });
 
 // ── contrib-parse-scmskybox ───────────────────────────────────────────────────
-// Reads a downloaded .scmskybox file from public/ and parses each value
+// Reads a downloaded .scmskybox file and parses each value
 // individually so the Skybox Generator tab can load the fields directly.
 ipcMain.handle('contrib-parse-scmskybox', async (event, { folder, assetName }) => {
   try {

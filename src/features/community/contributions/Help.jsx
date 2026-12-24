@@ -206,9 +206,9 @@ function SectionDownload() {
       </Block>
       <Block title="Where Files Land">
         <p>
-          Downloads are written into the toolkit&apos;s own <Tag>public/</Tag> folder,
+          Downloads are written into <Tag>%APPDATA%\ForgeMapToolkit\assets</Tag>,
           mirroring the repo path (a prop lands in
-          {' '}<Tag>public/props/community/&lt;name&gt;/</Tag>). Preview images
+          {' '}<Tag>assets/props/community/&lt;name&gt;/</Tag>). Preview images
           (.png / .jpg) are never downloaded. Downloading again overwrites the files.
         </p>
       </Block>

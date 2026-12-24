@@ -760,7 +760,7 @@ function EmitterUploadForm({ name, setName }) {
     <div className="ct-section ct-section--inline">
       <label className="ct-section-label accent">CATEGORY <span className="ct-req-tag">required</span></label>
       <input className="ctrl-input ctrl-input--text ct-input--narrow" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Fire, Water, Explosion, Ambient…" />
-      <div className="ct-note">Subfolder in <code>public/emitter/</code>. Determines group in the Emitter Library. Applies to both single and folder uploads.</div>
+      <div className="ct-note">Subfolder in <code>emitter/</code>. Determines group in the Emitter Library. Applies to both single and folder uploads.</div>
     </div>
   );
 
